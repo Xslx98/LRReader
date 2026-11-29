@@ -366,6 +366,7 @@
     <string name="tank_picker_contains">%1$d/%2$d bereits enthalten</string>
     <string name="tank_picker_contains_all">Enthält bereits alle</string>
     <string name="tank_picker_section_member">Bereits enthalten</string>
+    <string name="tank_picker_section_similar">Ähnlicher Name</string>
     <string name="tank_picker_section_recent">Zuletzt verwendet</string>
     <string name="tank_picker_section_all">Alle Tankoubons</string>
     <string name="tank_picker_apply">Übernehmen</string>

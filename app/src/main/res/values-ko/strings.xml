@@ -424,6 +424,7 @@
     <string name="tank_picker_contains">%1$d/%2$d개 포함됨</string>
     <string name="tank_picker_contains_all">모두 포함됨</string>
     <string name="tank_picker_section_member">포함된 단행본</string>
+    <string name="tank_picker_section_similar">비슷한 이름</string>
     <string name="tank_picker_section_recent">최근 사용</string>
     <string name="tank_picker_section_all">모든 단행본</string>
     <string name="tank_picker_apply">적용</string>

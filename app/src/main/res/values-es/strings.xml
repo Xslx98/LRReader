@@ -426,6 +426,7 @@
     <string name="tank_picker_contains">%1$d/%2$d ya incluidos</string>
     <string name="tank_picker_contains_all">Ya los contiene todos</string>
     <string name="tank_picker_section_member">Ya incluido</string>
+    <string name="tank_picker_section_similar">Nombre similar</string>
     <string name="tank_picker_section_recent">Recientes</string>
     <string name="tank_picker_section_all">Todos los tankoubons</string>
     <string name="tank_picker_apply">Aplicar</string>

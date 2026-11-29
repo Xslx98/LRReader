@@ -30,6 +30,46 @@ class TankPickerRowsTest {
     }
 
     @Test
+    fun `tanks named like the suggestion are pinned after memberships and before recent`() {
+        val tanks = listOf(
+            tank("T1", "[作者] 作品名"),
+            tank("T2", "Other"),
+            tank("T3", "作品名 第1卷"),
+            tank("T4", "作品名", "a1"),
+            tank("T5", "Unrelated"),
+        )
+
+        val rows = TankPickerRows.build(
+            tanks, selection = listOf("a1"), recentIds = listOf("T2", "T3"), query = "",
+            pinMembers = true, similarTo = "[作者] 作品名",
+        )
+
+        assertEquals(listOf("T4", "T1", "T3", "T2", "T5"), rows.ids())
+        assertEquals(
+            listOf(Section.MEMBER, Section.SIMILAR, Section.SIMILAR, Section.RECENT, Section.ALL),
+            rows.map { it.section },
+        )
+    }
+
+    @Test
+    fun `no similar section while searching or below the threshold`() {
+        val tanks = listOf(tank("T1", "作品名"), tank("T2", "作品"))
+
+        val searching = TankPickerRows.build(tanks, emptyList(), emptyList(), query = "作", similarTo = "作品名")
+        val loose = TankPickerRows.build(tanks, emptyList(), emptyList(), query = "", similarTo = "作品名 外伝集")
+
+        assertTrue(searching.all { it.section == Section.MATCH })
+        assertTrue(loose.none { it.section == Section.SIMILAR })
+    }
+
+    @Test
+    fun `name similarity sees through circle blocks and episode noise`() {
+        assertEquals(1.0, TankPickerRows.nameSimilarity("作品名 第3话", "[作者] 作品名"), 0.0)
+        assertTrue(TankPickerRows.nameSimilarity("[社团] Grand Saga", "Grand Saga") >= 0.8)
+        assertTrue(TankPickerRows.nameSimilarity("Alpha", "Omega") < 0.8)
+    }
+
+    @Test
     fun `name order ignores letter case`() {
         val tanks = listOf(tank("T1", "Beta"), tank("T2", "alpha"), tank("T3", "Gamma"))
 
