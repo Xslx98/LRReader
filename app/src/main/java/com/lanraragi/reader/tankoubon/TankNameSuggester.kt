@@ -13,15 +13,16 @@ package com.lanraragi.reader.tankoubon
  *    over the longer length, case-insensitive ([similarity]).
  * 3. **Center**: the title most similar to all the others (ties: the
  *    earliest). It replaces "the first title" as the fallback, so the
- *    selection order never decides the name.
+ *    selection order only breaks ties.
  * 4. **Outliers**: titles less than [CORE_SIMILARITY] similar to the center
  *    sit out — unless that would leave fewer than half, or there are only two
  *    titles (then nobody can be called the odd one).
  * 5. **Common part**: the longest substring every remaining title shares,
- *    trimmed to whole Latin words and balanced brackets.
+ *    trimmed to whole Latin words and balanced brackets; a candidate that
+ *    trims down to something too short (step 6) gives way to the next one.
  * 6. **Too short** (under 2 CJK / 3 Latin characters, or — unless the center
- *    starts with it — under 30 % of the center): the cleaned center instead;
- *    when even that is too short, the center as given.
+ *    starts with it — under 30 % of the center): when no common part passes,
+ *    the cleaned center; when even that is too short, the center as given.
  * 7. **Circle / artist**: the leading `[…]` block (translation-group blocks
  *    excluded) that more than half of the remaining titles carry is put in
  *    front, as written: `[Circle (Artist)] Title`.
@@ -64,7 +65,7 @@ object TankNameSuggester {
         val core = coreGroup(usable, center)
         val common = commonPart(core.map { it.clean }, center.clean)
         val name = when {
-            !tooShort(common, center.clean) -> common
+            common.isNotEmpty() -> common
             !tooShort(center.clean, center.clean) -> center.clean
             else -> center.original
         }
@@ -134,7 +135,7 @@ object TankNameSuggester {
 
     /** Step 5: the longest substring of [center] that every title contains, trimmed. */
     private fun commonPart(cleans: List<String>, center: String): String {
-        if (cleans.size == 1) return center
+        if (cleans.size == 1) return center.takeUnless { tooShort(it, center) }.orEmpty()
         val lowered = cleans.map { it.lowercase() }
         val c = center.lowercase()
         for (length in c.length downTo 1) {
@@ -143,12 +144,12 @@ object TankNameSuggester {
         return ""
     }
 
-    /** The earliest [length]-long substring of [center] all of [lowered] share, trimmed to something non-empty; else null. */
+    /** The earliest [length]-long substring of [center] all of [lowered] share that trims to a name long enough; else null. */
     private fun commonAtLength(center: String, lowerCenter: String, lowered: List<String>, length: Int): String? =
         (0..lowerCenter.length - length).asSequence()
             .filter { start -> lowerCenter.substring(start, start + length).let { s -> lowered.all { s in it } } }
             .map { start -> trimToWholeWords(center, start, start + length) }
-            .firstOrNull { it.isNotEmpty() }
+            .firstOrNull { !tooShort(it, center) }
 
     /**
      * [center]`[from, to)` without a Latin word cut in half at either end,

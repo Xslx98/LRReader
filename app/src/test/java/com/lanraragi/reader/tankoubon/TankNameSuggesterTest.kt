@@ -12,6 +12,12 @@ class TankNameSuggesterTest {
     // ---- episode markers stripped, common prefix kept ----
 
     @Test
+    fun aLongerMatchThatTrimsTooShortGivesWayToAShorterWholeWordOne() {
+        // "abcdefghij Zo" is the longest shared run but trims to "Zo"; "Light Novel" is the name.
+        assertEquals("Light Novel", suggest("Light Novel Qabcdefghij Zo", "Light Novel Rabcdefghij Zo"))
+    }
+
+    @Test
     fun cjkEpisodeSeries() {
         assertEquals("小说", suggest("小说 第一回", "小说 第2话", "小说 第三章"))
         assertEquals("连载", suggest("连载 第1话", "连载 第11话", "连载 第111话"))
