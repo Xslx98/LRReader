@@ -369,6 +369,7 @@
     <string name="tank_reorder_failed">排序失败，已恢复原顺序</string>
     <string name="tank_already_sorted">已是有序状态</string>
     <string name="tank_sorted">已排序</string>
+    <string name="tank_feedback_sorted">%1$s · 已按话数排序</string>
     <string name="tank_undo">撤销</string>
     <string name="tank_sort_by_title">按标题排序</string>
     <string name="tank_reverse_order">反转顺序</string>
@@ -415,6 +416,7 @@
     <string name="tank_picker_contains">已含 %1$d/%2$d</string>
     <string name="tank_picker_contains_all">已全部包含</string>
     <string name="tank_picker_section_member">已加入</string>
+    <string name="tank_picker_section_similar">名称相近</string>
     <string name="tank_picker_section_recent">最近使用</string>
     <string name="tank_picker_section_all">全部合订本</string>
     <string name="tank_picker_apply">应用</string>

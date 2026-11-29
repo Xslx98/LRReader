@@ -443,6 +443,7 @@
     <string name="tank_reorder_failed">Reorder failed, restoring order</string>
     <string name="tank_already_sorted">Already in order</string>
     <string name="tank_sorted">Members sorted</string>
+    <string name="tank_feedback_sorted">%1$s · Sorted by episode</string>
     <string name="tank_undo">Undo</string>
     <string name="tank_sort_by_title">Sort by title</string>
     <string name="tank_reverse_order">Reverse order</string>
@@ -491,6 +492,7 @@
     <string name="tank_picker_contains">%1$d/%2$d already in it</string>
     <string name="tank_picker_contains_all">Already contains all</string>
     <string name="tank_picker_section_member">Already in</string>
+    <string name="tank_picker_section_similar">Similar name</string>
     <string name="tank_picker_section_recent">Recent</string>
     <string name="tank_picker_section_all">All tankoubons</string>
     <string name="tank_picker_apply">Apply</string>

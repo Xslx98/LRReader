@@ -346,10 +346,7 @@ class TankMembersViewModel : ViewModel() {
         memberIds: List<String>,
         offsets: List<Int>,
     ) {
-        val choice = coverChoices.reconcile(tankId, memberIds) ?: return
-        val index = memberIds.indexOf(choice.arcid)
-        if (index < 0) return
-        val page1 = TankPageMath.globalPage1(offsets, index, choice.page0)
+        val page1 = coverChoices.coverPage1(tankId, memberIds, offsets) ?: return
         putCoverQuietly(conn, page1)
         viewModelScope.launch(Dispatchers.IO) {
             delay(coverReapplyDelayMs)
@@ -577,7 +574,7 @@ class TankMembersViewModel : ViewModel() {
         }
 
     private companion object {
-        const val COVER_REAPPLY_DELAY_MS = 6_000L
+        const val COVER_REAPPLY_DELAY_MS = TankCoverChoiceStore.REAPPLY_DELAY_MS
         const val HTTP_LOCKED = 423
         const val TAG = "TankMembersViewModel"
     }

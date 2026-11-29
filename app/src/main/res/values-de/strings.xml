@@ -319,6 +319,7 @@
     <string name="tank_reorder_failed">Neuordnung fehlgeschlagen, Reihenfolge wiederhergestellt</string>
     <string name="tank_already_sorted">Bereits sortiert</string>
     <string name="tank_sorted">Mitglieder sortiert</string>
+    <string name="tank_feedback_sorted">%1$s · Nach Folge sortiert</string>
     <string name="tank_undo">Rückgängig</string>
     <string name="tank_sort_by_title">Nach Titel sortieren</string>
     <string name="tank_reverse_order">Reihenfolge umkehren</string>
@@ -365,6 +366,7 @@
     <string name="tank_picker_contains">%1$d/%2$d bereits enthalten</string>
     <string name="tank_picker_contains_all">Enthält bereits alle</string>
     <string name="tank_picker_section_member">Bereits enthalten</string>
+    <string name="tank_picker_section_similar">Ähnlicher Name</string>
     <string name="tank_picker_section_recent">Zuletzt verwendet</string>
     <string name="tank_picker_section_all">Alle Tankoubons</string>
     <string name="tank_picker_apply">Übernehmen</string>

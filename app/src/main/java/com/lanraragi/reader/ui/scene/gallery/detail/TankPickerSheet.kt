@@ -33,8 +33,8 @@ import com.lanraragi.reader.ui.scene.TankDialogs
  * Searchable bottom sheet over a server's full tank list
  * (docs/plan-2.4.0-tank-ux.md, PR-A). Opens at half height and drags to
  * near full screen; focusing the search field expands it. Rows come from
- * [TankPickerRows]: recent tanks first, then all in natural order, or one
- * ranked list while a query is typed.
+ * [TankPickerRows]: tanks named like [suggestedName], then recent tanks,
+ * then all in natural order, or one ranked list while a query is typed.
  *
  * The header's create row turns into "New “query”" while searching and then
  * creates without asking again; with no query it opens the name dialog
@@ -162,7 +162,7 @@ internal class TankPickerSheet(
 
     private fun buildItems(): List<Item> {
         val rows = TankPickerRows.build(
-            tanks, mode.selection, recentIds, query, pinMembers = mode is Mode.Membership,
+            tanks, mode.selection, recentIds, query, pinMembers = mode is Mode.Membership, similarTo = suggestedName,
         )
         val checked = (mode as? Mode.Membership)?.checked
         val items = ArrayList<Item>(rows.size + Section.entries.size)
@@ -193,6 +193,7 @@ internal class TankPickerSheet(
 
     private fun sectionTitle(section: Section): Int = when (section) {
         Section.MEMBER -> R.string.tank_picker_section_member
+        Section.SIMILAR -> R.string.tank_picker_section_similar
         Section.RECENT -> R.string.tank_picker_section_recent
         Section.ALL, Section.MATCH -> R.string.tank_picker_section_all
     }

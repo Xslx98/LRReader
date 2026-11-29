@@ -377,6 +377,7 @@
     <string name="tank_reorder_failed">순서 변경 실패, 원래 순서로 복원</string>
     <string name="tank_already_sorted">이미 정렬되어 있습니다</string>
     <string name="tank_sorted">멤버를 정렬했습니다</string>
+    <string name="tank_feedback_sorted">%1$s · 회차순으로 정렬됨</string>
     <string name="tank_undo">실행 취소</string>
     <string name="tank_sort_by_title">제목순 정렬</string>
     <string name="tank_reverse_order">순서 반전</string>
@@ -423,6 +424,7 @@
     <string name="tank_picker_contains">%1$d/%2$d개 포함됨</string>
     <string name="tank_picker_contains_all">모두 포함됨</string>
     <string name="tank_picker_section_member">포함된 단행본</string>
+    <string name="tank_picker_section_similar">비슷한 이름</string>
     <string name="tank_picker_section_recent">최근 사용</string>
     <string name="tank_picker_section_all">모든 단행본</string>
     <string name="tank_picker_apply">적용</string>

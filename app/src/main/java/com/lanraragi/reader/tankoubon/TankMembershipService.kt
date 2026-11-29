@@ -21,11 +21,19 @@ import kotlinx.coroutines.launch
 class TankMembershipService(
     private val scope: CoroutineScope = ServiceRegistry.coroutineModule.ioScope,
     private val recentStore: TankRecentStore = TankRecentStore.default,
+    private val placement: TankMemberPlacement = TankMemberPlacement(),
 ) {
 
     /**
+     * What [apply] did: the ids of every listed tank the archive is now in,
+     * and whether a tank it joined was in title order and got it slotted in
+     * (owner decision 2026-11-29: the feedback then says so).
+     */
+    data class Applied(val memberIds: List<String>, val sorted: Boolean)
+
+    /**
      * Starts [apply] on the service's scope. [onResult] runs on that scope's
-     * thread with the new membership ids, or with the exception that stopped
+     * thread with the [Applied] outcome, or with the exception that stopped
      * the write (a locked tank surfaces as `LRRHttpException` 423).
      */
     @Suppress("LongParameterList")
@@ -35,7 +43,7 @@ class TankMembershipService(
         tanks: List<Tankoubon>,
         originalIds: Set<String>,
         checkedIds: Set<String>,
-        onResult: (Result<List<String>>) -> Unit,
+        onResult: (Result<Applied>) -> Unit,
     ): Job = scope.launch {
         val result = try {
             Result.success(apply(conn, arcid, tanks, originalIds, checkedIds))
@@ -50,8 +58,10 @@ class TankMembershipService(
     /**
      * Writes the diff between [originalIds] and [checkedIds] over [tanks]
      * (the tanks the sheet listed), then returns the ids of every listed
-     * tank [arcid] is now in, in [tanks] order. Throws on the first failed
-     * membership call; the follow-ups after it are best-effort.
+     * tank [arcid] is now in, in [tanks] order, and whether a joined tank
+     * that was in title order got [arcid] slotted in ([TankMemberPlacement]).
+     * Throws on the first failed membership call; the follow-ups after it
+     * are best-effort.
      */
     suspend fun apply(
         conn: ServerConnection,
@@ -59,11 +69,12 @@ class TankMembershipService(
         tanks: List<Tankoubon>,
         originalIds: Set<String>,
         checkedIds: Set<String>,
-    ): List<String> {
+    ): Applied {
         val client = conn.client
         val serverUrl = conn.baseUrl
         val joined = mutableListOf<TankMembershipChangedEvent.JoinedTank>()
         val left = mutableListOf<String>()
+        var sorted = false
         // Rule 3 needs the tank's PRE-removal tags and member tags
         // (spec 2026-09-22 §5.2): snapshot every tank being left first.
         val beforeRemoval = tanks
@@ -77,7 +88,7 @@ class TankMembershipService(
             if (checked) {
                 LRRTankoubonApi.addToTankoubon(client, serverUrl, tank.id, arcid)
                 val wasEmpty = tank.archives.isEmpty()
-                if (wasEmpty) seedTankCoverBestEffort(conn, tank.id)
+                if (wasEmpty) seedTankCoverBestEffort(conn, tank.id) else sorted = placeBestEffort(conn, tank.id, arcid) || sorted
                 joined += TankMembershipChangedEvent.JoinedTank(tank.id, tank.name, wasEmpty)
             } else {
                 LRRTankoubonApi.removeFromTankoubon(client, serverUrl, tank.id, arcid)
@@ -99,7 +110,7 @@ class TankMembershipService(
         if (joined.isNotEmpty() || left.isNotEmpty()) {
             AppEventBus.postTankMembershipChangedEvent(TankMembershipChangedEvent(arcid, joined, left))
         }
-        return tanks.filter { it.id in checkedIds }.map { it.id }
+        return Applied(tanks.filter { it.id in checkedIds }.map { it.id }, sorted)
     }
 
     /**
@@ -119,6 +130,19 @@ class TankMembershipService(
             // Cosmetic — see KDoc.
         }
     }
+
+    /**
+     * Best-effort [TankMemberPlacement.placeAdded]: a failure leaves [arcid]
+     * where the append put it, at the end, and reports no sort.
+     */
+    private suspend fun placeBestEffort(conn: ServerConnection, tankId: String, arcid: String): Boolean =
+        try {
+            placement.placeAdded(conn, tankId, listOf(arcid))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (ignored: Exception) {
+            false
+        }
 
     companion object {
         /** The app's instance, on the process-wide IO scope. */
