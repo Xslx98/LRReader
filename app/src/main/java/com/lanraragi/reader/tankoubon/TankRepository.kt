@@ -2,6 +2,7 @@ package com.lanraragi.reader.tankoubon
 
 import android.util.Log
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.cover.CoverCropStore
 import com.lanraragi.reader.cover.TankCoverCacheStamp
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRCategoryApi
@@ -333,8 +334,9 @@ class TankRepository(
 
     /**
      * What [delete] does around the server DELETE: clear the tank from its
-     * static categories, forget the remembered cover choice, dissolve the
-     * downloaded-tank grouping. Production defaults; tests record the calls.
+     * static categories, forget the remembered cover choice (and its long-strip
+     * crop), dissolve the downloaded-tank grouping. Production defaults; tests
+     * record the calls.
      */
     class DeleteSteps(
         val clearCategories: suspend (
@@ -344,7 +346,10 @@ class TankRepository(
             tankName: String,
         ) -> Boolean =
             { c, url, id, name -> TankCategorySyncer.onDissolve(c, url, id, name) },
-        val forgetCoverChoice: (String) -> Unit = { TankCoverChoiceStore.default.remove(it) },
+        val forgetCoverChoice: (String) -> Unit = {
+            TankCoverChoiceStore.default.remove(it)
+            CoverCropStore.default.remove(it)
+        },
         val dissolveDownloadGroup: (String) -> Unit =
             { ServiceRegistry.dataModule.downloadManager.dissolveTankGroupAsync(it) },
     )
