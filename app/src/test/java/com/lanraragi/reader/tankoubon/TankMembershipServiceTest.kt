@@ -21,6 +21,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,7 +31,9 @@ import org.junit.Test
  * are snapshotted BEFORE any removal, membership calls go out sequentially
  * in list order and stop at the first failure (a locked tank), a tank that
  * was empty gets its cover seeded, and a completed change invalidates the
- * tank list, bumps Recent and posts one membership event.
+ * tank list, bumps Recent and posts one membership event. A joined tank that
+ * was in title order gets the archive slotted in and reports it sorted
+ * (owner decision 2026-11-29).
  */
 class TankMembershipServiceTest {
 
@@ -41,6 +44,8 @@ class TankMembershipServiceTest {
     private lateinit var conn: ServerConnection
     private lateinit var service: TankMembershipService
     private val requests = CopyOnWriteArrayList<String>()
+    /** Bodies of whole-list order PUTs (`{"archives":[...]}`), apart from the tag writes. */
+    private val orderPuts = CopyOnWriteArrayList<String>()
     private val events = CopyOnWriteArrayList<TankMembershipChangedEvent>()
     private val eventScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -54,6 +59,10 @@ class TankMembershipServiceTest {
         }
     )
 
+    /** Each tank's member order and titles as `/full` returns them; [other] with title "t" by default. */
+    @Volatile
+    private var serverMembers: List<Pair<String, String>> = listOf(other to "t")
+
     /** Tank ids whose membership writes answer 423 Locked. */
     @Volatile
     private var lockedTanks: Set<String> = emptySet()
@@ -65,6 +74,7 @@ class TankMembershipServiceTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
                 requests.add("${request.method} $path")
+                request.body.readUtf8().takeIf { it.contains("\"archives\"") }?.let(orderPuts::add)
                 val tankId = path.removePrefix("/api/tankoubons/").substringBefore('/')
                 return when {
                     request.method == "GET" && path == "/api/categories" -> MockResponse().setBody("[]")
@@ -79,7 +89,13 @@ class TankMembershipServiceTest {
         server.start()
         val client = OkHttpClient.Builder().connectTimeout(1, TimeUnit.SECONDS).readTimeout(1, TimeUnit.SECONDS).build()
         conn = ServerConnection(7L, server.url("").toString().removeSuffix("/"), client)
-        service = TankMembershipService(serviceScope, recent)
+        val choices = TankCoverChoiceStore(
+            object : TankCoverChoiceStore.Storage {
+                override fun read(): String? = null
+                override fun write(value: String?) = Unit
+            }
+        )
+        service = TankMembershipService(serviceScope, recent, TankMemberPlacement(choices, serviceScope, reapplyDelayMs = 0))
         eventScope.launch { AppEventBus.tankMembershipChangedEvent.collect { events.add(it) } }
     }
 
@@ -90,11 +106,15 @@ class TankMembershipServiceTest {
         server.shutdown()
     }
 
-    private fun fullJson(tankId: String): String =
-        """{"result":{"id":"$tankId","name":"$tankId","summary":null,"tags":"","progress":0,""" +
-            """"archives":["$other"],"full_data":[{"arcid":"$other","title":"t","tags":"artist:x","pagecount":1,""" +
-            """"progress":0,"lastreadtime":0,"isnew":"false","extension":"zip","filename":"b.zip","summary":""}]},""" +
-            """"total":1,"filtered":1}"""
+    private fun fullJson(tankId: String): String {
+        val ids = serverMembers.joinToString(",") { "\"${it.first}\"" }
+        val data = serverMembers.joinToString(",") { (id, title) ->
+            """{"arcid":"$id","title":"$title","tags":"artist:x","pagecount":1,"progress":0,"lastreadtime":0,""" +
+                """"isnew":"false","extension":"zip","filename":"$id.zip","summary":""}"""
+        }
+        return """{"result":{"id":"$tankId","name":"$tankId","summary":null,"tags":"","progress":0,""" +
+            """"archives":[$ids],"full_data":[$data]},"total":${serverMembers.size},"filtered":${serverMembers.size}}"""
+    }
 
     private fun tank(id: String, vararg members: String) =
         Tankoubon(id = id, name = "name-$id", archives = members.toList())
@@ -108,7 +128,7 @@ class TankMembershipServiceTest {
             conn, arcid, tanks,
             originalIds = setOf("TANK_1700000002", "TANK_1700000004"),
             checkedIds = setOf("TANK_1700000001", "TANK_1700000003", "TANK_1700000004"),
-        )
+        ).memberIds
 
         assertEquals(listOf("TANK_1700000001", "TANK_1700000003", "TANK_1700000004"), newIds)
         val membership = requests.filter {
@@ -148,7 +168,9 @@ class TankMembershipServiceTest {
     fun apply_noChange_postsNoEvent() = runTest {
         val tanks = listOf(tank("TANK_1700000001", arcid))
 
-        val newIds = service.apply(conn, arcid, tanks, originalIds = setOf("TANK_1700000001"), checkedIds = setOf("TANK_1700000001"))
+        val newIds = service.apply(
+            conn, arcid, tanks, originalIds = setOf("TANK_1700000001"), checkedIds = setOf("TANK_1700000001"),
+        ).memberIds
 
         assertEquals(listOf("TANK_1700000001"), newIds)
         assertTrue(requests.none { it.endsWith("/$arcid") })
@@ -156,10 +178,33 @@ class TankMembershipServiceTest {
     }
 
     @Test
+    fun apply_joinedSortedTank_slotsTheArchiveIn_andReportsSorted() = runTest {
+        // The server holds the appended archive at the end: 第1话, 第3话, 第2话.
+        serverMembers = listOf(other to "作品 第1话", "c".repeat(40) to "作品 第3话", arcid to "作品 第2话")
+        val tanks = listOf(tank("TANK_1700000001", other, "c".repeat(40)))
+
+        val applied = service.apply(conn, arcid, tanks, originalIds = emptySet(), checkedIds = setOf("TANK_1700000001"))
+
+        assertEquals(listOf("""{"archives":["$other","$arcid","${"c".repeat(40)}"]}"""), orderPuts)
+        assertTrue(applied.sorted)
+    }
+
+    @Test
+    fun apply_joinedHandOrderedTank_appendsOnly() = runTest {
+        serverMembers = listOf("c".repeat(40) to "作品 第3话", other to "作品 第1话", arcid to "作品 第2话")
+        val tanks = listOf(tank("TANK_1700000001", "c".repeat(40), other))
+
+        val applied = service.apply(conn, arcid, tanks, originalIds = emptySet(), checkedIds = setOf("TANK_1700000001"))
+
+        assertTrue(orderPuts.toString(), orderPuts.isEmpty())
+        assertFalse(applied.sorted)
+    }
+
+    @Test
     fun applyAsync_lockedTank_failsFastWithoutLaterWritesOrEvent() = runTest {
         lockedTanks = setOf("TANK_1700000001")
         val tanks = listOf(tank("TANK_1700000001", other), tank("TANK_1700000002", other))
-        val result = CompletableDeferred<Result<List<String>>>()
+        val result = CompletableDeferred<Result<TankMembershipService.Applied>>()
 
         service.applyAsync(conn, arcid, tanks, emptySet(), setOf("TANK_1700000001", "TANK_1700000002")) { result.complete(it) }
 
