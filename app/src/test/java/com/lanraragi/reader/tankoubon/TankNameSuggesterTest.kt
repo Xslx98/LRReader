@@ -48,7 +48,9 @@ class TankNameSuggesterTest {
 
     @Test
     fun leadingAndTrailingBracketBlocksAreStripped() {
-        assertEquals("作品名", suggest("(C99) [作者] 作品名 第1话 (中文)", "(C99) [作者] 作品名 第2话 (中文)"))
+        // The circle / artist block stays in front (owner decision 2026-11-29); the event block goes.
+        assertEquals("[作者] 作品名", suggest("(C99) [作者] 作品名 第1话 (中文)", "(C99) [作者] 作品名 第2话 (中文)"))
+        // A translation group is not an author.
         assertEquals("作品名", suggest("[汉化组] 作品名 [DL版]", "[汉化组] 作品名 第2话 [DL版]"))
     }
 
@@ -109,8 +111,8 @@ class TankNameSuggesterTest {
     fun unrelatedTitlesFallBackToTheFirstTitleStripped() {
         assertEquals("Alpha", suggest("Alpha", "Gamma", "beta"))
         assertEquals("甲作品", suggest("[A社] 甲作品 第3卷", "乙故事", "丙传说"))
-        // A blank first title is skipped.
-        assertEquals("Gamma", suggest(" ", "Gamma", "beta", "Delta"))
+        // A blank first title is skipped (the center of unrelated titles is the earliest).
+        assertEquals("Gamma", suggest(" ", "Gamma", "beta"))
     }
 
     @Test
@@ -118,5 +120,84 @@ class TankNameSuggesterTest {
         assertEquals("第1话", suggest("第1话", "第2话"))
         // One shared character is too short to be a name; the first title is kept whole.
         assertEquals("小 第1话", suggest("小 第1话", "小 第2话"))
+    }
+
+    // ---- similarity: titles without spaces, outliers, the center ----
+
+    @Test
+    fun cjkTitlesWithoutSpacesShareTheirCommonPart() {
+        assertEquals("魔法少女の", suggest("魔法少女の日常", "魔法少女の休日", "魔法少女の放課後"))
+        assertEquals("某某物语", suggest("某某物语第1话", "某某物语第2话", "某某物语第3话"))
+    }
+
+    @Test
+    fun aFixedMainTitleWithChangingSubtitlesKeepsTheMainTitle() {
+        assertEquals(
+            "魔法少女まどか",
+            suggest("魔法少女まどか 第1話 始まりの日", "魔法少女まどか 第2話 夢の中で", "魔法少女まどか 第3話 もう何も怖くない"),
+        )
+        // Subtitles much longer than the main title: nobody is an outlier, the main title still wins.
+        assertEquals(
+            "Saga",
+            suggest(
+                "Saga Ch.1 The Very Long Beginning Of Everything",
+                "Saga Ch.2 Another Extremely Long Subtitle Here",
+                "Saga Ch.3 Yet One More Lengthy Subtitle Text",
+            ),
+        )
+    }
+
+    @Test
+    fun anOutlierDoesNotSpoilTheName() {
+        assertEquals("长篇连载", suggest("长篇连载 第1话", "长篇连载 第2话", "完全不同的番外故事", "长篇连载 第3话"))
+    }
+
+    @Test
+    fun theCenterNotTheFirstTitleIsTheFallback() {
+        // No shared part long enough; the title closest to the others is used, whatever the order.
+        assertEquals("Kappa", suggest("Zeta", "Kappa", "Kappb"))
+    }
+
+    @Test
+    fun latinCommonPartIsTrimmedToWholeWords() {
+        assertEquals("Grand", suggest("Grand Hotel", "Grand Hostel"))
+    }
+
+    // ---- circle / artist block ----
+
+    @Test
+    fun nestedCircleArtistBlockIsKeptAsWritten() {
+        assertEquals(
+            "[社团 (作者)] 作品名",
+            suggest("(C99) [社团 (作者)] 作品名 1 [中国翻訳] [DL版]", "(C100) [社团 (作者)] 作品名 2 [中国翻訳]"),
+        )
+    }
+
+    @Test
+    fun authorNeedsMoreThanHalfOfTheCoreTitles() {
+        assertEquals("[A] 作品名", suggest("[A] 作品名 第1话", "[A] 作品名 第2话", "[B] 作品名 第3话"))
+        assertEquals("作品名", suggest("[A] 作品名 第1话", "[B] 作品名 第2话"))
+        // Width and spacing do not split the vote; the most common spelling is used.
+        assertEquals("[Ａ 社] 作品名", suggest("[Ａ 社] 作品名 第1话", "[Ａ 社] 作品名 第2话", "[A社] 作品名 第3话"))
+    }
+
+    @Test
+    fun singleTitleKeepsItsAuthor() {
+        assertEquals("[作者] 小说", suggest("[作者] 小说 第一回 [中国翻訳]"))
+    }
+
+    // ---- similarity helpers ----
+
+    @Test
+    fun similarityIsCaseAndWidthInsensitive() {
+        assertEquals(1.0, TankNameSuggester.similarity("Ａbc", "abC"), 0.0)
+        assertEquals(0.0, TankNameSuggester.similarity("abc", "xyz"), 0.0)
+        assertEquals(0.5, TankNameSuggester.similarity("abcd", "ab"), 0.0)
+    }
+
+    @Test
+    fun withoutLeadingBlocksDropsCircleAndEvent() {
+        assertEquals("作品名", TankNameSuggester.withoutLeadingBlocks("(C99) [社团 (作者)] 作品名"))
+        assertEquals("[作者]", TankNameSuggester.withoutLeadingBlocks("[作者]"))
     }
 }
