@@ -1,6 +1,7 @@
 package com.lanraragi.reader.server
 
 import android.util.Log
+import com.lanraragi.reader.cover.CoverCropStore
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRUrlHelper
 import com.lanraragi.reader.dao.ServerProfile
@@ -217,7 +218,7 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
     /**
      * Per-server state outside Room that a deleted profile leaves behind
      * (audit SEC-16): capability facts, pending progress PUTs, pending tank
-     * tag retries, tank cover choices, local reading positions (audit
+     * tag retries, tank cover choices, long-strip cover crops, local reading positions (audit
      * 2026-10-06 C37), kept chapters, two-page pairings. Base URLs are stored without a trailing slash.
      */
     private fun purgeServerState(profile: ServerProfile) {
@@ -226,6 +227,7 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
         ArchiveProgressOutbox.dropServer(baseUrl)
         TankTagOutbox.dropServer(baseUrl)
         TankCoverChoiceStore.default.removeProfile(profile.id)
+        CoverCropStore.default.removeProfile(profile.id)
         TankRecentStore.default.removeProfile(profile.id)
         LocalReadingProgress.removeProfile(ServiceRegistry.appModule.getContext(), profile.id)
         ChapterStore.of(ServiceRegistry.appModule.getContext()).removeProfile(profile.id)
