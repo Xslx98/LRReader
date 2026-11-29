@@ -86,14 +86,15 @@ class GalleryListDataHelperEditTest {
         viewModel.loadList(GalleryLoadKind.Initial, query)
         awaitUntil(message = "the list never loaded") { viewModel.listState.value is GalleryListState.Content }
 
-        helper = GalleryListDataHelper(NoOpCallback(), viewModel)
+        helper = GalleryListDataHelper(NoOpCallback(query), viewModel)
         adapter = CountingAdapter { helper.size() }
         val themed = ContextThemeWrapper(ctx, R.style.AppTheme)
         val recyclerView = RecyclerView(themed).apply { layoutManager = LinearLayoutManager(themed) }
         helper.attach(stateList(themed), ListRefreshLayout(themed), recyclerView, adapter)
         adapter.notifiedCount = helper.size()
         // As GalleryListScene.collectFlow does: a Main.immediate collector,
-        // which a main-thread emit resumes inline.
+        // which a main-thread emit resumes inline. A raw scope, not
+        // containedTestScope(): that one is Unconfined, not Main.immediate.
         collector = CoroutineScope(Dispatchers.Main.immediate).also { scope ->
             scope.launch { viewModel.listState.collect { helper.render(it) } }
         }
@@ -139,6 +140,18 @@ class GalleryListDataHelperEditTest {
         assertEquals(helper.size(), adapter.notifiedCount)
     }
 
+    @Test
+    fun `an edit rendered later by a paused collector notifies nothing more`() {
+        // The list is covered (repeatOnLifecycle stopped the collector): the
+        // edit lands now, its state is rendered when the list shows again.
+        collector?.cancel()
+        helper.removeAt(2)
+        helper.render(viewModel.listState.value)
+
+        assertEquals(ROWS - 1, helper.size())
+        assertEquals(helper.size(), adapter.notifiedCount)
+    }
+
     private fun stateList(context: Context): StateListLayout = StateListLayout(context).apply {
         listOf(R.id.state_progress, R.id.state_content, R.id.state_message).forEach { slot ->
             addView(View(context).apply { id = slot }, FrameLayout.LayoutParams(1, 1))
@@ -174,9 +187,9 @@ class GalleryListDataHelperEditTest {
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
     }
 
-    private class NoOpCallback : GalleryListDataHelper.Callback {
+    private class NoOpCallback(private val query: GalleryListQuery) : GalleryListDataHelper.Callback {
         override fun getHostContext(): Context? = null
-        override fun currentQuery() = GalleryListQuery(GalleryListLoader.SearchInputs(null, null), "title", "asc")
+        override fun currentQuery() = query
         override fun showSearchBar() = Unit
         override fun showActionFab() = Unit
         override fun getString(resId: Int) = ""

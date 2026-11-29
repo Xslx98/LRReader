@@ -209,9 +209,16 @@ class GalleryListDataHelper(
     /** Shows the ViewModel's rows (a no-op when the adapter is up to date). */
     private fun catchUp() = shown.submit(loadedRows)
 
-    /** Shows [edit] of the loaded rows with [notify], then hands it to the ViewModel (see above). */
+    /**
+     * Shows [edit] of the loaded rows with [notify], then hands it to the
+     * ViewModel (see above). An edit the state does not take (nothing loaded
+     * yet) is shown nowhere.
+     */
     private fun applyEdit(edit: (GalleryPages) -> GalleryPages, notify: RecyclerView.Adapter<*>.() -> Unit) {
-        shown.edit(edit(viewModel.listState.value.pages).rows, notify)
+        val before = viewModel.listState.value
+        val after = GalleryListState.edited(before, edit)
+        if (after.pages == before.pages) return
+        shown.edit(after.pages.rows, notify)
         viewModel.editList(edit)
     }
 
