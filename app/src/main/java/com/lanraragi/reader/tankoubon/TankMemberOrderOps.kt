@@ -66,6 +66,19 @@ object TankMemberOrderOps {
         }.map { it.first }
     }
 
+    /**
+     * Where just-appended members go (2026-11-29): when the members that were
+     * there before ([order] minus [added]) are in [sortByTitle] order, the
+     * whole tank in that order, so the added ones land in place; when the
+     * user ordered the tank by hand, null — the added members stay where the
+     * append put them, after the hand-made order.
+     */
+    fun placeAdded(order: List<String>, added: Set<String>, titleOf: (String) -> String): List<String>? {
+        val before = order.filter { it !in added }
+        if (sortByTitle(before, titleOf) != before) return null
+        return sortByTitle(order, titleOf)
+    }
+
     private fun split(order: List<String>, selected: Set<String>): Pair<List<String>, List<String>> =
         order.partition { it in selected }
 }

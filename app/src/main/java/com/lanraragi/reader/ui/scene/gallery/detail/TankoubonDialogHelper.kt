@@ -169,10 +169,12 @@ object TankoubonDialogHelper {
         val appContext = activity.applicationContext
         TankMembershipService.default.applyAsync(conn, arcid, loaded.tanks, loaded.memberIds, checkedIds) { result ->
             result.fold(
-                onSuccess = { newIds ->
+                onSuccess = { applied ->
                     Handler(Looper.getMainLooper()).post {
-                        Toast.makeText(appContext, R.string.tank_op_done, Toast.LENGTH_SHORT).show()
-                        if (!activity.isDestroyed) onChanged(newIds)
+                        val done = appContext.getString(R.string.tank_op_done)
+                        val text = if (applied.sorted) appContext.getString(R.string.tank_feedback_sorted, done) else done
+                        Toast.makeText(appContext, text, Toast.LENGTH_SHORT).show()
+                        if (!activity.isDestroyed) onChanged(applied.memberIds)
                     }
                 },
                 onFailure = { e -> postErrorToast(activity, conn.baseUrl, e as Exception) },

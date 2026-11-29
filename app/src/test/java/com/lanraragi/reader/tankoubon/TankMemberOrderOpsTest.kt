@@ -1,6 +1,7 @@
 package com.lanraragi.reader.tankoubon
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TankMemberOrderOpsTest {
@@ -63,5 +64,24 @@ class TankMemberOrderOpsTest {
     fun sortByTitleIsDeterministicOnTies() {
         val titles = mapOf("a" to "same", "b" to "same", "c" to "same")
         assertEquals(listOf("a", "b", "c"), TankMemberOrderOps.sortByTitle(listOf("c", "a", "b")) { titles.getValue(it) })
+    }
+
+    private val episodes = mapOf("e1" to "作品 第1话", "e2" to "作品 第2话", "e3" to "作品 第3话", "e4" to "作品 第4话")
+
+    @Test
+    fun placeAddedSlotsNewMembersIntoASortedTank() {
+        val placed = TankMemberOrderOps.placeAdded(listOf("e1", "e2", "e4", "e3"), setOf("e3")) { episodes.getValue(it) }
+        assertEquals(listOf("e1", "e2", "e3", "e4"), placed)
+    }
+
+    @Test
+    fun placeAddedLeavesAHandMadeOrderAlone() {
+        assertNull(TankMemberOrderOps.placeAdded(listOf("e2", "e1", "e3"), setOf("e3")) { episodes.getValue(it) })
+    }
+
+    @Test
+    fun placeAddedTreatsANewTankAsSorted() {
+        val placed = TankMemberOrderOps.placeAdded(listOf("e2", "e1"), setOf("e1", "e2")) { episodes.getValue(it) }
+        assertEquals(listOf("e1", "e2"), placed)
     }
 }

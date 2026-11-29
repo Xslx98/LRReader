@@ -172,7 +172,7 @@ internal class GalleryBatchOpsHelper(
         val activity = callback.activity ?: return
         val tip = BatchFeedbackPresenter.tipFor(result)
         if (tip != null) {
-            val text = when (tip) {
+            val tipText = when (tip) {
                 is BatchFeedbackPresenter.Tip.Plural ->
                     activity.resources.getQuantityString(tip.textRes, tip.count, tip.count)
                 is BatchFeedbackPresenter.Tip.QueuedWithLocal -> activity.getString(
@@ -182,6 +182,7 @@ internal class GalleryBatchOpsHelper(
                     R.string.batch_tank_added_some_members, tip.added, tip.alreadyMembers
                 )
             }
+            val text = if (result.tankSorted) activity.getString(R.string.tank_feedback_sorted, tipText) else tipText
             val op = result.op
             if (op is BatchOp.AddToTankoubon) {
                 callback.showTipWithAction(text, activity.getString(R.string.tank_merge_open)) {

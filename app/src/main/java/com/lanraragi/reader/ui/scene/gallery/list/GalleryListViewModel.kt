@@ -11,6 +11,8 @@ import com.lanraragi.reader.archive.ListBatchOps
 import com.lanraragi.reader.archive.ListBatchWrites
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.tankoubon.TankCategorySyncer
+import com.lanraragi.reader.tankoubon.TankMemberOrderOps
+import com.lanraragi.reader.tankoubon.TankMemberPlacement
 import com.lanraragi.reader.tankoubon.TankTagSyncer
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.server.ServerConnection
@@ -365,6 +367,8 @@ class GalleryListViewModel(
         val alreadyMembers: List<String> = emptyList(),
         /** [BatchOp.SortTanks] only: tankId → member order before the sort, for undo. */
         val tankUndoOrders: Map<String, List<String>> = emptyMap(),
+        /** Tank adds only: the tank is in title order afterwards (the feedback says so). */
+        val tankSorted: Boolean = false,
     )
 
     private val _batchProgress = MutableStateFlow<Pair<Int, Int>?>(null)
@@ -491,17 +495,22 @@ class GalleryListViewModel(
     /**
      * Ordered variant of [runBatch] for ops where call order is meaningful
      * (tank membership append order = server display order). Same
-     * re-entrancy guard, progress publication and result emission; append
-     * order is the LIST DISPLAY order of the selection, not tap order.
+     * re-entrancy guard, progress publication and result emission. Members
+     * are appended in title order ([TankMemberOrderOps.sortByTitle], owner
+     * decision 2026-11-29), so a new tank starts sorted and its seeded cover
+     * is the first episode; afterwards a tank that was already sorted gets
+     * them slotted in ([TankMemberPlacement]).
      */
     private fun runBatchSequential(op: BatchOp, selected: List<Archive>) {
         if (_batchProgress.value != null) return
         val known = (op as? BatchOp.AddToTankoubon)?.knownMembers.orEmpty()
-        val (alreadyMembers, archives) = selected.partition { it.arcid in known }
+        val (alreadyMembers, unsorted) = selected.partition { it.arcid in known }
+        val archives = inTitleOrder(unsorted)
         _batchProgress.value = 0 to archives.size
         viewModelScope.launch {
             val failed = mutableListOf<BatchFailure>()
             val succeeded = mutableListOf<String>()
+            var tankSorted = false
             try {
                 batchWrites.run {
                     archives.forEachIndexed { i, archive ->
@@ -517,6 +526,7 @@ class GalleryListViewModel(
                     }
                     if (op is BatchOp.AddToTankoubon) {
                         seedTankCoverIfNeeded(op, succeeded, archives)
+                        tankSorted = placeAddedMembers(op, succeeded, archives)
                         syncTankTagsAfterAdd(op, succeeded, archives)
                     }
                 }
@@ -524,6 +534,7 @@ class GalleryListViewModel(
                     BatchResult(
                         op = op, succeeded = succeeded, failed = failed,
                         alreadyMembers = alreadyMembers.map { it.arcid },
+                        tankSorted = tankSorted,
                     )
                 )
             } finally {
@@ -558,6 +569,39 @@ class GalleryListViewModel(
             throw ce
         } catch (ignored: Exception) {
             // Cosmetic — see KDoc.
+        }
+    }
+
+    /** [archives] in [TankMemberOrderOps.sortByTitle] order. */
+    private fun inTitleOrder(archives: List<Archive>): List<Archive> {
+        val byId = archives.associateBy { it.arcid }
+        if (byId.size != archives.size) return archives // duplicate ids: keep the selection as it is
+        return TankMemberOrderOps.sortByTitle(archives.map { it.arcid }) { byId.getValue(it).title }.map(byId::getValue)
+    }
+
+    /** Sorted-tank placement after the appends; replaceable for tests. */
+    internal var tankPlacement = TankMemberPlacement()
+
+    /**
+     * Whether the tank is in title order after the batch: a new tank is
+     * (its members went in sorted) once it holds two or more; an existing one
+     * when [TankMemberPlacement] found it sorted. Best-effort: a failed
+     * placement leaves the appended order and reports false.
+     */
+    private suspend fun placeAddedMembers(
+        op: BatchOp.AddToTankoubon,
+        succeeded: List<String>,
+        archives: List<Archive>,
+    ): Boolean {
+        if (op.wasEmpty) return succeeded.size > 1
+        val first = succeeded.firstOrNull() ?: return false
+        val profileId = archives.firstOrNull { it.arcid == first }?.serverProfileId ?: return false
+        return try {
+            withContext(Dispatchers.IO) { tankPlacement.placeAdded(connectionFor(profileId), op.tankId, succeeded) }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (ignored: Exception) {
+            false
         }
     }
 
