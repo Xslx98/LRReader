@@ -21,6 +21,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -56,6 +57,21 @@ class CoverWriterTest {
 
         override fun write(value: String?) {
             stampAtWrite = TankCoverCacheStamp.get(tankId)
+            this.value = value
+        }
+    }
+
+    /** A crop slot that notes the tank's and the archive's cover stamps at each write. */
+    private inner class RecordingCropStorage : CoverCropStore.Storage {
+        private var value: String? = null
+        var stampAtWrite = -1L
+        var archiveStampAtWrite = -1L
+
+        override fun read() = value
+
+        override fun write(value: String?) {
+            stampAtWrite = TankCoverCacheStamp.get(tankId)
+            archiveStampAtWrite = ArchiveCoverStamps.get(arcid)
             this.value = value
         }
     }
@@ -103,32 +119,43 @@ class CoverWriterTest {
     }
 
     @Test
-    fun `tank cover goes to the server, then the stamp, then the choice store`() = runTest {
+    fun `tank cover goes to the server, then the choice and crop, then the stamp`() = runTest {
         val storage = RecordingStorage()
         val choices = TankCoverChoiceStore(storage)
+        val cropStorage = RecordingCropStorage()
+        val crops = CoverCropStore(cropStorage)
         val before = TankCoverCacheStamp.get(tankId)
 
-        CoverWriter.setTankCover(conn, tankId, globalPage1 = 21, choices = choices) { member to 3 }
+        CoverWriter.setTankCover(conn, tankId, globalPage1 = 21, topFraction = 0.4f, choices = choices, crops = crops) {
+            member to 3
+        }
 
         val put = server.awaitRequest()
         assertEquals("PUT", put.method)
         assertEquals("/api/tankoubons/$tankId/thumbnail?page=21", put.path)
         assertEquals("the stamp must not move before the server has the cover", before, stampAtPut)
-        assertTrue("the stamp must move before the choice is stored", storage.stampAtWrite > before)
+        // The re-keyed cover's long-strip crop reads both: they must be in place before it is re-keyed.
+        assertEquals("the choice must be stored before the stamp moves", before, storage.stampAtWrite)
+        assertEquals("the crop must be stored before the stamp moves", before, cropStorage.stampAtWrite)
+        assertTrue(TankCoverCacheStamp.get(tankId) > before)
         assertEquals(TankCoverChoiceStore.Choice(member, 3, profileId), choices.get(tankId))
+        assertEquals(CoverCropStore.Crop(3, 0.4f, profileId), crops.get(tankId))
     }
 
     @Test
-    fun `tank cover on a page with no known member stamps and keeps the old choice`() = runTest {
+    fun `tank cover on a page with no known member stamps, keeps the old choice and drops the crop`() = runTest {
         val choices = TankCoverChoiceStore(RecordingStorage())
         val previous = TankCoverChoiceStore.Choice(member, 1, profileId)
         choices.put(tankId, previous)
+        val crops = CoverCropStore(RecordingCropStorage())
+        crops.put(tankId, CoverCropStore.Crop(1, 0.5f, profileId))
         val before = TankCoverCacheStamp.get(tankId)
 
-        CoverWriter.setTankCover(conn, tankId, globalPage1 = 21, choices = choices) { null }
+        CoverWriter.setTankCover(conn, tankId, globalPage1 = 21, choices = choices, crops = crops) { null }
 
         assertTrue(TankCoverCacheStamp.get(tankId) > before)
         assertEquals(previous, choices.get(tankId))
+        assertNull(crops.get(tankId))
     }
 
     @Test
@@ -136,28 +163,35 @@ class CoverWriterTest {
         val choices = TankCoverChoiceStore(RecordingStorage())
         val previous = TankCoverChoiceStore.Choice(member, 1, profileId)
         choices.put(tankId, previous)
+        val crops = CoverCropStore(RecordingCropStorage())
+        crops.put(tankId, CoverCropStore.Crop(1, 0.5f, profileId))
         val stamp = TankCoverCacheStamp.get(tankId)
         responseCode = 502
 
         assertThrows(LRRHttpException::class.java) {
             runBlocking {
-                CoverWriter.setTankCover(conn, tankId, globalPage1 = 21, choices = choices) { member to 3 }
+                CoverWriter.setTankCover(conn, tankId, globalPage1 = 21, choices = choices, crops = crops) { member to 3 }
             }
         }
 
         assertEquals(stamp, TankCoverCacheStamp.get(tankId))
         assertEquals(previous, choices.get(tankId))
+        assertEquals(CoverCropStore.Crop(1, 0.5f, profileId), crops.get(tankId))
     }
 
     @Test
-    fun `archive cover goes to the server, then the stamp, then the event`() = runTest {
+    fun `archive cover goes to the server, then the crop, then the stamp, then the event`() = runTest {
         val stampsAtEvent = stampsSeenByEvents()
+        val cropStorage = RecordingCropStorage()
+        val crops = CoverCropStore(cropStorage)
 
-        CoverWriter.setArchiveCover(conn, arcid, page1 = 47)
+        CoverWriter.setArchiveCover(conn, arcid, page1 = 47, topFraction = 0.25f, crops = crops)
 
         val put = server.awaitRequest()
         assertEquals("PUT", put.method)
         assertEquals("/api/archives/$arcid/thumbnail?page=47", put.path)
+        assertEquals("the crop must be stored before the stamp moves", 0L, cropStorage.archiveStampAtWrite)
+        assertEquals(CoverCropStore.Crop(46, 0.25f, profileId), crops.get(arcid))
         assertEquals("exactly one event", 1, stampsAtEvent.size)
         assertTrue("screens rebind on the event, so the stamp must have moved", stampsAtEvent.single() > 0L)
     }
@@ -165,13 +199,15 @@ class CoverWriterTest {
     @Test
     fun `failed archive cover write keeps the old stamp and posts no event`() {
         val stampsAtEvent = stampsSeenByEvents()
+        val crops = CoverCropStore(RecordingCropStorage())
         responseCode = 502
 
         assertThrows(LRRHttpException::class.java) {
-            runBlocking { CoverWriter.setArchiveCover(conn, arcid, page1 = 47) }
+            runBlocking { CoverWriter.setArchiveCover(conn, arcid, page1 = 47, crops = crops) }
         }
 
         assertEquals(0L, ArchiveCoverStamps.get(arcid))
+        assertNull(crops.get(arcid))
         assertEquals(emptyList<Long>(), stampsAtEvent.toList())
     }
 }

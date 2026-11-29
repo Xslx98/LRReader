@@ -7,6 +7,8 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import com.lanraragi.reader.cover.CoverCropFetcher
+import com.lanraragi.reader.cover.CoverCropPages
 import com.lanraragi.reader.cover.StoredCoverFetcher
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.reading.ReaderPageCache
@@ -47,7 +49,16 @@ class ClientModule(
         // Memory and disk budgets: the RAM tiers below.
         ImageLoader.Builder(context)
             .components {
-                add(OkHttpNetworkFetcherFactory(callFactory = { networkModule.thumbFetchClient }))
+                add(
+                    CoverCropFetcher.Factory(
+                        network = OkHttpNetworkFetcherFactory(callFactory = { networkModule.thumbFetchClient }),
+                        pages = CoverCropPages(
+                            client = { networkModule.okHttpClient },
+                            pageClient = { networkModule.pageStreamClient },
+                        ),
+                        cropContext = coverDecodeDispatcher,
+                    ),
+                )
                 add(StoredCoverFetcher.Factory())
             }
             .memoryCache {

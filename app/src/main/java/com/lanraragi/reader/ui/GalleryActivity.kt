@@ -60,6 +60,7 @@ import com.lanraragi.reader.reading.TankoubonProgressSync
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import com.lanraragi.reader.widget.GalleryGuideView
 import com.lanraragi.framework.lib.glgallery.GalleryView
+import com.lanraragi.framework.lib.glgallery.PageShown
 import androidx.core.util.Pools
 import com.lanraragi.framework.util.ViewUtils
 import kotlin.coroutines.cancellation.CancellationException
@@ -102,7 +103,6 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         private const val NOTIFY_KEY_TAP_SLIDER_AREA = 3
         private const val NOTIFY_KEY_TAP_MENU_AREA = 4
         private const val NOTIFY_KEY_TAP_ERROR_TEXT = 5
-        private const val NOTIFY_KEY_LONG_PRESS_PAGE = 6
         private const val NOTIFY_KEY_PAGE_TRANSFORMS = 7
         private const val NOTIFY_KEY_CURRENT_SPREAD = 8
     }
@@ -568,8 +568,9 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         postNotify(NOTIFY_KEY_TAP_ERROR_TEXT, index)
     }
 
-    override fun onLongPressPage(index: Int) {
-        postNotify(NOTIFY_KEY_LONG_PRESS_PAGE, index)
+    override fun onLongPressPage(index: Int, shown: PageShown?) {
+        // Rare and carries the shown span, so a plain post instead of a pooled NotifyTask.
+        mainHandler.post { mImageOps.showPageDialog(index, shown) }
     }
 
     override fun onPageTransformsChanged() {
@@ -745,7 +746,6 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                 // one menu. The settings dialog opens from the top bar.
                 NOTIFY_KEY_TAP_MENU_AREA, NOTIFY_KEY_TAP_SLIDER_AREA -> mSliderController.toggleMenu()
                 NOTIFY_KEY_TAP_ERROR_TEXT -> mGalleryProvider?.forceRequest(mValue)
-                NOTIFY_KEY_LONG_PRESS_PAGE -> mImageOps.showPageDialog(mValue)
                 NOTIFY_KEY_PAGE_TRANSFORMS -> mStampsCoordinator.onPageTransformsChanged()
             }
             mNotifyTaskPool.release(this)

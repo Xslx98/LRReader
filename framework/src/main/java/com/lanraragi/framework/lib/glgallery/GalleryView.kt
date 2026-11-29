@@ -788,7 +788,16 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
             return
         }
 
-        listener?.onLongPressPage(index)
+        listener?.onLongPressPage(index, shownOf(layoutManager, index))
+    }
+
+    /** The on-screen span of page [index]'s image, or null when it has none loaded. */
+    @RenderThread
+    private fun shownOf(layoutManager: LayoutManager, index: Int): PageShown? {
+        val transforms = ArrayList<PageTransform>(PAGE_POOL_SPREAD)
+        layoutManager.collectPageTransforms(transforms)
+        val rect = transforms.firstOrNull { it.index == index }?.imageRect ?: return null
+        return PageShown.of(rect.top, rect.bottom, rect.width(), height)
     }
 
     private fun onScrollInternal(dx: Float, dy: Float, totalX: Float, totalY: Float, x: Float, y: Float) {
@@ -1379,8 +1388,9 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         @RenderThread
         fun onTapErrorText(index: Int)
 
+        /** [shown] is the part of the page's image on screen, null when it has none loaded. */
         @RenderThread
-        fun onLongPressPage(index: Int)
+        fun onLongPressPage(index: Int, shown: PageShown?)
 
         /**
          * During gesture/fling animation this fires per rendered frame (the

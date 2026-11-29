@@ -92,6 +92,18 @@ if SPREAD:
         "progress": 0, "pagecount": 24, "isnew": "false", "extension": "zip",
         "filename": "hidpi.zip", "size": 99999, "summary": "", "toc": []})
 
+#   MOCK_LONGSTRIP=1   -> long-strip cover smokes: adds "Mock Long Strip" (arcid 0091ffff…,
+#                         3 pages of 800x8000 in five colour bands, top to bottom: red, green,
+#                         blue, yellow, magenta) whose thumbnail is the 100x1000 sliver the real
+#                         server's fit_resize(500,1000) makes of such a page.
+LONGSTRIP = bool(os.environ.get("MOCK_LONGSTRIP"))
+LONGSTRIP_ARCID = "0091" + "f" * 36
+if LONGSTRIP:
+    ARCHIVES.append({
+        "arcid": LONGSTRIP_ARCID, "title": "Mock Long Strip", "tags": "artist:mocklong", "lastreadtime": 0,
+        "progress": 0, "pagecount": 3, "isnew": "false", "extension": "zip",
+        "filename": "longstrip.zip", "size": 8000, "summary": ""})
+
 #   MOCK_METADATA_FAIL=<title> -> GET /metadata of that archive answers 500: a download
 #                         must still finish without the chapter fetch it tries there.
 METADATA_FAIL_TITLE = os.environ.get("MOCK_METADATA_FAIL")
@@ -131,6 +143,24 @@ def png(width, height, rgb, stripe=0):
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
             + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
+
+def png_bands(width, height, colors):
+    """Equal horizontal bands of `colors`, top to bottom."""
+    rows = [b"\x00" + bytes(c) * width for c in colors]
+    raw = b"".join(rows[y * len(colors) // height] for y in range(height))
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr)
+            + png_chunk(b"IDAT", zlib.compress(raw, 6)) + png_chunk(b"IEND", b""))
+
+
+def png_chunk(tag, data):
+    c = tag + data
+    return struct.pack(">I", len(data)) + c + struct.pack(">I", zlib.crc32(c) & 0xFFFFFFFF)
+
+
+BANDS = [(220, 60, 60), (60, 200, 60), (60, 60, 220), (220, 220, 60), (200, 60, 200)]
+LONG_PAGE = png_bands(800, 8000, BANDS) if LONGSTRIP else None
+LONG_THUMB = png_bands(100, 1000, BANDS) if LONGSTRIP else None
 
 COLORS = [(200, 80, 80), (80, 200, 80), (80, 80, 200), (200, 200, 80)]
 # MOCK_SEED also stripes the pages, for smoke_ui.py's reader zoom checks.
@@ -368,7 +398,19 @@ class H(BaseHTTPRequestHandler):
                 self._json({"operation": "update_tankoubon", "success": 1})
             elif len(parts) == 4 and parts[3] == "thumbnail":
                 if parts[2] in TANKS:
-                    TANKS[parts[2]]["has_cover"] = True
+                    t = TANKS[parts[2]]
+                    t["has_cover"] = True
+                    # Remember whether the cover page lies in the long strip so
+                    # the tank thumbnail turns into its sliver too.
+                    page = int(parse_qs(u.query).get("page", ["1"])[0])
+                    by_id = {a["arcid"]: a for a in ARCHIVES}
+                    t["cover_long"] = False
+                    for m in t["archives"]:
+                        count = by_id[m]["pagecount"] if m in by_id else 0
+                        if page <= count:
+                            t["cover_long"] = m == LONGSTRIP_ARCID
+                            break
+                        page -= count
                 self._json({"operation": "update_thumbnail", "success": 1})
             elif len(parts) == 5 and parts[3] == "progress":
                 TANKS.setdefault(parts[2], {"name": "?", "archives": [],
@@ -501,6 +543,8 @@ class H(BaseHTTPRequestHandler):
                                 "success": 1, "job": 1}, 202)
                 else:
                     self._img(NO_THUMB)
+            elif tank.get("cover_long") and LONG_THUMB:
+                self._img(LONG_THUMB)
             else:
                 members = tank.get("archives", [])
                 color = COLORS[int(members[0][:4]) % len(COLORS)] if members else (220, 140, 60)
@@ -524,7 +568,7 @@ class H(BaseHTTPRequestHandler):
                 else:
                     self._json(arc)
             elif leaf == "thumbnail":
-                self._img(THUMB)
+                self._img(LONG_THUMB if arcid == LONGSTRIP_ARCID else THUMB)
             elif leaf == "files":
                 base = f"/api/archives/{arcid}/page?path="
                 count = arc["pagecount"]
@@ -543,6 +587,9 @@ class H(BaseHTTPRequestHandler):
                     return
                 if arcid == HIDPI_ARCID:
                     self._img(spread_page(n))
+                    return
+                if arcid == LONGSTRIP_ARCID:
+                    self._img(LONG_PAGE)
                     return
                 self._img(PAGES[n % 4])
             else:

@@ -38,6 +38,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.lanraragi.reader.AppConfig
 import com.lanraragi.reader.R
+import com.lanraragi.framework.lib.glgallery.PageShown
+import com.lanraragi.reader.cover.CoverCrop
 import com.lanraragi.reader.cover.CoverWriter
 import com.lanraragi.reader.client.api.friendlyError
 import com.lanraragi.reader.server.ServerConnections
@@ -346,7 +348,8 @@ class GalleryImageOperations(private val mActivity: Activity) {
 
     // --- Page dialog ---
 
-    fun showPageDialog(page: Int) {
+    /** [shown] is the part of the page on screen at the long press, for the cover crop. */
+    fun showPageDialog(page: Int, shown: PageShown? = null) {
         val builder = AlertDialog.Builder(mActivity)
         builder.setTitle(mActivity.resources.getString(R.string.page_menu_title, page + 1))
 
@@ -368,9 +371,9 @@ class GalleryImageOperations(private val mActivity: Activity) {
         }
         when (coverTarget) {
             is CoverTarget.Tank ->
-                actions.add(mActivity.getString(R.string.page_menu_set_tank_cover) to { setCoverFromPage(page) })
+                actions.add(mActivity.getString(R.string.page_menu_set_tank_cover) to { setCoverFromPage(page, shown) })
             is CoverTarget.Archive ->
-                actions.add(mActivity.getString(R.string.page_menu_set_cover) to { setCoverFromPage(page) })
+                actions.add(mActivity.getString(R.string.page_menu_set_cover) to { setCoverFromPage(page, shown) })
             null -> Unit
         }
 
@@ -390,21 +393,25 @@ class GalleryImageOperations(private val mActivity: Activity) {
      * so the app can re-apply it after its own reorders; archive sessions
      * PUT the archive route and bump the cover cache stamp. Success is a
      * toast; failure a friendly-error toast (cosmetic, nothing to roll back).
+     * A long page's cover is cropped around the [shown] part (owner decision
+     * 2026-11-29); a page shown whole, or an unknown span, crops from the top.
      */
-    private fun setCoverFromPage(page: Int) {
+    private fun setCoverFromPage(page: Int, shown: PageShown?) {
         val target = coverTarget ?: return
         val provider = galleryProvider
+        val topFraction = shown?.takeUnless { it.isWhole }
+            ?.let { CoverCrop.topFraction(it.top, it.bottom, it.aspect) } ?: 0f
         (mActivity as ComponentActivity).lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val conn = ServerConnections.forProfile(target.profileId)
                     when (target) {
                         is CoverTarget.Tank ->
-                            CoverWriter.setTankCover(conn, target.tankId, globalPage1 = page + 1) {
+                            CoverWriter.setTankCover(conn, target.tankId, globalPage1 = page + 1, topFraction = topFraction) {
                                 (provider as? TankGalleryProvider)?.locateMember(page)
                             }
                         is CoverTarget.Archive ->
-                            CoverWriter.setArchiveCover(conn, target.arcid, page1 = page + 1)
+                            CoverWriter.setArchiveCover(conn, target.arcid, page1 = page + 1, topFraction = topFraction)
                     }
                 }
                 Toast.makeText(mActivity, R.string.tank_cover_updated, Toast.LENGTH_SHORT).show()
