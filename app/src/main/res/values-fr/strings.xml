@@ -378,6 +378,7 @@
     <string name="tank_reorder_failed">Échec du réordonnancement, ordre restauré</string>
     <string name="tank_already_sorted">Déjà dans l\'ordre</string>
     <string name="tank_sorted">Membres triés</string>
+    <string name="tank_feedback_sorted">%1$s · Trié par épisode</string>
     <string name="tank_undo">Annuler</string>
     <string name="tank_sort_by_title">Trier par titre</string>
     <string name="tank_reverse_order">Inverser l\'ordre</string>

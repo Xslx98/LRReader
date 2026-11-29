@@ -319,6 +319,7 @@
     <string name="tank_reorder_failed">Neuordnung fehlgeschlagen, Reihenfolge wiederhergestellt</string>
     <string name="tank_already_sorted">Bereits sortiert</string>
     <string name="tank_sorted">Mitglieder sortiert</string>
+    <string name="tank_feedback_sorted">%1$s · Nach Folge sortiert</string>
     <string name="tank_undo">Rückgängig</string>
     <string name="tank_sort_by_title">Nach Titel sortieren</string>
     <string name="tank_reverse_order">Reihenfolge umkehren</string>

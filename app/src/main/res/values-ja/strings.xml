@@ -331,6 +331,7 @@
     <string name="tank_reorder_failed">並べ替えに失敗しました。元に戻します</string>
     <string name="tank_already_sorted">すでに並んでいます</string>
     <string name="tank_sorted">メンバーを並べ替えました</string>
+    <string name="tank_feedback_sorted">%1$s · 話数順に並べ替えました</string>
     <string name="tank_undo">元に戻す</string>
     <string name="tank_sort_by_title">タイトル順に並べ替え</string>
     <string name="tank_reverse_order">順序を反転</string>

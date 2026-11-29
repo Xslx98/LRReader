@@ -443,6 +443,7 @@
     <string name="tank_reorder_failed">Reorder failed, restoring order</string>
     <string name="tank_already_sorted">Already in order</string>
     <string name="tank_sorted">Members sorted</string>
+    <string name="tank_feedback_sorted">%1$s · Sorted by episode</string>
     <string name="tank_undo">Undo</string>
     <string name="tank_sort_by_title">Sort by title</string>
     <string name="tank_reverse_order">Reverse order</string>

@@ -372,6 +372,7 @@
     <string name="tank_reorder_failed">排序失敗，已還原原順序</string>
     <string name="tank_already_sorted">已是有序狀態</string>
     <string name="tank_sorted">已排序</string>
+    <string name="tank_feedback_sorted">%1$s · 已按話數排序</string>
     <string name="tank_undo">復原</string>
     <string name="tank_sort_by_title">依標題排序</string>
     <string name="tank_reverse_order">反轉順序</string>

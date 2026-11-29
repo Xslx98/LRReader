@@ -379,6 +379,7 @@
     <string name="tank_reorder_failed">Error al reordenar, se restauró el orden</string>
     <string name="tank_already_sorted">Ya está ordenado</string>
     <string name="tank_sorted">Miembros ordenados</string>
+    <string name="tank_feedback_sorted">%1$s · Ordenado por episodio</string>
     <string name="tank_undo">Deshacer</string>
     <string name="tank_sort_by_title">Ordenar por título</string>
     <string name="tank_reverse_order">Invertir orden</string>

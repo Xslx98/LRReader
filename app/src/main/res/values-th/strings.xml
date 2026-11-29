@@ -373,6 +373,7 @@
     <string name="tank_reorder_failed">จัดลำดับไม่สำเร็จ คืนลำดับเดิมแล้ว</string>
     <string name="tank_already_sorted">เรียงลำดับอยู่แล้ว</string>
     <string name="tank_sorted">จัดเรียงสมาชิกแล้ว</string>
+    <string name="tank_feedback_sorted">%1$s · เรียงตามตอนแล้ว</string>
     <string name="tank_undo">เลิกทำ</string>
     <string name="tank_sort_by_title">เรียงตามชื่อเรื่อง</string>
     <string name="tank_reverse_order">กลับลำดับ</string>

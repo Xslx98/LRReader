@@ -15,6 +15,8 @@ import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
+import com.lanraragi.reader.tankoubon.TankMemberPlacement
 import com.lanraragi.reader.tankoubon.TankRepository
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -117,9 +120,9 @@ class GalleryListViewModelBatchTest {
         .addHeader("Content-Type", "application/json")
         .setBody(body)
 
-    private fun archiveOf(arcid: String) = Archive(
+    private fun archiveOf(arcid: String, title: String = "Title-${arcid.take(4)}") = Archive(
         arcid = arcid,
-        title = "Title-${arcid.take(4)}",
+        title = title,
         tags = emptyMap(),
         pagecount = 1,
         progress = 0,
@@ -429,6 +432,66 @@ class GalleryListViewModelBatchTest {
         assertEquals(listOf(TANK_ID), result.succeeded)
         assertTrue(result.tankUndoOrders.isEmpty())
         assertTrue("no PUT expected, got: $paths", paths.none { it.startsWith("PUT") })
+    }
+
+    // ─── title order (owner decision 2026-11-29) ───────────────────────────
+
+    private fun memoryPlacement() = TankMemberPlacement(
+        choices = TankCoverChoiceStore(
+            object : TankCoverChoiceStore.Storage {
+                override fun read(): String? = null
+                override fun write(value: String?) = Unit
+            }
+        ),
+        reapplyDelayMs = 0,
+    )
+
+    @Test
+    fun `addToTankoubon appends a new tank's members in title order and reports it sorted`() = runTest {
+        val paths = CopyOnWriteArrayList<String>()
+        server.dispatcher = recordingDispatcher(paths)
+
+        val vm = newVm()
+        val result = awaitBatchResult(vm) {
+            vm.runBatch(
+                BatchOp.AddToTankoubon(TANK_ID, wasEmpty = true),
+                listOf(archiveOf(ARC_A, "作品 第2话"), archiveOf(ARC_B, "作品 第1话")),
+            )
+        }
+
+        assertEquals(listOf(ARC_B, ARC_A), result.succeeded)
+        val appends = paths.filter { it.endsWith("/$ARC_A") || it.endsWith("/$ARC_B") }
+        assertEquals(listOf("PUT /api/tankoubons/$TANK_ID/$ARC_B", "PUT /api/tankoubons/$TANK_ID/$ARC_A"), appends)
+        assertTrue(result.tankSorted)
+    }
+
+    @Test
+    fun `addToTankoubon slots the new member into a tank that was sorted`() = runTest {
+        val paths = CopyOnWriteArrayList<String>()
+        // The server holds A, C and the just-appended B (Vol 1, Vol 3, Vol 2).
+        server.dispatcher = tankFullDispatcher(paths, listOf(ARC_A, ARC_C, ARC_B))
+
+        val vm = newVm().apply { tankPlacement = memoryPlacement() }
+        val result = awaitBatchResult(vm) {
+            vm.runBatch(BatchOp.AddToTankoubon(TANK_ID, wasEmpty = false), listOf(archiveOf(ARC_B)))
+        }
+
+        assertTrue("whole-list PUT expected, got: $paths", paths.contains("PUT /api/tankoubons/$TANK_ID"))
+        assertTrue(result.tankSorted)
+    }
+
+    @Test
+    fun `addToTankoubon leaves a hand-ordered tank's order alone`() = runTest {
+        val paths = CopyOnWriteArrayList<String>()
+        server.dispatcher = tankFullDispatcher(paths, listOf(ARC_C, ARC_A, ARC_B))
+
+        val vm = newVm().apply { tankPlacement = memoryPlacement() }
+        val result = awaitBatchResult(vm) {
+            vm.runBatch(BatchOp.AddToTankoubon(TANK_ID, wasEmpty = false), listOf(archiveOf(ARC_B)))
+        }
+
+        assertTrue("no whole-list PUT expected, got: $paths", paths.none { it == "PUT /api/tankoubons/$TANK_ID" })
+        assertFalse(result.tankSorted)
     }
 
     @Test
