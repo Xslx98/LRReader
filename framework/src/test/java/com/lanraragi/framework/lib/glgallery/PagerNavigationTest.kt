@@ -52,7 +52,7 @@ class PagerNavigationTest(private val layoutMode: Int) {
         override fun onTapSliderArea() {}
         override fun onTapMenuArea() {}
         override fun onTapErrorText(index: Int) {}
-        override fun onLongPressPage(index: Int) {
+        override fun onLongPressPage(index: Int, shown: PageShown?) {
             longPressed = index
         }
         override fun onPageTransformsChanged() {}
