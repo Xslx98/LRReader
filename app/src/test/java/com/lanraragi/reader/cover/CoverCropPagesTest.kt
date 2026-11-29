@@ -91,6 +91,8 @@ class CoverCropPagesTest {
         )
         assertNull(CoverCropTarget.of("http://h:3000/api/archives/$arcid/files"))
         assertNull(CoverCropTarget.of("http://h:3000/api/archives/$arcid/page?path=thumbnail"))
+        assertNull(CoverCropTarget.of("http://h:3000/api/archives/$arcid/thumbnail?page=4"))
+        assertNull(CoverCropTarget.of("http://h:3000/api/archives/$arcid/thumbnail?no_fallback=true&page=4"))
     }
 
     @Test

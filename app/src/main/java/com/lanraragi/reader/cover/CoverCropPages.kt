@@ -16,10 +16,15 @@ data class CoverCropTarget(val baseUrl: String, val id: String, val isTank: Bool
 
     companion object {
 
-        /** The cover behind `{base}/api/archives|tankoubons/{id}/thumbnail[?…]`, or null for any other URL. */
+        /**
+         * The cover behind `{base}/api/archives|tankoubons/{id}/thumbnail[?…]`, or null for any
+         * other URL, including a single page's thumbnail (`?page=N`), which is not the cover.
+         */
         fun of(url: String): CoverCropTarget? {
             val path = url.substringBefore('?').substringBefore('#')
             if (!path.endsWith("/thumbnail")) return null
+            val query = url.substringAfter('?', "").substringBefore('#')
+            if (query.split('&').any { it.startsWith("page=") }) return null
             val head = path.removeSuffix("/thumbnail")
             val id = head.substringAfterLast('/')
             val kind = head.substringBeforeLast('/')
@@ -62,13 +67,16 @@ class CoverCropPages(
         }
         val pages = ArchivePageList.load(conn, arcid)
         val path = pages.getOrNull(page0) ?: throw NoSuchElementException("archive $arcid has no page $page0")
-        val request = Request.Builder().url(resolvePageUrl(target.baseUrl, path)).get().build()
-        val bytes = pageClient().newCall(request).await().use { response ->
+        return Page(download(resolvePageUrl(target.baseUrl, path)), topFraction)
+    }
+
+    private suspend fun download(url: String): ByteArray {
+        val request = Request.Builder().url(url).get().build()
+        return pageClient().newCall(request).await().use { response ->
             // An image, so not ensureSuccess (which wants a JSON body).
             if (!response.isSuccessful) throw IOException("page HTTP ${response.code}")
             (response.body ?: throw LRREmptyBodyException()).bytes()
         }
-        return Page(bytes, topFraction)
     }
 
     private suspend fun firstMember(conn: ServerConnection, tankId: String): String =

@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.os.Build
+import android.util.Log
 import coil3.ImageLoader
 import coil3.Uri
 import coil3.decode.DataSource
@@ -56,6 +57,7 @@ class CoverCropFetcher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Log.d(TAG, "cover crop for $target failed; keeping the thumbnail", e)
             null
         } ?: return passThrough
         writeCached(key, cropped)
@@ -81,6 +83,7 @@ class CoverCropFetcher(
             cache.fileSystem.write(editor.data) { write(bytes) }
             editor.commit()
         } catch (e: Exception) {
+            Log.d(TAG, "cover crop cache write for $key failed", e)
             editor.abort()
         }
     }
@@ -111,6 +114,7 @@ class CoverCropFetcher(
 
     companion object {
         const val KEY_SUFFIX = ":crop"
+        private const val TAG = "CoverCrop"
 
         /** Widest crop kept (px): twice the widest cover cell at xxhdpi, no more. */
         const val MAX_WIDTH = 720
