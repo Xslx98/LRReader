@@ -197,34 +197,43 @@ class GalleryListDataHelper(
     // to the adapter. The adapter is brought up to those rows first: a load
     // that landed while the list was covered (the state collector paused) has
     // not reached it yet, and an index into a stale list names another row.
+    // The adapter takes the edit BEFORE the ViewModel does: a main-thread emit
+    // runs the scene's Main.immediate collector inline, and its render() then
+    // diffs the edited rows against what the adapter shows. Shown first, that
+    // diff is empty; shown after, the adapter hears the edit twice and
+    // RecyclerView keeps stale holders (a row twice, its neighbour missing)
+    // that no reload of the same rows repairs.
 
     private val loadedRows: List<Archive> get() = viewModel.listState.value.pages.rows
 
     /** Shows the ViewModel's rows (a no-op when the adapter is up to date). */
     private fun catchUp() = shown.submit(loadedRows)
 
+    /** Shows [edit] of the loaded rows with [notify], then hands it to the ViewModel (see above). */
+    private fun applyEdit(edit: (GalleryPages) -> GalleryPages, notify: RecyclerView.Adapter<*>.() -> Unit) {
+        shown.edit(edit(viewModel.listState.value.pages).rows, notify)
+        viewModel.editList(edit)
+    }
+
     /** Removes row [index] of [data] (a merge folding members into a tankoubon). */
     fun removeAt(index: Int) {
         catchUp()
         if (index !in loadedRows.indices) return
-        viewModel.editList { it.removeAt(index) }
-        shown.edit(loadedRows) { notifyItemRemoved(index) }
+        applyEdit({ it.removeAt(index) }) { notifyItemRemoved(index) }
     }
 
     /** Inserts [row] at [index] (a merge's provisional tankoubon). */
     fun addAt(index: Int, row: Archive) {
         catchUp()
         val at = index.coerceIn(0, loadedRows.size)
-        viewModel.editList { it.insertAt(at, row) }
-        shown.edit(loadedRows) { notifyItemInserted(at) }
+        applyEdit({ it.insertAt(at, row) }) { notifyItemInserted(at) }
     }
 
     /** Replaces row [index] in place: a change (crossfade), not a remove + insert. */
     fun replaceAt(index: Int, row: Archive) {
         catchUp()
         if (index !in loadedRows.indices) return
-        viewModel.editList { it.replaceAt(index, row) }
-        shown.edit(loadedRows) { notifyItemChanged(index) }
+        applyEdit({ it.replaceAt(index, row) }) { notifyItemChanged(index) }
     }
 
     /** Removes the row of [arcid], if the list holds it (a deletion). */
