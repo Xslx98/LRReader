@@ -1,6 +1,7 @@
 package com.lanraragi.reader.tankoubon
 
 import com.lanraragi.reader.Settings
+import com.lanraragi.reader.reading.TankPageMath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -59,6 +60,17 @@ class TankCoverChoiceStore(private val storage: Storage = SettingsStorage) {
         return null
     }
 
+    /**
+     * The global 1-indexed page the remembered choice is with the tank in
+     * [memberIds] order ([offsets] = [TankPageMath.pageOffsets] over the same
+     * order), for putting it back after a write that regenerates the cover.
+     * Null without a choice, or when its archive left (the choice is dropped).
+     */
+    fun coverPage1(tankId: String, memberIds: List<String>, offsets: List<Int>): Int? {
+        val choice = reconcile(tankId, memberIds) ?: return null
+        return TankPageMath.globalPage1(offsets, memberIds.indexOf(choice.arcid), choice.page0)
+    }
+
     private fun load(): Map<String, Choice> {
         val raw = storage.read()?.takeIf { it.isNotBlank() } ?: return emptyMap()
         return runCatching { json.decodeFromString<Map<String, Choice>>(raw) }.getOrDefault(emptyMap())
@@ -75,6 +87,9 @@ class TankCoverChoiceStore(private val storage: Storage = SettingsStorage) {
 
     companion object {
         const val KEY = "tank_cover_choice"
+
+        /** Delay before the second best-effort cover re-apply (upstream's job queue dequeues every ~5 s). */
+        const val REAPPLY_DELAY_MS = 6_000L
         private val json = Json { ignoreUnknownKeys = true }
 
         /** Process-wide instance over [Settings]. */
