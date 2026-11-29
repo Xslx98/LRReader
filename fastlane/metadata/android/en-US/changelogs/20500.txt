@@ -1,0 +1,6 @@
+2.5.0: tidier tankoubons and proper long-strip covers.
+New:
+- Creating a tankoubon puts members in episode order and suggests a name from their titles; tankoubons with a similar name are listed first.
+- Adding to a tankoubon already in title order slots the new archive into place.
+- Long-strip (webtoon) archives get a real cover cut from the page; "Set as cover" keeps the part on screen.
+Fixed: a duplicated or missing row after merging into a tankoubon.
