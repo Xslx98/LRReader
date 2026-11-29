@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.cover.CoverCropStore
 import com.lanraragi.reader.cover.TankCoverCacheStamp
 import com.lanraragi.reader.reading.TankPageMath
 import com.lanraragi.reader.client.api.LRRHttpException
@@ -188,6 +189,9 @@ class TankMembersViewModel : ViewModel() {
     /** Source base-URL resolution seam (production = [resolveSourceBaseUrl]); replaceable for tests. */
     /** Remembered cover choice (spec 2026-09-22-tank-cover §4); injectable for tests. */
     internal var coverChoices: TankCoverChoiceStore = TankCoverChoiceStore.default
+
+    /** Test seam: the long-strip cover crops ([CoverCropStore]). */
+    internal var coverCrops: CoverCropStore = CoverCropStore.default
 
     /** Delay before the second best-effort cover re-apply (Minion dequeues every ~5 s). */
     internal var coverReapplyDelayMs: Long = COVER_REAPPLY_DELAY_MS
@@ -407,10 +411,12 @@ class TankMembersViewModel : ViewModel() {
                 tanks.setCover(connection(url), tankId, page1)
                 // The cover now exists server-side — drop the stand-in.
                 _meta.update { it.copy(coverFallbackMember = null) }
-                TankCoverCacheStamp.bump(tankId)
+                // The long-strip crop reads the choice: both land before the cover is re-keyed.
                 shown.getOrNull(memberIndex)?.let { member ->
                     coverChoices.put(tankId, TankCoverChoiceStore.Choice(member.arcid, page0, profileId))
-                }
+                    coverCrops.put(tankId, CoverCropStore.Crop(page0, topFraction = 0f, profileId = profileId))
+                } ?: coverCrops.remove(tankId)
+                TankCoverCacheStamp.bump(tankId)
                 _uiEvent.tryEmit(TankDetailUiEvent.ShowSuccess(R.string.tank_cover_updated))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

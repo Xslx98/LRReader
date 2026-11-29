@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
+import com.lanraragi.reader.cover.CoverCropStore
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
@@ -202,12 +203,24 @@ class TankMembersViewModelTest {
             """"archives":[$archives],"full_data":[$data]},"total":1,"filtered":1}"""
     }
 
+    /** Long-strip cover crops the VM writes (in memory). */
+    private val crops = CoverCropStore(
+        object : CoverCropStore.Storage {
+            private var value: String? = null
+            override fun read(): String? = value
+            override fun write(value: String?) {
+                this.value = value
+            }
+        },
+    )
+
     private fun loadedVm(
         store: TankCoverChoiceStore = TankCoverChoiceStore(MemoryStorage()),
     ): TankMembersViewModel {
         val vm = TankMembersViewModel()
         vm.baseUrlResolver = { ServerSession.getServerUrl()!! }
         vm.coverChoices = store
+        vm.coverCrops = crops
         vm.coverReapplyDelayMs = 0L
         vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
         vm.untagDownloadMember = { _, arcid -> log.add("untag $arcid") }
@@ -340,6 +353,8 @@ class TankMembersViewModelTest {
         awaitUntil { store.get(TANK) != null }
         assertEquals(listOf(14), coverPuts.toList())
         assertEquals(TankCoverChoiceStore.Choice(ID_EXTRA, 3, 5L), store.get(TANK))
+        // A member's page picked here, not in the reader: a long strip is cropped from its top.
+        assertEquals(CoverCropStore.Crop(page0 = 3, topFraction = 0f, profileId = 5L), crops.get(TANK))
     }
 
     @Test
