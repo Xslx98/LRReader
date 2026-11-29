@@ -45,11 +45,10 @@ class CoverCropFetcher(
         readCached(key)?.let { return it }
 
         val result = network.fetch()
+        // Ordinary covers go back untouched (still streamed from Coil's disk
+        // cache); only the header is peeked to read the thumbnail's size.
         if (result !is SourceFetchResult) return result
-        val thumb = Buffer()
-        result.source.use { it.source().readAll(thumb) }
-        val passThrough = SourceFetchResult(ImageSource(thumb, options.fileSystem), result.mimeType, result.dataSource)
-        if (!options.networkCachePolicy.readEnabled || !needsCrop(thumb)) return passThrough
+        if (!options.networkCachePolicy.readEnabled || !needsCrop(result.source)) return result
 
         val cropped = try {
             val page = pages.load(target)
@@ -59,7 +58,8 @@ class CoverCropFetcher(
         } catch (e: Exception) {
             Log.d(TAG, "cover crop for $target failed; keeping the thumbnail", e)
             null
-        } ?: return passThrough
+        } ?: return result
+        result.source.close()
         writeCached(key, cropped)
         return SourceFetchResult(ImageSource(Buffer().write(cropped), options.fileSystem), MIME_JPEG, DataSource.NETWORK)
     }
@@ -88,10 +88,9 @@ class CoverCropFetcher(
         }
     }
 
-    private fun needsCrop(thumb: Buffer): Boolean {
+    private fun needsCrop(thumb: ImageSource): Boolean {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        val bytes = thumb.copy().readByteArray()
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        thumb.source().peek().inputStream().use { BitmapFactory.decodeStream(it, null, bounds) }
         return CoverCrop.needsCrop(bounds.outWidth, bounds.outHeight)
     }
 
