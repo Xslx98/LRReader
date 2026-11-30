@@ -6,8 +6,8 @@ field cannot fail a contract test. It is still worth reading, so it becomes a
 `::warning::` and a line in the step summary. HTTP errors and reshaped responses
 are warnings too: the contract tests own those, and must still get to run.
 
-    key_drift.py --leg nightly --openapi-container lrr-contract --write-observed out.json
-    key_drift.py --update --leg nightly --observed out.json
+    key_drift.py --leg latest --openapi-container lrr-contract --write-observed out.json
+    key_drift.py --update --leg latest --observed out.json
 """
 import argparse
 import hashlib

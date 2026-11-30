@@ -352,3 +352,26 @@ jobs:
         uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           dependency-graph-include-configurations: '^appReleaseReleaseRuntimeClasspath$'
+
+  # A red main reaches the owner as an issue (plan P0-6): one open issue, a
+  # comment per red run, closed by the next green run.
+  report-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [validate-metadata, static, test, release-r8, release-smoke, dependency-submission]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'Build & Test is red on main'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: bash scripts/ci/report-failure.sh
