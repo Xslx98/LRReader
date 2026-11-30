@@ -13,6 +13,7 @@ import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.server.TankoubonSupportGate
+import com.lanraragi.reader.server.tracksProgress
 import com.lanraragi.reader.client.api.friendlyError
 import com.lanraragi.reader.server.resolveSourceBaseUrl
 import com.lanraragi.reader.domain.Archive
@@ -273,6 +274,8 @@ class TankMembersViewModel : ViewModel() {
                 // context (this tank may belong to a non-active profile).
                 val (tank, mapped) = tanks.detail(conn, tankId)
                 val fallback = resolveCoverFallback(conn, mapped)
+                // A server that does not track progress reports a stale value: none.
+                val progress = if (tracksProgress(conn)) tank.progress else 0
                 _meta.update {
                     it.copy(summary = tank.summary, tags = tank.tags, metaLoaded = true, coverFallbackMember = fallback)
                 }
@@ -282,9 +285,9 @@ class TankMembersViewModel : ViewModel() {
                 TankCoverCacheStamp.revalidate(tankId, tank.archives)
                 _tankName.value = tank.name
                 progressAt = fetchedAt
-                _progress.value = tank.progress
+                _progress.value = progress
                 on(ListScreenState.Event.Loaded(mapped))
-                syncMembership(url, tank.name, tank.archives, tank.progress, mapped.sumOf { it.pagecount })
+                syncMembership(url, tank.name, tank.archives, progress, mapped.sumOf { it.pagecount })
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 val ctx = ServiceRegistry.appModule.getContext()

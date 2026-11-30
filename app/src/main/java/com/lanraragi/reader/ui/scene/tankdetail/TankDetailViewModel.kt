@@ -9,6 +9,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.cover.TankCoverCacheStamp
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.server.TankoubonSupportGate
+import com.lanraragi.reader.server.tracksProgress
 import com.lanraragi.reader.client.api.friendlyError
 import com.lanraragi.reader.server.resolveSourceBaseUrl
 import com.lanraragi.reader.domain.Archive
@@ -397,7 +398,8 @@ class TankDetailViewModel : ViewModel() {
             summary = tank.summary,
             tags = tank.tags.orEmpty(),
             members = members,
-            progress = tank.progress,
+            // A server that does not track progress reports a stale value: none.
+            progress = if (tracksProgress(conn)) tank.progress else 0,
             offline = false,
             coverFallbackMember = fallback,
             progressAt = fetchedAt,

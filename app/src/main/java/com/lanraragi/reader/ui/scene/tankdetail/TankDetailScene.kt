@@ -383,7 +383,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
     /** "page/total": the server's progress unless a page read here since the load is newer. */
     private fun bindPages(s: TankDetailState) {
         val ctx = ehContext ?: return
-        val current = TankProgress.current1(ctx, s.tankId, s.serverProgress)
+        val current = TankProgress.current1(ctx, s.profileId, s.tankId, s.serverProgress)
         mPages?.text = getString(R.string.tank_detail_pages, current.coerceAtLeast(1), s.totalPages)
     }
 
@@ -551,7 +551,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         val start = TankPageMath.anchoredStart(
             s.members.map { it.pagecount },
             index,
-            TankProgress.start0(ctx, s.tankId, s.serverProgress),
+            TankProgress.start0(ctx, s.profileId, s.tankId, s.serverProgress),
         )
         openTankSession(startGlobalPage = start)
     }

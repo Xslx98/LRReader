@@ -17,6 +17,7 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.TankoubonSupportGate
 import com.lanraragi.reader.ui.TankMembershipSyncFactory
 import com.lanraragi.reader.ui.scene.tankdetail.TankMembersViewModel.TankDetailUiEvent
@@ -175,6 +176,8 @@ class TankMembersViewModelTest {
             ctx.getSharedPreferences("tank_detail_vm_test", Context.MODE_PRIVATE)
         )
         installActiveServer(server.url("").toString().removeSuffix("/"))
+        // A tracking server, already known: these tests log every request and expect no /api/info.
+        ServerCapabilityCache.setTracksProgress(server.url("").toString().removeSuffix("/"), true)
 
         val testNetworkModule = stubNetworkModule(client, File(ctx.cacheDir, "test-cache"))
         val testAppModule = stubAppModule(ctx)
@@ -184,6 +187,7 @@ class TankMembersViewModelTest {
 
     @After
     fun tearDown() {
+        ServerCapabilityCache.clear()
         eventScope.cancel()
         Dispatchers.resetMain()
         SecureCredentialStore.clear()

@@ -212,7 +212,7 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         data class Archive(val arcid: String) : ProgressTarget
 
         /** A tank read as one book: the server's tank progress; [TankProgress] holds the page not yet sent. */
-        data class Tank(val context: Context, val tankId: String) : ProgressTarget
+        data class Tank(val context: Context, val profileId: Long, val tankId: String) : ProgressTarget
     }
 
     /** Where this session's pages are reported; null = local only. First read on a page report, after construction. */
@@ -228,24 +228,28 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
 
     private suspend fun sendProgress(page0: Int) {
         val target = progressTarget ?: return
-        val url = progressServerUrl() ?: return
+        val url = progressServerUrl() ?: run {
+            // No server to report to: the outbox retries once the profile resolves.
+            if (target is ProgressTarget.Tank) TankProgress.markFailed(target.context, target.profileId, target.tankId)
+            return
+        }
         val client = ServiceRegistry.networkModule.okHttpClient
         when (target) {
             is ProgressTarget.Archive -> ArchiveProgressOutbox.tracked(url, target.arcid, page0) {
                 LRRArchiveApi.updateProgress(client, url, target.arcid, page0 + 1)
             }
             is ProgressTarget.Tank -> {
-                TankProgress.markSending(target.context, target.tankId, page0)
+                TankProgress.markSending(target.context, target.profileId, target.tankId, page0)
                 try {
                     LRRTankoubonApi.updateTankProgress(client, url, target.tankId, page0 + 1)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     // TankProgressOutbox pushes it there once the server is reachable.
-                    TankProgress.markFailed(target.context, target.tankId, url)
+                    TankProgress.markFailed(target.context, target.profileId, target.tankId)
                     throw e
                 }
-                TankProgress.markSynced(target.context, target.tankId, page0)
+                TankProgress.markSynced(target.context, target.profileId, target.tankId, page0)
             }
         }
     }
@@ -271,7 +275,7 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         }
         saveLocalProgressSoon(page0)
         val target = progressTarget ?: return
-        if (target is ProgressTarget.Tank) TankProgress.markPending(target.context, target.tankId, page0)
+        if (target is ProgressTarget.Tank) TankProgress.markPending(target.context, target.profileId, target.tankId, page0)
         progressSyncer.submit(page0)
     }
 
