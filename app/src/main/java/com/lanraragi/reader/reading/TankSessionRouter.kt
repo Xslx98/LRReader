@@ -55,7 +55,7 @@ object TankSessionRouter {
         val startGlobalPage = if (memberPage0 >= 0) {
             memberStart + memberPage0
         } else {
-            val savedGlobal = TankProgress.start0(context, seed.tankId, seed.serverProgress)
+            val savedGlobal = TankProgress.start0(context, seed.tankId, seed.server)
             val savedMember = map.locate(savedGlobal)?.first
             // Saved tank progress inside this member → let the provider
             // restore it (-1); anywhere else → this member's first page.
@@ -90,18 +90,20 @@ object TankSessionRouter {
         anchorArcid: String?,
     ): TankLaunch {
         val conn = ServerConnections.forProfile(profileId)
+        // Taken before the request: a page read here while it runs is newer.
+        val fetchedAt = System.currentTimeMillis()
         val full = LRRTankoubonApi.getTankoubonFull(conn.client, conn.baseUrl, tankId).result
         val byId = full.fullData.associateBy { it.arcid }
         val members = full.archives.mapNotNull { id ->
             byId[id]?.let { TankMemberSeed(it.arcid, it.title, it.pagecount) }
         }
         if (members.isEmpty()) throw IOException("tank $tankId has no members")
-        val seed = TankSessionSeed(tankId, full.name, profileId, members, full.progress)
+        val seed = TankSessionSeed(tankId, full.name, profileId, members, full.progress, fetchedAt)
         TankSeedStore.publish(seed)
         val anchorIndex = anchorArcid?.let { id -> members.indexOfFirst { it.arcid == id } } ?: -1
         val start = TankPageMath.anchoredStart(
             members.map { it.pagecount }, anchorIndex,
-            TankProgress.start0(context, tankId, full.progress),
+            TankProgress.start0(context, tankId, seed.server),
         )
         return TankLaunch(seed, startGlobalPage = start)
     }

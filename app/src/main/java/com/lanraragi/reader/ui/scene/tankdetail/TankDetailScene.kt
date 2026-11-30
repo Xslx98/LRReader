@@ -36,9 +36,9 @@ import com.lanraragi.reader.domain.buildRatingEmoji
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.download.TankFillDispatcher
 import com.lanraragi.reader.event.AppEventBus
-import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.reading.TankMemberSeed
 import com.lanraragi.reader.reading.TankPageMath
+import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.reading.TankSeedStore
 import com.lanraragi.reader.reading.TankSessionSeed
 import com.lanraragi.reader.settings.AppearanceSettings
@@ -288,9 +288,11 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         super.onResume()
         // The reader may have changed the cover (stamp bumped) or the
         // downloads list may have changed member states while we were away.
+        // The reader may also have moved the reading position since the load.
         viewModel.state.value?.let {
             bindCover(it)
             bindMembers(it)
+            bindPages(it)
         }
         updateDownloadText()
     }
@@ -378,11 +380,17 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
     // Binding
     // -------------------------------------------------------------------------
 
+    /** "page/total": the server's progress unless a page read here since the load is newer. */
+    private fun bindPages(s: TankDetailState) {
+        val ctx = ehContext ?: return
+        val current = TankProgress.current1(ctx, s.tankId, s.serverProgress)
+        mPages?.text = getString(R.string.tank_detail_pages, current.coerceAtLeast(1), s.totalPages)
+    }
+
     private fun bindState(s: TankDetailState) {
         mTitle?.text = s.name
         bindCover(s)
-        val displayProgress = if (s.progress > 0) s.progress else 1
-        mPages?.text = getString(R.string.tank_detail_pages, displayProgress, s.totalPages)
+        bindPages(s)
         mSize?.text = resources.getQuantityString(R.plurals.lrr_category_archives, s.memberCount, s.memberCount)
         bindRating(s.rating)
         bindHeart()
@@ -543,7 +551,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         val start = TankPageMath.anchoredStart(
             s.members.map { it.pagecount },
             index,
-            GalleryProvider2.loadReadingProgress(ctx, s.tankId),
+            TankProgress.start0(ctx, s.tankId, s.serverProgress),
         )
         openTankSession(startGlobalPage = start)
     }
@@ -762,6 +770,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
             profileId = s.profileId,
             members = s.members.map { TankMemberSeed(it.arcid, it.title, it.pagecount) },
             serverProgress = s.progress,
+            serverProgressAt = s.progressAt,
         )
         TankSeedStore.publish(seed)
         startActivity(GalleryOpenHelper.buildTankReadIntent(ctx, seed, startGlobalPage))

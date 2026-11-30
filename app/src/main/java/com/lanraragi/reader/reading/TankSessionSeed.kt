@@ -19,7 +19,12 @@ class TankSessionSeed(
     val members: List<TankMemberSeed>,
     /** The server's 1-indexed tank progress when known at capture time; 0 = unknown (offline). */
     val serverProgress: Int = 0,
+    /** When [serverProgress] was fetched (epoch millis); pages read here after it win over it. */
+    val serverProgressAt: Long = 0L,
 ) : Parcelable {
+
+    /** The server progress snapshot this seed carries. */
+    val server: TankProgress.Server get() = TankProgress.Server(serverProgress, serverProgressAt)
 
     override fun describeContents(): Int = 0
 
@@ -29,6 +34,7 @@ class TankSessionSeed(
         dest.writeLong(profileId)
         dest.writeTypedList(members)
         dest.writeInt(serverProgress)
+        dest.writeLong(serverProgressAt)
     }
 
     companion object {
@@ -42,7 +48,8 @@ class TankSessionSeed(
                     val members = ArrayList<TankMemberSeed>()
                     parcel.readTypedList(members, TankMemberSeed.CREATOR)
                     val serverProgress = parcel.readInt()
-                    return TankSessionSeed(tankId, tankName, profileId, members, serverProgress)
+                    val serverProgressAt = parcel.readLong()
+                    return TankSessionSeed(tankId, tankName, profileId, members, serverProgress, serverProgressAt)
                 }
 
                 override fun newArray(size: Int): Array<TankSessionSeed?> = arrayOfNulls(size)

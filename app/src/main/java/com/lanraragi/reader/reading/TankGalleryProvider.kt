@@ -96,8 +96,9 @@ class TankGalleryProvider(
     private val probeActive: () -> Boolean = { !isStopped }
 
     init {
-        // Global 0-indexed start page: see [TankProgress] (server first, unsynced local page wins).
-        val start0 = TankProgress.start0(appContext, seed.tankId, seed.serverProgress)
+        // Global 0-indexed start page: see [TankProgress] (unsynced local page, else the newer of
+        // the seed's server snapshot and this device's last read page).
+        val start0 = TankProgress.start0(appContext, seed.tankId, seed.server)
         updateRestore { it.copy(startPage = start0) }
     }
 

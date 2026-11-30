@@ -19,6 +19,7 @@ import com.lanraragi.reader.domain.parseRatingFromTags
 import com.lanraragi.reader.dao.TankGroupReconciler
 import com.lanraragi.reader.download.TankMembershipSync
 import com.lanraragi.reader.reading.TankPageMath
+import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.tankoubon.TankCategorySyncer
 import com.lanraragi.reader.tankoubon.TankRepository
 import com.lanraragi.reader.tankoubon.TankTagSyncer
@@ -64,13 +65,18 @@ class TankDetailViewModel : ViewModel() {
         val tags: String,
         /** Ordered members (server `archives` order), mapped with source context. */
         val members: List<Archive>,
-        /** Global 1-indexed reading progress (0/1 = nothing meaningful). */
+        /** The SERVER's global 1-indexed reading progress (0/1 = nothing meaningful). */
         val progress: Int,
         /** True = built from the local download snapshot; rating/category/tag editing disabled. */
         val offline: Boolean,
         /** First member as cover stand-in when the server reported no generated cover; null otherwise. */
         val coverFallbackMember: Archive?,
+        /** When [progress] was fetched (epoch millis); pages read on this device later win over it. */
+        val progressAt: Long = 0L,
     ) {
+        /** The server progress snapshot; [TankProgress.current1] turns it into the page to show. */
+        val serverProgress: TankProgress.Server get() = TankProgress.Server(progress, progressAt)
+
         val memberIds: List<String> = members.map { it.arcid }
 
         /** Prefix-sum global page offsets, see [TankPageMath.pageOffsets]. */
@@ -376,6 +382,8 @@ class TankDetailViewModel : ViewModel() {
         // Members in `archives` order with this tank's source context, and the
         // first-open auto-fill (spec 2026-09-22 §4.5): a legacy tank with no
         // tags of its own gets the members' union written once, silently.
+        // Taken before the request: a page read here while it runs is newer.
+        val fetchedAt = System.currentTimeMillis()
         val (tank, members) = tanks.detail(conn, tankId, autoFillTags = true)
         val fallback = resolveCoverFallback(conn, members)
         // Fresh server truth — revalidate the cover before publishing so the
@@ -392,6 +400,7 @@ class TankDetailViewModel : ViewModel() {
             progress = tank.progress,
             offline = false,
             coverFallbackMember = fallback,
+            progressAt = fetchedAt,
         )
     }
 
