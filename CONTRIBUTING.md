@@ -29,9 +29,11 @@ bash scripts/ci-check.sh                        # every CI gate, locally
 
 The debug APK is written to `app/build/outputs/apk/appRelease/debug/`.
 
-`scripts/ci-check.sh` runs the same gates as CI: assemble, unit tests, lint,
-detekt with type resolution, the release DEX log and retrace checks, Room schema drift,
-baseline growth, the `runCatching` cap and the coverage floor. Run it before opening a pull request (`ANDROID_HOME` must be set).
+`scripts/ci-check.sh` runs the same gates as CI, among them assemble, unit tests,
+lint, detekt with type resolution, the release DEX log and retrace checks, Room
+schema drift, baseline growth, the `runCatching` cap, the coverage floor and the
+APK size and profile checks. Run it before opening a pull request (`ANDROID_HOME`
+must be set).
 
 Release builds are signed with a key that is not part of the repository;
 `:app:assembleAppReleaseRelease` needs your own keystore in `local.properties`
