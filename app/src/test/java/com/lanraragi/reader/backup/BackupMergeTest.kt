@@ -37,6 +37,22 @@ class BackupMergeTest {
     }
 
     @Test
+    fun cleartext_consent_survives_a_restore_only_where_it_cannot_leak_the_key() {
+        fun restored(url: String, allow: Boolean) =
+            BackupMerge.restoredAllowCleartext(BackupProfile(1, "S", url, allowCleartext = allow))
+        assertFalse("WAN http asks again", restored("http://lrr.example.com:3000", true))
+        assertTrue(restored("http://192.168.1.5:3000", true))
+        assertTrue(restored("http://nas.local:3000", true))
+        assertTrue("https needs no consent; the flag is kept", restored("https://lrr.example.com", true))
+        assertFalse(restored("http://192.168.1.5:3000", false))
+        assertFalse(restored("https://lrr.example.com", false))
+        assertFalse("a leading space must not hide a WAN host", restored(" http://lrr.example.com:3000", true))
+        assertFalse(restored("HTTP://lrr.example.com:3000", true))
+        assertTrue(restored(" http://192.168.1.5:3000", true))
+        assertFalse("an address OkHttp cannot read gets no consent", restored("lrr.example.com:3000", true))
+    }
+
+    @Test
     fun a_new_archive_comes_from_the_backup() {
         val merged = BackupMerge.mergeArchive(null, backup(historyTime = 10, favoriteTime = 5), null)!!
         assertEquals(10L, merged.historyTime)

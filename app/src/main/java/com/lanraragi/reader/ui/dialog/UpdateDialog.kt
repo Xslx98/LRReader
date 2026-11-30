@@ -20,6 +20,7 @@ import com.lanraragi.reader.diagnostics.Analytics
 import com.lanraragi.reader.R
 import com.lanraragi.reader.settings.UpdateSettings
 import com.lanraragi.reader.updater.ApkDownloader
+import com.lanraragi.reader.updater.ApkIntegrity
 import com.lanraragi.reader.updater.ApkSigner
 import com.lanraragi.reader.updater.DownloadProgress
 import com.lanraragi.reader.updater.GhRelease
@@ -294,7 +295,7 @@ object UpdateDialog {
             .setTitle(R.string.update_fail)
             .setMessage(R.string.update_download_failed)
             .setPositiveButton(R.string.update_open_in_browser) { _, _ ->
-                openReleaseInBrowser(activity, release.htmlUrl.ifBlank { GITHUB_RELEASE_URL })
+                openReleaseInBrowser(activity, ApkIntegrity.safeReleasePage(release.htmlUrl, GITHUB_RELEASE_URL))
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

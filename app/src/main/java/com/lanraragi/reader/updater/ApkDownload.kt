@@ -89,8 +89,8 @@ object ApkDownloader {
      *
      * [fallbackUrl] (the GitHub download, see [UpdateMirror.fallbackFor]) is tried once when
      * the first attempt fails for any reason — network, non-2xx, size or digest mismatch —
-     * after the leftover file is deleted, against the same size and digest. The mirror is
-     * untrusted: its bytes are only accepted with a SHA-256 digest to check them against.
+     * after the leftover file is deleted, against the same size and digest. No path is
+     * trusted on its own: an asset without a SHA-256 digest is refused before any request.
      */
     fun download(
         asset: GhReleaseAsset,
@@ -123,8 +123,8 @@ object ApkDownloader {
         return when {
             !isTrustedUrl(url) ->
                 flowOf(DownloadProgress.Failed(SecurityException("Untrusted update URL: $url")))
-            mirror && !ApkIntegrity.hasSha256(asset.digest) ->
-                flowOf(DownloadProgress.Failed(SecurityException("Mirror APK without a SHA-256 digest")))
+            !ApkIntegrity.hasSha256(asset.digest) ->
+                flowOf(DownloadProgress.Failed(SecurityException("Update APK without a SHA-256 digest")))
             else -> verifiedDownload(asset, url, dest, client, if (mirror) UpdateMirror.userAgent else null)
         }
     }

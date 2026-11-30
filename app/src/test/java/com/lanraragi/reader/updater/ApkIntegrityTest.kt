@@ -17,6 +17,7 @@ class ApkIntegrityTest {
         assertFalse(ApkIntegrity.isTrustedUrl("https://github.com/someone/LRReader/releases/download/v1/a.apk"))
         assertFalse(ApkIntegrity.isTrustedUrl("https://evil.example/Xslx98/LRReader/releases/download/v1/a.apk"))
         assertFalse(ApkIntegrity.isTrustedUrl("https://github.com.evil.example/Xslx98/LRReader/releases/download/v1/a.apk"))
+        assertFalse(ApkIntegrity.isTrustedUrl("https://github.com:8443/Xslx98/LRReader/releases/download/v1/a.apk"))
         assertFalse(ApkIntegrity.isTrustedUrl("not a url"))
     }
 
@@ -50,14 +51,34 @@ class ApkIntegrityTest {
     }
 
     @Test
-    fun sizeAndDigestMustMatchWhenKnown() {
+    fun sizeAndDigestMustMatchAndTheDigestIsRequired() {
         val hex = "ab".repeat(32)
         assertNull(ApkIntegrity.mismatch(10, hex, 10, "sha256:$hex"))
         assertNull(ApkIntegrity.mismatch(10, hex, 10, "SHA256:${hex.uppercase()}"))
+        // An unknown size is not checked when the digest matches.
+        assertNull(ApkIntegrity.mismatch(10, hex, 0, "sha256:$hex"))
         assertNotNull(ApkIntegrity.mismatch(9, hex, 10, "sha256:$hex"))
         assertNotNull(ApkIntegrity.mismatch(10, hex, 10, "sha256:" + "cd".repeat(32)))
-        // Unknown size / no digest / another algorithm: nothing to compare against.
-        assertNull(ApkIntegrity.mismatch(10, hex, 0, null))
-        assertNull(ApkIntegrity.mismatch(10, hex, 10, "md5:00"))
+        // Audit 2026-11-30 F-03: no digest, or one in another algorithm, vouches for nothing.
+        assertNotNull(ApkIntegrity.mismatch(10, hex, 0, null))
+        assertNotNull(ApkIntegrity.mismatch(10, hex, 10, "md5:00"))
+        assertNotNull(ApkIntegrity.mismatch(10, hex, 10, "sha256:"))
+    }
+
+    @Test
+    fun onlyThisRepositorysPagesAreOpenedInTheBrowser() {
+        val fallback = "https://github.com/Xslx98/LRReader/releases"
+        val page = "https://github.com/Xslx98/LRReader/releases/tag/v2.5.0"
+        assertEquals(page, ApkIntegrity.safeReleasePage(page, fallback))
+        // Audit 2026-11-30 F-02: a mirror's latest.json must not choose the page.
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://github.com/someone/LRReader/releases", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("http://github.com/Xslx98/LRReader/releases", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://github.com.evil.example/Xslx98/LRReader/", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://evil.example/Xslx98/LRReader/", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://github.com:8443/Xslx98/LRReader/releases", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("intent://scan/#Intent;scheme=zxing;end", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("file:///sdcard/x.html", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage(null, fallback))
     }
 }

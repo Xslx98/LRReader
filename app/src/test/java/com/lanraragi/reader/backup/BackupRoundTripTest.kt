@@ -130,6 +130,22 @@ class BackupRoundTripTest {
         assertEquals(3, dstProgress.getInt("$restored:old", 0))
     }
 
+    /** Audit 2026-11-30 F-06: a backup file does not carry cleartext consent to a WAN address. */
+    @Test
+    fun cleartext_consent_is_restored_only_for_lan_addresses() {
+        runBlocking {
+            val misc = source.miscDao()
+            misc.insertServerProfile(ServerProfile(name = "Lan", url = "http://10.0.0.2:3000", allowCleartext = true))
+            misc.insertServerProfile(ServerProfile(name = "Wan", url = "http://lrr.example.com:3000", allowCleartext = true))
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+
+        runBlocking { importer().restore(backup) }
+
+        val restored = runBlocking { target.miscDao().getAllServerProfiles() }.associate { it.name to it.allowCleartext }
+        assertEquals(mapOf("Lan" to true, "Wan" to false), restored)
+    }
+
     /**
      * A restored profile is marked "no key yet" in the restore's own
      * transaction: a process death right after the commit must not leave a

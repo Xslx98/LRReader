@@ -1,8 +1,10 @@
 package com.lanraragi.reader.backup
 
+import com.lanraragi.reader.client.api.LRRUrlHelper
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.DownloadState
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Merge rules for a restore (ruling R18: merge, never delete local data).
@@ -19,6 +21,19 @@ object BackupMerge {
      */
     fun matchProfiles(local: List<ServerProfile>, backup: List<BackupProfile>): Map<Long, Long> =
         backup.mapNotNull { b -> local.firstOrNull { sameServer(it.url, b.url) }?.let { b.id to it.id } }.toMap()
+
+    /**
+     * The cleartext consent a restored profile starts with (audit 2026-11-30 F-06).
+     * A backup file is not consent: a plain-HTTP address outside the LAN is restored
+     * without it, so the first connection asks again. LAN addresses keep the file's
+     * value; they need it to connect and the key never leaves the LAN. The check
+     * runs on the URL as OkHttp will read it (trimmed, scheme lowercased), so a
+     * crafted spelling cannot hide a WAN host; an address it cannot read gets none.
+     */
+    fun restoredAllowCleartext(profile: BackupProfile): Boolean {
+        val parsed = profile.url.toHttpUrlOrNull() ?: return false
+        return profile.allowCleartext && !LRRUrlHelper.isInsecureWanUrl(parsed.toString())
+    }
 
     /** Where a backed-up download was found on disk. */
     data class Relink(val rootUri: String, val dirname: String)
