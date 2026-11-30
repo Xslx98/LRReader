@@ -13,7 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *
  * **The mirror is not trusted.** It only saves bandwidth and reachability: an
  * APK it serves is installed only when its size and SHA-256 match the asset's
- * `digest` ([ApkIntegrity.mismatch], a digest is required for mirror bytes)
+ * `digest` ([ApkIntegrity.mismatch]; a digest is required on every path)
  * and its signing certificate matches the installed app ([ApkSigner]). A
  * failed or rejected mirror download is retried once from GitHub
  * ([githubDownloadUrl]) against the same size and digest.
