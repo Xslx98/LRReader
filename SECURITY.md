@@ -21,6 +21,19 @@ Include what you can of:
 You can expect an acknowledgement within a week. Fixed issues are credited in
 the release notes unless you ask otherwise.
 
+## Verifying a release
+
+Release APKs are signed with one certificate. Its SHA-256 digest is
+
+```
+FA:C9:3B:C9:78:5A:35:B4:6D:33:96:87:29:93:34:81:AB:EC:50:E0:32:84:30:74:91:E8:C0:ED:11:D7:21:A8
+```
+
+Check a downloaded APK with `apksigner verify --print-certs <apk>` (Android SDK
+build-tools): the `Signer #1 certificate SHA-256 digest` line must show the
+same value, without the colons. Android itself refuses an update signed with a
+different certificate, so this matters most for a first install.
+
 ## Scope
 
 In scope: this app and its handling of server credentials (API keys),
