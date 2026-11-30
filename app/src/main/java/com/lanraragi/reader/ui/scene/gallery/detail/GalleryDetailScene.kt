@@ -429,6 +429,7 @@ class GalleryDetailScene : BaseScene(), View.OnClickListener,
             val ad = viewModel.archiveDetail.value ?: return
             val binder = mHeaderBinder ?: return
             binder.bindViewSecond(ad, mArchive != null, getEHContext(), layoutInflater2, this, this)
+            viewModel.displayedReadPage1()?.let { binder.bindReadProgress(it, ad.archive.pagecount) }
             mActionHandler?.updateDownloadText()
         } catch (e: Exception) {
             android.util.Log.e("GalleryDetailScene", "bindViewSecond crashed", e)

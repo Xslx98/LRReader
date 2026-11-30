@@ -10,6 +10,7 @@ import com.lanraragi.reader.reading.ArchiveProgressOutbox
 import com.lanraragi.reader.reading.ChapterStore
 import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.reading.SpreadPairingStore
+import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import com.lanraragi.reader.tankoubon.TankRecentStore
@@ -217,7 +218,7 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
 
     /**
      * Per-server state outside Room that a deleted profile leaves behind
-     * (audit SEC-16): capability facts, pending progress PUTs, pending tank
+     * (audit SEC-16): capability facts, pending progress PUTs (archive and tank), pending tank
      * tag retries, tank cover choices, long-strip cover crops, local reading positions (audit
      * 2026-10-06 C37), kept chapters, two-page pairings. Base URLs are stored without a trailing slash.
      */
@@ -226,6 +227,7 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
         ServerCapabilityCache.forget(baseUrl)
         ArchiveProgressOutbox.dropServer(baseUrl)
         TankTagOutbox.dropServer(baseUrl)
+        TankProgress.dropServer(ServiceRegistry.appModule.getContext(), baseUrl)
         TankCoverChoiceStore.default.removeProfile(profile.id)
         CoverCropStore.default.removeProfile(profile.id)
         TankRecentStore.default.removeProfile(profile.id)
