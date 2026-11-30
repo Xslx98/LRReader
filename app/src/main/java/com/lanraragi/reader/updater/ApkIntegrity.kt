@@ -11,7 +11,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *    digest that matches);
  *  - the file name comes from a fixed safe alphabet;
  *  - the downloaded bytes must match the asset's size and SHA-256 digest
- *    as GitHub reports them;
+ *    as GitHub reports them; an asset without a SHA-256 digest is refused;
  *  - the "open in browser" fallback only ever opens this repository's pages.
  */
 internal object ApkIntegrity {
@@ -54,15 +54,18 @@ internal object ApkIntegrity {
 
     /**
      * Why the downloaded file must not be installed, or null when it matches.
-     * An unknown size (<= 0) or a digest in another algorithm is not checked.
+     * An unknown size (<= 0) is not checked; a missing digest, or one in
+     * another algorithm, is a mismatch: there is nothing to vouch for the bytes.
      */
     fun mismatch(bytes: Long, sha256Hex: String, expectedSize: Long, expectedDigest: String?): String? {
         if (expectedSize > 0 && bytes != expectedSize) {
             return "size $bytes != expected $expectedSize"
         }
-        val expected = expectedDigest?.takeIf { it.startsWith(SHA256_PREFIX, ignoreCase = true) }
-            ?.substring(SHA256_PREFIX.length)
-        if (expected != null && !expected.equals(sha256Hex, ignoreCase = true)) {
+        if (expectedDigest == null || !hasSha256(expectedDigest)) {
+            return "no sha256 digest to check against"
+        }
+        val expected = expectedDigest.substring(SHA256_PREFIX.length)
+        if (!expected.equals(sha256Hex, ignoreCase = true)) {
             return "sha256 $sha256Hex != expected $expected"
         }
         return null

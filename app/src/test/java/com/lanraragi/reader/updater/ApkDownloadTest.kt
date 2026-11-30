@@ -171,7 +171,10 @@ class ApkDownloadTest {
         val apk = ByteArray(1_000) { 7 }
         val server = serve(apk)
         val dest = File(context.cacheDir, "short.apk")
-        val asset = GhReleaseAsset(browserDownloadUrl = server.url("/a.apk").toString(), size = 2_000)
+        val asset = GhReleaseAsset(
+            browserDownloadUrl = server.url("/a.apk").toString(), size = 2_000,
+            digest = "sha256:${sha256(apk)}",
+        )
 
         val events = runDownload(server, asset, dest)
 
@@ -260,20 +263,20 @@ class ApkDownloadTest {
     }
 
     @Test
-    fun mirrorBytesWithoutADigestAreNeverFetchedTheFallbackIsUsed() {
-        val apk = ByteArray(2_000) { 9 }
-        val server = serve(apk)
+    fun anAssetWithoutADigestIsRefusedOnEveryPathBeforeAnyRequest() {
+        val server = serve(ByteArray(2_000) { 9 })
         val dest = File(context.cacheDir, "nodigest.apk")
-        // The real mirror URL: no request leaves for it, the missing digest fails it first.
+        // Audit 2026-11-30 F-03: the GitHub fallback is not trusted without a digest either.
         val asset = GhReleaseAsset(
-            browserDownloadUrl = "https://dl.xslx.site/lrreader/LRReader-v9.9.9-arm64.apk", size = apk.size.toLong(),
+            browserDownloadUrl = "https://dl.xslx.site/lrreader/LRReader-v9.9.9-arm64.apk", size = 2_000,
         )
 
         val events = downloadWithFallback(asset, dest, server.url("/github/a.apk").toString())
 
-        assertEquals(DownloadProgress.Success, events.last())
-        assertEquals(1, server.requestCount)
-        assertEquals("/github/a.apk", server.takeRequest().path)
+        val failed = events.last() as DownloadProgress.Failed
+        assertTrue("expected a refusal, not a network error: ${failed.cause}", failed.cause is SecurityException)
+        assertEquals(0, server.requestCount)
+        assertFalse(dest.exists())
         server.shutdown()
     }
 }

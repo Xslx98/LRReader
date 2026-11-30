@@ -50,15 +50,18 @@ class ApkIntegrityTest {
     }
 
     @Test
-    fun sizeAndDigestMustMatchWhenKnown() {
+    fun sizeAndDigestMustMatchAndTheDigestIsRequired() {
         val hex = "ab".repeat(32)
         assertNull(ApkIntegrity.mismatch(10, hex, 10, "sha256:$hex"))
         assertNull(ApkIntegrity.mismatch(10, hex, 10, "SHA256:${hex.uppercase()}"))
+        // An unknown size is not checked when the digest matches.
+        assertNull(ApkIntegrity.mismatch(10, hex, 0, "sha256:$hex"))
         assertNotNull(ApkIntegrity.mismatch(9, hex, 10, "sha256:$hex"))
         assertNotNull(ApkIntegrity.mismatch(10, hex, 10, "sha256:" + "cd".repeat(32)))
-        // Unknown size / no digest / another algorithm: nothing to compare against.
-        assertNull(ApkIntegrity.mismatch(10, hex, 0, null))
-        assertNull(ApkIntegrity.mismatch(10, hex, 10, "md5:00"))
+        // Audit 2026-11-30 F-03: no digest, or one in another algorithm, vouches for nothing.
+        assertNotNull(ApkIntegrity.mismatch(10, hex, 0, null))
+        assertNotNull(ApkIntegrity.mismatch(10, hex, 10, "md5:00"))
+        assertNotNull(ApkIntegrity.mismatch(10, hex, 10, "sha256:"))
     }
 
     @Test
