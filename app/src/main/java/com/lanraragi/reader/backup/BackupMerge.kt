@@ -1,5 +1,6 @@
 package com.lanraragi.reader.backup
 
+import com.lanraragi.reader.client.api.LRRUrlHelper
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.DownloadState
@@ -19,6 +20,15 @@ object BackupMerge {
      */
     fun matchProfiles(local: List<ServerProfile>, backup: List<BackupProfile>): Map<Long, Long> =
         backup.mapNotNull { b -> local.firstOrNull { sameServer(it.url, b.url) }?.let { b.id to it.id } }.toMap()
+
+    /**
+     * The cleartext consent a restored profile starts with (audit 2026-11-30 F-06).
+     * A backup file is not consent: a plain-HTTP address outside the LAN is restored
+     * without it, so the first connection asks again. LAN addresses keep the file's
+     * value; they need it to connect and the key never leaves the LAN.
+     */
+    fun restoredAllowCleartext(profile: BackupProfile): Boolean =
+        profile.allowCleartext && !LRRUrlHelper.isInsecureWanUrl(profile.url)
 
     /** Where a backed-up download was found on disk. */
     data class Relink(val rootUri: String, val dirname: String)

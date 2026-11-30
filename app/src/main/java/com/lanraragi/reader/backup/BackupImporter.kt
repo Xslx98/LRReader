@@ -82,7 +82,10 @@ class BackupImporter(
         val added = ArrayList<Long>(missing.size)
         for (p in missing) {
             val id = misc.insertServerProfile(
-                ServerProfile(name = p.name, url = p.url, isActive = false, allowCleartext = p.allowCleartext)
+                ServerProfile(
+                    name = p.name, url = p.url, isActive = false,
+                    allowCleartext = BackupMerge.restoredAllowCleartext(p),
+                )
             )
             ids[p.id] = id
             added += id
