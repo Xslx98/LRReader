@@ -616,6 +616,9 @@ open class GalleryListScene : BaseScene(),
         adapter?.let {
             it.setType(AppearanceSettings.getListMode())
             it.refreshColumnSize()
+            // Back from the reader (or settings): the "p/NP" labels follow the
+            // pages read since. Payload bind, so thumbnails keep loading.
+            it.notifyItemRangeChanged(0, it.itemCount, GalleryAdapterNew.PAYLOAD_READ_PROGRESS)
         }
         shapeLoadingSkeleton()
         mDrawerHelper?.onResume()
