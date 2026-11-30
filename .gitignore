@@ -60,3 +60,7 @@ entities.json
 # JVM crash dumps (hs_err / C2 replay files)
 hs_err_pid*.log
 replay_pid*.log
+
+# Python bytecode
+__pycache__/
+*.pyc
