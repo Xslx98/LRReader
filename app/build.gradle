@@ -10,6 +10,8 @@ android {
     namespace 'com.lanraragi.reader'
     testNamespace 'com.lanraragi.reader.debug'
     compileSdk 36
+    // Same NDK as :framework: stripping the native libs resolves one here too.
+    ndkVersion libs.versions.ndk.get()
 
     flavorDimensions "distribute"
     productFlavors {
