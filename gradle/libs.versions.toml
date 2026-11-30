@@ -11,8 +11,9 @@ agp = "8.13.2"
 kotlin = "2.3.21"
 ksp = "2.3.9"
 # NDK and CMake that the ubuntu-latest runner image preinstalls (actions/runner-images
-# Ubuntu2404-Readme.md), so CI builds the .so without downloading either. Local
-# builds install the same versions on first use. Moving them changes the shipped .so.
+# Ubuntu2404-Readme.md), so CI builds the .so without downloading either. AGP installs
+# the NDK on first use; install CMake once: sdkmanager "cmake;3.31.5". Moving either
+# changes the shipped .so.
 ndk = "27.3.13750724"
 cmake = "3.31.5"
 
