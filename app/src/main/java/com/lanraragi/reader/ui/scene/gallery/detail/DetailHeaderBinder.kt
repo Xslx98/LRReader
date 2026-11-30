@@ -24,6 +24,7 @@ import com.lanraragi.reader.widget.ArchiverDownloadProgress
 import androidx.core.content.ContextCompat
 import com.lanraragi.reader.widget.LoadImageView
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * Handles header view binding and update logic for [GalleryDetailScene].
@@ -180,10 +181,10 @@ internal class DetailHeaderBinder(
 
         // LANraragi rating display
         if (archive.rating > 0) {
-            ratingText.text = String.format("%.0f★", archive.rating)
+            ratingText.text = String.format(Locale.getDefault(), "%.0f★", archive.rating)
             rating.rating = archive.rating
         } else {
-            ratingText.text = "Not rated"
+            ratingText.setText(R.string.not_rated)
             rating.rating = 0f
         }
 

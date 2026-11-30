@@ -24,28 +24,6 @@
     </issue>
 
     <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            ratingText.text = String.format(&quot;%.0f★&quot;, archive.rating)"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/lanraragi/reader/ui/scene/gallery/detail/DetailHeaderBinder.kt"
-            line="177"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            ratingText.text = String.format(&quot;%.0f★&quot;, archive.rating)"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/lanraragi/reader/ui/scene/gallery/detail/DetailHeaderBinder.kt"
-            line="177"
-            column="31"/>
-    </issue>
-
-    <issue
         id="AndroidGradlePluginVersion"
         message="A newer version of com.android.application than 8.13.2 is available: 9.4.0"
         errorLine1="agp = &quot;8.13.2&quot;"
@@ -943,17 +921,6 @@
             file="src/main/java/com/lanraragi/reader/widget/AdvanceSearchTable.kt"
             line="163"
             column="26"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="            ratingText.text = &quot;Not rated&quot;"
-        errorLine2="                               ~~~~~~~~~">
-        <location
-            file="src/main/java/com/lanraragi/reader/ui/scene/gallery/detail/DetailHeaderBinder.kt"
-            line="180"
-            column="32"/>
     </issue>
 
     <issue
