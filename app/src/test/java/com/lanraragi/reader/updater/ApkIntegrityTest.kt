@@ -17,6 +17,7 @@ class ApkIntegrityTest {
         assertFalse(ApkIntegrity.isTrustedUrl("https://github.com/someone/LRReader/releases/download/v1/a.apk"))
         assertFalse(ApkIntegrity.isTrustedUrl("https://evil.example/Xslx98/LRReader/releases/download/v1/a.apk"))
         assertFalse(ApkIntegrity.isTrustedUrl("https://github.com.evil.example/Xslx98/LRReader/releases/download/v1/a.apk"))
+        assertFalse(ApkIntegrity.isTrustedUrl("https://github.com:8443/Xslx98/LRReader/releases/download/v1/a.apk"))
         assertFalse(ApkIntegrity.isTrustedUrl("not a url"))
     }
 
@@ -74,6 +75,7 @@ class ApkIntegrityTest {
         assertEquals(fallback, ApkIntegrity.safeReleasePage("http://github.com/Xslx98/LRReader/releases", fallback))
         assertEquals(fallback, ApkIntegrity.safeReleasePage("https://github.com.evil.example/Xslx98/LRReader/", fallback))
         assertEquals(fallback, ApkIntegrity.safeReleasePage("https://evil.example/Xslx98/LRReader/", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://github.com:8443/Xslx98/LRReader/releases", fallback))
         assertEquals(fallback, ApkIntegrity.safeReleasePage("intent://scan/#Intent;scheme=zxing;end", fallback))
         assertEquals(fallback, ApkIntegrity.safeReleasePage("file:///sdcard/x.html", fallback))
         assertEquals(fallback, ApkIntegrity.safeReleasePage("", fallback))

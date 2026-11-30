@@ -46,6 +46,10 @@ class BackupMergeTest {
         assertTrue("https needs no consent; the flag is kept", restored("https://lrr.example.com", true))
         assertFalse(restored("http://192.168.1.5:3000", false))
         assertFalse(restored("https://lrr.example.com", false))
+        assertFalse("a leading space must not hide a WAN host", restored(" http://lrr.example.com:3000", true))
+        assertFalse(restored("HTTP://lrr.example.com:3000", true))
+        assertTrue(restored(" http://192.168.1.5:3000", true))
+        assertFalse("an address OkHttp cannot read gets no consent", restored("lrr.example.com:3000", true))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.lanraragi.reader.updater
 
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -7,8 +8,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * the one thing the app installs over itself, so nothing about it is taken
  * on trust from the API response:
  *  - it is fetched only from this repository's GitHub release downloads or
- *    the China mirror ([UpdateMirror], untrusted: its bytes must carry a
- *    digest that matches);
+ *    the China mirror ([UpdateMirror], which is not trusted either);
  *  - the file name comes from a fixed safe alphabet;
  *  - the downloaded bytes must match the asset's size and SHA-256 digest
  *    as GitHub reports them; an asset without a SHA-256 digest is refused;
@@ -16,6 +16,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 internal object ApkIntegrity {
     private const val HOST = "github.com"
+    private const val HTTPS_PORT = 443
     private const val REPO_PATH = "/Xslx98/LRReader/"
     private const val PATH_PREFIX = REPO_PATH + "releases/download/"
     private const val SHA256_PREFIX = "sha256:"
@@ -28,9 +29,12 @@ internal object ApkIntegrity {
      */
     fun isTrustedUrl(url: String): Boolean {
         val parsed = url.toHttpUrlOrNull() ?: return false
-        val githubRelease = parsed.isHttps && parsed.host == HOST && parsed.encodedPath.startsWith(PATH_PREFIX)
-        return githubRelease || UpdateMirror.isMirrorUrl(url)
+        return isOnGithub(parsed, PATH_PREFIX) || UpdateMirror.isMirrorUrl(url)
     }
+
+    /** An https URL on github.com's default port whose path starts with [pathPrefix]. */
+    private fun isOnGithub(url: HttpUrl, pathPrefix: String): Boolean =
+        url.isHttps && url.host == HOST && url.port == HTTPS_PORT && url.encodedPath.startsWith(pathPrefix)
 
     /** Whether [digest] is a SHA-256 digest [mismatch] can check. */
     fun hasSha256(digest: String?): Boolean =
@@ -44,8 +48,7 @@ internal object ApkIntegrity {
      */
     fun safeReleasePage(htmlUrl: String?, fallback: String): String {
         val parsed = htmlUrl?.toHttpUrlOrNull() ?: return fallback
-        val ours = parsed.isHttps && parsed.host == HOST && parsed.encodedPath.startsWith(REPO_PATH)
-        return if (ours) parsed.toString() else fallback
+        return if (isOnGithub(parsed, REPO_PATH)) parsed.toString() else fallback
     }
 
     /** [name] when it is a plain `.apk` file name, else [FALLBACK_NAME]. */
