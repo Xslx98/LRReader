@@ -9,6 +9,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.cover.CoverCropStore
 import com.lanraragi.reader.cover.TankCoverCacheStamp
 import com.lanraragi.reader.reading.TankPageMath
+import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.server.TankoubonSupportGate
@@ -127,8 +128,15 @@ class TankMembersViewModel : ViewModel() {
 
     private val _progress = MutableStateFlow(0)
 
-    /** Global 1-indexed reading progress; 0/1 = nothing meaningful. */
+    /** The SERVER's global 1-indexed reading progress; 0/1 = nothing meaningful. */
     val progress: StateFlow<Int> = _progress.asStateFlow()
+
+    /** When [progress] was fetched (epoch millis); pages read on this device later win over it. */
+    @Volatile
+    private var progressAt = 0L
+
+    /** The server progress snapshot; [TankProgress.current1] turns it into the page to show. */
+    val serverProgress: TankProgress.Server get() = TankProgress.Server(_progress.value, progressAt)
 
     /** Ordered member arcids, read from [members]. */
     val memberIds: List<String> get() = members.map { it.arcid }
@@ -259,6 +267,8 @@ class TankMembersViewModel : ViewModel() {
                 val url = baseUrlResolver(profileId)
                 _meta.update { it.copy(baseUrl = url) }
                 val conn = connection(url)
+                // Taken before the request: a page read here while it runs is newer.
+                val fetchedAt = System.currentTimeMillis()
                 // Members in `archives` order, mapped with the EXPLICIT source
                 // context (this tank may belong to a non-active profile).
                 val (tank, mapped) = tanks.detail(conn, tankId)
@@ -271,6 +281,7 @@ class TankMembersViewModel : ViewModel() {
                 // must already see the new stamp.
                 TankCoverCacheStamp.revalidate(tankId, tank.archives)
                 _tankName.value = tank.name
+                progressAt = fetchedAt
                 _progress.value = tank.progress
                 on(ListScreenState.Event.Loaded(mapped))
                 syncMembership(url, tank.name, tank.archives, tank.progress, mapped.sumOf { it.pagecount })

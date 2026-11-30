@@ -26,8 +26,8 @@ import com.lanraragi.reader.cover.LRRCacheKeyFactory
 import com.lanraragi.reader.cover.TankCoverCacheStamp
 import com.lanraragi.reader.cover.TankCovers
 import com.lanraragi.reader.reading.TankMemberSeed
-import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.reading.TankPageMath
+import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.reading.TankSeedStore
 import com.lanraragi.reader.reading.TankSessionSeed
 import com.lanraragi.reader.tankoubon.TankMemberOrderOps
@@ -432,7 +432,9 @@ class TankMembersScene : BaseScene() {
      * complete data.
      */
     private fun bindProgressUi() {
-        val p = viewModel.progress.value
+        val ctx = ehContext ?: return
+        // The server's progress unless a page read here since the load is newer.
+        val p = TankProgress.current1(ctx, viewModel.tankId, viewModel.serverProgress)
         val locate = TankPageMath.locate(viewModel.pageOffsets, p)
 
         // Read-from-start (and the cover next to it) only make sense once
@@ -455,7 +457,7 @@ class TankMembersScene : BaseScene() {
         if (p > 1 && locate != null) {
             btn.visibility = View.VISIBLE
             btn.text = getString(R.string.tank_continue_reading, p)
-            // Whole-tank session at the server's GLOBAL progress (0-indexed).
+            // Whole-tank session at the current GLOBAL progress (0-indexed).
             btn.setOnClickListener { openTankSession(startGlobalPage = p - 1) }
         } else {
             btn.visibility = View.GONE
@@ -484,6 +486,7 @@ class TankMembersScene : BaseScene() {
             profileId = viewModel.profileId,
             members = members.map { TankMemberSeed(it.arcid, it.title, it.pagecount) },
             serverProgress = viewModel.progress.value,
+            serverProgressAt = viewModel.serverProgress.readAtMillis,
         )
     }
 
@@ -500,7 +503,7 @@ class TankMembersScene : BaseScene() {
         val start = TankPageMath.anchoredStart(
             members.map { it.pagecount },
             members.indexOfFirst { it.arcid == archive.arcid },
-            GalleryProvider2.loadReadingProgress(ctx, viewModel.tankId),
+            TankProgress.start0(ctx, viewModel.tankId, viewModel.serverProgress),
         )
         TankSeedStore.publish(seed)
         startActivity(GalleryOpenHelper.buildTankReadIntent(ctx, seed, start))
@@ -620,6 +623,8 @@ class TankMembersScene : BaseScene() {
         // The reader may have set a new cover (TankCoverCacheStamp bumped);
         // bindCover short-circuits when the key/url binding is unchanged.
         bindCover()
+        // The reader may also have moved the reading position since the load.
+        bindProgressUi()
     }
 
     /**
