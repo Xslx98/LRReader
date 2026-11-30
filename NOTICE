@@ -14,3 +14,12 @@ EhViewer_CN_SXJ (fork):
 Copyright 2020-2024 xiaojieonly (SXJ_LonelyDog)
 Licensed under the GNU General Public License v3.0
 https://github.com/xiaojieonly/Ehviewer_CN_SXJ
+
+EhViewer (native image helpers):
+Copyright 2024 Tarsin Norbin
+Licensed under the GNU General Public License v3.0
+https://github.com/FooIbar/EhViewer
+
+Android Open Source Project (adapted framework classes):
+Licensed under the Apache License, Version 2.0
+https://source.android.com/
