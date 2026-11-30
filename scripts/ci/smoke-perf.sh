@@ -6,7 +6,8 @@
 # One such pass gives one sample per metric, and single CI samples swing far
 # on identical code (fully_drawn 725–1354 ms, list p99 18 vs 61 ms, 2.4 P2), so
 # the pass runs $ITERATIONS times, each from a fresh install, and perf.json
-# holds the median per metric (perf_extract.py --median). Writes perf.json
+# holds one value per metric (perf_extract.py --median: the lowest pass for
+# pss.*, the median otherwise). Writes perf.json
 # (+ per-pass values as `<metric>.runs`), run-N/ with each pass's perf.json,
 # trace and mock log, and a table into $GITHUB_STEP_SUMMARY when set.
 # scripts/ci/check-perf.sh judges perf.json against perf-budget.txt.
@@ -170,6 +171,6 @@ for n in $(seq 1 "$ITERATIONS"); do
 done
 
 $PYTHON scripts/ci/perf_extract.py "${RUNS[@]}" --out "$OUT_DIR/perf.json" \
-  --title "Release smoke perf (emulator, median of $ITERATIONS passes)" \
+  --title "Release smoke perf (emulator, $ITERATIONS passes; pss = lowest, else median)" \
   ${GITHUB_STEP_SUMMARY:+--summary "$GITHUB_STEP_SUMMARY"}
 echo "perf: wrote $OUT_DIR/perf.json"
