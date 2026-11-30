@@ -27,6 +27,7 @@ import com.lanraragi.reader.client.api.LRRTankoubonApi
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.domain.ReaderChapterList
 import com.lanraragi.reader.storage.StorageFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -234,7 +235,16 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
                 LRRArchiveApi.updateProgress(client, url, target.arcid, page0 + 1)
             }
             is ProgressTarget.Tank -> {
-                LRRTankoubonApi.updateTankProgress(client, url, target.tankId, page0 + 1)
+                TankProgress.markSending(target.context, target.tankId, page0)
+                try {
+                    LRRTankoubonApi.updateTankProgress(client, url, target.tankId, page0 + 1)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // TankProgressOutbox pushes it there once the server is reachable.
+                    TankProgress.markFailed(target.context, target.tankId, url)
+                    throw e
+                }
                 TankProgress.markSynced(target.context, target.tankId, page0)
             }
         }
@@ -264,9 +274,6 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         if (target is ProgressTarget.Tank) TankProgress.markPending(target.context, target.tankId, page0)
         progressSyncer.submit(page0)
     }
-
-    /** Re-sends [page0], a page an earlier session read but could not report. */
-    protected fun resendProgress(page0: Int) = progressSyncer.submit(page0)
 
     /**
      * Persist the intra-page scroll fraction (0.0 ~ 1.0) for this

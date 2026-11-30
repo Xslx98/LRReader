@@ -338,6 +338,7 @@ class LRReaderApplication : SceneApplication() {
                 .collect {
                     com.lanraragi.reader.reading.ArchiveProgressOutbox.flushToServers()
                     com.lanraragi.reader.tankoubon.TankTagOutbox.flushToServers()
+                    com.lanraragi.reader.reading.TankProgressOutbox.flushToServers(this@LRReaderApplication)
                 }
         }
         // Eagerly start the profile snapshot collector. Interceptors and the

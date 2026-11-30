@@ -137,8 +137,9 @@ class TankGalleryProvider(
 
     override fun start() {
         super.start()
-        // A page saved while offline never reached the server: push it now.
-        TankProgress.pendingPage0(appContext, seed.tankId).takeIf { it >= 0 }?.let(::resendProgress)
+        // A page saved while offline is pushed by TankProgressOutbox (it first
+        // checks the server did not move on); the page this session shows is
+        // reported by onPageRead as soon as it is on screen.
 
         if (seed.tankId.isEmpty() || seed.members.isEmpty()) {
             markFailed(GetText.getString(R.string.error_empty))
