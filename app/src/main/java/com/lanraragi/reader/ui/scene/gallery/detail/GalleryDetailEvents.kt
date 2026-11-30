@@ -79,11 +79,11 @@ class GalleryDetailEvents(
         val ad = viewModel.archiveDetail.value
         val archive = viewModel.archive.value
         val totalPages = ad?.archive?.pagecount ?: archive?.pagecount ?: return
-        val localPage1 = localPage0 + 1
-        // Local progress is authoritative once the reader has written it, so
-        // sync the binder unconditionally — including going backwards. The
-        // ArchiveDetail itself stays immutable; bindReadProgress is the
-        // single point that owns the displayed value.
-        scene.headerBinder?.bindReadProgress(localPage1, totalPages)
+        // The page the reader opens on, not the raw local save: a newer read
+        // on another device (server snapshot past the grace window) wins
+        // there, so it must win here too. bindViewSecond binds the same value
+        // when slow metadata lands after this.
+        val page1 = viewModel.displayedReadPage1() ?: return
+        scene.headerBinder?.bindReadProgress(page1, totalPages)
     }
 }

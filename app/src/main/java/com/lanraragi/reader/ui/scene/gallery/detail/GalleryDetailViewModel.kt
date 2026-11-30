@@ -314,6 +314,23 @@ class GalleryDetailViewModel : ViewModel() {
      */
     fun getSourceProfileId(): Long = _archive.value?.serverProfileId ?: 0L
 
+    /**
+     * The 1-indexed page the header's "X/Y P" shows: the page the reader
+     * opens on, by the same reconcile of the local save and the server
+     * snapshot ([ReadingProgressReconciler.resolveOffline]) that picks the
+     * reader's start page. Showing either side alone disagreed with the
+     * reader: the raw server value after a local read that outran it, or
+     * the raw local page after a newer read on another device.
+     * Null before any archive is known.
+     */
+    fun displayedReadPage1(): Int? {
+        val archive = getEffectiveArchive() ?: return null
+        return ReadingProgressReconciler.resolveOffline(
+            ServiceRegistry.appModule.getContext(),
+            archive.arcid, archive.progress, archive.lastreadtime, getSourceProfileId(),
+        ) + 1
+    }
+
     private fun cacheKey(arcid: String) = detailCacheKey(getSourceProfileId(), arcid)
 
     /**
