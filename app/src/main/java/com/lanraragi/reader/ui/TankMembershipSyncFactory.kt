@@ -15,6 +15,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
 import com.lanraragi.reader.download.TankMembershipSync
 import com.lanraragi.reader.reading.GalleryProvider2
+import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
 
 /**
@@ -47,9 +48,10 @@ object TankMembershipSyncFactory {
             downloadDb = data.downloadDbRepository,
             history = data.historyRepository,
             progress = object : TankMembershipSync.ProgressStore {
-                override fun load(arcid: String): Int = GalleryProvider2.loadReadingProgress(context, arcid)
-                override fun save(arcid: String, page0: Int) =
-                    GalleryProvider2.saveReadingProgress(context, arcid, page0)
+                override fun load(profileId: Long, arcid: String): Int =
+                    GalleryProvider2.loadReadingProgress(context, arcid, LocalReadingProgress.sourceProfile(profileId))
+                override fun save(profileId: Long, arcid: String, page0: Int) =
+                    GalleryProvider2.saveReadingProgress(context, arcid, page0, LocalReadingProgress.sourceProfile(profileId))
             },
             shortcut = object : TankMembershipSync.ShortcutPort {
                 override fun currentTarget(): Pair<String, Long>? = ContinueReadingShortcut.currentTarget(context)

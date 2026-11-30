@@ -3,6 +3,7 @@ package com.lanraragi.reader.reading
 import android.content.Context
 import com.lanraragi.reader.client.api.LRRTankoubonApi
 import com.lanraragi.reader.server.ServerConnections
+import com.lanraragi.reader.server.tracksProgress
 import java.io.IOException
 
 /**
@@ -55,7 +56,7 @@ object TankSessionRouter {
         val startGlobalPage = if (memberPage0 >= 0) {
             memberStart + memberPage0
         } else {
-            val savedGlobal = TankProgress.start0(context, seed.tankId, seed.server)
+            val savedGlobal = TankProgress.start0(context, seed.profileId, seed.tankId, seed.server)
             val savedMember = map.locate(savedGlobal)?.first
             // Saved tank progress inside this member → let the provider
             // restore it (-1); anywhere else → this member's first page.
@@ -93,17 +94,18 @@ object TankSessionRouter {
         // Taken before the request: a page read here while it runs is newer.
         val fetchedAt = System.currentTimeMillis()
         val full = LRRTankoubonApi.getTankoubonFull(conn.client, conn.baseUrl, tankId).result
+        val trackedProgress = if (tracksProgress(conn)) full.progress else 0
         val byId = full.fullData.associateBy { it.arcid }
         val members = full.archives.mapNotNull { id ->
             byId[id]?.let { TankMemberSeed(it.arcid, it.title, it.pagecount) }
         }
         if (members.isEmpty()) throw IOException("tank $tankId has no members")
-        val seed = TankSessionSeed(tankId, full.name, profileId, members, full.progress, fetchedAt)
+        val seed = TankSessionSeed(tankId, full.name, profileId, members, trackedProgress, fetchedAt)
         TankSeedStore.publish(seed)
         val anchorIndex = anchorArcid?.let { id -> members.indexOfFirst { it.arcid == id } } ?: -1
         val start = TankPageMath.anchoredStart(
             members.map { it.pagecount }, anchorIndex,
-            TankProgress.start0(context, tankId, seed.server),
+            TankProgress.start0(context, profileId, tankId, seed.server),
         )
         return TankLaunch(seed, startGlobalPage = start)
     }

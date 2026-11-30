@@ -46,11 +46,11 @@ class TankMembershipSyncTest {
             downloadDb,
             history,
             object : TankMembershipSync.ProgressStore {
-                override fun load(arcid: String): Int {
+                override fun load(profileId: Long, arcid: String): Int {
                     check(arcid != FAILING_TANK) { "progress store down" }
-                    return progressStore[arcid] ?: 0
+                    return progressStore["$profileId/$arcid"] ?: 0
                 }
-                override fun save(arcid: String, page0: Int) { progressStore[arcid] = page0 }
+                override fun save(profileId: Long, arcid: String, page0: Int) { progressStore["$profileId/$arcid"] = page0 }
             },
             object : TankMembershipSync.ShortcutPort {
                 override fun currentTarget(): Pair<String, Long>? = shortcutTarget
@@ -109,18 +109,18 @@ class TankMembershipSyncTest {
         assertEquals(listOf(M1, M2), downloadDb.getTankGroupMemberIds(TANK))
         assertNull(db.archiveLocalStateDao().loadByArcidAndProfile(M2, 1L)!!.historyTime)
         assertEquals(5_000L, db.archiveLocalStateDao().loadByArcidAndProfile(TANK, 1L)!!.historyTime)
-        assertEquals(6, progressStore[TANK])
+        assertEquals("seeded under the tank's own profile", 6, progressStore["1/$TANK"])
         assertEquals(1, widgetRefreshes)
     }
 
     @Test
     fun foldNeverOverwritesLocalTankProgress() = runTest {
         putHistory(M1, 1_000L)
-        progressStore[TANK] = 42
+        progressStore["1/$TANK"] = 42
 
         sync.sync(1L, BASE, listOf(truth(M1, progress = 7)))
 
-        assertEquals(42, progressStore[TANK])
+        assertEquals(42, progressStore["1/$TANK"])
     }
 
     @Test
@@ -129,7 +129,7 @@ class TankMembershipSyncTest {
 
         sync.sync(1L, BASE, listOf(truth(M1, progress = 1)))
 
-        assertNull(progressStore[TANK])
+        assertNull(progressStore["1/$TANK"])
     }
 
     @Test

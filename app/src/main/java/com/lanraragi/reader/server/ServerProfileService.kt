@@ -227,7 +227,7 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
         ServerCapabilityCache.forget(baseUrl)
         ArchiveProgressOutbox.dropServer(baseUrl)
         TankTagOutbox.dropServer(baseUrl)
-        TankProgress.dropServer(ServiceRegistry.appModule.getContext(), baseUrl)
+        TankProgress.removeProfile(ServiceRegistry.appModule.getContext(), profile.id)
         TankCoverChoiceStore.default.removeProfile(profile.id)
         CoverCropStore.default.removeProfile(profile.id)
         TankRecentStore.default.removeProfile(profile.id)

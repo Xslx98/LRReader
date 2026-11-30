@@ -14,6 +14,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.cover.TankCoverCacheStamp
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.TankoubonSupportGate
 import com.lanraragi.reader.tankoubon.TankRepository
 import com.lanraragi.reader.domain.Archive
@@ -82,6 +83,10 @@ class TankDetailViewModelTest {
     @Volatile
     private var putStatus = 200
 
+    /** Body of GET /api/info; null = 404 (an unknown capability). */
+    @Volatile
+    private var serverInfo: String? = null
+
     @Volatile
     private var deleteStatus = 200
 
@@ -122,6 +127,7 @@ class TankDetailViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         ctx = ApplicationProvider.getApplicationContext()
         TankoubonSupportGate.clear()
+        ServerCapabilityCache.clear()
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -146,6 +152,8 @@ class TankDetailViewModelTest {
                             MockResponse().setResponseCode(deleteStatus)
                         }
                     }
+                    path.startsWith("/api/info") ->
+                        serverInfo?.let { MockResponse().setBody(it) } ?: MockResponse().setResponseCode(404)
                     path.startsWith("/api/tankoubons/$TANK/full") ->
                         if (fullStatus == 200) {
                             MockResponse().setBody(fullJson())
@@ -200,6 +208,7 @@ class TankDetailViewModelTest {
         Dispatchers.resetMain()
         SecureCredentialStore.clear()
         TankoubonSupportGate.clear()
+        ServerCapabilityCache.clear()
         server.shutdown()
     }
 
@@ -261,6 +270,17 @@ class TankDetailViewModelTest {
         assertEquals(12, state.progress)
         assertFalse(state.offline)
         assertEquals(0L, state.members.first().serverProfileId)
+    }
+
+    @Test
+    fun load_aServerThatDoesNotTrackProgressReportsNone() {
+        // Its tank progress froze when tracking was turned off: it says nothing about where anyone is.
+        serverInfo = """{"name":"s","version":"0.9.50","server_tracks_progress":0}"""
+        val vm = newVm()
+        vm.load()
+        awaitSettled(vm)
+
+        assertEquals(0, vm.state.value!!.progress)
     }
 
     @Test

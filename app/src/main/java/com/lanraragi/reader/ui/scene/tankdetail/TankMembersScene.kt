@@ -434,7 +434,7 @@ class TankMembersScene : BaseScene() {
     private fun bindProgressUi() {
         val ctx = ehContext ?: return
         // The server's progress unless a page read here since the load is newer.
-        val p = TankProgress.current1(ctx, viewModel.tankId, viewModel.serverProgress)
+        val p = TankProgress.current1(ctx, viewModel.profileId, viewModel.tankId, viewModel.serverProgress)
         val locate = TankPageMath.locate(viewModel.pageOffsets, p)
 
         // Read-from-start (and the cover next to it) only make sense once
@@ -503,7 +503,7 @@ class TankMembersScene : BaseScene() {
         val start = TankPageMath.anchoredStart(
             members.map { it.pagecount },
             members.indexOfFirst { it.arcid == archive.arcid },
-            TankProgress.start0(ctx, viewModel.tankId, viewModel.serverProgress),
+            TankProgress.start0(ctx, viewModel.profileId, viewModel.tankId, viewModel.serverProgress),
         )
         TankSeedStore.publish(seed)
         startActivity(GalleryOpenHelper.buildTankReadIntent(ctx, seed, start))

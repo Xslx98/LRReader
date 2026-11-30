@@ -7,11 +7,12 @@ import org.junit.Test
 /**
  * Payload-dispatch contract for the gallery adapter's partial rebind.
  *
- * BulkChanged download events refresh only the "downloaded" membership badge.
+ * BulkChanged download events refresh only the "downloaded" membership badge,
+ * and a return to the list refreshes only the "p/NP" reading-progress label.
  * Dispatching them as a plain notifyItemRangeChanged rebound every holder —
  * including the 20-deep item view cache — and re-ran thumb.load(), cancelling
- * and restarting in-flight thumbnail requests for a one-view visibility flip.
- * With the badge payload the adapter must take the partial-bind path; any
+ * and restarting in-flight thumbnail requests for a one-view refresh.
+ * With these payloads the adapter must take the partial-bind path; any
  * unknown payload in the mix must fall back to a full bind (RecyclerView
  * merges payload lists across pending updates).
  */
@@ -19,19 +20,23 @@ class GalleryAdapterBadgePayloadTest {
 
     @Test
     fun `empty payloads means full bind`() {
-        assertFalse(GalleryAdapterNew.isBadgeOnlyRebind(emptyList()))
+        assertFalse(GalleryAdapterNew.isPartialRebind(emptyList()))
     }
 
     @Test
     fun `badge payload alone takes the partial path`() {
-        assertTrue(GalleryAdapterNew.isBadgeOnlyRebind(listOf(GalleryAdapterNew.PAYLOAD_DOWNLOAD_BADGE)))
+        assertTrue(GalleryAdapterNew.isPartialRebind(listOf(GalleryAdapterNew.PAYLOAD_DOWNLOAD_BADGE)))
     }
 
     @Test
-    fun `merged duplicate badge payloads still take the partial path`() {
+    fun `merged badge and progress payloads still take the partial path`() {
         assertTrue(
-            GalleryAdapterNew.isBadgeOnlyRebind(
-                listOf(GalleryAdapterNew.PAYLOAD_DOWNLOAD_BADGE, GalleryAdapterNew.PAYLOAD_DOWNLOAD_BADGE),
+            GalleryAdapterNew.isPartialRebind(
+                listOf(
+                    GalleryAdapterNew.PAYLOAD_DOWNLOAD_BADGE,
+                    GalleryAdapterNew.PAYLOAD_READ_PROGRESS,
+                    GalleryAdapterNew.PAYLOAD_DOWNLOAD_BADGE,
+                ),
             ),
         )
     }
@@ -39,8 +44,8 @@ class GalleryAdapterBadgePayloadTest {
     @Test
     fun `unknown payload in the mix forces a full bind`() {
         assertFalse(
-            GalleryAdapterNew.isBadgeOnlyRebind(
-                listOf(GalleryAdapterNew.PAYLOAD_DOWNLOAD_BADGE, Any()),
+            GalleryAdapterNew.isPartialRebind(
+                listOf(GalleryAdapterNew.PAYLOAD_READ_PROGRESS, Any()),
             ),
         )
     }

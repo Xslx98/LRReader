@@ -40,10 +40,10 @@ class TankMembershipSync(
     private val refreshWidget: () -> Unit,
 ) {
 
-    /** SP reading-progress store seam (0-indexed pages, 0 = none). */
+    /** SP reading-progress store seam (0-indexed pages, 0 = none), per source profile. */
     interface ProgressStore {
-        fun load(arcid: String): Int
-        fun save(arcid: String, page0: Int)
+        fun load(profileId: Long, arcid: String): Int
+        fun save(profileId: Long, arcid: String, page0: Int)
     }
 
     /** Continue-reading shortcut seam. */
@@ -90,8 +90,8 @@ class TankMembershipSync(
                     tank.tankId, profileId, tank.memberIds, pseudoArchive(tank, profileId, baseUrl)
                 ) ?: continue
                 folded += tank.tankId
-                if (progress.load(tank.tankId) <= 0 && tank.progress > 1) {
-                    progress.save(tank.tankId, tank.progress - 1)
+                if (progress.load(profileId, tank.tankId) <= 0 && tank.progress > 1) {
+                    progress.save(profileId, tank.tankId, tank.progress - 1)
                 }
                 val target = shortcut.currentTarget()
                 if (target != null && target.second == profileId && target.first in fold.foldedArcids) {

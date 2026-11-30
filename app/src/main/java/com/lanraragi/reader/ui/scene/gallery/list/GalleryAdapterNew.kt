@@ -17,6 +17,7 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.res.Resources
 import android.view.LayoutInflater
 import android.view.View
@@ -35,6 +36,7 @@ import com.lanraragi.reader.cover.LRRCacheKeyFactory
 import com.lanraragi.reader.download.DownloadManager
 
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.reading.ReadingProgressReconciler
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.ui.scene.TransitionNameFactory
 import com.lanraragi.framework.util.TraceSections
@@ -185,11 +187,26 @@ abstract class GalleryAdapterNew(
     open fun getDataAt(position: Int): Archive? = null
 
     override fun onBindViewHolder(holder: GalleryHolder, position: Int, payloads: MutableList<Any>) {
-        if (isBadgeOnlyRebind(payloads)) {
-            bindDownloadBadge(holder, position)
+        if (isPartialRebind(payloads)) {
+            if (payloads.any { it === PAYLOAD_DOWNLOAD_BADGE }) bindDownloadBadge(holder, position)
+            if (payloads.any { it === PAYLOAD_READ_PROGRESS }) getDataAt(position)?.let { bindPages(holder, it) }
         } else {
             super.onBindViewHolder(holder, position, payloads)
         }
+    }
+
+    /**
+     * The "p/NP" label: the page the reader opens on, by the same reconcile
+     * of the local save and the list's server snapshot that picks the
+     * reader's start page ([ReadingProgressReconciler.resolveOffline], as
+     * the detail header). The raw snapshot alone lagged behind every page
+     * read since the list loaded. Grid rows carry no label.
+     */
+    private fun bindPages(holder: GalleryHolder, archive: Archive) {
+        val pages = holder.pages ?: return
+        val label = pagesLabel(pages.context, archive, AppearanceSettings.getShowGalleryPages())
+        pages.text = label
+        pages.visibility = if (label == null) View.GONE else View.VISIBLE
     }
 
     /**
@@ -240,16 +257,7 @@ abstract class GalleryAdapterNew(
                     holder.category?.visibility = View.GONE
                 }
                 holder.posted?.text = null
-                // Tank rows hide the pages label: their progress is GLOBAL
-                // across members, so "p/NP" against one pagecount would lie.
-                if (isTank || archive.pagecount == 0 || !AppearanceSettings.getShowGalleryPages()) {
-                    holder.pages?.text = null
-                    holder.pages?.visibility = View.GONE
-                } else {
-                    val displayProgress = if (archive.progress > 0) archive.progress else 1
-                    holder.pages?.text = "${displayProgress}/${archive.pagecount}P"
-                    holder.pages?.visibility = View.VISIBLE
-                }
+                bindPages(holder, archive)
                 holder.simpleLanguage?.text = null
                 holder.simpleLanguage?.visibility = View.GONE
                 holder.favourite?.visibility = View.GONE
@@ -311,11 +319,28 @@ abstract class GalleryAdapterNew(
         val PAYLOAD_DOWNLOAD_BADGE = Any()
 
         /**
-         * True when a payload bind may take the badge-only partial path.
-         * RecyclerView merges payload lists across pending updates, so any
-         * unknown payload forces a full bind.
+         * The "p/NP" label of [archive], or null when hidden: the setting is
+         * off, the page count unknown, or the row a tank (its progress is
+         * GLOBAL across members, so "p/NP" against one pagecount would lie).
          */
-        fun isBadgeOnlyRebind(payloads: List<Any>): Boolean =
-            payloads.isNotEmpty() && payloads.all { it === PAYLOAD_DOWNLOAD_BADGE }
+        fun pagesLabel(context: Context, archive: Archive, showPages: Boolean): String? {
+            if (!showPages || archive.pagecount <= 0 || isTankoubonId(archive.arcid)) return null
+            val page1 = ReadingProgressReconciler.resolveOffline(
+                context, archive.arcid, archive.progress, archive.lastreadtime, archive.serverProfileId,
+            ) + 1
+            return "${page1.coerceIn(1, archive.pagecount)}/${archive.pagecount}P"
+        }
+
+        /** Change payload: refresh only the "p/NP" reading-progress label (the reader may have moved it). */
+        @JvmField
+        val PAYLOAD_READ_PROGRESS = Any()
+
+        /**
+         * True when a payload bind may take the partial path (badge and/or
+         * pages label only, never the thumbnail). RecyclerView merges payload
+         * lists across pending updates, so any unknown payload forces a full bind.
+         */
+        fun isPartialRebind(payloads: List<Any>): Boolean =
+            payloads.isNotEmpty() && payloads.all { it === PAYLOAD_DOWNLOAD_BADGE || it === PAYLOAD_READ_PROGRESS }
     }
 }

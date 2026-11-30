@@ -98,13 +98,13 @@ class TankGalleryProvider(
     init {
         // Global 0-indexed start page: see [TankProgress] (unsynced local page, else the newer of
         // the seed's server snapshot and this device's last read page).
-        val start0 = TankProgress.start0(appContext, seed.tankId, seed.server)
+        val start0 = TankProgress.start0(appContext, seed.profileId, seed.tankId, seed.server)
         updateRestore { it.copy(startPage = start0) }
     }
 
     override val diagName: String get() = "tank"
 
-    override val progressTarget: ProgressTarget get() = ProgressTarget.Tank(appContext, seed.tankId)
+    override val progressTarget: ProgressTarget get() = ProgressTarget.Tank(appContext, seed.profileId, seed.tankId)
 
     override suspend fun progressServerUrl(): String? = serverUrlDeferred.await()
 
@@ -220,7 +220,8 @@ class TankGalleryProvider(
     // ==================== Progress (tank-only) ====================
 
     override fun writeLocalProgress(page: Int) {
-        saveReadingProgress(appContext, seed.tankId, page)
+        // Under the tank's source profile, where TankProgress.current1 reads it.
+        saveReadingProgress(appContext, seed.tankId, page, chapterProfileId)
     }
 
     // ==================== Requests ====================
