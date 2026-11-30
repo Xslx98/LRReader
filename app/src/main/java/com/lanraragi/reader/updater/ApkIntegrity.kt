@@ -11,11 +11,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *    digest that matches);
  *  - the file name comes from a fixed safe alphabet;
  *  - the downloaded bytes must match the asset's size and SHA-256 digest
- *    as GitHub reports them.
+ *    as GitHub reports them;
+ *  - the "open in browser" fallback only ever opens this repository's pages.
  */
 internal object ApkIntegrity {
     private const val HOST = "github.com"
-    private const val PATH_PREFIX = "/Xslx98/LRReader/releases/download/"
+    private const val REPO_PATH = "/Xslx98/LRReader/"
+    private const val PATH_PREFIX = REPO_PATH + "releases/download/"
     private const val SHA256_PREFIX = "sha256:"
     const val FALLBACK_NAME = "LRReader-update.apk"
     private val SAFE_NAME = Regex("""^[A-Za-z0-9._-]{1,100}\.apk$""")
@@ -34,6 +36,17 @@ internal object ApkIntegrity {
     fun hasSha256(digest: String?): Boolean =
         digest != null && digest.startsWith(SHA256_PREFIX, ignoreCase = true) &&
             digest.length > SHA256_PREFIX.length
+
+    /**
+     * [htmlUrl] when it is an https page of this repository on GitHub, else
+     * [fallback]. The page is opened in the user's browser, and a mirror's
+     * metadata must not pick where that goes.
+     */
+    fun safeReleasePage(htmlUrl: String?, fallback: String): String {
+        val parsed = htmlUrl?.toHttpUrlOrNull() ?: return fallback
+        val ours = parsed.isHttps && parsed.host == HOST && parsed.encodedPath.startsWith(REPO_PATH)
+        return if (ours) parsed.toString() else fallback
+    }
 
     /** [name] when it is a plain `.apk` file name, else [FALLBACK_NAME]. */
     fun safeFileName(name: String?): String =

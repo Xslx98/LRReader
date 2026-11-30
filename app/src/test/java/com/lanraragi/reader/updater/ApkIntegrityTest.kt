@@ -60,4 +60,20 @@ class ApkIntegrityTest {
         assertNull(ApkIntegrity.mismatch(10, hex, 0, null))
         assertNull(ApkIntegrity.mismatch(10, hex, 10, "md5:00"))
     }
+
+    @Test
+    fun onlyThisRepositorysPagesAreOpenedInTheBrowser() {
+        val fallback = "https://github.com/Xslx98/LRReader/releases"
+        val page = "https://github.com/Xslx98/LRReader/releases/tag/v2.5.0"
+        assertEquals(page, ApkIntegrity.safeReleasePage(page, fallback))
+        // Audit 2026-11-30 F-02: a mirror's latest.json must not choose the page.
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://github.com/someone/LRReader/releases", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("http://github.com/Xslx98/LRReader/releases", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://github.com.evil.example/Xslx98/LRReader/", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("https://evil.example/Xslx98/LRReader/", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("intent://scan/#Intent;scheme=zxing;end", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("file:///sdcard/x.html", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage("", fallback))
+        assertEquals(fallback, ApkIntegrity.safeReleasePage(null, fallback))
+    }
 }
