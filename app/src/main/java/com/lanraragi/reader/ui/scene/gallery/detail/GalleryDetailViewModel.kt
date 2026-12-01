@@ -28,17 +28,17 @@ import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -271,7 +271,7 @@ class GalleryDetailViewModel : ViewModel() {
                 if (getEffectiveArcid() == arcid) {
                     _currentRating.value = previousRating
                     if (previousAd != null) _archiveDetail.value = previousAd
-                    _ratingError.tryEmit(e)
+                    _ratingError.trySend(e)
                 }
             }
         }
@@ -496,14 +496,16 @@ class GalleryDetailViewModel : ViewModel() {
         }
     }
 
-    private val _ratingError = MutableSharedFlow<Exception>(extraBufferCapacity = 1)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _ratingError = Channel<Exception>(Channel.BUFFERED)
 
     /**
      * Emitted when an in-flight rating PUT fails after the optimistic UI
      * write. The Scene listens to roll back the visible rating and toast
      * the user.
      */
-    val ratingError: SharedFlow<Exception> = _ratingError.asSharedFlow()
+    val ratingError: Flow<Exception> = _ratingError.receiveAsFlow()
 
     /** Cancels the previous detail fetch when refresh is invoked twice in a row. */
     private var requestJob: Job? = null

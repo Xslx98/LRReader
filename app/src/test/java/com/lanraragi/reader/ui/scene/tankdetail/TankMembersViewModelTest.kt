@@ -283,6 +283,19 @@ class TankMembersViewModelTest {
     }
 
     @Test
+    fun sortByTitle_whileTheViewIsGone_keepsTheUndoForTheNextView() {
+        val vm = loadedVm()
+
+        vm.sortByTitle()
+        awaitViewModelIdle(vm)
+
+        val events = vm.uiEvent.collectInto(eventScope)
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(1, events.size)
+        assertEquals(listOf(ID_EP2, ID_EXTRA, ID_EP1), (events[0] as TankDetailUiEvent.OrderApplied).previousOrder)
+    }
+
+    @Test
     fun reverseOrder_putsReversedOrder() {
         val vm = loadedVm()
         val events = vm.uiEvent.collectInto(eventScope)

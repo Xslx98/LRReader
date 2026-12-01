@@ -27,13 +27,13 @@ import com.lanraragi.reader.ui.TankMembershipSyncFactory
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -149,10 +149,12 @@ class TankMembersViewModel : ViewModel() {
     // One-shot UI events
     // -------------------------------------------------------------------------
 
-    private val _uiEvent = MutableSharedFlow<TankDetailUiEvent>(extraBufferCapacity = 8)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _uiEvent = Channel<TankDetailUiEvent>(Channel.BUFFERED)
 
     /** One-shot events for the scene (errors / unsupported server). */
-    val uiEvent: SharedFlow<TankDetailUiEvent> = _uiEvent.asSharedFlow()
+    val uiEvent: Flow<TankDetailUiEvent> = _uiEvent.receiveAsFlow()
 
     /**
      * Sealed interface for one-shot UI events emitted by this ViewModel.
@@ -300,7 +302,7 @@ class TankMembersViewModel : ViewModel() {
                 }
                 on(ListScreenState.Event.Failed(message))
                 // With members shown the error keeps them: report it.
-                if (members.isNotEmpty()) _uiEvent.tryEmit(TankDetailUiEvent.ShowError(message))
+                if (members.isNotEmpty()) _uiEvent.trySend(TankDetailUiEvent.ShowError(message))
             }
         }
     }
@@ -394,7 +396,7 @@ class TankMembersViewModel : ViewModel() {
             val url = requireBaseUrl() ?: return@launch
             try {
                 tanks.delete(connection(url), tankId, _tankName.value)
-                _uiEvent.tryEmit(TankDetailUiEvent.Deleted)
+                _uiEvent.trySend(TankDetailUiEvent.Deleted)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 emitError(e)
@@ -431,7 +433,7 @@ class TankMembersViewModel : ViewModel() {
                     coverCrops.put(tankId, CoverCropStore.Crop(page0, topFraction = 0f, profileId = profileId))
                 } ?: coverCrops.remove(tankId)
                 TankCoverCacheStamp.bump(tankId)
-                _uiEvent.tryEmit(TankDetailUiEvent.ShowSuccess(R.string.tank_cover_updated))
+                _uiEvent.trySend(TankDetailUiEvent.ShowSuccess(R.string.tank_cover_updated))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 emitError(e)
@@ -480,7 +482,7 @@ class TankMembersViewModel : ViewModel() {
         val finalOrder =
             newOrder.filter { it in currentSet } + currentIds.filter { it !in newOrderSet }
         if (finalOrder == memberIds) {
-            if (undoable) _uiEvent.tryEmit(TankDetailUiEvent.ShowSuccess(R.string.tank_already_sorted))
+            if (undoable) _uiEvent.trySend(TankDetailUiEvent.ShowSuccess(R.string.tank_already_sorted))
             return
         }
         val previousOrder = memberIds
@@ -493,7 +495,7 @@ class TankMembersViewModel : ViewModel() {
             try {
                 val conn = connection(url)
                 tanks.putOrder(conn, tankId, ids)
-                if (undoable) _uiEvent.tryEmit(TankDetailUiEvent.OrderApplied(previousOrder))
+                if (undoable) _uiEvent.trySend(TankDetailUiEvent.OrderApplied(previousOrder))
                 // Upstream queued a cover regeneration from the new first member.
                 reapplyCoverChoice(conn, ids, TankPageMath.pageOffsets(reordered.map { it.pagecount }))
                 syncMembership(url, _tankName.value, ids, _progress.value, reordered.sumOf { it.pagecount })
@@ -505,7 +507,7 @@ class TankMembersViewModel : ViewModel() {
                 } else {
                     ctx.getString(R.string.tank_reorder_failed)
                 }
-                _uiEvent.tryEmit(TankDetailUiEvent.ShowError(message))
+                _uiEvent.trySend(TankDetailUiEvent.ShowError(message))
                 // Roll back locally first (the server may be unreachable, in
                 // which case the reload below cannot restore anything), then
                 // re-fetch server truth.
@@ -536,7 +538,7 @@ class TankMembersViewModel : ViewModel() {
             val url = requireBaseUrl() ?: return@launch
             try {
                 op(connection(url))
-                _uiEvent.tryEmit(TankDetailUiEvent.ShowSuccess(R.string.tank_op_done))
+                _uiEvent.trySend(TankDetailUiEvent.ShowSuccess(R.string.tank_op_done))
                 load()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -571,14 +573,14 @@ class TankMembersViewModel : ViewModel() {
         val url = baseUrl
         if (url == null) {
             val ctx = ServiceRegistry.appModule.getContext()
-            _uiEvent.tryEmit(TankDetailUiEvent.ShowError(ctx.getString(R.string.error_unknown)))
+            _uiEvent.trySend(TankDetailUiEvent.ShowError(ctx.getString(R.string.error_unknown)))
         }
         return url
     }
 
     private fun emitError(e: Exception) {
         val ctx = ServiceRegistry.appModule.getContext()
-        _uiEvent.tryEmit(TankDetailUiEvent.ShowError(errorMessage(ctx, e)))
+        _uiEvent.trySend(TankDetailUiEvent.ShowError(errorMessage(ctx, e)))
     }
 
     /**

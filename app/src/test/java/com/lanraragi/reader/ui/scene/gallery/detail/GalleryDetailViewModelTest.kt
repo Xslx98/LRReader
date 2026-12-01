@@ -12,6 +12,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.lanraragi.reader.domain.FavoriteState
+import com.lanraragi.reader.archive.ArchiveRatingWriter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Unit tests of [GalleryDetailViewModel]; each detail scene owns its instance. */
 class GalleryDetailViewModelTest {
@@ -190,6 +200,31 @@ class GalleryDetailViewModelTest {
         try { vm.submitRating(4f) } catch (_: Throwable) { /* network path fails; OK */ }
         assertEquals(4f, vm.currentRating.value)
         assertEquals(4f, vm.archiveDetail.value?.archive?.rating)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aRatingFailureWhileTheViewIsGone_waitsForTheNextView() = runBlocking {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            ServiceRegistry.initializeForTest(coroutine = null, data = detailCacheOnly(LruCache(4)))
+            val vm = GalleryDetailViewModel()
+            vm.ratingWriter = ArchiveRatingWriter(
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                connections = { throw java.io.IOException("offline (test)") },
+            )
+            vm.setArchiveDetail(archiveDetail("rateTok").copy(archive = archive("rateTok").copy(rating = 2f)))
+
+            // No collector: the detail view is gone while the PUT fails.
+            vm.submitRating(4f)
+
+            assertEquals(2f, vm.currentRating.value)
+            val error = withTimeout(2_000) { vm.ratingError.first() }
+            assertEquals("offline (test)", error.message)
+            assertNull(withTimeoutOrNull(200) { vm.ratingError.first() })
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test
