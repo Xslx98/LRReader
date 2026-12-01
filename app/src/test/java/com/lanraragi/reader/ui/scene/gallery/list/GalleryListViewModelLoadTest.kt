@@ -8,6 +8,9 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.awaitViewModelIdle
+import com.lanraragi.reader.collectInto
+import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.stubNetworkModule
@@ -280,6 +283,29 @@ class GalleryListViewModelLoadTest {
         assertTrue(vm.listState.value is GalleryListState.Content)
         assertEquals(20, vm.listState.value.pages.rows.size)
         scope.cancel()
+    }
+
+    @Test
+    fun `a failure reported while the list was not listening reaches it once`() {
+        server.enqueue(MockResponse().setBody(searchJson(count = 20, total = 20)))
+        server.enqueue(MockResponse().setResponseCode(500).setBody("boom"))
+        val vm = GalleryListViewModel()
+        vm.loadList(GalleryLoadKind.Initial, archiveQuery)
+        awaitUntil { vm.listState.value is GalleryListState.Content }
+
+        // The list's view is stopped while the pull fails.
+        vm.loadList(GalleryLoadKind.Pull, archiveQuery)
+        awaitUntil(message = "pull still running") { vm.listState.value is GalleryListState.Content }
+
+        val scope = containedTestScope()
+        try {
+            val notices = vm.listNotice.collectInto(scope)
+            awaitUntil(message = "no notice") { notices.isNotEmpty() }
+            awaitViewModelIdle(vm)
+            assertEquals(1, notices.size)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

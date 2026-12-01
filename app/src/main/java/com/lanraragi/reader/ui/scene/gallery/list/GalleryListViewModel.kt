@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -142,10 +144,12 @@ class GalleryListViewModel(
      */
     val listState: StateFlow<GalleryListState> = _listState.asStateFlow()
 
-    private val _listNotice = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _listNotice = Channel<String>(Channel.BUFFERED)
 
     /** A failure of a load that kept the rows on screen: the scene toasts it. */
-    val listNotice: SharedFlow<String> = _listNotice.asSharedFlow()
+    val listNotice: Flow<String> = _listNotice.receiveAsFlow()
 
     private val _searchLanded = MutableStateFlow<SearchParams?>(null)
 
@@ -207,7 +211,7 @@ class GalleryListViewModel(
         val before = _listState.value
         val after = GalleryListState.failed(before, task, message)
         _listState.value = after
-        if (after is GalleryListState.Content) _listNotice.tryEmit(message)
+        if (after is GalleryListState.Content) _listNotice.trySend(message)
     }
 
     private fun appContext() = ServiceRegistry.appModule.getContext()
