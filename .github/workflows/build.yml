@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate Fastlane Supply Metadata
         uses: ashutoshgngwr/validate-fastlane-supply-metadata@c8857fdbbd3e00f9a5cbe8604bcecfa95ce8fef8 # v2.1.0
+      - name: CHANGELOG.md must match the fastlane changelogs
+        run: python3 scripts/changelog.py --check
 
   # The Gradle gates run as three parallel jobs (static / test / release-r8)
   # instead of one serial job; setup-gradle carries the Gradle build cache
