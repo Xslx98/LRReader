@@ -652,6 +652,9 @@
     <string name="lrr_add_server">サーバーを追加</string>
     <string name="lrr_api_key_helper">LANraragi設定でAPIキーを確認</string>
     <string name="lrr_api_key_hint">APIキー（任意）</string>
+    <string name="lrr_api_key_kept_helper">保存済みのキーはそのまま使われます。置き換えるには新しいキーを入力してください。</string>
+    <string name="lrr_remove_saved_api_key">保存済みのキーを削除</string>
+    <string name="lrr_api_key_needed_for_new_address">新しいアドレス用の API キーを入力してください</string>
     <string name="lrr_categories_empty">カテゴリなし</string>
     <string name="lrr_categories_title">カテゴリ管理</string>
     <string name="lrr_category_action_delete">削除</string>

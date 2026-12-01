@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.SavedStateHandle
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.download.search.DownloadSearchCallback
 import com.lanraragi.reader.dao.DownloadInfo
@@ -212,6 +213,14 @@ class DownloadsViewModel @JvmOverloads constructor(
     // -------------------------------------------------------------------------
 
     private val _currentLabel = MutableStateFlow<String?>(DownloadSettings.getRecentDownloadLabel())
+
+    /** Warms the tag cache behind the search bar's suggestions; a failed fetch keeps the stale list. */
+    suspend fun warmTagSuggestions() {
+        // The stats body can be several MB: the shared client's 30s call cap
+        // would truncate it on slow links. The fetch runs on IO by itself; the
+        // cache's key building is list work, like the grouping.
+        withContext(computeDispatcher) { LRRTagCache.getTags(ServiceRegistry.networkModule.largeFileClient) }
+    }
 
     /** The currently selected download label. null = default (all). */
     val currentLabel: StateFlow<String?> = _currentLabel.asStateFlow()

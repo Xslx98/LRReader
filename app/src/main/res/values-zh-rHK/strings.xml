@@ -736,6 +736,9 @@
     <string name="lrr_add_server">新增伺服器</string>
     <string name="lrr_api_key_helper">在LANraragi設定中查找API密鑰</string>
     <string name="lrr_api_key_hint">API密鑰（選填）</string>
+    <string name="lrr_api_key_kept_helper">已儲存嘅密鑰會保留。輸入新密鑰就可以取代。</string>
+    <string name="lrr_remove_saved_api_key">刪除已儲存嘅密鑰</string>
+    <string name="lrr_api_key_needed_for_new_address">請輸入新地址嘅 API 密鑰</string>
     <string name="lrr_categories_empty">沒有分類</string>
     <string name="lrr_categories_title">分類管理</string>
     <string name="lrr_category_action_delete">刪除</string>

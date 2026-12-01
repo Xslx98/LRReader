@@ -241,6 +241,14 @@ open class GalleryListScene : BaseScene(),
         TankBrowse.Sort.RECENT_READ -> R.string.tank_sort_recent_read
     }
 
+    /** Warms the tag cache, then refreshes [searchBar]'s suggestions; the fetch ends with the view. */
+    internal fun warmTagSuggestions(searchBar: SearchBar) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.warmTagSuggestions()
+            searchBar.refreshSuggestions()
+        }
+    }
+
     /** Tank mode's FAB: name dialog, create on the active server, reload. */
     internal fun showCreateTankDialog() {
         val context = ehContext ?: return

@@ -27,7 +27,8 @@ internal class GallerySearchBarHelper(
     private val searchBarMover: () -> SearchBarMover?,
     private val contentHelper: () -> GalleryListDataHelper?,
     private val setDrawerLockMode: (Int, Int) -> Unit,
-    private val doBackPress: () -> Unit
+    private val doBackPress: () -> Unit,
+    private val warmTagSuggestions: (SearchBar) -> Unit,
 ) : SearchBar.Helper, SearchBar.OnStateChangeListener,
     FastScroller.OnDragHandlerListener, SearchLayout.Helper,
     SearchBarMover.Helper {
@@ -64,6 +65,7 @@ internal class GallerySearchBarHelper(
     @SuppressLint("RtlHardcoded")
     override fun onStateChange(searchBar: SearchBar, newState: Int, oldState: Int, animation: Boolean) {
         stateHelper()?.onSearchBarStateChange(newState, oldState, animation)
+        if (newState == SearchBar.STATE_SEARCH_LIST) warmTagSuggestions(searchBar)
     }
 
     // -- FastScroller.OnDragHandlerListener --

@@ -38,6 +38,8 @@ internal class DownloadSearchHelper(private val callback: Callback) {
         fun updateView()
         /** The SearchBar.Helper + SearchBarMover.Helper delegate (the Scene itself). */
         val searchBarHelper: SearchBar.Helper
+        /** Told when the dialog's bar opens its suggestion list (the scene warms the tag cache). */
+        val searchBarStateListener: SearchBar.OnStateChangeListener
         val searchBarMoverHelper: SearchBarMover.Helper
     }
 
@@ -62,6 +64,7 @@ internal class DownloadSearchHelper(private val callback: Callback) {
         val bar = linearLayout.findViewById<SearchBar>(R.id.download_search_bar)
         searchBar = bar
         bar.setHelper(callback.searchBarHelper)
+        bar.setOnStateChangeListener(callback.searchBarStateListener)
         bar.setIsComeFromDownload(true)
         bar.setEditTextHint(R.string.download_search_hint)
         bar.setLeftDrawable(drawable)

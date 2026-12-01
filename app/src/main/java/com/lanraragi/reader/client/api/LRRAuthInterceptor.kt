@@ -131,7 +131,7 @@ internal fun pickSchemeMatch(
 }
 
 /** A profile URL's path without its trailing slash ("" for the root). */
-private fun basePath(url: HttpUrl): String = url.encodedPath.trimEnd('/')
+internal fun basePath(url: HttpUrl): String = url.encodedPath.trimEnd('/')
 
 /** Whether [prefix] is [path] or one of its parent paths, on segment boundaries. */
 private fun isPathPrefix(prefix: String, path: String): Boolean =

@@ -261,36 +261,47 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
      * gated on the dialog's current cleartext consent, not the stale stored
      * flag, so a just-granted plain-HTTP opt-in is honoured and a revoked one
      * is enforced.
+     *
+     * [newKey]: a value replaces the stored key, `""` removes it, null keeps
+     * it. The stored key is kept and probed with only while [newUrl] names
+     * the same server as the profile ([LRRUrlHelper.sameServerAddress]);
+     * on another address null removes it, since a kept key would reach that
+     * address with the next request (audit 2026-11-30 F-04).
      */
     suspend fun connectAndSaveEdit(
         profile: ServerProfile,
         newName: String,
         newUrl: String,
-        newKey: String,
+        newKey: String?,
         allowCleartext: Boolean,
     ): Outcome<Edited> = onProcessScope {
+        val keyEdit = newKey ?: if (LRRUrlHelper.sameServerAddress(profile.url, newUrl)) null else ""
+        val probeKey = keyEdit ?: ServerSession.getApiKeyForProfile(profile.id)
         val testClient = LRRUrlHelper.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
-        when (val r = LRRUrlHelper.connectWithFallback(testClient, newUrl, newKey.ifEmpty { null }, allowCleartext)) {
+        when (val r = LRRUrlHelper.connectWithFallback(testClient, newUrl, probeKey?.ifEmpty { null }, allowCleartext)) {
             is LRRUrlHelper.ConnectResult.Failure -> Outcome.Failed(r.error)
             is LRRUrlHelper.ConnectResult.UntrustedCertificate -> Outcome.Untrusted(r.certificate)
             is LRRUrlHelper.ConnectResult.Success ->
-                saveEdit(ServerProfile(profile.id, newName, r.resolvedUrl, profile.isActive, allowCleartext), newKey)
+                saveEdit(ServerProfile(profile.id, newName, r.resolvedUrl, profile.isActive, allowCleartext), keyEdit)
                     .map { Edited(it, r.usedHttpFallback) }
         }
     }
 
     /**
      * Saves [updated] (the dialog's name, the resolved URL and the user's
-     * cleartext consent, audit C27 ruling R11) with [newKey].
+     * cleartext consent, audit C27 ruling R11) with [newKey] (null: the
+     * stored key is left as it is).
      */
-    private suspend fun saveEdit(updated: ServerProfile, newKey: String): Outcome<ServerProfile> {
+    private suspend fun saveEdit(updated: ServerProfile, newKey: String?): Outcome<ServerProfile> {
         val profileRepository = ServiceRegistry.dataModule.profileRepository
         try {
             // One transaction: a failed row write keeps the old key, a failed
             // key write (keystore unavailable) keeps the old row. For the
             // active profile the row write is the switch itself.
             try {
-                profileRepository.updateWithKey(updated) { ServerSession.setApiKeyForProfile(it, newKey.ifEmpty { null }) }
+                profileRepository.updateWithKey(updated) { id ->
+                    if (newKey != null) ServerSession.setApiKeyForProfile(id, newKey.ifEmpty { null })
+                }
             } catch (e: LRRSecureStorageUnavailableException) {
                 Log.e(TAG, "Secure storage unavailable while saving an edited profile", e)
                 return Outcome.SecureStorageUnavailable
