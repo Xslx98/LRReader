@@ -28,6 +28,11 @@ An Android client for [LANraragi](https://github.com/Difegue/LANraragi), built u
 >
 > Releases ship an arm64-v8a APK only (Android 9+). The app can check for and install updates itself.
 >
+> 签名证书 SHA-256 / Signing certificate SHA-256:
+> `FA:C9:3B:C9:78:5A:35:B4:6D:33:96:87:29:93:34:81:AB:EC:50:E0:32:84:30:74:91:E8:C0:ED:11:D7:21:A8`
+>
+> 校验 / Check: `apksigner verify --print-certs LRReader-vX.Y.Z-arm64.apk`（Android SDK build-tools）应显示同一摘要（小写、无冒号）/ should print the same digest (lower case, no colons).
+>
 > 从 1.x 直接升级到 2.2 及以上版本时，旧版保存的 API Key 和图案应用锁无法再读取：应用会提示为每个服务器重新输入 API Key，并提醒重新设置图案。先升级到 2.0 或 2.1 再升级则不受影响。
 >
 > Updating straight from 1.x to 2.2 or later: API keys and the pattern lock saved by those versions can no longer be read. The app asks you to re-enter the API key for each server and to set the pattern again. Going through 2.0 or 2.1 first avoids this.
