@@ -25,6 +25,7 @@ import android.view.View
 import com.lanraragi.reader.R
 import com.lanraragi.framework.util.MathUtils
 import androidx.core.content.ContextCompat
+import java.text.NumberFormat
 
 /**
  * 5 stars, from 0 to 10
@@ -55,6 +56,7 @@ class SimpleRatingView @JvmOverloads constructor(
         mStarDrawable.setBounds(0, 0, mRatingSize, mRatingSize)
         mStarHalfDrawable.setBounds(0, 0, mRatingSize, mRatingSize)
         mStarOutlineDrawable.setBounds(0, 0, mRatingSize, mRatingSize)
+        contentDescription = describe(mRatingInt)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -89,10 +91,19 @@ class SimpleRatingView @JvmOverloads constructor(
             val ratingInt = MathUtils.clamp(Math.ceil((rating * 2).toDouble()).toInt(), 0, 10)
             if (mRatingInt != ratingInt) {
                 mRatingInt = ratingInt
+                contentDescription = describe(ratingInt)
                 invalidate()
             }
         }
     }
 
     fun getRating(): Float = mRating
+
+    /** What the stars show, in words: [halfStars] / 2 out of 5, or "Not rated". */
+    private fun describe(halfStars: Int): String {
+        if (halfStars == 0) return context.getString(R.string.not_rated)
+        val format = NumberFormat.getNumberInstance(resources.configuration.locales[0])
+        format.maximumFractionDigits = 1
+        return context.getString(R.string.rating_stars_description, format.format(halfStars / 2.0))
+    }
 }

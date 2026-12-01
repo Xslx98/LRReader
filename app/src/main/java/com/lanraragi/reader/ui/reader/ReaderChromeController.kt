@@ -2,12 +2,14 @@ package com.lanraragi.reader.ui.reader
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.content.res.Resources
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.lanraragi.framework.lib.glgallery.GalleryView
@@ -113,6 +115,7 @@ class ReaderChromeController(private val activity: Activity) {
 
         input.autoTransferPanel = autoTransferPanel
         autoTransferPanel.setOnClickListener { v -> input.toggleAutoRead(v) }
+        bindSurfaceActions(ViewUtils.requireView(activity, R.id.gl_root_view), input)
     }
 
     /**
@@ -132,7 +135,14 @@ class ReaderChromeController(private val activity: Activity) {
         topBar.setTitle(title)
         topBar.setPage(slider.currentIndex, slider.currentIndex, slider.size)
         slider.setTopBar(root)
-        slider.onPageChanged = topBar::setPage
+        // The GL surface draws the pages but has no nodes: TalkBack reads
+        // its description, kept on the page the top bar shows.
+        val surface = ViewUtils.requireView(activity, R.id.gl_root_view)
+        surface.contentDescription = pageDescription(surface.resources, slider.currentIndex, slider.currentIndex, slider.size)
+        slider.onPageChanged = { index, last, size ->
+            topBar.setPage(index, last, size)
+            surface.contentDescription = pageDescription(surface.resources, index, last, size)
+        }
         // The menu brings back the system status bar, which would sit on top
         // of the reader's own clock and battery; the top bar shows the page.
         val header = ViewUtils.requireView(activity, R.id.gallery_header)
@@ -250,6 +260,35 @@ class ReaderChromeController(private val activity: Activity) {
     companion object {
         /** Matches the menu's slide-in timing. */
         private const val HEADER_FADE_DURATION = 150L
+
+        /**
+         * Gives the GL page surface, which exposes no nodes, TalkBack actions
+         * for the page keys and the menu key: the page turns follow the
+         * reading direction because they are the keys' own calls.
+         */
+        internal fun bindSurfaceActions(surface: View, input: GalleryInputHandler) {
+            surface.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            val res = surface.resources
+            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.spen_next_page)) { _, _ ->
+                input.pageNext()
+                true
+            }
+            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.spen_previous_page)) { _, _ ->
+                input.pagePrevious()
+                true
+            }
+            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.reader_toggle_menu)) { _, _ ->
+                input.toggleMenu()
+                true
+            }
+        }
+
+        /** "Page 3 of 20", or "Pages 3 to 4 of 20" for a spread; null before the size is known. */
+        internal fun pageDescription(res: Resources, index: Int, last: Int, size: Int): String? = when {
+            size <= 0 || index < 0 -> null
+            last > index -> res.getString(R.string.reader_pages_description, index + 1, last + 1, size)
+            else -> res.getString(R.string.reader_page_description, index + 1, size)
+        }
 
         @JvmStatic
         fun resolveOrientation(screenRotation: Int): Int = when (screenRotation) {

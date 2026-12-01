@@ -881,6 +881,10 @@
     <string name="reader_chapters_failed">章を読み込めませんでした。タップして再試行</string>
     <string name="reader_top_bar_page">%1$d / %2$d ページ</string>
     <string name="reader_top_bar_pages">%1$d-%2$d / %3$d ページ</string>
+    <string name="reader_page_description">%2$d ページ中 %1$d ページ</string>
+    <string name="reader_pages_description">%3$d ページ中 %1$d〜%2$d ページ</string>
+    <string name="reader_toggle_menu">メニューの表示/非表示</string>
+    <string name="rating_stars_description">評価 %1$s / 5</string>
     <string name="cd_stop_auto_read">自動送りを停止</string>
     <string name="cd_downloaded">ダウンロード済み</string>
     <string name="cd_random">ランダム</string>
