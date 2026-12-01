@@ -10,6 +10,7 @@ see [SECURITY.md](SECURITY.md).
 |---|---|
 | JDK | 21 (CI uses Temurin) |
 | Android SDK | compileSdk / targetSdk 36, minSdk 28 |
+| NDK, CMake | `ndk` and `cmake` in `gradle/libs.versions.toml`; the build installs the NDK, install CMake once with `sdkmanager "cmake;<version>"` |
 | Android Gradle Plugin, Kotlin | see `gradle/libs.versions.toml` |
 
 All library and plugin versions live in `gradle/libs.versions.toml`. Reference

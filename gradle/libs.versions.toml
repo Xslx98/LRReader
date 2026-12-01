@@ -10,6 +10,12 @@ agp = "8.13.2"
 # KSP2, and Room >=2.7 breaks under KSP1 (compiler-embedded serialization leak).
 kotlin = "2.3.21"
 ksp = "2.3.9"
+# NDK and CMake that the ubuntu-latest runner image preinstalls (actions/runner-images
+# Ubuntu2404-Readme.md), so CI builds the .so without downloading either. AGP installs
+# the NDK on first use; install CMake once: sdkmanager "cmake;3.31.5". Moving either
+# changes the shipped .so.
+ndk = "27.3.13750724"
+cmake = "3.31.5"
 
 # --- AndroidX ---
 activity = "1.13.0"
