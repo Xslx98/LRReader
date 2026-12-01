@@ -72,6 +72,9 @@ internal class DownloadBatchOpsHelper(
 
         /** The arcid of the row at page position [position], or null. */
         fun keyAt(position: Int): String? = null
+
+        /** Asks for POST_NOTIFICATIONS before a batch start; a no-op in tests. */
+        fun requestNotificationPermissionForDownloads() = Unit
     }
 
     fun startAll(activity: Activity) {
@@ -125,6 +128,7 @@ internal class DownloadBatchOpsHelper(
 
         when (position) {
             1 -> { // Start
+                callback.requestNotificationPermissionForDownloads()
                 startRange(expanded.arcids, act)
                 selection.exit()
             }

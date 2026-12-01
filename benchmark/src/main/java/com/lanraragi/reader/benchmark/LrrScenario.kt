@@ -28,8 +28,8 @@ object LrrScenario {
 
     /** Launcher start; waits for the first gallery card (list page landed). */
     fun MacrobenchmarkScope.launchToList() {
-        // The first launch asks for POST_NOTIFICATIONS; the system dialog
-        // would hide the list from UiAutomator and skew the timing.
+        // Granted up front so no POST_NOTIFICATIONS dialog (asked at the
+        // first download) can hide the list from UiAutomator mid-run.
         device.executeShellCommand("pm grant $PKG android.permission.POST_NOTIFICATIONS")
         startActivityAndWait { intent -> intent.putExtra("lrr.perf.server", SERVER) }
         check(device.wait(Until.hasObject(By.res(PKG, "thumb_new")), LIST_TIMEOUT_MS)) {

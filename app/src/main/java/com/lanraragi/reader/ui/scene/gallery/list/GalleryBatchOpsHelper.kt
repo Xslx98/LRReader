@@ -12,7 +12,6 @@ import androidx.core.content.ContextCompat
 import com.lanraragi.reader.R
 import com.lanraragi.reader.download.DownloadManager
 import com.lanraragi.reader.settings.PrivacySettings
-import com.lanraragi.reader.ui.MainActivity
 import com.lanraragi.reader.ui.scene.BatchBarAnimator
 import com.lanraragi.reader.ui.scene.gallery.detail.CategoryDialogHelper
 import com.lanraragi.reader.ui.scene.gallery.detail.TankoubonDialogHelper
@@ -50,6 +49,9 @@ internal class GalleryBatchOpsHelper(
         fun checkAllSelection()
         fun refreshList()
         fun showTip(message: String)
+
+        /** Asks for POST_NOTIFICATIONS before the batch starts downloads. */
+        fun requestNotificationPermissionForDownloads()
 
         /** Snackbar with one action (used for the post-merge "Open" affordance). */
         fun showTipWithAction(message: String, actionText: String, action: () -> Unit)
@@ -241,7 +243,7 @@ internal class GalleryBatchOpsHelper(
 
     private fun onDownloadClick() {
         val selected = takeSelection() ?: return
-        (callback.activity as? MainActivity)?.requestNotificationPermissionForDownloads()
+        callback.requestNotificationPermissionForDownloads()
         if (callback.isTankMode()) {
             runAndExit(BatchOp.DownloadTanks, selected)
             return

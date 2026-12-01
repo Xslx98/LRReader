@@ -662,6 +662,7 @@ class DownloadAdapter(
                     }
                 }
                 start -> {
+                    mScene.requestNotificationPermissionForDownloads()
                     val info = list[mCallback.positionInList(index)]
                     val intent = Intent(context, DownloadService::class.java)
                     intent.action = DownloadService.ACTION_START
