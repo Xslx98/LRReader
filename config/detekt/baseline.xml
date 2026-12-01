@@ -30,7 +30,6 @@
     <ID>CyclomaticComplexMethod:LRRDownloadWorker.kt$LRRDownloadWorker$@Throws(IOException::class) private fun downloadPage( client: OkHttpClient, pagePath: String, outFile: File, index: Int, total: Int )</ID>
     <ID>CyclomaticComplexMethod:LRRDownloadWorker.kt$LRRDownloadWorker$private suspend fun doDownload()</ID>
     <ID>CyclomaticComplexMethod:LRRDownloadWorker.kt$LRRDownloadWorker.Companion$@JvmStatic fun validateImageHeader(header: ByteArray, read: Int): Boolean</ID>
-    <ID>CyclomaticComplexMethod:LRRGalleryProvider.kt$LRRGalleryProvider$override fun start()</ID>
     <ID>CyclomaticComplexMethod:LegacyDb.kt$LegacyDb$suspend fun mergeOldDB(context: Context)</ID>
     <ID>CyclomaticComplexMethod:ReaderPageCache.kt$ReaderPageCache$@Throws(IOException::class) fun downloadToFile( client: OkHttpClient, url: String, cacheFile: File, pageIndex: Int = 0, progressCallback: ProgressCallback? = null, onCallCreated: ((Call) -&gt; Unit)? = null )</ID>
     <ID>CyclomaticComplexMethod:ReaderPageCache.kt$ReaderPageCache$fun validateImageFile(file: File): Boolean</ID>
@@ -90,7 +89,6 @@
     <ID>LongMethod:HistoryScene.kt$HistoryScene$override fun onCreateView3( inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle? ): View?</ID>
     <ID>LongMethod:LRRDownloadWorker.kt$LRRDownloadWorker$@Throws(IOException::class) private fun downloadPage( client: OkHttpClient, pagePath: String, outFile: File, index: Int, total: Int )</ID>
     <ID>LongMethod:LRRDownloadWorker.kt$LRRDownloadWorker$private suspend fun doDownload()</ID>
-    <ID>LongMethod:LRRGalleryProvider.kt$LRRGalleryProvider$override fun start()</ID>
     <ID>LongMethod:LegacyDb.kt$LegacyDb$suspend fun mergeOldDB(context: Context)</ID>
     <ID>LongMethod:MainActivity.kt$MainActivity$override fun onCreate2(savedInstanceState: Bundle?)</ID>
     <ID>LongMethod:TagEditDialog.kt$TagEditDialog$fun rebuildViews()</ID>
