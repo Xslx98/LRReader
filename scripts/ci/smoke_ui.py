@@ -109,7 +109,10 @@ def connect(pkg, url):
     punctuation) mangles the URL, so keyboards are disabled while typing.
     Right after a fresh install `input text` sometimes drops the tail of the
     URL ("http://127.0.0.1:" without the port), so the field is cleared and
-    retyped until it reads the URL, up to CONNECT_TYPE_ATTEMPTS times."""
+    retyped until it reads the URL, up to CONNECT_TYPE_ATTEMPTS times.
+    Keyboards stay disabled until Connect is tapped: a keyboard that comes
+    back over the form can hide the button, and uiautomator lists only the
+    views it can see."""
     field_id = f"{pkg}:id/server_url"
     field = wait("resource-id", field_id, 30)
     if not field:
@@ -138,14 +141,19 @@ def connect(pkg, url):
             print(f"smoke_ui: URL field does not read {url}; visible: " + visible(), file=sys.stderr)
             print_raw_dump()
             return 1
+        # The cleartext row only appears for an http:// URL.
+        box = wait("resource-id", f"{pkg}:id/checkbox_allow_cleartext", 10)
+        if box and box.get("checked") != "true":
+            tap_node(box, "checkbox_allow_cleartext")
+        button = wait("resource-id", f"{pkg}:id/connect", 10)
+        if not button:
+            print("smoke_ui: Connect button not shown; visible: " + visible(), file=sys.stderr)
+            print_raw_dump()
+            return 1
+        tap_node(button, "connect")
     finally:
         for ime in imes:
             shell("ime", "enable", ime)
-    # The cleartext row only appears for an http:// URL.
-    box = wait("resource-id", f"{pkg}:id/checkbox_allow_cleartext", 10)
-    if box and box.get("checked") != "true":
-        tap_node(box, "checkbox_allow_cleartext")
-    tap_node(wait("resource-id", f"{pkg}:id/connect", 10), "connect")
     if not wait("resource-id", f"{pkg}:id/thumb_new", 60):
         print("smoke_ui: gallery list did not appear after Connect; visible: "
               + " | ".join(n["text"] for n in nodes(dump()) if n.get("text")), file=sys.stderr)
