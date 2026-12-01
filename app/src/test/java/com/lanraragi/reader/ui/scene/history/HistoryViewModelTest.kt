@@ -215,33 +215,38 @@ class HistoryViewModelTest {
     // D. Failed edits
     // ═══════════════════════════════════════════════════════════
 
-    /** A failed swipe delete is reported once, and the reload keeps the row. */
+    /**
+     * A failed swipe delete is reported once, and the list is reloaded anyway
+     * (the third row, added behind the ViewModel's back, shows only after a reload).
+     */
     @Test
-    fun deleteHistoryItem_failure_isReportedOnce_andTheRowStays() {
+    fun deleteHistoryItem_failure_isReportedOnce_andTheListReloads() {
         insertGalleries(1L to "Gallery One", 2L to "Gallery Two")
         val vm = HistoryViewModel(historyEdits = failingEdits())
         vm.loadHistory()
         awaitViewModelIdle(vm)
+        insertGalleries(3L to "Gallery Three")
 
         vm.deleteHistoryItem(vm.state.value.items[0].info)
         awaitViewModelIdle(vm)
 
         assertOneEditError(vm)
-        assertEquals(listOf("tok1", "tok2"), vm.state.value.items.map { it.archive.arcid }.sorted())
+        assertEquals(listOf("tok1", "tok2", "tok3"), vm.state.value.items.map { it.archive.arcid }.sorted())
     }
 
     @Test
-    fun clearAllHistory_failure_isReportedOnce_andTheRowsStay() {
+    fun clearAllHistory_failure_isReportedOnce_andTheListReloads() {
         insertGalleries(1L to "Gallery One", 2L to "Gallery Two")
         val vm = HistoryViewModel(historyEdits = failingEdits())
         vm.loadHistory()
         awaitViewModelIdle(vm)
+        insertGalleries(3L to "Gallery Three")
 
         vm.clearAllHistory()
         awaitViewModelIdle(vm)
 
         assertOneEditError(vm)
-        assertEquals(2, vm.state.value.items.size)
+        assertEquals(3, vm.state.value.items.size)
     }
 
     @Test

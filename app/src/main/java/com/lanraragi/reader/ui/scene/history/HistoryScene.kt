@@ -267,9 +267,7 @@ class HistoryScene : ToolbarScene(),
         }
         collectFlow(viewLifecycleOwner, viewModel.editError) { message ->
             showTip(message, LENGTH_SHORT)
-            // A swiped row whose delete failed is still in the list but slid
-            // off screen; rebinding slides it back (see onBindViewHolder).
-            mAdapter?.notifyDataSetChanged()
+            slideSwipedRowsBack()
         }
     }
 
@@ -523,9 +521,6 @@ class HistoryScene : ToolbarScene(),
 
         override fun onBindViewHolder(holder: HistoryHolder, position: Int) {
             val archive = archiveAt(position) ?: return
-            // A bound row is never mid-swipe: one that was swiped away and
-            // rebound (its delete failed) comes back into view.
-            holder.swipeItemHorizontalSlideAmount = 0f
             holder.thumb.load(LRRCacheKeyFactory.getThumbKey(archive.arcid), ArchiveCoverStamps.bust(archive.thumbnailUrl, archive.arcid))
             holder.title.text = archive.title
             holder.uploader.text = null
@@ -573,6 +568,24 @@ class HistoryScene : ToolbarScene(),
                     SwipeResultActionClear(position)
                 }
                 else -> SwipeResultActionDefault()
+            }
+        }
+    }
+
+    /**
+     * Brings back a row that was swiped away but whose delete failed: the swipe
+     * library leaves it slid off screen, and the reload finds nothing changed.
+     * Not done in onBindViewHolder: the library rebinds a removed row while its
+     * slide-out still runs, and a reset there makes every delete bounce.
+     */
+    private fun slideSwipedRowsBack() {
+        if (!::mRecyclerView.isInitialized) return
+        for (i in 0 until mRecyclerView.childCount) {
+            val holder = mRecyclerView.getChildViewHolder(mRecyclerView.getChildAt(i)) as? HistoryHolder
+            if (holder != null && holder.swipeItemHorizontalSlideAmount != 0f) {
+                holder.swipeItemHorizontalSlideAmount = 0f
+                holder.card.animate().cancel()
+                holder.card.translationX = 0f
             }
         }
     }
