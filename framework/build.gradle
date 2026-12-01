@@ -8,6 +8,7 @@ apply plugin: 'jacoco'
 android {
     namespace 'com.lanraragi.framework'
     compileSdk 36
+    ndkVersion libs.versions.ndk.get()
 
     defaultConfig {
         minSdkVersion 28
@@ -32,6 +33,7 @@ android {
     externalNativeBuild {
         cmake {
             path file('src/main/cpp/CMakeLists.txt')
+            version libs.versions.cmake.get()
         }
     }
 
