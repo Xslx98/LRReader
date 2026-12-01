@@ -381,7 +381,11 @@ class DownloadsScene : ToolbarScene(),
     }
 
     private fun handleMenuAction(itemId: Int, activity: android.app.Activity): Boolean = when (itemId) {
-        R.id.action_start_all -> { mBatchOpsHelper?.startAll(activity); true }
+        R.id.action_start_all -> {
+            requestNotificationPermissionForDownloads()
+            mBatchOpsHelper?.startAll(activity)
+            true
+        }
         R.id.action_stop_all -> { mBatchOpsHelper?.stopAll(); true }
         R.id.action_reset_reading_progress -> { mBatchOpsHelper?.resetReadingProgress(searching); true }
         R.id.search_download_gallery -> { ehContext?.let { mSearchHelper?.gotoSearch(it) } != null }
@@ -644,6 +648,8 @@ class DownloadsScene : ToolbarScene(),
         override val viewLifecycleOwner get() = this@DownloadsScene.viewLifecycleOwner
         override val selection: DownloadSelectionHelper? get() = mSelectionHelper
         override fun keyAt(position: Int): String? = this@DownloadsScene.keyAt(position)
+        override fun requestNotificationPermissionForDownloads() =
+            this@DownloadsScene.requestNotificationPermissionForDownloads()
         override fun positionInList(position: Int): Int = this@DownloadsScene.positionInList(position)
         override fun onClickPrimaryFab(view: FabLayout, fab: FloatingActionButton?) =
             this@DownloadsScene.onClickPrimaryFab(view, fab)

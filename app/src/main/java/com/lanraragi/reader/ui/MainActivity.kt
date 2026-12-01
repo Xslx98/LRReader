@@ -186,12 +186,14 @@ class MainActivity : StageActivity(), AppUnlockHost,
         mRouter.onStartSceneFromIntent(clazz, args)
 
     /**
-     * Request POST_NOTIFICATIONS once on Android 13+. Without the grant, download
+     * Asks for POST_NOTIFICATIONS (Android 13+) when the user queues a download, the
+     * first moment the app has a notification to show: without the grant, download
      * progress / completion / failure / "waiting for network" notifications are all
-     * silently dropped. The system shows the dialog at most twice then auto-denies, so
-     * launching unconditionally when not granted is safe (no nagging on later launches).
+     * silently dropped. The download is queued whatever the answer. The system shows
+     * the dialog at most twice, then answers at once, so no "already asked" flag is
+     * kept (audit 2026-11-30 P1-11).
      */
-    private fun maybeRequestNotificationPermission() {
+    internal fun requestNotificationPermissionForDownloads() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -210,8 +212,6 @@ class MainActivity : StageActivity(), AppUnlockHost,
             savedInstanceState
         }
         setContentView(R.layout.activity_main)
-
-        maybeRequestNotificationPermission()
 
         val drawerLayout = ViewUtils.requireView(this, R.id.draw_view) as AppDrawerLayout
         mDrawerLayout = drawerLayout

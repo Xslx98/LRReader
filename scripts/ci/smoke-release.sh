@@ -29,8 +29,8 @@ ui() { $PYTHON scripts/ci/smoke_ui.py "$@"; }
 adb wait-for-device
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK"
-# The first start asks for POST_NOTIFICATIONS; the system dialog would sit
-# over the connect form and skew the cold-start timing.
+# The first download asks for POST_NOTIFICATIONS; the system dialog would
+# sit over the screens the smoke drives next.
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb logcat -c
 

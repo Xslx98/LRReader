@@ -76,6 +76,7 @@ class DownloadTankCards(
         val context = scene.ehContext ?: return
         val tankId = card.arcid
         val profileId = card.serverProfileId
+        scene.requestNotificationPermissionForDownloads()
         scene.viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val data = ServiceRegistry.dataModule

@@ -38,6 +38,7 @@ object CommonOperations {
     // KNOWN-ISSUE (P2): assumes Activity context matches theme; may mismatch in multi-window
     @JvmStatic
     fun startDownload(activity: MainActivity, archives: List<Archive>, forceDefault: Boolean) {
+        activity.requestNotificationPermissionForDownloads()
         val dm = ServiceRegistry.dataModule.downloadManager
         when (val outcome = DownloadRequests.enqueue(activity, dm, archives, forceDefault)) {
             is DownloadRequests.Outcome.Done -> activity.showTip(

@@ -73,6 +73,14 @@ abstract class BaseScene : SceneFragment() {
         }
     }
 
+    /** Call before queueing a download; see [MainActivity.requestNotificationPermissionForDownloads]. */
+    fun requestNotificationPermissionForDownloads() {
+        val activity = activity
+        if (activity is MainActivity) {
+            activity.requestNotificationPermissionForDownloads()
+        }
+    }
+
     open fun setDrawerLockMode(lockMode: Int, edgeGravity: Int) {
         val activity = activity
         if (activity is MainActivity) {

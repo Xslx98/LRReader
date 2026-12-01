@@ -48,6 +48,10 @@ object GalleryListSelection {
             override val downloadManager: DownloadManager
                 get() = scene.downloadManager
 
+            override fun requestNotificationPermissionForDownloads() {
+                scene.requestNotificationPermissionForDownloads()
+            }
+
             override fun selectedArchives(): List<Archive> {
                 val checked = scene.multiSelectHelper?.checkedKeys.orEmpty()
                 if (checked.isEmpty()) return emptyList()
