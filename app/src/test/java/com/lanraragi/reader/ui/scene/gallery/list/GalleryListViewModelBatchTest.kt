@@ -17,6 +17,8 @@ import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import com.lanraragi.reader.tankoubon.TankMemberPlacement
+import com.lanraragi.reader.tankoubon.TankMembershipService
+import com.lanraragi.reader.tankoubon.TankRecentStore
 import com.lanraragi.reader.tankoubon.TankRepository
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -109,11 +111,29 @@ class GalleryListViewModelBatchTest {
     /** VM with the server connection pinned to the MockWebServer (no profile registry needed). */
     private fun newVm(vm: GalleryListViewModel = GalleryListViewModel()): GalleryListViewModel = vm.apply {
         connectionFor = { ServerConnection(it, mockBaseUrl(), ServiceRegistry.networkModule.okHttpClient) }
-        // Tag materialization has its own wire tests (TankTagSyncerTest); keep
-        // the request counts here about the membership writes.
-        tankTagSyncAfterAdd = { _, _, _ -> false }
-        tankCategorySyncAfterAdd = { _, _, _, _, _ -> false }
+        tankMembership = memoryMembership()
     }
+
+    /**
+     * The tank follow-ups on in-memory stores. Tag materialization has its own
+     * wire tests (TankTagSyncerTest): [afterAddSync] keeps the request counts
+     * here about the membership writes.
+     */
+    private fun memoryMembership(
+        afterAddSync: suspend (ServerConnection, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    ) = TankMembershipService(
+        recentStore = TankRecentStore(
+            object : TankRecentStore.Storage {
+                private var value: String? = null
+                override fun read(): String? = value
+                override fun write(value: String?) {
+                    this.value = value
+                }
+            }
+        ),
+        placement = memoryPlacement(),
+        afterAddSync = afterAddSync,
+    )
 
     private fun jsonResponse(code: Int, body: String) = MockResponse()
         .setResponseCode(code)
@@ -387,6 +407,24 @@ class GalleryListViewModelBatchTest {
         assertTrue("no append for the existing member, got: $paths", paths.none { it.endsWith("/$ARC_A") })
     }
 
+    @Test
+    fun `addToTankoubon hands the tank and its added members to the tag and category sync`() = runTest {
+        server.dispatcher = recordingDispatcher(CopyOnWriteArrayList())
+        val synced = CopyOnWriteArrayList<String>()
+
+        val vm = newVm().apply {
+            tankMembership = memoryMembership { _, tankId, tankName, added -> synced += "$tankId $tankName $added" }
+        }
+        awaitBatchResult(vm) {
+            vm.runBatch(
+                BatchOp.AddToTankoubon(TANK_ID, wasEmpty = true, tankName = "T"),
+                listOf(archiveOf(ARC_A, "Vol 1"), archiveOf(ARC_B, "Vol 2")),
+            )
+        }
+
+        assertEquals(listOf("$TANK_ID T [$ARC_A, $ARC_B]"), synced)
+    }
+
     // ─── tank mode (rows are TANK_ entries) ───────────────────────────────
 
     /** /full answers with members [order] titled so that ARC_A < ARC_B < ARC_C by title. */
@@ -471,7 +509,7 @@ class GalleryListViewModelBatchTest {
         // The server holds A, C and the just-appended B (Vol 1, Vol 3, Vol 2).
         server.dispatcher = tankFullDispatcher(paths, listOf(ARC_A, ARC_C, ARC_B))
 
-        val vm = newVm().apply { tankPlacement = memoryPlacement() }
+        val vm = newVm()
         val result = awaitBatchResult(vm) {
             vm.runBatch(BatchOp.AddToTankoubon(TANK_ID, wasEmpty = false), listOf(archiveOf(ARC_B)))
         }
@@ -485,7 +523,7 @@ class GalleryListViewModelBatchTest {
         val paths = CopyOnWriteArrayList<String>()
         server.dispatcher = tankFullDispatcher(paths, listOf(ARC_C, ARC_A, ARC_B))
 
-        val vm = newVm().apply { tankPlacement = memoryPlacement() }
+        val vm = newVm()
         val result = awaitBatchResult(vm) {
             vm.runBatch(BatchOp.AddToTankoubon(TANK_ID, wasEmpty = false), listOf(archiveOf(ARC_B)))
         }

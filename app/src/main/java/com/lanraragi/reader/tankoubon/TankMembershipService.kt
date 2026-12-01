@@ -12,16 +12,29 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Moves ONE archive in and out of a server's tankoubons (the detail page's
- * membership sheet). The write is multi-step (membership, then tag
- * materialization and category promotion), so it runs on [scope], a process
- * scope: cutting it off on a rotation or a closed sheet would leave the
- * server half-updated.
+ * Moves archives in and out of a server's tankoubons. [apply] is the detail
+ * page's membership sheet (ONE archive, many tanks); the gallery list's
+ * batch add (many archives, ONE tank) appends on its own and then runs the
+ * same follow-ups: [seedTankCoverBestEffort], [placeBestEffort],
+ * [syncAfterAddBestEffort] and [afterMembershipWritten]. The write is
+ * multi-step (membership, then tag materialization and category promotion),
+ * so [applyAsync] runs on [scope], a process scope (the IO scope when null):
+ * cutting it off on a rotation or a closed sheet would leave the server
+ * half-updated.
+ *
+ * @param afterAddSync tag materialization then static-category promotion
+ *   after members joined a tank (spec 2026-09-22 §5.2 / §6); tests swap it
+ *   to keep their request counts about the membership writes
  */
 class TankMembershipService(
-    private val scope: CoroutineScope = ServiceRegistry.coroutineModule.ioScope,
+    private val scope: CoroutineScope? = null,
     private val recentStore: TankRecentStore = TankRecentStore.default,
     private val placement: TankMemberPlacement = TankMemberPlacement(),
+    private val afterAddSync: suspend (conn: ServerConnection, tankId: String, tankName: String, added: List<String>) -> Unit =
+        { conn, tankId, tankName, added ->
+            TankTagSyncer.afterAdd(conn.client, conn.baseUrl, tankId)
+            TankCategorySyncer.afterAdd(conn.client, conn.baseUrl, tankId, tankName, added)
+        },
 ) {
 
     /**
@@ -44,7 +57,7 @@ class TankMembershipService(
         originalIds: Set<String>,
         checkedIds: Set<String>,
         onResult: (Result<Applied>) -> Unit,
-    ): Job = scope.launch {
+    ): Job = (scope ?: ServiceRegistry.coroutineModule.ioScope).launch {
         val result = try {
             Result.success(apply(conn, arcid, tanks, originalIds, checkedIds))
         } catch (ce: CancellationException) {
@@ -88,7 +101,11 @@ class TankMembershipService(
             if (checked) {
                 LRRTankoubonApi.addToTankoubon(client, serverUrl, tank.id, arcid)
                 val wasEmpty = tank.archives.isEmpty()
-                if (wasEmpty) seedTankCoverBestEffort(conn, tank.id) else sorted = placeBestEffort(conn, tank.id, arcid) || sorted
+                if (wasEmpty) {
+                    seedTankCoverBestEffort(conn, tank.id)
+                } else {
+                    sorted = placeBestEffort(conn, tank.id, listOf(arcid)) || sorted
+                }
                 joined += TankMembershipChangedEvent.JoinedTank(tank.id, tank.name, wasEmpty)
             } else {
                 LRRTankoubonApi.removeFromTankoubon(client, serverUrl, tank.id, arcid)
@@ -97,16 +114,12 @@ class TankMembershipService(
         }
         // Materialize tank tags + promote static categories after the
         // membership writes (best-effort, spec 2026-09-22 §5 / §6).
-        for (tank in joined) {
-            TankTagSyncer.afterAdd(client, serverUrl, tank.id)
-            TankCategorySyncer.afterAdd(client, serverUrl, tank.id, tank.name, listOf(arcid))
-        }
+        for (tank in joined) syncAfterAddBestEffort(conn, tank.id, tank.name, listOf(arcid))
         for (snap in beforeRemoval) {
             TankTagSyncer.afterRemove(client, serverUrl, snap, listOf(arcid))
             TankCategorySyncer.afterRemove(client, serverUrl, snap, listOf(arcid))
         }
-        TankListCache.invalidate(serverUrl)
-        for (tank in joined.asReversed()) recentStore.touch(conn.profileId, tank.id)
+        afterMembershipWritten(conn, joined.map { it.id })
         if (joined.isNotEmpty() || left.isNotEmpty()) {
             AppEventBus.postTankMembershipChangedEvent(TankMembershipChangedEvent(arcid, joined, left))
         }
@@ -121,7 +134,7 @@ class TankMembershipService(
      * ending up with the first member's cover. Failures are swallowed — the
      * membership write already succeeded and the cover is cosmetic.
      */
-    private suspend fun seedTankCoverBestEffort(conn: ServerConnection, tankId: String) {
+    suspend fun seedTankCoverBestEffort(conn: ServerConnection, tankId: String) {
         try {
             LRRTankoubonApi.updateTankThumbnail(conn.client, conn.baseUrl, tankId, globalPage1 = 1)
         } catch (ce: CancellationException) {
@@ -132,17 +145,43 @@ class TankMembershipService(
     }
 
     /**
-     * Best-effort [TankMemberPlacement.placeAdded]: a failure leaves [arcid]
-     * where the append put it, at the end, and reports no sort.
+     * Best-effort [TankMemberPlacement.placeAdded]: a failure leaves [added]
+     * where the appends put them, at the end, and reports no sort.
      */
-    private suspend fun placeBestEffort(conn: ServerConnection, tankId: String, arcid: String): Boolean =
+    suspend fun placeBestEffort(conn: ServerConnection, tankId: String, added: Collection<String>): Boolean =
         try {
-            placement.placeAdded(conn, tankId, listOf(arcid))
+            placement.placeAdded(conn, tankId, added)
         } catch (ce: CancellationException) {
             throw ce
         } catch (ignored: Exception) {
             false
         }
+
+    /**
+     * After [added] joined [tankId]: the tank's own tags become
+     * `tank ∪ members` and it joins their static categories. Best-effort:
+     * the syncers report their own failures (the shell's Snackbar), never
+     * as a failed membership write.
+     */
+    suspend fun syncAfterAddBestEffort(conn: ServerConnection, tankId: String, tankName: String, added: List<String>) {
+        try {
+            afterAddSync(conn, tankId, tankName, added)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (ignored: Exception) {
+            // Best-effort — see KDoc.
+        }
+    }
+
+    /**
+     * After membership writes on [conn]'s server: drops its cached tank list
+     * ([TankListCache], the detail row's names and member counts) and puts
+     * [joinedIds] at the top of Recent, the first one on top.
+     */
+    fun afterMembershipWritten(conn: ServerConnection, joinedIds: List<String>) {
+        TankListCache.invalidate(conn.baseUrl)
+        for (id in joinedIds.asReversed()) recentStore.touch(conn.profileId, id)
+    }
 
     companion object {
         /** The app's instance, on the process-wide IO scope. */

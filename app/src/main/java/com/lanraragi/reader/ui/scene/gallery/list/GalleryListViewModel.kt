@@ -11,10 +11,9 @@ import com.lanraragi.reader.archive.ListBatchOps
 import com.lanraragi.reader.archive.ListBatchWrites
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRTagCache
-import com.lanraragi.reader.tankoubon.TankCategorySyncer
 import com.lanraragi.reader.tankoubon.TankMemberOrderOps
 import com.lanraragi.reader.tankoubon.TankMemberPlacement
-import com.lanraragi.reader.tankoubon.TankTagSyncer
+import com.lanraragi.reader.tankoubon.TankMembershipService
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.server.ServerConnections
@@ -525,11 +524,7 @@ class GalleryListViewModel(
                         }
                         _batchProgress.value = (i + 1) to archives.size
                     }
-                    if (op is BatchOp.AddToTankoubon) {
-                        seedTankCoverIfNeeded(op, succeeded, archives)
-                        tankSorted = placeAddedMembers(op, succeeded, archives)
-                        syncTankTagsAfterAdd(op, succeeded, archives)
-                    }
+                    if (op is BatchOp.AddToTankoubon) tankSorted = finishTankAdd(op, succeeded, archives)
                 }
                 _batchResultEvent.tryEmit(
                     BatchResult(
@@ -544,35 +539,6 @@ class GalleryListViewModel(
         }
     }
 
-    /**
-     * Best-effort cover seed after the first successful append(s) into a
-     * previously-empty tank. The server's append endpoint never queues
-     * thumbnail generation (only the whole-archives-list JSON PUT and a
-     * first-member removal do), so an append-populated tank would serve the
-     * placeholder cover forever. Mirrors the web client, where a tank built
-     * from a selection ends up with its first member's cover. Failures are
-     * swallowed: the membership writes already succeeded and the cover is
-     * cosmetic.
-     */
-    private suspend fun seedTankCoverIfNeeded(
-        op: BatchOp.AddToTankoubon,
-        succeeded: List<String>,
-        archives: List<Archive>,
-    ) {
-        if (!op.wasEmpty) return
-        val firstAdded = succeeded.firstOrNull() ?: return
-        val profileId = archives.firstOrNull { it.arcid == firstAdded }?.serverProfileId ?: return
-        try {
-            withContext(Dispatchers.IO) {
-                ListBatchOps.seedTankCover(connectionFor(profileId), op.tankId)
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (ignored: Exception) {
-            // Cosmetic — see KDoc.
-        }
-    }
-
     /** [archives] in [TankMemberOrderOps.sortByTitle] order. */
     private fun inTitleOrder(archives: List<Archive>): List<Archive> {
         val byId = archives.associateBy { it.arcid }
@@ -580,65 +546,42 @@ class GalleryListViewModel(
         return TankMemberOrderOps.sortByTitle(archives.map { it.arcid }) { byId.getValue(it).title }.map(byId::getValue)
     }
 
-    /** Sorted-tank placement after the appends; replaceable for tests. */
-    internal var tankPlacement = TankMemberPlacement()
+    /** The membership follow-ups shared with the detail page's sheet; replaceable for tests. */
+    internal var tankMembership: TankMembershipService = TankMembershipService.default
 
     /**
-     * Whether the tank is in title order after the batch: a new tank is
-     * (its members went in sorted) once it holds two or more; an existing one
-     * when [TankMemberPlacement] found it sorted. Best-effort: a failed
-     * placement leaves the appended order and reports false.
+     * After the appends landed, the detail sheet's follow-ups
+     * ([TankMembershipService]), all best-effort so none turns into a batch
+     * failure: a previously-empty tank gets its cover seeded, an existing
+     * tank in title order gets the new members slotted in, and the tank's
+     * tags and static categories follow its members. Returns whether the
+     * tank is in title order after the batch: a new tank is (its members went
+     * in sorted) once it holds two or more; an existing one when
+     * [TankMemberPlacement] found it sorted.
      */
-    private suspend fun placeAddedMembers(
+    private suspend fun finishTankAdd(
         op: BatchOp.AddToTankoubon,
         succeeded: List<String>,
         archives: List<Archive>,
     ): Boolean {
-        if (op.wasEmpty) return succeeded.size > 1
         val first = succeeded.firstOrNull() ?: return false
         val profileId = archives.firstOrNull { it.arcid == first }?.serverProfileId ?: return false
         return try {
-            withContext(Dispatchers.IO) { tankPlacement.placeAdded(connectionFor(profileId), op.tankId, succeeded) }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (ignored: Exception) {
-            false
-        }
-    }
-
-    /** Tank tag materialization seam (spec 2026-09-22 §5.2 "add"); replaceable for tests. */
-    internal var tankTagSyncAfterAdd: suspend (client: okhttp3.OkHttpClient, baseUrl: String, tankId: String) -> Boolean =
-        { client, baseUrl, tankId -> TankTagSyncer.afterAdd(client, baseUrl, tankId) }
-
-    /** Static-category promotion seam (spec 2026-09-22 §6 "add"); replaceable for tests. */
-    internal var tankCategorySyncAfterAdd: suspend (
-        client: okhttp3.OkHttpClient, baseUrl: String, tankId: String, tankName: String, added: List<String>,
-    ) -> Boolean = { client, baseUrl, tankId, tankName, added ->
-        TankCategorySyncer.afterAdd(client, baseUrl, tankId, tankName, added)
-    }
-
-    /**
-     * After the appends landed: the tank's own tags become `tank ∪ members`
-     * (best-effort, one write per batch; failures surface as the shell's
-     * Snackbar, never as a batch failure).
-     */
-    private suspend fun syncTankTagsAfterAdd(
-        op: BatchOp.AddToTankoubon,
-        succeeded: List<String>,
-        archives: List<Archive>,
-    ) {
-        val first = succeeded.firstOrNull() ?: return
-        val profileId = archives.firstOrNull { it.arcid == first }?.serverProfileId ?: return
-        try {
             withContext(Dispatchers.IO) {
                 val conn = connectionFor(profileId)
-                tankTagSyncAfterAdd(conn.client, conn.baseUrl, op.tankId)
-                tankCategorySyncAfterAdd(conn.client, conn.baseUrl, op.tankId, op.tankName, succeeded)
+                val sorted = if (op.wasEmpty) {
+                    tankMembership.seedTankCoverBestEffort(conn, op.tankId)
+                    succeeded.size > 1
+                } else {
+                    tankMembership.placeBestEffort(conn, op.tankId, succeeded)
+                }
+                tankMembership.syncAfterAddBestEffort(conn, op.tankId, op.tankName, succeeded)
+                sorted
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (ignored: Exception) {
-            // Best-effort: the syncer already reported; the batch result stands.
+            false // No connection for the follow-ups; the appends stand.
         }
     }
 
