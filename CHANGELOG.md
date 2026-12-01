@@ -7,6 +7,24 @@ This file is generated from `fastlane/metadata/android/en-US/changelogs/` by
 `scripts/changelog.py`; edit those files, not this one. Releases before 1.12.1
 have no entry.
 
+## 2.6.0
+
+App language, tankoubon progress, reader fixes.
+
+New:
+
+- Set the app language in Android's settings.
+- Screen readers describe pages, covers and ratings.
+
+Fixed:
+
+- Tankoubons reopen at your last page; offline progress syncs later.
+- With fullscreen off, pages no longer sit under the status bar.
+- Changing the app language no longer reports a crash.
+- Editing a server hides the saved API key.
+- Notification permission is asked on first download.
+- Safer update checks and backup restores.
+
 ## 2.5.0
 
 Tidier tankoubons and proper long-strip covers.
