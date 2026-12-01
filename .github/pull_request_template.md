@@ -18,6 +18,6 @@
 - [ ] No new stateful top-level `object`; process-wide singletons go on a `ServiceRegistry` module.
 - [ ] Moved or renamed classes went through `scripts/move-package.sh` (tests, XML class names, `baseline-prof.txt`, baselines and coverage floor updated in the same commit).
 - [ ] Changes to `framework/lib/glview` or `glgallery` keep the render, layout and touch paths free of allocations, boxing and lambdas.
-- [ ] Schema changes include a Room migration and the exported schema.
+- [ ] Schema changes include a Room migration and the exported schema, and update the schema version named in `README.md`.
 - [ ] Docs follow the change in the same PR: `README.md` for anything a user sees (features, settings, requirements, screenshots), `CONTRIBUTING.md` for conventions and layout, `config/architecture/packages.txt` for a new package.
 - [ ] No credentials, keystores or `local.properties` in the diff.

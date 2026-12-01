@@ -2,7 +2,8 @@
 
 Thank you for your interest in LR Reader. Bug reports, feature requests and pull
 requests are welcome. Security problems go through private reporting instead —
-see [SECURITY.md](SECURITY.md).
+see [SECURITY.md](SECURITY.md). Everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development environment
 
@@ -119,7 +120,8 @@ app:
 
 ### Database
 
-- Every schema change gets a Room migration and an exported schema. Never use
+- Every schema change gets a Room migration and an exported schema, and
+  updates the schema version named in `README.md` (CI checks it). Never use
   `fallbackToDestructiveMigration()`.
 - API keys and other secrets never go into source code or unencrypted
   `SharedPreferences`.
