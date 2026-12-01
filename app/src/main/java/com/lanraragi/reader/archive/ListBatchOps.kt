@@ -68,9 +68,4 @@ object ListBatchOps {
             BatchOp.Download -> error("use runBatchDownload")
         }
     }
-
-    /** Sets [tankId]'s cover to its global page 1 on [conn]'s server. */
-    suspend fun seedTankCover(conn: ServerConnection, tankId: String) {
-        LRRTankoubonApi.updateTankThumbnail(conn.client, conn.baseUrl, tankId, globalPage1 = 1)
-    }
 }
