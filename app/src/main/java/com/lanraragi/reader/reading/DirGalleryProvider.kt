@@ -292,7 +292,7 @@ class DirGalleryProvider : GalleryProvider2 {
                 // sets; it completes this signal on every path. The kept chapters
                 // show first, so offline they stay; a server answer replaces them.
                 val pageSpaceKnown = notifyDataChangedEnqueued
-                launch { loadChapters(context, arcId, pageSpaceKnown, metadataDeferred) }
+                launch { restoreChapters(context, arcId, pageSpaceKnown, metadataDeferred) }
                 restoreProgress(context, arcId, fractionDeferred, metadataDeferred)
             }
         }
@@ -367,10 +367,10 @@ class DirGalleryProvider : GalleryProvider2 {
         }
     }
 
-    private suspend fun loadChapters(
+    private suspend fun restoreChapters(
         context: Context,
         arcId: String,
-        pageSpaceKnown: CompletableDeferred<Unit>,
+        pageSpaceKnown: Deferred<Unit>,
         metadataDeferred: Deferred<LRRArchive?>,
     ) {
         val store = ChapterStore.of(context)
@@ -381,7 +381,7 @@ class DirGalleryProvider : GalleryProvider2 {
         }
         val toc = metadataDeferred.await()?.toc ?: return
         publishChapters(ReaderChapterList(ChapterIndex.fromToc(toc, size())))
-        // A failed write must not cancel the restore this launch is a child of.
+        // A failed write must not cancel the restore whose child launch runs this.
         try {
             store.update(progressProfileId, arcId, toc)
         } catch (e: Exception) {
@@ -560,6 +560,7 @@ class DirGalleryProvider : GalleryProvider2 {
                 )
             }
 
+            // Before notifyDataChanged(): see consumeWarmStartPage.
             consumeWarmStartPage(files, pageCount)
 
             notifyDataChanged()
@@ -599,8 +600,8 @@ class DirGalleryProvider : GalleryProvider2 {
         val targetArcid = arcId
         // files.isNotEmpty() guard: an empty dir has pageCount == 0 so
         // coerceIn(0, -1) throws (empty range), and the exception would
-        // skip notifyDataChanged() below, leaving the reader stuck on a
-        // permanent spinner.
+        // skip the caller's notifyDataChanged(), leaving the reader stuck on a
+        // permanent spinner. No arcid (legacy constructor): nothing was warmed.
         if (targetArcid != null && files.isNotEmpty()) {
             // Clamp in PAGE space (pageCount), not file count: with
             // numeric naming a partial download has fewer files than
