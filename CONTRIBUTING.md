@@ -2,7 +2,8 @@
 
 Thank you for your interest in LR Reader. Bug reports, feature requests and pull
 requests are welcome. Security problems go through private reporting instead —
-see [SECURITY.md](SECURITY.md).
+see [SECURITY.md](SECURITY.md). Everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development environment
 
