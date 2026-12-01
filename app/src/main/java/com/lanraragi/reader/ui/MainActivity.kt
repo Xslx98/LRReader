@@ -66,7 +66,6 @@ import com.lanraragi.framework.scene.StageActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import com.lanraragi.framework.util.attrColor
 import com.lanraragi.framework.util.ViewUtils
 import java.io.File
 
@@ -223,9 +222,7 @@ class MainActivity : StageActivity(), AppUnlockHost,
         mRightDrawer = ViewUtils.requireView(this, R.id.right_drawer) as FrameLayout
         val themeSwitch = ViewUtils.requireView(this, R.id.theme_switch)
 
-        drawerLayout.setStatusBarColor(
-            this.attrColor(androidx.appcompat.R.attr.colorPrimaryDark)
-        )
+        MainNavDrawer.applySystemBarColors(window, drawerLayout)
 
         navView.setNavigationItemSelectedListener(this)
         mNotices.observeTankTagSyncFailures()
