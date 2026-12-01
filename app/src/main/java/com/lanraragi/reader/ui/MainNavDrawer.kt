@@ -217,12 +217,10 @@ class MainNavDrawer(
         private const val TAG = "MainActivity"
 
         /**
-         * Paints the strips [drawerLayout] draws under the system bars: the
-         * status strip in `colorPrimaryDark`, the navigation strip in the
-         * theme's navigation bar colour (the drawer panel's background, not
-         * DrawerLayout's default black), with the navigation buttons dark on
-         * a light theme. Left alone, those follow the system's night mode:
-         * light grey on a light strip.
+         * Paints the strips [drawerLayout] draws under the system bars: status
+         * in `colorPrimaryDark`, navigation in the theme's navigation bar colour
+         * (not DrawerLayout's default black), and asks for dark buttons on a
+         * light theme. A launcher-drawn three-button bar may ignore that ask.
          */
         internal fun applySystemBarColors(window: Window, drawerLayout: DrawerLayout) {
             val context = drawerLayout.context
