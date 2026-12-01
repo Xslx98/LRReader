@@ -11,10 +11,11 @@ via the trace processor (pip package `perfetto`, run with
 metric it measured itself with --set. Section names: see
 com.lanraragi.framework.util.TraceSections.
 
---median combines the perf.json of several measurement passes: every numeric
-metric becomes the median over the passes (what check-perf.sh gates on, so a
-single outlier pass cannot fail the job), and `<metric>.runs` keeps the
-per-pass values ("a/b/c") for the record.
+--median (named for its first statistic) combines the perf.json of several
+measurement passes into the value check-perf.sh gates on, so a single outlier pass cannot fail the job: the
+lowest pass for memory (`pss.*`, where noise only adds), the median for every
+other numeric metric. `<metric>.runs` keeps the per-pass values ("a/b/c") for
+the record.
 """
 import argparse
 import json
@@ -56,15 +57,22 @@ def is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def median_of_runs(runs):
-    """Median per numeric metric over the passes; a metric missing from a
-    pass is judged on the passes that measured it."""
+def gated_value(key, values):
+    """The statistic one metric is gated on: the lowest pass for memory
+    (`pss.*`; a pass only measures more than the app holds, never less), the
+    median for timings and jank."""
+    return min(values) if key.startswith("pss.") else statistics.median(values)
+
+
+def combine_runs(runs):
+    """The gated value ([gated_value]) per numeric metric over the passes; a
+    metric missing from a pass is judged on the passes that measured it."""
     keys = sorted({k for run in runs for k in run})
     out = {}
     for key in keys:
         values = [run[key] for run in runs if key in run]
         if all(is_number(v) for v in values):
-            med = statistics.median(values)
+            med = gated_value(key, values)
             if all(isinstance(v, int) for v in values) and float(med).is_integer():
                 med = int(med)
             elif isinstance(med, float):
@@ -92,7 +100,7 @@ def main(argv):
         for path in args.median:
             with open(path, encoding="utf-8") as f:
                 runs.append(json.load(f))
-        metrics.update(median_of_runs(runs))
+        metrics.update(combine_runs(runs))
     for item in args.set:
         key, _, value = item.partition("=")
         try:
@@ -107,7 +115,7 @@ def main(argv):
         f.write("\n")
 
     if args.median:
-        lines = ["| metric | median | per pass |", "|---|---:|---:|"]
+        lines = ["| metric | gated | per pass |", "|---|---:|---:|"]
         lines += [f"| {k} | {metrics.get(k, '')} | {metrics[k + '.runs']} |"
                   for k in sorted(metrics) if not k.endswith(".runs")]
     else:

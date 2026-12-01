@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Perf budget check (audit 2026-10-13 PERF-04): judges the perf.json written
-# by scripts/ci/smoke-perf.sh (the median of its passes per metric) against
-# scripts/ci/perf-budget.txt. Each line is
+# by scripts/ci/smoke-perf.sh (per metric the lowest pass for pss.*, else
+# the median) against scripts/ci/perf-budget.txt. Each line is
 # `<metric> <budget> tol <N>%` (relative) or `tol +<N>` (absolute), optionally
 # followed by `record` (that metric only warns, even in gate mode); `#` starts
 # a comment; a metric fails above budget + tolerance. The file's `mode` line decides what a breach

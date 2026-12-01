@@ -15,13 +15,21 @@
 # PERF_ITERATIONS (3) fresh-install passes, and startup.cold.fully_drawn_ms the
 # median of each pass's 5 launches (was: the last launch only); budgets were
 # seeded from single passes and are deliberately left unchanged.
+# Since 2026-11-30 (audit P1-1) the pss.* values are the LOWEST pass, not the
+# median: a pass can only measure more memory than the app holds (late GC,
+# a straggling decode), never less. Re-seeded the same day (owner ruling D-3)
+# from the lowest pass of the 10 green main runs between v2.4.2 and #164
+# (min / median / max in each comment); an interleaved v2.5.0-vs-main A/B on
+# lrr-api35 (3 runs x 2 passes each) showed no step: pss.list_kb lowest
+# 39707 vs 39804 KB, median 39975 vs 39952. reader and after_reader are
+# bimodal (~91k vs ~96k, ~68k vs ~73k); the budget sits at the upper mode.
 mode gate
 # Flipped record -> gate 2026-10-20 (2.4 P0).
 startup.cold.total_ms        900   tol 30%    # 595 / 865 / 1033
 startup.cold.fully_drawn_ms  900   tol 30%    # 639 / 841 / 1094
-pss.list_kb                43300   tol 5%     # 38205 / 38841 / 39347 at v2.3.0; +4352 KB for Coil (2.4 P1)
-pss.reader_kb             106500   tol 5%     # 104864 / 106371 / 108506
-pss.after_reader_kb        84000   tol 5%     # 82679 / 83933 / 84786
+pss.list_kb                43650   tol 3%     # 43337 / 43651 / 44348
+pss.reader_kb              95800   tol 3%     # 91177 / 95790 / 96275
+pss.after_reader_kb        72850   tol 3%     # 68261 / 72840 / 73424
 list.jank_pct                0.5   tol +1.5   # 0.28 / 0.38 / 0.63
 # Gated since 2026-10-24 (owner), seeded from the 4 median runs since PR #34:
 # run medians 8 / 14 / 17 (8, 11, 17, 17), per pass 7 / 14 / 21 (12 passes);
