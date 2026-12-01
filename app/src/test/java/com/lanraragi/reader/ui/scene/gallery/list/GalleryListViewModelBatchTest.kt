@@ -15,7 +15,9 @@ import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.domain.Tankoubon
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
+import com.lanraragi.reader.tankoubon.TankListCache
 import com.lanraragi.reader.tankoubon.TankMemberPlacement
 import com.lanraragi.reader.tankoubon.TankMembershipService
 import com.lanraragi.reader.tankoubon.TankRecentStore
@@ -405,6 +407,27 @@ class GalleryListViewModelBatchTest {
         assertEquals(listOf(ARC_B), result.succeeded)
         assertEquals(listOf(ARC_A), result.alreadyMembers)
         assertTrue("no append for the existing member, got: $paths", paths.none { it.endsWith("/$ARC_A") })
+    }
+
+    @Test
+    fun `addToTankoubon drops the cached tank list so the detail row shows the new count`() = runTest {
+        server.dispatcher = recordingDispatcher(CopyOnWriteArrayList()) { request ->
+            if (request.method == "GET" && request.path == "/api/tankoubons") {
+                jsonResponse(200, """{"result":[{"id":"$TANK_ID","name":"T","archives":["$ARC_C","$ARC_A"]}],"total":1,"filtered":1}""")
+            } else {
+                jsonResponse(200, """{"success":1}""")
+            }
+        }
+        // What the picker cached just before the batch: the tank with one member.
+        TankListCache.put(mockBaseUrl(), listOf(Tankoubon(TANK_ID, "T", listOf(ARC_C))))
+
+        val vm = newVm()
+        awaitBatchResult(vm) {
+            vm.runBatch(BatchOp.AddToTankoubon(TANK_ID, wasEmpty = false), listOf(archiveOf(ARC_A)))
+        }
+
+        val cached = TankListCache.get(ServiceRegistry.networkModule.okHttpClient, mockBaseUrl())
+        assertEquals(listOf(ARC_C, ARC_A), cached.single().archives)
     }
 
     @Test

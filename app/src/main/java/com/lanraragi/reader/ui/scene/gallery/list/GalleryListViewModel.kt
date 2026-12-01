@@ -553,11 +553,11 @@ class GalleryListViewModel(
      * After the appends landed, the detail sheet's follow-ups
      * ([TankMembershipService]), all best-effort so none turns into a batch
      * failure: a previously-empty tank gets its cover seeded, an existing
-     * tank in title order gets the new members slotted in, and the tank's
-     * tags and static categories follow its members. Returns whether the
-     * tank is in title order after the batch: a new tank is (its members went
-     * in sorted) once it holds two or more; an existing one when
-     * [TankMemberPlacement] found it sorted.
+     * tank in title order gets the new members slotted in, the tank's tags
+     * and static categories follow its members, and the cached tank list is
+     * dropped. Returns whether the tank is in title order after the batch: a
+     * new tank is (its members went in sorted) once it holds two or more; an
+     * existing one when [TankMemberPlacement] found it sorted.
      */
     private suspend fun finishTankAdd(
         op: BatchOp.AddToTankoubon,
@@ -576,6 +576,7 @@ class GalleryListViewModel(
                     tankMembership.placeBestEffort(conn, op.tankId, succeeded)
                 }
                 tankMembership.syncAfterAddBestEffort(conn, op.tankId, op.tankName, succeeded)
+                tankMembership.afterMembershipWritten(conn, listOf(op.tankId))
                 sorted
             }
         } catch (ce: CancellationException) {
