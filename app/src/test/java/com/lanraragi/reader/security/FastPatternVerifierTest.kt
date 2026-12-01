@@ -200,6 +200,23 @@ class FastPatternVerifierTest {
     }
 
     @Test
+    fun anUnlockIsNotKeptForALockScreenThatWasNotListening() = runTest(UnconfinedTestDispatcher()) {
+        AppLockCredentials.setPattern("0147")
+        val vm = SecurityViewModel(kotlinx.coroutines.Dispatchers.Unconfined)
+
+        // No collector: the lock screen is stopped. Its return may come after
+        // the relock window, so the unlock is dropped (fail closed).
+        vm.onPatternDetected("0147")
+        val received = mutableListOf<SecurityUiEvent>()
+        backgroundScope.launch { vm.uiEvent.collect { received += it } }
+        assertEquals(emptyList<SecurityUiEvent>(), received)
+
+        // The same pattern on a listening lock screen unlocks.
+        vm.onPatternDetected("0147")
+        assertEquals(listOf<SecurityUiEvent>(SecurityUiEvent.PatternVerified), received)
+    }
+
+    @Test
     fun aFingerprintBoundPatternUsesTheFastVerifier() {
         AppLockCredentials.setPatternWithCipher("0147", encryptCipher())
 

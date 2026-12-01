@@ -65,3 +65,10 @@ D12 | ^com\.lanraragi\.framework\.util$       | import | ^com\.lanraragi\.      
 #     its clients with newBuilder(), which keeps the auth, cleartext and trust
 #     interceptors (audit 2026-11-30 A3).
 D13 | ^com\.lanraragi\.(framework|reader\.(?!module(\.|$))) | text | OkHttpClient\.Builder\(|HttpURLConnection | -
+
+# D14 One-shot screen events are buffered channels (Channel(BUFFERED).receiveAsFlow()):
+#     a replay-0 SharedFlow drops what is sent while the view is stopped or gone
+#     (audit 2026-11-30 P1-7). The documented exceptions: the gallery list's
+#     download and batch-result flows (GalleryListEvents.kt, DetachBuffer) and
+#     the lock screen's events, which fail closed (SecurityViewModel).
+D14 | ^com\.lanraragi\.reader\.ui(\.|$)        | text   | MutableSharedFlow< | -

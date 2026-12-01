@@ -174,6 +174,9 @@ class SecurityViewModel @JvmOverloads constructor(
         offerReset = AppLockCredentials.canOfferLockScreenReset(),
     )
 
+    // Deliberately NOT a buffered channel (rule D14's allowlisted exception):
+    // an unlock sent while the lock screen is stopped must be dropped, not
+    // kept for its return, which may come after the relock window. Fail closed.
     private val _uiEvent = MutableSharedFlow<SecurityUiEvent>(extraBufferCapacity = 1)
 
     /** One-shot events for the Scene to react to. */
