@@ -29,9 +29,12 @@ ui() { $PYTHON scripts/ci/smoke_ui.py "$@"; }
 adb wait-for-device
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK"
-# The first download asks for POST_NOTIFICATIONS; the system dialog would
-# sit over the screens the smoke drives next.
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+# The first download asks for POST_NOTIFICATIONS (API 33+); the system
+# dialog would sit over the screens the smoke drives next. Older images
+# (the weekly device matrix's API 28) have no such permission to grant.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+fi
 adb logcat -c
 
 crashed() {
