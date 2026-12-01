@@ -162,14 +162,11 @@ class ReaderChromeController(private val activity: Activity) {
         activity.window.attributes.layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
-        val galleryHeader = activity.findViewById<GalleryHeader>(R.id.gallery_header)
-        val fullscreen = ReadingSettings.getReadingFullscreen()
-        galleryHeader.setOnApplyWindowInsetsListener { _, insets ->
-            galleryHeader.setDisplayCutout(insets.displayCutout)
-            val compat = WindowInsetsCompat.toWindowInsetsCompat(insets, galleryHeader)
-            galleryHeader.updatePadding(top = headerTopInset(fullscreen, compat))
-            insets
-        }
+        // Fixed for this instance: changing it recreates the reader.
+        bindHeaderInsets(
+            activity.findViewById(R.id.gallery_header),
+            ReadingSettings.getReadingFullscreen(),
+        )
     }
 
     fun applySystemUiState(showSystemUi: Boolean) {
@@ -313,7 +310,7 @@ class ReaderChromeController(private val activity: Activity) {
          * bars (edge-to-edge is enforced from targetSdk 35), and the header
          * clears the status bar and a cutout in it.
          */
-        internal fun headerTopInset(fullscreen: Boolean, insets: WindowInsetsCompat): Int =
+        private fun headerTopInset(fullscreen: Boolean, insets: WindowInsetsCompat): Int =
             if (fullscreen) {
                 0
             } else {
@@ -321,6 +318,16 @@ class ReaderChromeController(private val activity: Activity) {
                     WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
                 ).top
             }
+
+        /** Keeps [header] off the display cutout and, unless [fullscreen], below the status bar. */
+        internal fun bindHeaderInsets(header: GalleryHeader, fullscreen: Boolean) {
+            header.setOnApplyWindowInsetsListener { _, insets ->
+                header.setDisplayCutout(insets.displayCutout)
+                val compat = WindowInsetsCompat.toWindowInsetsCompat(insets, header)
+                header.updatePadding(top = headerTopInset(fullscreen, compat))
+                insets
+            }
+        }
 
         @JvmStatic
         fun resolveOrientation(screenRotation: Int): Int = when (screenRotation) {

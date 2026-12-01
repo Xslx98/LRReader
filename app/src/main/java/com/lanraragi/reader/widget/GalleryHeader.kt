@@ -70,9 +70,11 @@ class GalleryHeader(context: Context, attrs: AttributeSet) : ViewGroup(context, 
             progress -> paddingLeft + (width - paddingLeft - paddingRight) / 2 - view.measuredWidth / 2
             else -> width - paddingRight - lp.rightMargin - view.measuredWidth
         }
-        val top = paddingTop + lp.topMargin
+        val top = childTop(lp)
         rect.set(left, top, left + view.measuredWidth, top + view.measuredHeight)
     }
+
+    private fun childTop(lp: MarginLayoutParams): Int = paddingTop + lp.topMargin
 
     @RequiresApi(api = Build.VERSION_CODES.P)
     private fun offsetVertically(rect: Rect, view: View, width: Int): Boolean {
@@ -137,7 +139,7 @@ class GalleryHeader(context: Context, attrs: AttributeSet) : ViewGroup(context, 
             val child = getChildAt(i)
             measureChild(child, widthMeasureSpec, heightMeasureSpec)
             val lp = child.layoutParams as MarginLayoutParams
-            height = maxOf(height, paddingTop + lp.topMargin + child.measuredHeight)
+            height = maxOf(height, childTop(lp) + child.measuredHeight)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && displayCutout != null) {
