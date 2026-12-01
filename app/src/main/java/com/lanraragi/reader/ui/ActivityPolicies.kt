@@ -23,6 +23,7 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import com.lanraragi.reader.LRReaderApplication
+import com.lanraragi.reader.Settings
 import com.lanraragi.reader.settings.AppLockGate
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.settings.SecureWindowPolicy
@@ -156,10 +157,15 @@ class ActivityPolicies(private val activity: AppCompatActivity) {
     }
 
     companion object {
-        /** In `attachBaseContext`: the context carrying the app's chosen locale. */
+        /**
+         * In `attachBaseContext`: the context carrying the app's chosen locale,
+         * after taking up a change made on the system's App languages page while
+         * the process was running.
+         */
         @JvmStatic
         fun wrapBaseContext(newBase: Context): Context {
-            val locale = AppearanceSettings.resolveAppLocale(AppearanceSettings.getAppLanguage())
+            val language = AppearanceSettings.syncAppLanguage(newBase, Settings.getPreferences())
+            val locale = AppearanceSettings.resolveAppLocale(language)
             return LocaleContext.wrap(newBase, locale)
         }
     }

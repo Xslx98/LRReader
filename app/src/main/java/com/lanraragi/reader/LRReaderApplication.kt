@@ -79,12 +79,17 @@ class LRReaderApplication : SceneApplication() {
         // uses the correct language. Settings is not yet initialized here, so read
         // the preference directly from SharedPreferences and resolve it via the
         // shared AppearanceSettings.resolveAppLocale (same logic BaseActivity uses).
+        // The :phoenix process only relaunches the app: it reads the preference
+        // but leaves syncing it with the system's per-app language to the app.
         var locale: Locale? = null
         try {
             val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(base)
-            locale = AppearanceSettings.resolveAppLocale(
+            val language = if (ProcessRebirth.isPhoenixProcess(Application.getProcessName())) {
                 prefs.getString(AppearanceSettings.KEY_APP_LANGUAGE, "system")
-            )
+            } else {
+                AppearanceSettings.syncAppLanguage(base, prefs)
+            }
+            locale = AppearanceSettings.resolveAppLocale(language)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to read language preference, using system locale", e)
         }

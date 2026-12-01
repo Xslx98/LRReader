@@ -1,8 +1,12 @@
 package com.lanraragi.reader.settings
 
+import android.app.LocaleManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.Build
+import android.os.LocaleList
 import androidx.annotation.DimenRes
 import androidx.core.content.edit
 import com.lanraragi.reader.R
@@ -294,6 +298,103 @@ object AppearanceSettings {
         }
         return Resources.getSystem().configuration.locale
     }
+
+    /**
+     * The [KEY_APP_LANGUAGE] value last written to the system's per-app language
+     * (API 33+, system Settings → App languages). It differs from the preference
+     * only after the preference changed on the app's side: an upgrade from a
+     * version that never wrote it, the in-app picker, a backup restore.
+     * Device-local, so it stays out of BackupSettings.KEYS.
+     */
+    private const val KEY_APP_LANGUAGE_MIRRORED = "app_language_mirrored"
+
+    // Picker values that are a bare language code; the Chinese ones carry a region.
+    private val PLAIN_APP_LANGUAGES = setOf("de", "en", "es", "fr", "ja", "ko", "th")
+
+    /**
+     * The system per-app language list, as comma-separated language tags, for a
+     * [KEY_APP_LANGUAGE] value: empty for [DEFAULT_APP_LANGUAGE], otherwise the
+     * value itself, which is already a language tag.
+     */
+    @JvmStatic
+    fun appLanguageToTags(language: String): String =
+        if (language == DEFAULT_APP_LANGUAGE) "" else language
+
+    /**
+     * The [KEY_APP_LANGUAGE] value for a system per-app language list given as
+     * comma-separated language tags; the first tag decides. Chinese maps by
+     * region, then script, to one of the three Chinese values. An empty list or
+     * a language the picker does not offer is [DEFAULT_APP_LANGUAGE].
+     */
+    @JvmStatic
+    fun appLanguageFromTags(tags: String): String {
+        val locale = Locale.forLanguageTag(tags.substringBefore(','))
+        return when {
+            locale.language == "zh" -> when {
+                locale.country == "HK" || locale.country == "MO" -> "zh-HK"
+                locale.country == "TW" || locale.script == "Hant" -> "zh-TW"
+                else -> "zh-CN"
+            }
+            locale.language in PLAIN_APP_LANGUAGES -> locale.language
+            else -> DEFAULT_APP_LANGUAGE
+        }
+    }
+
+    /**
+     * Brings [KEY_APP_LANGUAGE] and the system's per-app language to one value
+     * and returns it; below API 33 it returns the stored value. Called from
+     * `attachBaseContext` of the application and of every activity.
+     *
+     * If the preference changed since it was last mirrored
+     * ([KEY_APP_LANGUAGE_MIRRORED]), the preference wins and is written to the
+     * system. Otherwise only the system's App languages page can have changed
+     * the list, so the preference takes the system's value. With no preference
+     * stored yet (a fresh install, cleared data) the system's value is taken
+     * too: the user may have set it before the first launch, or the system may
+     * have restored it from its own backup. Writes commit synchronously: a lost
+     * write would let the next start pick the wrong side.
+     *
+     * [prefs] is the default SharedPreferences, passed in because [Settings] is
+     * not initialized yet in the application's `attachBaseContext`.
+     */
+    @JvmStatic
+    fun syncAppLanguage(context: Context, prefs: SharedPreferences): String {
+        val stored = prefs.getString(KEY_APP_LANGUAGE, null)
+        val language = stored ?: DEFAULT_APP_LANGUAGE
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return language
+        val localeManager = context.getSystemService(LocaleManager::class.java) ?: return language
+        val mirrored = prefs.getString(KEY_APP_LANGUAGE_MIRRORED, null)
+        if (stored != null && mirrored != stored) {
+            localeManager.applicationLocales = systemLocales(stored)
+            prefs.edit(commit = true) { putString(KEY_APP_LANGUAGE_MIRRORED, stored) }
+            return stored
+        }
+        val system = appLanguageFromTags(localeManager.applicationLocales.toLanguageTags())
+        if (system != language || mirrored != system) {
+            prefs.edit(commit = true) {
+                putString(KEY_APP_LANGUAGE, system)
+                putString(KEY_APP_LANGUAGE_MIRRORED, system)
+            }
+        }
+        return system
+    }
+
+    /**
+     * In-app picker, between [putAppLanguageForRestart] and the restart: writes
+     * [language] to the system's per-app language (API 33+) while the old
+     * process still runs. Left to the fresh process's [syncAppLanguage], that
+     * write would make the system recreate the fresh process's first activity.
+     * The fresh process still records the mirror.
+     */
+    @JvmStatic
+    fun mirrorAppLanguageToSystem(context: Context, language: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val localeManager = context.getSystemService(LocaleManager::class.java) ?: return
+        localeManager.applicationLocales = systemLocales(language)
+    }
+
+    private fun systemLocales(language: String): LocaleList =
+        LocaleList.forLanguageTags(appLanguageToTags(language))
 
     // --- History Info Size ---
     const val KEY_HISTORY_INFO_SIZE = "history_info_size"

@@ -111,8 +111,10 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
             // cannot do that, so restart the whole process. Persist the new value
             // first (synchronously, batched with the route mark that brings the
             // fresh process back to this screen) so the fresh process reads it
-            // in attachBaseContext.
+            // in attachBaseContext. On API 33+ the system's per-app language
+            // gets the new value before the restart as well.
             AppearanceSettings.putAppLanguageForRestart(language)
+            AppearanceSettings.mirrorAppLanguageToSystem(requireContext(), language)
             (requireActivity().application as LRReaderApplication).restart()
             return false
         }
