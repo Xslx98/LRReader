@@ -6,13 +6,16 @@ import android.util.Log
 import android.graphics.Typeface
 import android.view.MenuItem
 import android.view.View
+import android.view.Window
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.navigation.NavigationView
 import com.lanraragi.framework.util.attrColor
+import com.lanraragi.framework.util.isLightTheme
 import com.lanraragi.framework.scene.Announcer
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.LRReaderApplication
@@ -31,6 +34,7 @@ import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import com.lanraragi.reader.ui.scene.history.HistoryScene
 import com.lanraragi.reader.ui.scene.stats.ReadingStatsScene
 import com.lanraragi.reader.widget.AppDrawerLayout
+import com.lanraragi.reader.widget.drawer.DrawerLayout
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -40,8 +44,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * MainActivity's left drawer: the header (app version and active-server
- * line), the theme row, the display-cutout insets of the drawer layout and
- * what each navigation item opens.
+ * line), the theme row, the display-cutout insets and system bar strips of
+ * the drawer layout and what each navigation item opens.
  */
 class MainNavDrawer(
     private val activity: MainActivity,
@@ -209,7 +213,21 @@ class MainNavDrawer(
         return true
     }
 
-    private companion object {
-        const val TAG = "MainActivity"
+    companion object {
+        private const val TAG = "MainActivity"
+
+        /**
+         * Paints the strips [drawerLayout] draws under the system bars: status
+         * in `colorPrimaryDark`, navigation in the theme's navigation bar colour
+         * (not DrawerLayout's default black), and asks for dark buttons on a
+         * light theme. A launcher-drawn three-button bar may ignore that ask.
+         */
+        internal fun applySystemBarColors(window: Window, drawerLayout: DrawerLayout) {
+            val context = drawerLayout.context
+            drawerLayout.setStatusBarColor(context.attrColor(androidx.appcompat.R.attr.colorPrimaryDark))
+            drawerLayout.setNavigationBarColor(context.attrColor(android.R.attr.navigationBarColor))
+            WindowCompat.getInsetsController(window, drawerLayout).isAppearanceLightNavigationBars =
+                context.isLightTheme()
+        }
     }
 }
