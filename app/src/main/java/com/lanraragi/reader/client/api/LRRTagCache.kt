@@ -84,6 +84,9 @@ object LRRTagCache : Cacheable {
                             lastFetchTime = System.currentTimeMillis()
                         }
                     } catch (e: CancellationException) {
+                        // A cancelled fetch (the screen that asked went away) did not
+                        // reach the server: the next open retries at once, not after RETRY_MS.
+                        lastAttemptTime = 0
                         throw e // never swallow cooperative cancellation
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to fetch tag stats: ${e.message}")

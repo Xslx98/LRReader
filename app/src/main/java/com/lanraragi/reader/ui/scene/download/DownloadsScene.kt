@@ -630,6 +630,7 @@ class DownloadsScene : ToolbarScene(),
         override fun updateForLabel() = this@DownloadsScene.updateForLabel()
         override fun updateView() = this@DownloadsScene.updateView()
         override val searchBarHelper: SearchBar.Helper get() = this@DownloadsScene
+        override val searchBarStateListener: SearchBar.OnStateChangeListener get() = this@DownloadsScene
         override val searchBarMoverHelper: SearchBarMover.Helper get() = this@DownloadsScene
     }
 
