@@ -7,21 +7,28 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.dao.ArchiveLocalStateDao
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.reading.ReadingHistoryService
 import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -77,7 +84,9 @@ class HistoryViewModelTest {
                 override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
                 override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
                 override fun clearArchiveDetailCache() {}
-            }
+            },
+            // A failed edit's message is read from the app context.
+            app = stubAppModule(context),
         )
         val method = SecureCredentialStore::class.java.declaredMethods.first {
             it.name.startsWith("initializeForTesting") &&
@@ -203,8 +212,80 @@ class HistoryViewModelTest {
     }
 
     // ═══════════════════════════════════════════════════════════
+    // D. Failed edits
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * A failed swipe delete is reported once, and the list is reloaded anyway
+     * (the third row, added behind the ViewModel's back, shows only after a reload).
+     */
+    @Test
+    fun deleteHistoryItem_failure_isReportedOnce_andTheListReloads() {
+        insertGalleries(1L to "Gallery One", 2L to "Gallery Two")
+        val vm = HistoryViewModel(historyEdits = failingEdits())
+        vm.loadHistory()
+        awaitViewModelIdle(vm)
+        insertGalleries(3L to "Gallery Three")
+
+        vm.deleteHistoryItem(vm.state.value.items[0].info)
+        awaitViewModelIdle(vm)
+
+        assertOneEditError(vm)
+        assertEquals(listOf("tok1", "tok2", "tok3"), vm.state.value.items.map { it.archive.arcid }.sorted())
+    }
+
+    @Test
+    fun clearAllHistory_failure_isReportedOnce_andTheListReloads() {
+        insertGalleries(1L to "Gallery One", 2L to "Gallery Two")
+        val vm = HistoryViewModel(historyEdits = failingEdits())
+        vm.loadHistory()
+        awaitViewModelIdle(vm)
+        insertGalleries(3L to "Gallery Three")
+
+        vm.clearAllHistory()
+        awaitViewModelIdle(vm)
+
+        assertOneEditError(vm)
+        assertEquals(3, vm.state.value.items.size)
+    }
+
+    @Test
+    fun updateRating_failure_isReportedOnce() {
+        insertGalleries(1L to "Gallery One")
+        val vm = HistoryViewModel(historyEdits = failingEdits())
+        vm.loadHistory()
+        awaitViewModelIdle(vm)
+
+        vm.updateRating("tok1", 3f)
+        awaitViewModelIdle(vm)
+
+        assertOneEditError(vm)
+    }
+
+    // ═══════════════════════════════════════════════════════════
     // Helpers
     // ═══════════════════════════════════════════════════════════
+
+    /** History edits whose writes all fail; reads go to the test database. */
+    private fun failingEdits(): ReadingHistoryService {
+        val failingDao = object : ArchiveLocalStateDao by db.archiveLocalStateDao() {
+            override suspend fun clearHistoryAndPruneForProfile(arcid: String, profileId: Long) =
+                throw IllegalStateException("delete failed (test)")
+            override suspend fun clearHistoryForProfileAndPruneEmptyRows(profileId: Long) =
+                throw IllegalStateException("clear failed (test)")
+            override suspend fun clearAllHistoryAndPruneEmptyRows() =
+                throw IllegalStateException("clear failed (test)")
+            override suspend fun patchArchiveJsonForProfile(arcid: String, profileId: Long, patch: (String) -> String?) =
+                throw IllegalStateException("rating failed (test)")
+        }
+        return ReadingHistoryService(repository = HistoryRepository(failingDao, db))
+    }
+
+    private fun assertOneEditError(vm: HistoryViewModel) = runBlocking {
+        val message = withTimeout(2_000) { vm.editError.first() }
+        assertTrue(message.isNotBlank())
+        assertNull(withTimeoutOrNull(200) { vm.editError.first() })
+    }
 
     /**
      * Inserts galleries into the history table via the DAO directly.

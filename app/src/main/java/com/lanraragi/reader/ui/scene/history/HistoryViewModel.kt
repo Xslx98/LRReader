@@ -16,12 +16,15 @@ import com.lanraragi.reader.ui.list.ListScreenState
 import com.lanraragi.reader.ui.list.SelectionModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,6 +124,7 @@ class HistoryViewModel @JvmOverloads constructor(
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to persist history rating", e)
+                    reportEditFailure(e)
                 }
             }
         }
@@ -131,19 +135,31 @@ class HistoryViewModel @JvmOverloads constructor(
     // -------------------------------------------------------------------------
 
     /**
-     * Deletes a single history entry by swiping, then reloads the list.
+     * Deletes a single history entry by swiping, then reloads the list. A
+     * failure is reported on [editError]; the reload still runs, so the list
+     * shows what the database holds.
      */
     fun deleteHistoryItem(info: HistoryInfo) {
         viewModelScope.launch {
             try {
                 historyEdits.delete(info)
-                loadHistory()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to delete history item", e)
+                reportEditFailure(e)
             }
+            loadHistory()
         }
+    }
+
+    private val _editError = Channel<String>(Channel.BUFFERED)
+
+    /** A failed delete, clear or rating edit, as text for a tip; delivered once. */
+    val editError: Flow<String> = _editError.receiveAsFlow()
+
+    private fun reportEditFailure(e: Exception) {
+        _editError.trySend(friendlyError(ServiceRegistry.appModule.getContext(), e))
     }
 
     private val _batchRemoveDone = MutableSharedFlow<Pair<Int, Int>>(extraBufferCapacity = 1)
@@ -165,18 +181,21 @@ class HistoryViewModel @JvmOverloads constructor(
     }
 
     /**
-     * Clears the shown (active server's) history entries, then reloads the list.
+     * Clears the shown (active server's) history entries, then reloads the
+     * list. A failure is reported on [editError]; the reload still runs (the
+     * entries may be gone even when a later step failed).
      */
     fun clearAllHistory() {
         viewModelScope.launch {
             try {
                 historyEdits.clearShownServer()
-                loadHistory()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to clear history", e)
+                reportEditFailure(e)
             }
+            loadHistory()
         }
     }
 

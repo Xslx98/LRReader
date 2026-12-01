@@ -265,6 +265,10 @@ class HistoryScene : ToolbarScene(),
             }
             showTip(message, LENGTH_SHORT)
         }
+        collectFlow(viewLifecycleOwner, viewModel.editError) { message ->
+            showTip(message, LENGTH_SHORT)
+            slideSwipedRowsBack()
+        }
     }
 
     override fun onResume() {
@@ -564,6 +568,24 @@ class HistoryScene : ToolbarScene(),
                     SwipeResultActionClear(position)
                 }
                 else -> SwipeResultActionDefault()
+            }
+        }
+    }
+
+    /**
+     * Brings back a row that was swiped away but whose delete failed: the swipe
+     * library leaves it slid off screen, and the reload finds nothing changed.
+     * Not done in onBindViewHolder: the library rebinds a removed row while its
+     * slide-out still runs, and a reset there makes every delete bounce.
+     */
+    private fun slideSwipedRowsBack() {
+        if (!::mRecyclerView.isInitialized) return
+        for (i in 0 until mRecyclerView.childCount) {
+            val holder = mRecyclerView.getChildViewHolder(mRecyclerView.getChildAt(i)) as? HistoryHolder
+            if (holder != null && holder.swipeItemHorizontalSlideAmount != 0f) {
+                holder.swipeItemHorizontalSlideAmount = 0f
+                holder.card.animate().cancel()
+                holder.card.translationX = 0f
             }
         }
     }
