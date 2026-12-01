@@ -72,6 +72,7 @@ class LRReaderApplication : SceneApplication() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** True once [onCreate] has booted the app; never in the :phoenix process. */
     private var initialized = false
 
     override fun attachBaseContext(base: Context) {
@@ -653,7 +654,9 @@ class LRReaderApplication : SceneApplication() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         com.lanraragi.framework.util.MemoryTrim.dispatch(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        // The :phoenix process never boots, so ServiceRegistry is not there; it
+        // gets onTrimMemory too once PhoenixActivity hides.
+        if (initialized && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             ServiceRegistry.clientModule.clearMemoryCache()
             ServiceRegistry.dataModule.clearArchiveDetailCache()
         }
