@@ -7,6 +7,9 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.data.LRRTagStat
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.stubNetworkModule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -78,5 +81,20 @@ class LRRTagCacheFetchTest {
         assertEquals(0, server.requestCount)
         // The failed attempt counts: no refetch on every search-bar open.
         assertEquals(false, LRRTagCache.needsRefresh())
+    }
+
+    /** A fetch cancelled with its screen does not hold off the next one for the retry window. */
+    @Test
+    fun aCancelledFetchIsRetriedAtOnce() = runBlocking {
+        installActiveServer(server.url("/").toString())
+        server.enqueue(MockResponse().setBody("[]").setHeadersDelay(1500, TimeUnit.MILLISECONDS))
+        val first = launch(Dispatchers.IO) { LRRTagCache.getTags(client) }
+        server.takeRequest(2, TimeUnit.SECONDS)!!
+        first.cancelAndJoin()
+
+        server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
+        val tags = LRRTagCache.getTags(client)
+
+        assertEquals(listOf(LRRTagStat("artist", "john", 3)), tags)
     }
 }

@@ -43,6 +43,9 @@ D7  | ^com\.lanraragi\.reader\.settings$       | import | ^com\.lanraragi\.reade
 D8a | ^com\.lanraragi\.reader\.ui(\.|$)        | import | ^com\.lanraragi\.reader\.client\.api\.data\. | -
 D8b | ^com\.lanraragi\.reader\.ui(\.|$)        | import | ^com\.lanraragi\.reader\.client\.api\.LRR\w+Api(\.|$) | -
 D8c | ^com\.lanraragi\.reader\.ui(\.|$)        | text   | coroutineModule\.(ioScope|applicationScope) | -
+# D8d Views fetch nothing either: the host screen loads data and hands it to the view
+#     (audit 2026-11-30 F-08; SearchBar's tag warm-up moved to the ViewModels).
+D8d | ^com\.lanraragi\.reader\.widget(\.|$)    | text   | coroutineModule\.(ioScope|applicationScope) | -
 
 # D9 The download engine is reached through DownloadManager only.
 D9  | ^com\.lanraragi\.(?!reader\.download(\.|$)) | import | ^com\.lanraragi\.reader\.download\.(DownloadRepository|DownloadScheduler|DownloadEventBus)$ | -
@@ -57,3 +60,8 @@ D11 | ^com\.lanraragi\.reader(\.(?!module$)\w+|$) | text | \b(put|remove)GlobalS
 
 # D12 framework.util is a leaf: the rest of the framework and the app build on it.
 D12 | ^com\.lanraragi\.framework\.util$       | import | ^com\.lanraragi\.                     | ^com\.lanraragi\.framework\.util\..+$
+
+# D13 One place builds HTTP clients: module.NetworkModule. Everything else derives from
+#     its clients with newBuilder(), which keeps the auth, cleartext and trust
+#     interceptors (audit 2026-11-30 A3).
+D13 | ^com\.lanraragi\.(framework|reader\.(?!module(\.|$))) | text | OkHttpClient\.Builder\(|HttpURLConnection | -

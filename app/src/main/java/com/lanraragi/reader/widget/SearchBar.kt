@@ -41,7 +41,6 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.AttributeSet
 import android.util.FloatProperty
-import android.util.Log
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -56,7 +55,6 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.cardview.widget.CardView
 import com.lanraragi.reader.R
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase.Companion.NAMESPACE_TO_PREFIX
 import com.lanraragi.reader.client.api.LRRTagCache
@@ -78,7 +76,6 @@ class SearchBar : CardView,
     constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : super(context, attrs, defStyleAttr)
 
     companion object {
-        private const val TAG = "SearchBar"
 
         private const val STATE_KEY_SUPER = "super"
         private const val STATE_KEY_STATE = "state"
@@ -238,6 +235,14 @@ class SearchBar : CardView,
     override fun onDetachedFromWindow() {
         lrrSuggestJob?.cancel()
         super.onDetachedFromWindow()
+    }
+
+    /**
+     * Rebuilds the suggestion list in place, without scrolling it: the host
+     * calls this once it has warmed the tag cache (the bar fetches nothing).
+     */
+    fun refreshSuggestions() {
+        updateSuggestions(scrollToTop = false)
     }
 
     private fun updateSuggestions(scrollToTop: Boolean = true) {
@@ -523,20 +528,6 @@ class SearchBar : CardView,
         // Show ime
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.showSoftInput(mEditText, 0)
-        // Pre-populate LRR tag cache if needed (async, won't block UI)
-        if (LRRTagCache.needsRefresh()) {
-            try {
-                ServiceRegistry.coroutineModule.ioScope.launch {
-                    // The stats body can be several MB: the shared client's
-                    // 30s call cap would truncate it on slow links.
-                    LRRTagCache.getTags(ServiceRegistry.networkModule.largeFileClient)
-                    // Refresh suggestions on the UI thread once cache is ready
-                    post { updateSuggestions(false) }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to pre-populate LRR tag cache", e)
-            }
-        }
         // update suggestion for show suggestions list
         updateSuggestions()
         // Show suggestions list
