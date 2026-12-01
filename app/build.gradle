@@ -47,6 +47,13 @@ android {
         }
     }
 
+    // Per-app language (API 33+, system Settings → App languages): the
+    // manifest's localeConfig is generated from the values-* folders;
+    // src/main/res/resources.properties names the unqualified locale.
+    androidResources {
+        generateLocaleConfig true
+    }
+
     lint {
         abortOnError true
         checkReleaseBuilds true
