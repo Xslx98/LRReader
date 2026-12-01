@@ -39,14 +39,17 @@ object LRRUtils {
     const val BG_COLOR_MISC: Int = -0xf9d6e
     val BG_COLOR_UNKNOWN: Int = Color.BLACK
 
-    // Remove [XXX], (XXX), {XXX}, ~XXX~ stuff
+    // Remove [XXX], (XXX), {XXX}, ~XXX~ stuff. In both patterns the repeated
+    // group takes one whitespace character per round and never gives a round
+    // back (possessive): the same strings match, without exponential
+    // backtracking on long runs of spaces (CodeQL #10).
     val PATTERN_TITLE_PREFIX: Pattern = Pattern.compile(
-        "^(?:(?:\\([^\\)]*\\))|(?:\\[[^\\]]*\\])|(?:\\{[^\\}]*\\})|(?:~[^~]*~)|\\s+)*"
+        "^(?:(?:\\([^\\)]*\\))|(?:\\[[^\\]]*\\])|(?:\\{[^\\}]*\\})|(?:~[^~]*~)|\\s)*+"
     )
 
     // Remove [XXX], (XXX), {XXX}, ~XXX~ stuff and something like ch. 1-23
     val PATTERN_TITLE_SUFFIX: Pattern = Pattern.compile(
-        "(?:\\s+ch.[\\s\\d-]+)?(?:(?:\\([^\\)]*\\))|(?:\\[[^\\]]*\\])|(?:\\{[^\\}]*\\})|(?:~[^~]*~)|\\s+)*$",
+        "(?:\\s+ch.[\\s\\d-]++)?(?:(?:\\([^\\)]*\\))|(?:\\[[^\\]]*\\])|(?:\\{[^\\}]*\\})|(?:~[^~]*~)|\\s)*+$",
         Pattern.CASE_INSENSITIVE
     )
 

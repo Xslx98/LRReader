@@ -56,7 +56,7 @@ class DetailRatingController(private val viewModel: GalleryDetailViewModel) {
                     ratingText.text = if (finalRating > 0f) {
                         buildRatingEmoji(finalRating.toInt())
                     } else {
-                        "Not rated"
+                        ratingText.context.getString(R.string.not_rated)
                     }
                     // Single business entry point: the ViewModel does the
                     // optimistic write across every SSOT and runs the PUT.
@@ -98,13 +98,12 @@ class DetailRatingController(private val viewModel: GalleryDetailViewModel) {
         val current = viewModel.currentRating.value ?: 0f
         if (ratingBar != null) ratingBar.rating = current
         if (ratingTextView != null) {
-            // Match DetailHeaderBinder.bindViewSecond's "Not rated"
-            // fallback verbatim so a rollback does not cause the label to
-            // flip styles versus the load path.
+            // Same not-rated text as DetailHeaderBinder.bindViewSecond, so a
+            // rollback does not show a label the load path never shows.
             ratingTextView.text = if (current > 0f) {
                 buildRatingEmoji(current.toInt())
             } else {
-                "Not rated"
+                ratingTextView.context.getString(R.string.not_rated)
             }
         }
     }
