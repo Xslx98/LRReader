@@ -16,7 +16,6 @@
     <ID>ComplexCondition:TankMergeAnimator.kt$TankMergeAnimator$window == null || root.width &lt;= 0 || root.height &lt;= 0 || plan.flyerPositions.isEmpty()</ID>
     <ID>CyclomaticComplexMethod:ArchiverDownloadProgress.kt$ArchiverDownloadProgress$fun initThread(arcid: String?)</ID>
     <ID>CyclomaticComplexMethod:CommonOperations.kt$CommonOperations$@JvmStatic fun startDownload(activity: MainActivity, archives: List&lt;Archive&gt;, forceDefault: Boolean)</ID>
-    <ID>CyclomaticComplexMethod:DirGalleryProvider.kt$DirGalleryProvider$override fun start()</ID>
     <ID>CyclomaticComplexMethod:DownloadBatchOpsHelper.kt$DownloadBatchOpsHelper$fun onClickSecondaryFab(fab: FloatingActionButton, position: Int)</ID>
     <ID>CyclomaticComplexMethod:DownloadListInfosExecutor.kt$DownloadListInfosExecutor.Companion$private fun merge(arr: Array&lt;DownloadInfo&gt;, left: Int, mid: Int, right: Int, sortType: Int)</ID>
     <ID>CyclomaticComplexMethod:DownloadManager.kt$DownloadManager$private fun syncRatingsFromServer()</ID>
@@ -78,7 +77,6 @@
     <ID>LongMethod:AppDatabase.kt$AppDatabase.Companion.&lt;no name provided&gt;$override fun migrate(db: SupportSQLiteDatabase)</ID>
     <ID>LongMethod:CommonOperations.kt$CommonOperations$@JvmStatic fun startDownload(activity: MainActivity, archives: List&lt;Archive&gt;, forceDefault: Boolean)</ID>
     <ID>LongMethod:Crash.kt$Crash$@SuppressLint("HardwareIds") @Throws(IOException::class) private fun collectInfo(context: Context, fw: FileWriter)</ID>
-    <ID>LongMethod:DirGalleryProvider.kt$DirGalleryProvider$override fun start()</ID>
     <ID>LongMethod:DownloadScheduler.kt$DownloadScheduler$internal fun dispatchEvent(event: DownloadEvent)</ID>
     <ID>LongMethod:DownloadService.kt$DownloadService$override fun onFinish(info: DownloadInfo)</ID>
     <ID>LongMethod:DownloadsScene.kt$DownloadsScene$@Suppress("DEPRECATION") override fun onCreateView3( inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle? ): View?</ID>

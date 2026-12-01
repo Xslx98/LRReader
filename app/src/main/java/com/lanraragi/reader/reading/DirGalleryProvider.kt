@@ -24,6 +24,7 @@ import com.lanraragi.reader.GetText
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRArchiveApi
+import com.lanraragi.reader.client.api.data.LRRArchive
 import com.lanraragi.reader.server.resolveSourceBaseUrl
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.reader.storage.StorageFile
@@ -31,6 +32,7 @@ import com.lanraragi.reader.util.FileUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -145,7 +147,7 @@ class DirGalleryProvider : GalleryProvider2 {
      * is enqueued. The restore coroutine awaits this **and** a render-thread
      * barrier on top, so that setCurrentPageScrollFraction can never land
      * in the same frame as the onDataChanged it would race with — see the
-     * race write-up in [start]. Re-created on every [start] cycle.
+     * race write-up in [jumpToRestoredPage]. Re-created on every [start] cycle.
      */
     @Volatile
     private var notifyDataChangedEnqueued: CompletableDeferred<Unit> = CompletableDeferred()
@@ -271,26 +273,7 @@ class DirGalleryProvider : GalleryProvider2 {
         // metadata fetch below awaits the same deferred. The legacy
         // constructor already completed it with null.
         if (arcId != null) {
-            ServiceRegistry.coroutineModule.ioScope.launch {
-                if (!serverUrlDeferred.isCompleted) {
-                    val url = try {
-                        resolveSourceBaseUrl(
-                            serverProfileId,
-                            ServiceRegistry.dataModule.profileLookupCache,
-                        )
-                    } catch (e: Exception) {
-                        // Deliberately silent, unlike LRRDownloadWorker which
-                        // surfaces an orphan-profile error: a reader must not
-                        // nag on every open. Metadata + progress sync just skip
-                        // (local progress is still saved on-device).
-                        if (BuildConfig.DEBUG) {
-                            Log.w(TAG, "source profile resolve failed: ${e.message}")
-                        }
-                        null
-                    }
-                    serverUrlDeferred.complete(url)
-                }
-            }
+            launchSourceUrlResolve()
         }
 
         // Async: load server progress + local intra-page scroll fraction
@@ -303,281 +286,334 @@ class DirGalleryProvider : GalleryProvider2 {
                 // Kick off both reads in parallel. fractionDeferred is
                 // a fast local DB hit; metadataDeferred is a network
                 // round-trip and may fail / be skipped offline.
-                val fractionDeferred = async {
-                    try {
-                        ServiceRegistry.dataModule.historyRepository
-                            .getHistoryScrollFraction(arcId!!, serverProfileId) ?: 0f
-                    } catch (e: Exception) {
-                        Log.w(TAG, "[PROGRESS] Failed to load scroll fraction: ${e.message}")
-                        0f
-                    }.coerceIn(0f, 1f)
-                }
-                val metadataDeferred = async {
-                    val url = serverUrlDeferred.await()
-                    if (url != null) {
-                        // Bounded: an unreachable server (reading downloaded
-                        // content away from the LAN) must not keep the restore
-                        // pending. withTimeoutOrNull is the coroutine-level
-                        // backstop; the callTimeout-bounded client makes the
-                        // in-flight HTTP attempt actually abort near the same
-                        // deadline (a blocking execute() would otherwise hold
-                        // the thread past the coroutine cancel). Call the
-                        // suspend API directly — wrapping it in runBlocking
-                        // blocks the IO thread and defeats the timeout
-                        // entirely.
-                        withTimeoutOrNull(METADATA_TIMEOUT_MS) {
-                            try {
-                                val client = ServiceRegistry.networkModule.okHttpClient
-                                    .newBuilder()
-                                    .callTimeout(METADATA_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                                    .build()
-                                LRRArchiveApi.getArchiveMetadata(client, url, arcId)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Log.w(TAG, "[PROGRESS] Failed to load server metadata: ${e.message}")
-                                null
-                            }
-                        }
-                    } else {
-                        null
-                    }
-                }
+                val fractionDeferred = async { loadScrollFraction(arcId) }
+                val metadataDeferred = async { loadServerMetadata(arcId) }
                 // Chapters need the page-space size, which the file listing below
                 // sets; it completes this signal on every path. The kept chapters
                 // show first, so offline they stay; a server answer replaces them.
                 val pageSpaceKnown = notifyDataChangedEnqueued
-                launch {
-                    val store = ChapterStore.of(context)
-                    pageSpaceKnown.await()
-                    val kept = store.read(progressProfileId, arcId)
-                    if (kept.isNotEmpty()) {
-                        publishChapters(ReaderChapterList(ChapterIndex.fromToc(kept, size())))
-                    }
-                    val toc = metadataDeferred.await()?.toc ?: return@launch
-                    publishChapters(ReaderChapterList(ChapterIndex.fromToc(toc, size())))
-                    // A failed write must not cancel the restore this launch is a child of.
-                    try {
-                        store.update(progressProfileId, arcId, toc)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Chapters not stored for $arcId", e)
-                    }
-                }
-                try {
-                    val savedFraction = fractionDeferred.await()
-                    val metadata = metadataDeferred.await()
-                    // Read after the awaits: a page reported meanwhile is the position to reconcile from.
-                    val seed = restore.startPage
-                    val serverProgress = metadata?.progress ?: 0
-                    val serverTs = metadata?.lastreadtime ?: 0L
-                    Log.i(TAG, "[PROGRESS] Server metadata: progress=$serverProgress" +
-                            " lastreadtime=$serverTs savedFraction=$savedFraction")
-                    DiagLog.i(
-                        DIAG_TAG,
-                        "dir restore server=$serverProgress@$serverTs fraction=$savedFraction" +
-                            " seed=$seed navigated=${restore.userNavigated}",
-                    )
-                    if (serverProgress > 0 || savedFraction > 0f) {
-                        // Reconcile fresh server metadata against the PRISTINE
-                        // local (page, ts) captured at construction — see the
-                        // pristineLocalPage0 KDoc. When the server offers no
-                        // progress (metadata failed or progress==0), keep the
-                        // snapshot-seeded start page: falling back to the
-                        // pristine page would undo the seed and yank the reader
-                        // back to page 0 in the lost-SP case.
-                        val resolvedPage = if (serverProgress > 0) {
-                            ReadingProgressReconciler.resolve(
-                                pristineLocalPage0, pristineLocalTs, serverProgress, serverTs
-                            )
-                        } else {
-                            seed
-                        }
-                        DiagLog.i(DIAG_TAG, "dir resolved page=$resolvedPage")
-                        Log.i(
-                            TAG,
-                            "[PROGRESS] resolved page=$resolvedPage" +
-                                " (pristine=$pristineLocalPage0/$pristineLocalTs seed=$seed" +
-                                " serverProgress1=$serverProgress/$serverTs)"
-                        )
-                        // Saved only when taken: once the user navigated, their page is the position.
-                        if (resolvedPage != seed && updateRestore { it.reconciled(resolvedPage) }.startPage == resolvedPage) {
-                            if (arcId != null) saveReadingProgress(context, arcId!!, resolvedPage, progressProfileId)
-                        }
-                        // Second consume at the reconciled page (mirrors
-                        // LRRGalleryProvider's post-reconcile consume): when the
-                        // warm targeted a different page than the pre-notify
-                        // consume asked for, the slot is still parked — publish
-                        // it so the jump below lands on an already-decoded page
-                        // instead of a loading placeholder. Index-matched: a
-                        // non-matching slot is left intact, at most one of the
-                        // two consumes hits.
-                        val warmed = ReaderPageCache.consumeDecodedPage(
-                            arcId!!, resolvedPage, awaitInflightWarmMs = WARM_AWAIT_MS
-                        )
-                        if (warmed != null) {
-                            Log.i(TAG, "[PROGRESS] decoded slot HIT (post-resolve) for page=$resolvedPage")
-                            notifyPageSucceed(resolvedPage, warmed)
-                        }
-                        // Jump GalleryView if needed. Order matters:
-                        //   1. wait for the file enum coroutine to finish
-                        //      enqueuing notifyDataChanged (deferred signal),
-                        //   2. install a render-thread barrier so we resume
-                        //      strictly AFTER onDataChanged has been
-                        //      consumed by the GL renderer,
-                        //   3. only then post setCurrentPageScrollFraction.
-                        //
-                        // Skipping any of these steps lets onDataChanged →
-                        // resetParameters() wipe the mPendingStartFraction
-                        // / mKeepTopPageIndex / mKeepTop we just set,
-                        // producing the visible "snap to fraction → snap
-                        // back to top" double-flicker on cold opens of
-                        // downloaded long-strip archives.
-                        if (restore.resolve(resolvedPage, savedFraction) != null) {
-                            val gv = awaitGalleryView()
-                            if (gv != null) {
-                                notifyDataChangedEnqueued.await()
-                                awaitGlIdleBarrier()
-                                withContext(Dispatchers.Main) {
-                                    val gvNow = galleryView
-                                    if (gvNow != null && !restore.userNavigated) {
-                                        // The page count is published by the file-enum
-                                        // coroutine before notifyDataChanged, which
-                                        // we awaited above.
-                                        val maxIndex = size() - 1
-                                        val target = if (maxIndex >= 0) {
-                                            resolvedPage.coerceIn(0, maxIndex)
-                                        } else {
-                                            resolvedPage
-                                        }
-                                        DiagLog.i(DIAG_TAG, "dir jump page=$target fraction=$savedFraction")
-                                        if (savedFraction > 0f) {
-                                            gvNow.setCurrentPageScrollFraction(target, savedFraction)
-                                            // Captured-var template: R8 cannot strip it, so gate it.
-                                            if (BuildConfig.DEBUG) {
-                                                Log.i(TAG, "[PROGRESS] setCurrentPageScrollFraction(" +
-                                                        "$target, $savedFraction) called")
-                                            }
-                                        } else {
-                                            gvNow.setCurrentPage(target)
-                                            if (BuildConfig.DEBUG) {
-                                                Log.i(TAG, "[PROGRESS] setCurrentPage($target) called")
-                                            }
-                                        }
-                                    } else {
-                                        DiagLog.i(DIAG_TAG, "dir jump dropped: view=${gvNow != null} navigated=${restore.userNavigated}")
-                                    }
-                                }
-                            } else {
-                                DiagLog.i(DIAG_TAG, "dir jump dropped: no view")
-                            }
-                        } else {
-                            // Nothing to restore, or the user already navigated —
-                            // leave them where they are.
-                            val navigated = restore.userNavigated
-                            DiagLog.i(DIAG_TAG, "dir no jump: resolved=$resolvedPage navigated=$navigated")
-                            if (navigated) {
-                                Log.i(TAG, "[PROGRESS] restore skipped: user navigated")
-                            }
-                        }
-                    } else {
-                        // No saved fraction and no server progress.
-                        DiagLog.i(DIAG_TAG, "dir no jump: nothing saved")
-                    }
-                } catch (e: CancellationException) {
-                    // Reader closed mid-restore (NET-3): no spurious
-                    // restore-failure warning.
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "[PROGRESS] Restore flow failed: ${e.message}")
-                }
+                launch { restoreChapters(context, arcId, pageSpaceKnown, metadataDeferred) }
+                restoreProgress(context, arcId, fractionDeferred, metadataDeferred)
             }
         }
 
         // Build the file list, then spin up the decode workers. We do
         // both in a single launched coroutine so workers don't start
         // looking at fileList before it's published.
-        scope.launch {
-            try {
-                val files = try {
-                    runInterruptible(Dispatchers.IO) { DirImageFiles.listSorted(dir) }
+        scope.launch { listPagesThenDecode(scope) }
+    }
+
+    private fun launchSourceUrlResolve() {
+        ServiceRegistry.coroutineModule.ioScope.launch {
+            if (!serverUrlDeferred.isCompleted) {
+                val url = try {
+                    resolveSourceBaseUrl(
+                        serverProfileId,
+                        ServiceRegistry.dataModule.profileLookupCache,
+                    )
+                } catch (e: Exception) {
+                    // Deliberately silent, unlike LRRDownloadWorker which
+                    // surfaces an orphan-profile error: a reader must not
+                    // nag on every open. Metadata + progress sync just skip
+                    // (local progress is still saved on-device).
+                    if (BuildConfig.DEBUG) {
+                        Log.w(TAG, "source profile resolve failed: ${e.message}")
+                    }
+                    null
+                }
+                serverUrlDeferred.complete(url)
+            }
+        }
+    }
+
+    private suspend fun loadScrollFraction(arcId: String): Float =
+        try {
+            ServiceRegistry.dataModule.historyRepository
+                .getHistoryScrollFraction(arcId, serverProfileId) ?: 0f
+        } catch (e: Exception) {
+            Log.w(TAG, "[PROGRESS] Failed to load scroll fraction: ${e.message}")
+            0f
+        }.coerceIn(0f, 1f)
+
+    private suspend fun loadServerMetadata(arcId: String): LRRArchive? {
+        val url = serverUrlDeferred.await()
+        return if (url != null) {
+            // Bounded: an unreachable server (reading downloaded
+            // content away from the LAN) must not keep the restore
+            // pending. withTimeoutOrNull is the coroutine-level
+            // backstop; the callTimeout-bounded client makes the
+            // in-flight HTTP attempt actually abort near the same
+            // deadline (a blocking execute() would otherwise hold
+            // the thread past the coroutine cancel). Call the
+            // suspend API directly — wrapping it in runBlocking
+            // blocks the IO thread and defeats the timeout
+            // entirely.
+            withTimeoutOrNull(METADATA_TIMEOUT_MS) {
+                try {
+                    val client = ServiceRegistry.networkModule.okHttpClient
+                        .newBuilder()
+                        .callTimeout(METADATA_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                        .build()
+                    LRRArchiveApi.getArchiveMetadata(client, url, arcId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "listFiles failed: ${e.message}")
+                    Log.w(TAG, "[PROGRESS] Failed to load server metadata: ${e.message}")
                     null
                 }
+            }
+        } else {
+            null
+        }
+    }
 
-                if (files == null) {
-                    markFailed(GetText.getString(R.string.error_not_folder_path))
-                    notifyDataChanged()
-                    Log.i(TAG, "ImageDecoder end with error")
-                    return@launch
-                }
+    private suspend fun restoreChapters(
+        context: Context,
+        arcId: String,
+        pageSpaceKnown: Deferred<Unit>,
+        metadataDeferred: Deferred<LRRArchive?>,
+    ) {
+        val store = ChapterStore.of(context)
+        pageSpaceKnown.await()
+        val kept = store.read(progressProfileId, arcId)
+        if (kept.isNotEmpty()) {
+            publishChapters(ReaderChapterList(ChapterIndex.fromToc(kept, size())))
+        }
+        val toc = metadataDeferred.await()?.toc ?: return
+        publishChapters(ReaderChapterList(ChapterIndex.fromToc(toc, size())))
+        // A failed write must not cancel the restore whose child launch runs this.
+        try {
+            store.update(progressProfileId, arcId, toc)
+        } catch (e: Exception) {
+            Log.e(TAG, "Chapters not stored for $arcId", e)
+        }
+    }
 
-                fileList.lazySet(files)
-                val numeric = DirImageFiles.numericPageIndices(files.map { it.name })
-                pageIndexMap.lazySet(numeric)
-                val pageCount = DirImageFiles.pageSpaceSize(numeric, files.size, expectedPageCount)
-                markReady(pageCount)
-                if (numeric != null && pageCount != files.size && BuildConfig.DEBUG) {
-                    Log.w(
-                        TAG,
-                        "[GAPS] dir has ${files.size} files for $pageCount pages" +
-                            " (expectedPageCount=$expectedPageCount) — missing pages" +
-                            " will show an explicit error"
+    private suspend fun restoreProgress(
+        context: Context,
+        arcId: String,
+        fractionDeferred: Deferred<Float>,
+        metadataDeferred: Deferred<LRRArchive?>,
+    ) {
+        try {
+            val savedFraction = fractionDeferred.await()
+            val metadata = metadataDeferred.await()
+            // Read after the awaits: a page reported meanwhile is the position to reconcile from.
+            val seed = restore.startPage
+            val serverProgress = metadata?.progress ?: 0
+            val serverTs = metadata?.lastreadtime ?: 0L
+            Log.i(TAG, "[PROGRESS] Server metadata: progress=$serverProgress" +
+                    " lastreadtime=$serverTs savedFraction=$savedFraction")
+            DiagLog.i(
+                DIAG_TAG,
+                "dir restore server=$serverProgress@$serverTs fraction=$savedFraction" +
+                    " seed=$seed navigated=${restore.userNavigated}",
+            )
+            if (serverProgress > 0 || savedFraction > 0f) {
+                // Reconcile fresh server metadata against the PRISTINE
+                // local (page, ts) captured at construction — see the
+                // pristineLocalPage0 KDoc. When the server offers no
+                // progress (metadata failed or progress==0), keep the
+                // snapshot-seeded start page: falling back to the
+                // pristine page would undo the seed and yank the reader
+                // back to page 0 in the lost-SP case.
+                val resolvedPage = if (serverProgress > 0) {
+                    ReadingProgressReconciler.resolve(
+                        pristineLocalPage0, pristineLocalTs, serverProgress, serverTs
                     )
+                } else {
+                    seed
                 }
+                DiagLog.i(DIAG_TAG, "dir resolved page=$resolvedPage")
+                Log.i(
+                    TAG,
+                    "[PROGRESS] resolved page=$resolvedPage" +
+                        " (pristine=$pristineLocalPage0/$pristineLocalTs seed=$seed" +
+                        " serverProgress1=$serverProgress/$serverTs)"
+                )
+                // Saved only when taken: once the user navigated, their page is the position.
+                if (resolvedPage != seed && updateRestore { it.reconciled(resolvedPage) }.startPage == resolvedPage) {
+                    saveReadingProgress(context, arcId, resolvedPage, progressProfileId)
+                }
+                // Second consume at the reconciled page (mirrors
+                // LRRGalleryProvider's post-reconcile consume): when the
+                // warm targeted a different page than the pre-notify
+                // consume asked for, the slot is still parked — publish
+                // it so the jump below lands on an already-decoded page
+                // instead of a loading placeholder. Index-matched: a
+                // non-matching slot is left intact, at most one of the
+                // two consumes hits.
+                val warmed = ReaderPageCache.consumeDecodedPage(
+                    arcId, resolvedPage, awaitInflightWarmMs = WARM_AWAIT_MS
+                )
+                if (warmed != null) {
+                    Log.i(TAG, "[PROGRESS] decoded slot HIT (post-resolve) for page=$resolvedPage")
+                    notifyPageSucceed(resolvedPage, warmed)
+                }
+                jumpToRestoredPage(resolvedPage, savedFraction)
+            } else {
+                // No saved fraction and no server progress.
+                DiagLog.i(DIAG_TAG, "dir no jump: nothing saved")
+            }
+        } catch (e: CancellationException) {
+            // Reader closed mid-restore (NET-3): no spurious
+            // restore-failure warning.
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "[PROGRESS] Restore flow failed: ${e.message}")
+        }
+    }
 
-                // Cross-session decoded slot (filled by the detail-page
-                // warmup or the open-helper warm trigger). On a hit we
-                // bypass the per-page decode for the start page and the
-                // user sees the page on the very next frame.
-                // awaitInflightWarmMs bridges the openHelper-trigger
-                // race: when warm and provider start race in parallel
-                // (the openHelper trigger fires ~70-150ms before this
-                // consume call but warm needs ~130ms to complete), a
-                // brief wait turns the otherwise-MISS into a HIT.
-                //
-                // This MUST run before notifyDataChanged(): notifyPageSucceed
-                // synchronously publishes the warm image into the provider's
-                // ImageCache, so the layout's first bind of the start page
-                // (triggered by onDataChanged) is a cache HIT and never calls
-                // onRequest. If we notified data-changed first, the bind would
-                // race ahead, miss the cache, and launch a redundant decode
-                // whose late delivery swaps the page texture and replays the
-                // 300ms fade-in — the visible flicker when opening a
-                // downloaded archive.
-                val targetArcid = arcId
-                // files.isNotEmpty() guard: an empty dir has pageCount == 0 so
-                // coerceIn(0, -1) throws (empty range), and the exception would
-                // skip notifyDataChanged() below, leaving the reader stuck on a
-                // permanent spinner.
-                if (targetArcid != null && files.isNotEmpty()) {
-                    // Clamp in PAGE space (pageCount), not file count: with
-                    // numeric naming a partial download has fewer files than
-                    // pages, and a file-count clamp would shift the consume
-                    // index off the page the warm published (RD-2 consume side).
-                    val warmIndex = restore.entryPage.coerceIn(0, pageCount - 1)
-                    val warmed = ReaderPageCache.consumeDecodedPage(
-                        targetArcid, warmIndex, awaitInflightWarmMs = WARM_AWAIT_MS
-                    )
-                    if (warmed != null) {
-                        Log.i(TAG, "[PROGRESS] decoded slot HIT for page=$warmIndex")
-                        notifyPageSucceed(warmIndex, warmed)
+    private suspend fun jumpToRestoredPage(resolvedPage: Int, savedFraction: Float) {
+        // Jump GalleryView if needed. Order matters:
+        //   1. wait for the file enum coroutine to finish
+        //      enqueuing notifyDataChanged (deferred signal),
+        //   2. install a render-thread barrier so we resume
+        //      strictly AFTER onDataChanged has been
+        //      consumed by the GL renderer,
+        //   3. only then post setCurrentPageScrollFraction.
+        //
+        // Skipping any of these steps lets onDataChanged →
+        // resetParameters() wipe the mPendingStartFraction
+        // / mKeepTopPageIndex / mKeepTop we just set,
+        // producing the visible "snap to fraction → snap
+        // back to top" double-flicker on cold opens of
+        // downloaded long-strip archives.
+        if (restore.resolve(resolvedPage, savedFraction) != null) {
+            val gv = awaitGalleryView()
+            if (gv != null) {
+                notifyDataChangedEnqueued.await()
+                awaitGlIdleBarrier()
+                withContext(Dispatchers.Main) {
+                    val gvNow = galleryView
+                    if (gvNow != null && !restore.userNavigated) {
+                        // The page count is published by the file-enum
+                        // coroutine before notifyDataChanged, which
+                        // we awaited above.
+                        val maxIndex = size() - 1
+                        val target = if (maxIndex >= 0) {
+                            resolvedPage.coerceIn(0, maxIndex)
+                        } else {
+                            resolvedPage
+                        }
+                        DiagLog.i(DIAG_TAG, "dir jump page=$target fraction=$savedFraction")
+                        if (savedFraction > 0f) {
+                            gvNow.setCurrentPageScrollFraction(target, savedFraction)
+                            // Captured-var template: R8 cannot strip it, so gate it.
+                            if (BuildConfig.DEBUG) {
+                                Log.i(TAG, "[PROGRESS] setCurrentPageScrollFraction(" +
+                                        "$target, $savedFraction) called")
+                            }
+                        } else {
+                            gvNow.setCurrentPage(target)
+                            if (BuildConfig.DEBUG) {
+                                Log.i(TAG, "[PROGRESS] setCurrentPage($target) called")
+                            }
+                        }
+                    } else {
+                        DiagLog.i(DIAG_TAG, "dir jump dropped: view=${gvNow != null} navigated=${restore.userNavigated}")
                     }
                 }
+            } else {
+                DiagLog.i(DIAG_TAG, "dir jump dropped: no view")
+            }
+        } else {
+            // Nothing to restore, or the user already navigated —
+            // leave them where they are.
+            val navigated = restore.userNavigated
+            DiagLog.i(DIAG_TAG, "dir no jump: resolved=$resolvedPage navigated=$navigated")
+            if (navigated) {
+                Log.i(TAG, "[PROGRESS] restore skipped: user navigated")
+            }
+        }
+    }
 
+    private suspend fun listPagesThenDecode(scope: CoroutineScope) {
+        try {
+            val files = try {
+                runInterruptible(Dispatchers.IO) { DirImageFiles.listSorted(dir) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "listFiles failed: ${e.message}")
+                null
+            }
+
+            if (files == null) {
+                markFailed(GetText.getString(R.string.error_not_folder_path))
                 notifyDataChanged()
+                Log.i(TAG, "ImageDecoder end with error")
+                return
+            }
 
-                startDecodeWorkers(scope, pageCount)
-            } finally {
-                // ALWAYS release the restore coroutine, even on the error
-                // / cancellation path. Otherwise restore.await() hangs
-                // forever, the GL barrier never fires, and any saved
-                // scroll fraction never gets applied — which on next
-                // exit is then clobbered by the unconditional onPause
-                // putScrollFraction(0).
-                notifyDataChangedEnqueued.complete(Unit)
+            fileList.lazySet(files)
+            val numeric = DirImageFiles.numericPageIndices(files.map { it.name })
+            pageIndexMap.lazySet(numeric)
+            val pageCount = DirImageFiles.pageSpaceSize(numeric, files.size, expectedPageCount)
+            markReady(pageCount)
+            if (numeric != null && pageCount != files.size && BuildConfig.DEBUG) {
+                Log.w(
+                    TAG,
+                    "[GAPS] dir has ${files.size} files for $pageCount pages" +
+                        " (expectedPageCount=$expectedPageCount) — missing pages" +
+                        " will show an explicit error"
+                )
+            }
+
+            // Before notifyDataChanged(): see consumeWarmStartPage.
+            consumeWarmStartPage(files, pageCount)
+
+            notifyDataChanged()
+
+            startDecodeWorkers(scope, pageCount)
+        } finally {
+            // ALWAYS release the restore coroutine, even on the error
+            // / cancellation path. Otherwise restore.await() hangs
+            // forever, the GL barrier never fires, and any saved
+            // scroll fraction never gets applied — which on next
+            // exit is then clobbered by the unconditional onPause
+            // putScrollFraction(0).
+            notifyDataChangedEnqueued.complete(Unit)
+        }
+    }
+
+    private suspend fun consumeWarmStartPage(files: Array<StorageFile>, pageCount: Int) {
+        // Cross-session decoded slot (filled by the detail-page
+        // warmup or the open-helper warm trigger). On a hit we
+        // bypass the per-page decode for the start page and the
+        // user sees the page on the very next frame.
+        // awaitInflightWarmMs bridges the openHelper-trigger
+        // race: when warm and provider start race in parallel
+        // (the openHelper trigger fires ~70-150ms before this
+        // consume call but warm needs ~130ms to complete), a
+        // brief wait turns the otherwise-MISS into a HIT.
+        //
+        // This MUST run before notifyDataChanged(): notifyPageSucceed
+        // synchronously publishes the warm image into the provider's
+        // ImageCache, so the layout's first bind of the start page
+        // (triggered by onDataChanged) is a cache HIT and never calls
+        // onRequest. If we notified data-changed first, the bind would
+        // race ahead, miss the cache, and launch a redundant decode
+        // whose late delivery swaps the page texture and replays the
+        // 300ms fade-in — the visible flicker when opening a
+        // downloaded archive.
+        val targetArcid = arcId
+        // files.isNotEmpty() guard: an empty dir has pageCount == 0 so
+        // coerceIn(0, -1) throws (empty range), and the exception would
+        // skip the caller's notifyDataChanged(), leaving the reader stuck on a
+        // permanent spinner. No arcid (legacy constructor): nothing was warmed.
+        if (targetArcid != null && files.isNotEmpty()) {
+            // Clamp in PAGE space (pageCount), not file count: with
+            // numeric naming a partial download has fewer files than
+            // pages, and a file-count clamp would shift the consume
+            // index off the page the warm published (RD-2 consume side).
+            val warmIndex = restore.entryPage.coerceIn(0, pageCount - 1)
+            val warmed = ReaderPageCache.consumeDecodedPage(
+                targetArcid, warmIndex, awaitInflightWarmMs = WARM_AWAIT_MS
+            )
+            if (warmed != null) {
+                Log.i(TAG, "[PROGRESS] decoded slot HIT for page=$warmIndex")
+                notifyPageSucceed(warmIndex, warmed)
             }
         }
     }
