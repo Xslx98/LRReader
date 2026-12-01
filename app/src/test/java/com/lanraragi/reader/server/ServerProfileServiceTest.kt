@@ -182,7 +182,7 @@ class ServerProfileServiceTest {
         assertEquals("stored-key", ServerSession.getApiKeyForProfile(profile.id))
     }
 
-    /** Audit 2026-11-30 F-04: a stored key is never sent to, or kept for, another host or port. */
+    /** Audit 2026-11-30 F-04: a stored key is never sent to, or kept for, another server. */
     @Test
     fun connectAndSaveEdit_nullKeyOnANewAddressNeverSendsTheStoredKey() = runBlocking {
         val profile = editableProfile("https://old.example.com", storedKey = "stored-key")

@@ -62,18 +62,21 @@ object LRRUrlHelper {
     fun isUnencrypted(url: String): Boolean = url.trim().lowercase().startsWith("http://")
 
     /**
-     * True when [a] and [b] name the same host and port, whatever their
-     * scheme (the cleartext gate governs that): a stored API key is offered
-     * only to the address it was entered for (audit 2026-11-30 F-04). A port
-     * that is its scheme's default counts as no port, so `http://h` and
-     * `https://h` match and `h:8080` does not; an address without a scheme
-     * is read as `http://`. An unreadable address matches nothing.
+     * True when [a] and [b] name the same server: host, written port and base
+     * path, whatever their scheme (the cleartext gate governs that). A stored
+     * API key is offered only to the address it was entered for (audit
+     * 2026-11-30 F-04). The base path counts as it does for the key's scope in
+     * [LRRAuthInterceptor] (`https://nas/lrr-a` and `https://nas/lrr-b` are two
+     * instances). A port equal to its scheme's default counts as no port, so
+     * `http://h` and `https://h` match while `https://h` and `https://h:8443`
+     * do not; an address without a scheme is read as `http://`. An unreadable
+     * address matches nothing.
      */
     @JvmStatic
-    fun sameHostAndPort(a: String, b: String): Boolean {
+    fun sameServerAddress(a: String, b: String): Boolean {
         val x = parseServerAddress(a) ?: return false
         val y = parseServerAddress(b) ?: return false
-        return x.host == y.host && explicitPort(x) == explicitPort(y)
+        return x.host == y.host && explicitPort(x) == explicitPort(y) && basePath(x) == basePath(y)
     }
 
     private fun parseServerAddress(url: String): HttpUrl? {

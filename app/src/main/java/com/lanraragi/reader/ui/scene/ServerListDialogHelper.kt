@@ -148,9 +148,9 @@ internal class ServerListDialogHelper(
 
             val normalizedInput = LRRUrlHelper.normalizeUrl(newUrl)
 
-            // Keeping the stored key is not allowed for a new host or port.
+            // Keeping the stored key is not allowed for another server (host, port or base path).
             val newKey = editedApiKey(typedKey, removeKeyCheckbox.isChecked)
-            if (newKey == null && hasStoredKey && !LRRUrlHelper.sameHostAndPort(profile.url, normalizedInput)) {
+            if (newKey == null && hasStoredKey && !LRRUrlHelper.sameServerAddress(profile.url, normalizedInput)) {
                 apiKeyEdit.error = stringProvider(R.string.lrr_api_key_needed_for_new_address)
                 // The error text shows only on the focused field; the URL field has focus here.
                 apiKeyEdit.requestFocus()

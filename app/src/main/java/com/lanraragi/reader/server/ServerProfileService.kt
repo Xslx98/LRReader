@@ -264,7 +264,7 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
      *
      * [newKey]: a value replaces the stored key, `""` removes it, null keeps
      * it. The stored key is kept and probed with only while [newUrl] names
-     * the same host and port as the profile ([LRRUrlHelper.sameHostAndPort]);
+     * the same server as the profile ([LRRUrlHelper.sameServerAddress]);
      * on another address null removes it, since a kept key would reach that
      * address with the next request (audit 2026-11-30 F-04).
      */
@@ -275,7 +275,7 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
         newKey: String?,
         allowCleartext: Boolean,
     ): Outcome<Edited> = onProcessScope {
-        val keyEdit = newKey ?: if (LRRUrlHelper.sameHostAndPort(profile.url, newUrl)) null else ""
+        val keyEdit = newKey ?: if (LRRUrlHelper.sameServerAddress(profile.url, newUrl)) null else ""
         val probeKey = keyEdit ?: ServerSession.getApiKeyForProfile(profile.id)
         val testClient = LRRUrlHelper.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
         when (val r = LRRUrlHelper.connectWithFallback(testClient, newUrl, probeKey?.ifEmpty { null }, allowCleartext)) {
