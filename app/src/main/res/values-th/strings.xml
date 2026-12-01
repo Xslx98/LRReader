@@ -716,6 +716,9 @@
     <string name="lrr_add_server">เพิ่มเซิร์ฟเวอร์</string>
     <string name="lrr_api_key_helper">Enter the API Key from LANraragi settings (not the web login password)</string>
     <string name="lrr_api_key_hint">API Key</string>
+    <string name="lrr_api_key_kept_helper">ระบบจะเก็บคีย์ที่บันทึกไว้ พิมพ์คีย์ใหม่เพื่อแทนที่</string>
+    <string name="lrr_remove_saved_api_key">ลบคีย์ที่บันทึกไว้</string>
+    <string name="lrr_api_key_needed_for_new_address">ป้อน API Key สำหรับที่อยู่ใหม่</string>
     <string name="lrr_categories_empty">No categories</string>
     <string name="lrr_categories_title">Categories</string>
     <string name="lrr_category_action_delete">Delete</string>

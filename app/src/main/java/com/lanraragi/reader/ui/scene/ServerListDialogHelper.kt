@@ -12,6 +12,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.lanraragi.reader.R
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.server.ServerSession
@@ -88,28 +89,22 @@ internal class ServerListDialogHelper(
         val nameEdit = dialogView.findViewById<TextInputEditText>(R.id.edit_server_name)
         val urlEdit = dialogView.findViewById<TextInputEditText>(R.id.edit_server_url)
         val apiKeyEdit = dialogView.findViewById<TextInputEditText>(R.id.edit_api_key)
+        val apiKeyLayout = dialogView.findViewById<TextInputLayout>(R.id.til_api_key)
+        val removeKeyCheckbox = dialogView.findViewById<MaterialCheckBox>(R.id.checkbox_remove_api_key)
         val cleartextRow = dialogView.findViewById<LinearLayout>(R.id.cleartext_row)
         val cleartextCheckbox = dialogView.findViewById<MaterialCheckBox>(R.id.checkbox_allow_cleartext)
 
-        // Pre-fill current values
+        // Pre-fill current values. The stored key is never put into the
+        // field (audit 2026-11-30 F-04): blank keeps it, the checkbox removes it.
         nameEdit.setText(profile.name)
         urlEdit.setText(profile.url)
-        val existingKey = ServerSession.getApiKeyForProfile(profile.id)
-        if (existingKey != null) {
-            apiKeyEdit.setText(existingKey)
+        val hasStoredKey = ServerSession.getApiKeyForProfile(profile.id) != null
+        if (hasStoredKey) {
+            apiKeyLayout.helperText = stringProvider(R.string.lrr_api_key_kept_helper)
+            removeKeyCheckbox.visibility = View.VISIBLE
         }
         cleartextCheckbox.isChecked = profile.allowCleartext
-        cleartextRow.visibility =
-            if (profile.url.lowercase().startsWith("http://")) View.VISIBLE else View.GONE
-
-        urlEdit.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                val text = s?.toString()?.trim().orEmpty().lowercase()
-                cleartextRow.visibility = if (text.startsWith("http://")) View.VISIBLE else View.GONE
-            }
-        })
+        showCleartextRowForHttp(urlEdit, cleartextRow)
 
         val dialog = AlertDialog.Builder(ctx)
             .setTitle(R.string.lrr_edit_server)
@@ -140,7 +135,7 @@ internal class ServerListDialogHelper(
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val newName = nameEdit.text?.toString()?.trim().orEmpty()
             val newUrl = urlEdit.text?.toString()?.trim().orEmpty()
-            val newKey = apiKeyEdit.text?.toString()?.trim().orEmpty()
+            val typedKey = apiKeyEdit.text?.toString()?.trim().orEmpty()
 
             if (newName.isEmpty()) {
                 nameEdit.error = stringProvider(R.string.name_is_empty)
@@ -152,6 +147,15 @@ internal class ServerListDialogHelper(
             }
 
             val normalizedInput = LRRUrlHelper.normalizeUrl(newUrl)
+
+            // Keeping the stored key is not allowed for another server (host, port or base path).
+            val newKey = editedApiKey(typedKey, removeKeyCheckbox.isChecked)
+            if (newKey == null && hasStoredKey && !LRRUrlHelper.sameServerAddress(profile.url, normalizedInput)) {
+                apiKeyEdit.error = stringProvider(R.string.lrr_api_key_needed_for_new_address)
+                // The error text shows only on the focused field; the URL field has focus here.
+                apiKeyEdit.requestFocus()
+                return@setOnClickListener
+            }
 
             // Validate cleartext consent for explicit http:// URLs
             if (normalizedInput.lowercase().startsWith("http://")
@@ -198,16 +202,7 @@ internal class ServerListDialogHelper(
         val cleartextCheckbox = dialogView.findViewById<MaterialCheckBox>(R.id.checkbox_allow_cleartext)
 
         cleartextCheckbox.isChecked = false
-        cleartextRow.visibility = View.GONE
-
-        urlEdit.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                val text = s?.toString()?.trim().orEmpty().lowercase()
-                cleartextRow.visibility = if (text.startsWith("http://")) View.VISIBLE else View.GONE
-            }
-        })
+        showCleartextRowForHttp(urlEdit, cleartextRow)
 
         val dialog = AlertDialog.Builder(ctx)
             .setTitle(R.string.lrr_add_server)
@@ -293,6 +288,31 @@ internal class ServerListDialogHelper(
     /** Current add dialog, so the Scene can dismiss it on ProfileAdded. */
     var currentAddDialog: AlertDialog? = null
         private set
+
+    /**
+     * The key change the edit dialog asks for: typed text replaces the stored
+     * key, a blank field with "remove" ticked removes it (""), a blank field
+     * alone keeps it (null).
+     */
+    private fun editedApiKey(typedKey: String, removeChecked: Boolean): String? = when {
+        typedKey.isNotEmpty() -> typedKey
+        removeChecked -> ""
+        else -> null
+    }
+
+    /** Shows the cleartext-consent row while [urlEdit] holds an `http://` address. */
+    private fun showCleartextRowForHttp(urlEdit: TextInputEditText, cleartextRow: View) {
+        fun update(text: CharSequence?) {
+            val isHttp = text?.toString()?.trim().orEmpty().lowercase().startsWith("http://")
+            cleartextRow.visibility = if (isHttp) View.VISIBLE else View.GONE
+        }
+        update(urlEdit.text)
+        urlEdit.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) = update(s)
+        })
+    }
 
     fun clearDialogRefs() {
         currentEditDialog = null

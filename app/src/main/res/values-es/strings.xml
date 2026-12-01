@@ -771,6 +771,9 @@
     <string name="lrr_add_server">Agregar servidor</string>
     <string name="lrr_api_key_helper">Encuentra la clave API en la configuración de LANraragi</string>
     <string name="lrr_api_key_hint">Clave API (opcional)</string>
+    <string name="lrr_api_key_kept_helper">Se conserva la clave guardada. Escribe una nueva para reemplazarla.</string>
+    <string name="lrr_remove_saved_api_key">Quitar la clave guardada</string>
+    <string name="lrr_api_key_needed_for_new_address">Introduce la clave API de la nueva dirección</string>
     <string name="lrr_categories_empty">Sin categorías</string>
     <string name="lrr_categories_title">Gestión de categorías</string>
     <string name="lrr_category_action_delete">Eliminar</string>

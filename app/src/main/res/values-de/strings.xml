@@ -678,6 +678,9 @@
     <string name="lrr_add_server">Server hinzufügen</string>
     <string name="lrr_api_key_helper">API-Schlüssel in LANraragi-Einstellungen finden</string>
     <string name="lrr_api_key_hint">API-Schlüssel (optional)</string>
+    <string name="lrr_api_key_kept_helper">Der gespeicherte Schlüssel bleibt erhalten. Gib einen neuen ein, um ihn zu ersetzen.</string>
+    <string name="lrr_remove_saved_api_key">Gespeicherten Schlüssel entfernen</string>
+    <string name="lrr_api_key_needed_for_new_address">Gib den API-Schlüssel für die neue Adresse ein</string>
     <string name="lrr_categories_empty">Keine Kategorien</string>
     <string name="lrr_categories_title">Kategorienverwaltung</string>
     <string name="lrr_category_action_delete">Löschen</string>
