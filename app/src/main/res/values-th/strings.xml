@@ -945,10 +945,10 @@
     <string name="reader_chapters_failed">โหลดบทไม่สำเร็จ แตะเพื่อลองอีกครั้ง</string>
     <string name="reader_top_bar_page">หน้า %1$d / %2$d</string>
     <string name="reader_top_bar_pages">หน้า %1$d-%2$d / %3$d</string>
-    <string name="reader_page_description">หน้า %1$d จาก %2$d</string>
-    <string name="reader_pages_description">หน้า %1$d ถึง %2$d จาก %3$d</string>
-    <string name="reader_toggle_menu">แสดงหรือซ่อนเมนู</string>
-    <string name="rating_stars_description">คะแนน %1$s จาก 5</string>
+    <string name="cd_reader_page">หน้า %1$d จาก %2$d</string>
+    <string name="cd_reader_pages">หน้า %1$d ถึง %2$d จาก %3$d</string>
+    <string name="cd_toggle_reader_menu">แสดงหรือซ่อนเมนู</string>
+    <string name="cd_rating_stars">คะแนน %1$s จาก 5</string>
     <string name="cd_stop_auto_read">Stop auto page-turn</string>
     <string name="cd_downloaded">ดาวน์โหลดแล้ว</string>
     <string name="cd_random">สุ่ม</string>

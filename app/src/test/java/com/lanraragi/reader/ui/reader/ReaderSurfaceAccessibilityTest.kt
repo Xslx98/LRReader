@@ -59,11 +59,18 @@ class ReaderSurfaceAccessibilityTest {
     }
 
     @Test
-    fun theDescriptionNamesThePageOrTheSpread() {
-        val res = context.resources
+    fun theDescriptionFollowsTheSlidersPageLikeTheTopBar() {
+        val slider = GallerySliderController()
+        val topBar = mutableListOf<String>()
+        ReaderChromeController.followPage(slider, surface) { index, last, size -> topBar += "$index-$last/$size" }
+        // Before the provider reports a size there is no page to name.
+        assertNull(surface.contentDescription)
 
-        assertEquals("Page 3 of 20", ReaderChromeController.pageDescription(res, 2, 2, 20))
-        assertEquals("Pages 3 to 4 of 20", ReaderChromeController.pageDescription(res, 2, 3, 20))
-        assertNull(ReaderChromeController.pageDescription(res, 0, 0, 0))
+        slider.size = 20
+        slider.currentIndex = 2
+        assertEquals("Page 3 of 20", surface.contentDescription)
+        slider.setShownPages(2, 3)
+        assertEquals("Pages 3 to 4 of 20", surface.contentDescription)
+        assertEquals(listOf("0-0/0", "0-0/20", "2-2/20", "2-3/20"), topBar.distinct())
     }
 }

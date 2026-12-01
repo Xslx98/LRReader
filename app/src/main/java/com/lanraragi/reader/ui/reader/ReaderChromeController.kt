@@ -92,7 +92,9 @@ class ReaderChromeController(private val activity: Activity) {
 
     /**
      * Wires the bottom menu — page slider and auto page-turn button — to the
-     * page view. [progress] is the header progress text the slider updates.
+     * page view, and gives the page surface its TalkBack actions
+     * ([bindSurfaceActions]). [progress] is the header progress text the
+     * slider updates.
      */
     fun bindSlider(
         slider: GallerySliderController,
@@ -133,16 +135,8 @@ class ReaderChromeController(private val activity: Activity) {
         val root = ViewUtils.requireView(activity, R.id.reader_top_bar)
         val topBar = ReaderTopBar(root, callback, memberTitleAt)
         topBar.setTitle(title)
-        topBar.setPage(slider.currentIndex, slider.currentIndex, slider.size)
         slider.setTopBar(root)
-        // The GL surface draws the pages but has no nodes: TalkBack reads
-        // its description, kept on the page the top bar shows.
-        val surface = ViewUtils.requireView(activity, R.id.gl_root_view)
-        surface.contentDescription = pageDescription(surface.resources, slider.currentIndex, slider.currentIndex, slider.size)
-        slider.onPageChanged = { index, last, size ->
-            topBar.setPage(index, last, size)
-            surface.contentDescription = pageDescription(surface.resources, index, last, size)
-        }
+        followPage(slider, ViewUtils.requireView(activity, R.id.gl_root_view), topBar::setPage)
         // The menu brings back the system status bar, which would sit on top
         // of the reader's own clock and battery; the top bar shows the page.
         val header = ViewUtils.requireView(activity, R.id.gallery_header)
@@ -277,17 +271,35 @@ class ReaderChromeController(private val activity: Activity) {
                 input.pagePrevious()
                 true
             }
-            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.reader_toggle_menu)) { _, _ ->
+            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.cd_toggle_reader_menu)) { _, _ ->
                 input.toggleMenu()
                 true
             }
         }
 
+        /**
+         * Shows the slider's page now and on every change: through
+         * [showPage] (the top bar) and as [surface]'s description, since
+         * the GL surface draws the pages but has no nodes for TalkBack.
+         */
+        internal fun followPage(
+            slider: GallerySliderController,
+            surface: View,
+            showPage: (index: Int, last: Int, size: Int) -> Unit,
+        ) {
+            val update = { index: Int, last: Int, size: Int ->
+                showPage(index, last, size)
+                surface.contentDescription = pageDescription(surface.resources, index, last, size)
+            }
+            update(slider.currentIndex, slider.currentIndex, slider.size)
+            slider.onPageChanged = update
+        }
+
         /** "Page 3 of 20", or "Pages 3 to 4 of 20" for a spread; null before the size is known. */
         internal fun pageDescription(res: Resources, index: Int, last: Int, size: Int): String? = when {
             size <= 0 || index < 0 -> null
-            last > index -> res.getString(R.string.reader_pages_description, index + 1, last + 1, size)
-            else -> res.getString(R.string.reader_page_description, index + 1, size)
+            last > index -> res.getString(R.string.cd_reader_pages, index + 1, last + 1, size)
+            else -> res.getString(R.string.cd_reader_page, index + 1, size)
         }
 
         @JvmStatic

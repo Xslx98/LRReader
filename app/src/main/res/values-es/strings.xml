@@ -1002,10 +1002,10 @@ Esta acción no se puede deshacer.</string>
     <string name="reader_chapters_failed">No se pudieron cargar los capítulos. Toca para reintentar.</string>
     <string name="reader_top_bar_page">Página %1$d / %2$d</string>
     <string name="reader_top_bar_pages">Página %1$d-%2$d / %3$d</string>
-    <string name="reader_page_description">Página %1$d de %2$d</string>
-    <string name="reader_pages_description">Páginas %1$d a %2$d de %3$d</string>
-    <string name="reader_toggle_menu">Mostrar u ocultar el menú</string>
-    <string name="rating_stars_description">Valoración: %1$s de 5</string>
+    <string name="cd_reader_page">Página %1$d de %2$d</string>
+    <string name="cd_reader_pages">Páginas %1$d a %2$d de %3$d</string>
+    <string name="cd_toggle_reader_menu">Mostrar u ocultar el menú</string>
+    <string name="cd_rating_stars">Valoración: %1$s de 5</string>
     <string name="cd_stop_auto_read">Detener transferencia automática</string>
     <string name="cd_downloaded">Descargado</string>
     <string name="cd_random">Aleatorio</string>

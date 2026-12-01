@@ -952,10 +952,10 @@
     <string name="reader_chapters_failed">無法載入章節，輕觸重試</string>
     <string name="reader_top_bar_page">第 %1$d / %2$d 頁</string>
     <string name="reader_top_bar_pages">第 %1$d-%2$d / %3$d 頁</string>
-    <string name="reader_page_description">第 %1$d 頁，共 %2$d 頁</string>
-    <string name="reader_pages_description">第 %1$d–%2$d 頁，共 %3$d 頁</string>
-    <string name="reader_toggle_menu">顯示或隱藏選單</string>
-    <string name="rating_stars_description">%1$s 星，滿分 5 星</string>
+    <string name="cd_reader_page">第 %1$d 頁，共 %2$d 頁</string>
+    <string name="cd_reader_pages">第 %1$d–%2$d 頁，共 %3$d 頁</string>
+    <string name="cd_toggle_reader_menu">顯示或隱藏選單</string>
+    <string name="cd_rating_stars">%1$s 星，滿分 5 星</string>
     <string name="cd_stop_auto_read">停止自動翻頁</string>
     <string name="cd_downloaded">已下載</string>
     <string name="cd_random">隨機</string>

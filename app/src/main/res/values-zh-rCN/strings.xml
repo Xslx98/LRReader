@@ -968,10 +968,10 @@
     <string name="reader_chapters_failed">无法加载章节，点按重试</string>
     <string name="reader_top_bar_page">第 %1$d / %2$d 页</string>
     <string name="reader_top_bar_pages">第 %1$d-%2$d / %3$d 页</string>
-    <string name="reader_page_description">第 %1$d 页，共 %2$d 页</string>
-    <string name="reader_pages_description">第 %1$d–%2$d 页，共 %3$d 页</string>
-    <string name="reader_toggle_menu">显示或隐藏菜单</string>
-    <string name="rating_stars_description">%1$s 星，满分 5 星</string>
+    <string name="cd_reader_page">第 %1$d 页，共 %2$d 页</string>
+    <string name="cd_reader_pages">第 %1$d–%2$d 页，共 %3$d 页</string>
+    <string name="cd_toggle_reader_menu">显示或隐藏菜单</string>
+    <string name="cd_rating_stars">%1$s 星，满分 5 星</string>
     <string name="cd_stop_auto_read">停止自动翻页</string>
     <string name="cd_downloaded">已下载</string>
     <string name="cd_random">随机</string>

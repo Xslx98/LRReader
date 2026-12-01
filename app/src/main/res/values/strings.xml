@@ -1040,10 +1040,10 @@
     <string name="reader_chapter_page" translatable="false">%1$d</string>
     <string name="reader_top_bar_page">Page %1$d / %2$d</string>
     <string name="reader_top_bar_pages">Page %1$d-%2$d / %3$d</string>
-    <string name="reader_page_description">Page %1$d of %2$d</string>
-    <string name="reader_pages_description">Pages %1$d to %2$d of %3$d</string>
-    <string name="reader_toggle_menu">Show or hide the menu</string>
-    <string name="rating_stars_description">Rated %1$s out of 5</string>
+    <string name="cd_reader_page">Page %1$d of %2$d</string>
+    <string name="cd_reader_pages">Pages %1$d to %2$d of %3$d</string>
+    <string name="cd_toggle_reader_menu">Show or hide the menu</string>
+    <string name="cd_rating_stars">Rated %1$s out of 5</string>
     <string name="reader_top_bar_tank_page" translatable="false">%1$s · %2$s</string>
     <string name="cd_stop_auto_read">Stop auto page-turn</string>
     <string name="cd_downloaded">Downloaded</string>

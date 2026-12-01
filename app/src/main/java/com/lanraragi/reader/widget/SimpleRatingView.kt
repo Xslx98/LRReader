@@ -104,6 +104,6 @@ class SimpleRatingView @JvmOverloads constructor(
         if (halfStars == 0) return context.getString(R.string.not_rated)
         val format = NumberFormat.getNumberInstance(resources.configuration.locales[0])
         format.maximumFractionDigits = 1
-        return context.getString(R.string.rating_stars_description, format.format(halfStars / 2.0))
+        return context.getString(R.string.cd_rating_stars, format.format(halfStars / 2.0))
     }
 }

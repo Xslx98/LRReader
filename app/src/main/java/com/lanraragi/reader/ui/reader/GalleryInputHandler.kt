@@ -164,12 +164,12 @@ class GalleryInputHandler(private val mCallback: Callback) {
         return false
     }
 
-    /** One page on in the reading direction, as the volume-down key turns it. */
+    /** One page on in the reading direction (the volume-down key, unless reversed). */
     fun pageNext() {
         galleryView?.let(::pageForward)
     }
 
-    /** One page back in the reading direction, as the volume-up key turns it. */
+    /** One page back in the reading direction (the volume-up key, unless reversed). */
     fun pagePrevious() {
         galleryView?.let(::pageBackward)
     }

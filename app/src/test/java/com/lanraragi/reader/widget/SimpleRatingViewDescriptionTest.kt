@@ -32,4 +32,11 @@ class SimpleRatingViewDescriptionTest {
         view.setRating(0f)
         assertEquals("Not rated", view.contentDescription)
     }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun theHalfStarUsesTheLocalesDecimalMark() {
+        view.setRating(3.5f)
+        assertEquals("Bewertet mit 3,5 von 5", view.contentDescription)
+    }
 }
