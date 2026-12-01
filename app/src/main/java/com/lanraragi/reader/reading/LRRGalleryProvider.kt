@@ -175,7 +175,7 @@ class LRRGalleryProvider(
                 // Wait for the source-profile URL before any fetch. Unlike
                 // the Dir provider (whose file list is local and resolves in
                 // parallel), this await is intrinsic: getFileList needs the
-                // URL. A null resolution (the swallowed throw above) means
+                // URL. A null resolution (a throw launchSourceUrlResolve swallowed) means
                 // there is no server to stream from — surface an inline error
                 // instead of an indefinite spinner.
                 val resolvedUrl = serverUrlDeferred.await()
@@ -193,18 +193,8 @@ class LRRGalleryProvider(
 
                 // Parallel: fetch file list + server metadata + local fraction
                 // The file list is the typical cold-open bottleneck on a
-                // server with many files per archive. Try the in-memory
-                // cross-session cache first; on miss fetch and store.
-                //
-                // The fetch is wrapped in its own try/catch and returns null
-                // on failure — without this, a transport-level error (e.g.
-                // HTTP 400 because the archive lives on a different profile
-                // than the active one, or a network drop) would propagate
-                // out of `async` to the parent Job and reach the supervisor
-                // unhandled, crashing the process even though the outer
-                // `start` body has its own catch. Sentinel + null check is
-                // the idiom that survives any exception-propagation-vs-
-                // cancellation race here.
+                // server with many files per archive. loadPageList returns
+                // null instead of throwing: see there.
                 val pagesDeferred = async { loadPageList(client) }
                 val metadataDeferred = async { loadServerMetadata(client) }
                 val fractionDeferred = async { loadScrollFraction() }
@@ -212,7 +202,7 @@ class LRRGalleryProvider(
                 // As soon as file list is ready, notify UI — page requests can start immediately
                 val pages = publishPages(pagesDeferred.await()) ?: return@launch
 
-                val finalPage = restoreProgress(pages, metadataDeferred, fractionDeferred)
+                val finalPage = restoreProgress(pages, fractionDeferred, metadataDeferred)
 
                 // Start preloading from resolved page
                 preloadPages(finalPage)
@@ -258,6 +248,15 @@ class LRRGalleryProvider(
         }
     }
 
+    // Tries the in-memory cross-session cache first; on miss fetches and
+    // stores. The fetch is wrapped in its own try/catch and returns null
+    // on failure — without this, a transport-level error (e.g. HTTP 400
+    // because the archive lives on a different profile than the active
+    // one, or a network drop) would propagate out of the caller's `async`
+    // to the parent Job and reach the supervisor unhandled, crashing the
+    // process even though the `start` body has its own catch. Sentinel +
+    // null check is the idiom that survives any exception-propagation-vs-
+    // cancellation race here.
     private suspend fun loadPageList(client: OkHttpClient): Array<String>? =
         try {
             LrrFileListCache.get(serverUrl, arcId) ?: run {
@@ -300,12 +299,12 @@ class LRRGalleryProvider(
         } catch (e: Exception) {
             Log.w(TAG, "[PROGRESS] Failed to load scroll fraction: ${e.message}")
             0f
-        }
+        }.coerceIn(0f, 1f)
 
     /** Publishes the page list, or the error for a missing or empty one (then null). */
     private suspend fun publishPages(pages: Array<String>?): Array<String>? {
         if (pages == null) {
-            // file-list fetch failed (handled inside the async); surface
+            // file-list fetch failed (loadPageList logged it); surface
             // a STATE_ERROR so GalleryActivity shows the inline error
             // view instead of an indefinite spinner.
             markFailed(GetText.getString(R.string.lrr_error_load_pages_failed))
@@ -323,17 +322,25 @@ class LRRGalleryProvider(
         markReady(pages.size)
         Log.d(TAG, "Extracted ${pages.size} pages for $arcId")
 
+        // Before notifyDataChanged(): see consumeWarmStartPage.
+        consumeWarmStartPage(pages.size)
+
+        notifyDataChanged()
+        return pages
+    }
+
+    private suspend fun consumeWarmStartPage(pageCount: Int) {
         // Publish the warm decoded slot for the known local start page
         // BEFORE notifyDataChanged(), mirroring DirGalleryProvider:
         // notifyPageSucceed puts the image in the provider ImageCache so
         // the layout's first bind of the start page is a cache HIT and
         // never launches a redundant decode whose late delivery would
         // swap the texture and replay the 300ms fade-in (the open
-        // flicker). The post-reconciliation consume below still covers
-        // the case where server progress resolves to a different page:
-        // consumeDecodedPage is index-matched and leaves a non-matching
-        // slot intact, so at most one of the two consumes hits.
-        val warmStartPage = restore.entryPage.coerceIn(0, pages.size - 1)
+        // flicker). The post-reconciliation consume in restoreProgress
+        // still covers the case where server progress resolves to a
+        // different page: consumeDecodedPage is index-matched and leaves
+        // a non-matching slot intact, so at most one of the two consumes hits.
+        val warmStartPage = restore.entryPage.coerceIn(0, pageCount - 1)
         val warmedStart = ReaderPageCache.consumeDecodedPage(
             arcId, warmStartPage, awaitInflightWarmMs = WARM_AWAIT_MS
         )
@@ -341,23 +348,20 @@ class LRRGalleryProvider(
             Log.i(TAG, "[PROGRESS] decoded slot HIT (pre-notify) for page=$warmStartPage")
             notifyPageSucceed(warmStartPage, warmedStart)
         }
-
-        notifyDataChanged()
-        return pages
     }
 
-    /** Reconciles the start page with the server's, jumps there, and returns it. */
+    /**
+     * Stores and publishes the server's chapters, reconciles the start page with the
+     * server's, consumes its warm slot, jumps there, and returns it.
+     */
     private suspend fun restoreProgress(
         pages: Array<String>,
-        metadataDeferred: Deferred<LRRArchive?>,
         fractionDeferred: Deferred<Float>,
+        metadataDeferred: Deferred<LRRArchive?>,
     ): Int {
         // Resolve reading progress from server metadata (may already be available)
         val metadata = metadataDeferred.await()
-        metadata?.let {
-            ChapterStore.of(context).update(progressProfileId, arcId, it.toc)
-            publishChapters(ReaderChapterList(ChapterIndex.fromToc(it.toc, pages.size)))
-        }
+        metadata?.let { restoreChapters(it, pages.size) }
         val localPage = restore.startPage
         var serverPage = localPage
         Log.i(TAG, "[PROGRESS] Local SP page=$localPage for arcid=$arcId")
@@ -385,7 +389,7 @@ class LRRGalleryProvider(
         }
 
         val finalPage = serverPage
-        val finalFraction = fractionDeferred.await().coerceIn(0f, 1f)
+        val finalFraction = fractionDeferred.await()
         Log.i(
             TAG,
             "[PROGRESS] Final resolved page=$finalPage fraction=$finalFraction"
@@ -415,13 +419,18 @@ class LRRGalleryProvider(
         return finalPage
     }
 
-    private suspend fun jumpToRestoredPage(pageCount: Int, finalPage: Int, finalFraction: Float) {
+    private suspend fun restoreChapters(metadata: LRRArchive, pageCount: Int) {
+        ChapterStore.of(context).update(progressProfileId, arcId, metadata.toc)
+        publishChapters(ReaderChapterList(ChapterIndex.fromToc(metadata.toc, pageCount)))
+    }
+
+    private suspend fun jumpToRestoredPage(pageCount: Int, resolvedPage: Int, savedFraction: Float) {
         // Jump GalleryView to the resolved page (and apply the
         // intra-page fraction if any). setCurrentPage() and
         // setCurrentPageScrollFraction() both post to the GL
         // method queue, which is drained in order — no delay
         // needed.
-        if (restore.resolve(finalPage, finalFraction) != null) {
+        if (restore.resolve(resolvedPage, savedFraction) != null) {
             val gv = awaitGalleryView()
             Log.i(TAG, "[PROGRESS] GalleryView ref=${if (gv != null) "OK" else "NULL"}")
             if (gv == null) DiagLog.i(DIAG_TAG, "lrr jump dropped: no view")
@@ -436,17 +445,17 @@ class LRRGalleryProvider(
                             // DirGalleryProvider's guard.
                             val maxIndex = pageCount - 1
                             val target = if (maxIndex >= 0) {
-                                finalPage.coerceIn(0, maxIndex)
+                                resolvedPage.coerceIn(0, maxIndex)
                             } else {
-                                finalPage
+                                resolvedPage
                             }
-                            DiagLog.i(DIAG_TAG, "lrr jump page=$target fraction=$finalFraction")
-                            if (finalFraction > 0f) {
-                                gvRef.setCurrentPageScrollFraction(target, finalFraction)
+                            DiagLog.i(DIAG_TAG, "lrr jump page=$target fraction=$savedFraction")
+                            if (savedFraction > 0f) {
+                                gvRef.setCurrentPageScrollFraction(target, savedFraction)
                                 Log.i(
                                     TAG,
                                     "[PROGRESS] setCurrentPageScrollFraction(" +
-                                        "$target, $finalFraction) called"
+                                        "$target, $savedFraction) called"
                                 )
                             } else {
                                 gvRef.setCurrentPage(target)
