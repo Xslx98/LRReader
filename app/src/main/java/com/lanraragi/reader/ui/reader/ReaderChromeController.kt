@@ -2,12 +2,14 @@ package com.lanraragi.reader.ui.reader
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.content.res.Resources
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.lanraragi.framework.lib.glgallery.GalleryView
@@ -90,7 +92,9 @@ class ReaderChromeController(private val activity: Activity) {
 
     /**
      * Wires the bottom menu — page slider and auto page-turn button — to the
-     * page view. [progress] is the header progress text the slider updates.
+     * page view, and gives the page surface its TalkBack actions
+     * ([bindSurfaceActions]). [progress] is the header progress text the
+     * slider updates.
      */
     fun bindSlider(
         slider: GallerySliderController,
@@ -113,6 +117,7 @@ class ReaderChromeController(private val activity: Activity) {
 
         input.autoTransferPanel = autoTransferPanel
         autoTransferPanel.setOnClickListener { v -> input.toggleAutoRead(v) }
+        bindSurfaceActions(ViewUtils.requireView(activity, R.id.gl_root_view), input)
     }
 
     /**
@@ -130,9 +135,8 @@ class ReaderChromeController(private val activity: Activity) {
         val root = ViewUtils.requireView(activity, R.id.reader_top_bar)
         val topBar = ReaderTopBar(root, callback, memberTitleAt)
         topBar.setTitle(title)
-        topBar.setPage(slider.currentIndex, slider.currentIndex, slider.size)
         slider.setTopBar(root)
-        slider.onPageChanged = topBar::setPage
+        followPage(slider, ViewUtils.requireView(activity, R.id.gl_root_view), topBar::setPage)
         // The menu brings back the system status bar, which would sit on top
         // of the reader's own clock and battery; the top bar shows the page.
         val header = ViewUtils.requireView(activity, R.id.gallery_header)
@@ -250,6 +254,53 @@ class ReaderChromeController(private val activity: Activity) {
     companion object {
         /** Matches the menu's slide-in timing. */
         private const val HEADER_FADE_DURATION = 150L
+
+        /**
+         * Gives the GL page surface, which exposes no nodes, TalkBack actions
+         * for the page keys and the menu key: the page turns follow the
+         * reading direction because they are the keys' own calls.
+         */
+        internal fun bindSurfaceActions(surface: View, input: GalleryInputHandler) {
+            surface.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            val res = surface.resources
+            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.spen_next_page)) { _, _ ->
+                input.pageNext()
+                true
+            }
+            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.spen_previous_page)) { _, _ ->
+                input.pagePrevious()
+                true
+            }
+            ViewCompat.addAccessibilityAction(surface, res.getString(R.string.cd_toggle_reader_menu)) { _, _ ->
+                input.toggleMenu()
+                true
+            }
+        }
+
+        /**
+         * Shows the slider's page now and on every change: through
+         * [showPage] (the top bar) and as [surface]'s description, since
+         * the GL surface draws the pages but has no nodes for TalkBack.
+         */
+        internal fun followPage(
+            slider: GallerySliderController,
+            surface: View,
+            showPage: (index: Int, last: Int, size: Int) -> Unit,
+        ) {
+            val update = { index: Int, last: Int, size: Int ->
+                showPage(index, last, size)
+                surface.contentDescription = pageDescription(surface.resources, index, last, size)
+            }
+            update(slider.currentIndex, slider.currentIndex, slider.size)
+            slider.onPageChanged = update
+        }
+
+        /** "Page 3 of 20", or "Pages 3 to 4 of 20" for a spread; null before the size is known. */
+        internal fun pageDescription(res: Resources, index: Int, last: Int, size: Int): String? = when {
+            size <= 0 || index < 0 -> null
+            last > index -> res.getString(R.string.cd_reader_pages, index + 1, last + 1, size)
+            else -> res.getString(R.string.cd_reader_page, index + 1, size)
+        }
 
         @JvmStatic
         fun resolveOrientation(screenRotation: Int): Int = when (screenRotation) {

@@ -164,6 +164,19 @@ class GalleryInputHandler(private val mCallback: Callback) {
         return false
     }
 
+    /** One page on in the reading direction (the volume-down key, unless reversed). */
+    fun pageNext() {
+        galleryView?.let(::pageForward)
+    }
+
+    /** One page back in the reading direction (the volume-up key, unless reversed). */
+    fun pagePrevious() {
+        galleryView?.let(::pageBackward)
+    }
+
+    /** Shows or hides the reader menu, as the menu key does. */
+    fun toggleMenu() = mCallback.onTapMenuArea()
+
     /** Advance one page in the reading direction (RTL: left, otherwise: right). */
     private fun pageForward(gv: GalleryView) {
         if (layoutMode == GalleryView.LAYOUT_RIGHT_TO_LEFT) gv.pageLeft() else gv.pageRight()

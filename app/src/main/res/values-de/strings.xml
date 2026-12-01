@@ -909,6 +909,10 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="reader_chapters_failed">Kapitel konnten nicht geladen werden. Zum Wiederholen tippen.</string>
     <string name="reader_top_bar_page">Seite %1$d / %2$d</string>
     <string name="reader_top_bar_pages">Seite %1$d-%2$d / %3$d</string>
+    <string name="cd_reader_page">Seite %1$d von %2$d</string>
+    <string name="cd_reader_pages">Seiten %1$d bis %2$d von %3$d</string>
+    <string name="cd_toggle_reader_menu">Menü ein- oder ausblenden</string>
+    <string name="cd_rating_stars">Bewertet mit %1$s von 5</string>
     <string name="cd_stop_auto_read">Automatische Übertragung stoppen</string>
     <string name="cd_downloaded">Heruntergeladen</string>
     <string name="cd_random">Zufällig</string>

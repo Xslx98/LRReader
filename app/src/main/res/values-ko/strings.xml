@@ -952,6 +952,10 @@
     <string name="reader_chapters_failed">챕터를 불러올 수 없습니다. 탭하여 다시 시도</string>
     <string name="reader_top_bar_page">%1$d / %2$d 페이지</string>
     <string name="reader_top_bar_pages">%1$d-%2$d / %3$d 페이지</string>
+    <string name="cd_reader_page">%2$d페이지 중 %1$d페이지</string>
+    <string name="cd_reader_pages">%3$d페이지 중 %1$d~%2$d페이지</string>
+    <string name="cd_toggle_reader_menu">메뉴 표시 또는 숨기기</string>
+    <string name="cd_rating_stars">평점 5점 중 %1$s점</string>
     <string name="cd_stop_auto_read">자동 전환 중지</string>
     <string name="cd_downloaded">다운로드됨</string>
     <string name="cd_random">무작위</string>
