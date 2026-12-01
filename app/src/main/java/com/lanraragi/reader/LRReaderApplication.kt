@@ -37,6 +37,7 @@ import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.module.AppModule
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -118,6 +119,56 @@ class LRReaderApplication : SceneApplication() {
         // coroutines launched from onCreate() before that point must use bootScope.
         AppModule.bootScope
 
+        installCrashHandling()
+
+        super.onCreate()
+
+        installDebugStrictMode()
+
+        // INF-9: SecureCredentialStore.initialize() spends 50-200ms on KeyStore binder
+        // calls + encrypted-pref decryption. Run it on bootScope so it overlaps
+        // the remaining main-thread initializers and the Activity launch window;
+        // the store's readiness gate holds any reader that arrives early.
+        val authInitJob = SecureCredentialStore.scheduleInitialize(this, AppModule.bootScope)
+
+        initMainThreadSingletons()
+        launchActiveProfileLoad(authInitJob)
+        launchLegacyMigrations()
+        installSessionEndListeners()
+        registerBaselineShortcuts()
+        initServiceRegistry()
+        launchExitInfoRecording()
+        launchProgressOutboxFlush()
+        // Eagerly start the profile snapshot collector. Interceptors and the
+        // download worker need a populated snapshot before their first read;
+        // touching the lazy here kicks off the Room flow on app scope.
+        ServiceRegistry.dataModule.profileLookupCache
+
+        launchDownloadRootUriBackfill()
+
+        // Image.initialize is cheap and must run before any decode (audit C11).
+        Image.initialize(this)
+
+        purgeHttpCacheOnce()
+        purgeLegacyCoverCacheOnce()
+        purgeImportedArchiveRowsOnce()
+        launchDownloadDirMigrations()
+        installAppLockRelock()
+        launchBootHousekeeping()
+
+        if (DEBUG_PRINT_NATIVE_MEMORY || DEBUG_PRINT_IMAGE_COUNT) {
+            debugPrint()
+        }
+
+        initialized = true
+    }
+
+    /**
+     * Saves a crash log for an uncaught exception (always before onCreate
+     * finishes, afterwards only with the crash-log setting on), then hands
+     * the exception to the previous handler.
+     */
+    private fun installCrashHandling() {
         val handler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             try {
@@ -131,9 +182,9 @@ class LRReaderApplication : SceneApplication() {
 
             handler?.uncaughtException(t, e)
         }
+    }
 
-        super.onCreate()
-
+    private fun installDebugStrictMode() {
         // Debug-only StrictMode: penaltyLog surfaces main-thread disk/network
         // work and leaked closables during development (this class of bug —
         // e.g. a Room-flow JSON decode landing on main — is otherwise
@@ -159,13 +210,9 @@ class LRReaderApplication : SceneApplication() {
                     .build()
             )
         }
+    }
 
-        // INF-9: SecureCredentialStore.initialize() spends 50-200ms on KeyStore binder
-        // calls + encrypted-pref decryption. Run it on bootScope so it overlaps
-        // the remaining main-thread initializers and the Activity launch window;
-        // the store's readiness gate holds any reader that arrives early.
-        val authInitJob = SecureCredentialStore.scheduleInitialize(this, AppModule.bootScope)
-
+    private fun initMainThreadSingletons() {
         // Wrap each main-thread initialiser in a Trace section so cold-start
         // profiles in Android Studio Profiler / perfetto show exactly which
         // step dominates LRReaderApplication.onCreate. Tracing is built into the OS
@@ -182,7 +229,7 @@ class LRReaderApplication : SceneApplication() {
         }
         trace("LRRApp.Settings.init") { Settings.initialize(this) }
         // Single-archive progress PUTs that failed are kept here until the
-        // network returns (audit 2026-10-04 C20); flushed below.
+        // network returns (audit 2026-10-04 C20); see launchProgressOutboxFlush.
         com.lanraragi.reader.reading.ArchiveProgressOutbox.install(this)
         // Tank tag re-materializations a member tag edit could not finish
         // (audit 2026-10-04 REL-24); flushed with the progress outbox.
@@ -196,10 +243,10 @@ class LRReaderApplication : SceneApplication() {
         com.lanraragi.reader.server.ServerCapabilityCache.attachStore(
             com.lanraragi.reader.server.PrefsServerCapabilityStore(Settings.getPreferences())
         )
-        // Skip DownloadDirs disk cache in LRR mode — it's EH-specific and wastes 40-640MB
-        // DownloadDirs.initialize(this);
         trace("LRRApp.LegacyDb.init") { LegacyDb.initialize(this) }
+    }
 
+    private fun launchActiveProfileLoad(authInitJob: Job) {
         // Load active server profile into ServerSession asynchronously, and verify
         // every profile has its API key still encrypted in storage. If any profile
         // lost its key (KeyStore down or partial corruption) we flag reauth so the
@@ -253,7 +300,9 @@ class LRReaderApplication : SceneApplication() {
             // aside silently on the way. Tell the user once (REL-02).
             publishDatabaseResetNotice()
         }
+    }
 
+    private fun launchLegacyMigrations() {
         // Legacy migration — runs once on first launch after upgrading from old DB format.
         // ServiceRegistry is not yet initialized, so use AppModule.bootScope.
         AppModule.bootScope.launch {
@@ -261,7 +310,6 @@ class LRReaderApplication : SceneApplication() {
                 LegacyDb.mergeOldDB(this@LRReaderApplication)
             }
         }
-
 
         // Legacy search-history import — one-time lift of the retired
         // SearchDatabase file into the per-profile Room store (issue #12).
@@ -281,7 +329,9 @@ class LRReaderApplication : SceneApplication() {
                 Log.w(TAG, "legacy search-history import launch failed")
             }
         }
+    }
 
+    private fun installSessionEndListeners() {
         // Continue-reading shortcut publisher rides the reading-session-end
         // seam (issue #15). Registration is cheap; work happens per session end.
         com.lanraragi.reader.shortcuts.ContinueReadingShortcut.install()
@@ -295,7 +345,9 @@ class LRReaderApplication : SceneApplication() {
         // Daily reading aggregate rides the same seam (issue #20): one row per
         // (day x profile), accumulating history for future trend features.
         com.lanraragi.reader.stats.DailyReadingAggregateRecorder.install()
+    }
 
+    private fun registerBaselineShortcuts() {
         // Baseline launcher shortcuts, dynamically registered so they exist on
         // the .debug application id too (INF-10, issue #17). Binder calls —
         // keep off the cold-start main thread.
@@ -306,7 +358,9 @@ class LRReaderApplication : SceneApplication() {
                 Log.w(TAG, "baseline shortcut registration failed")
             }
         }
+    }
 
+    private fun initServiceRegistry() {
         // Initialize ServiceRegistry (must be after Settings/LegacyDb)
         trace("LRRApp.ServiceRegistry.init") { ServiceRegistry.initialize(this) }
         // Start loading the server profiles now: the launch decision and the
@@ -320,6 +374,9 @@ class LRReaderApplication : SceneApplication() {
         ServiceRegistry.coroutineModule.ioScope.launch {
             ServiceRegistry.clientModule.coverImageLoader
         }
+    }
+
+    private fun launchExitInfoRecording() {
         // ANRs and native crashes of earlier processes never reach the JVM handler;
         // the system keeps their exit reasons (API 30+). Audit 2026-10-04 C06 / R5.
         ServiceRegistry.coroutineModule.ioScope.launch {
@@ -330,6 +387,9 @@ class LRReaderApplication : SceneApplication() {
                 )
             }
         }
+    }
+
+    private fun launchProgressOutboxFlush() {
         // Push reading progress that failed offline, at start and on every
         // return of connectivity (audit 2026-10-04 C20).
         ServiceRegistry.coroutineModule.ioScope.launch {
@@ -341,11 +401,9 @@ class LRReaderApplication : SceneApplication() {
                     com.lanraragi.reader.reading.TankProgressOutbox.flushToServers(this@LRReaderApplication)
                 }
         }
-        // Eagerly start the profile snapshot collector. Interceptors and the
-        // download worker need a populated snapshot before their first read;
-        // touching the lazy here kicks off the Room flow on app scope.
-        ServiceRegistry.dataModule.profileLookupCache
+    }
 
+    private fun launchDownloadRootUriBackfill() {
         // One-shot v25→v26 backfill: any download row whose
         // DOWNLOAD_ROOT_URI is still NULL pre-dates the schema bump,
         // so adopt the user's current download-location URI as its
@@ -363,10 +421,9 @@ class LRReaderApplication : SceneApplication() {
                 Log.w(TAG, "Download root URI backfill failed; will retry next boot", t)
             }
         }
+    }
 
-        // Image.initialize is cheap and must run before any decode (audit C11).
-        Image.initialize(this)
-
+    private fun purgeHttpCacheOnce() {
         // One-time http_cache purge (audit #29): thumbnails used to be
         // disk-cached twice — Conaco's BeerBelly cache AND the shared OkHttp
         // http_cache. Conaco now fetches through a cache-less client, but
@@ -387,7 +444,9 @@ class LRReaderApplication : SceneApplication() {
                 Log.w(TAG, "http_cache one-time purge failed")
             }
         }
+    }
 
+    private fun purgeLegacyCoverCacheOnce() {
         // One-time purge of the removed Conaco loader's cache directories
         // (2.4 P1: covers moved to Coil's own cache dir); nothing trims them
         // any more. Retried on the next boot when a delete fails.
@@ -399,7 +458,9 @@ class LRReaderApplication : SceneApplication() {
                 prefs.edit { putBoolean("legacy_cover_cache_purged", true) }
             }
         }
+    }
 
+    private fun purgeImportedArchiveRowsOnce() {
         // One-time purge of legacy imported-archive rows (audit #69): the
         // import-local-archive feature was removed 2026-08-05; its rows
         // (content:// archiveUri) can neither be opened nor re-downloaded.
@@ -419,7 +480,9 @@ class LRReaderApplication : SceneApplication() {
                 Log.w(TAG, "imported-archive row purge failed")
             }
         }
+    }
 
+    private fun launchDownloadDirMigrations() {
         // One-time rename of `<arcid>-<title>` download directories to the
         // title-only rule (DownloadDirNaming). Downloads never auto-resume
         // at boot (WAIT/DOWNLOAD rows are reset to NONE on load), so the
@@ -454,7 +517,9 @@ class LRReaderApplication : SceneApplication() {
                 Log.w(TAG, "Download dir migration failed; will retry next boot")
             }
         }
+    }
 
+    private fun installAppLockRelock() {
         // Re-prompt the security pattern whenever the whole app returns from
         // background. ProcessLifecycleOwner debounces by ~700 ms, so config
         // changes (rotation), the notification shade, BiometricPrompt, and
@@ -467,7 +532,15 @@ class LRReaderApplication : SceneApplication() {
                 AppLockGate.onAppBackgrounded()
             }
         })
+    }
 
+    /**
+     * Background boot chores: .nomedia upkeep, temp and leftover-file
+     * cleanup, and the one-time move of download folders from the
+     * app-private path to the user-visible location
+     * (KEY_DOWNLOAD_MIGRATION_DONE).
+     */
+    private fun launchBootHousekeeping() {
         // Do io tasks in background thread
         ServiceRegistry.coroutineModule.ioScope.launch {
             // Check no media file
@@ -538,12 +611,6 @@ class LRReaderApplication : SceneApplication() {
                 }
             }
         }
-
-        if (DEBUG_PRINT_NATIVE_MEMORY || DEBUG_PRINT_IMAGE_COUNT) {
-            debugPrint()
-        }
-
-        initialized = true
     }
 
     /** Publishes an unseen database quarantine for MainActivity's notice (REL-02). IO thread. */
