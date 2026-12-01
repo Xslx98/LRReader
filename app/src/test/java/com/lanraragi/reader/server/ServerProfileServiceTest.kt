@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.awaitRequest
+import com.lanraragi.reader.client.api.bearerAuthHeaderValue
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
@@ -165,6 +167,49 @@ class ServerProfileServiceTest {
         assertEquals(url, saved.url)
         assertEquals(url, ServerSession.getServerUrl())
         assertEquals("edited-key", ServerSession.getApiKey())
+    }
+
+    /** The edit dialog no longer shows the key: blank (null) keeps it for the same server. */
+    @Test
+    fun connectAndSaveEdit_nullKeyKeepsTheStoredKeyAndProbesWithItOnTheSameServer() = runBlocking {
+        val profile = editableProfile(url, storedKey = "stored-key")
+        server.enqueue(MockResponse().setBody(SERVER_INFO))
+
+        service.connectAndSaveEdit(profile, "Renamed", url, newKey = null, allowCleartext = false)
+
+        assertEquals(bearerAuthHeaderValue("stored-key"), server.awaitRequest().getHeader("Authorization"))
+        assertEquals("Renamed", db.miscDao().getAllServerProfiles().single().name)
+        assertEquals("stored-key", ServerSession.getApiKeyForProfile(profile.id))
+    }
+
+    /** Audit 2026-11-30 F-04: a stored key is never sent to, or kept for, another host or port. */
+    @Test
+    fun connectAndSaveEdit_nullKeyOnANewAddressNeverSendsTheStoredKey() = runBlocking {
+        val profile = editableProfile("https://old.example.com", storedKey = "stored-key")
+        server.enqueue(MockResponse().setBody(SERVER_INFO))
+
+        service.connectAndSaveEdit(profile, "Moved", url, newKey = null, allowCleartext = false)
+
+        assertNull(server.awaitRequest().getHeader("Authorization"))
+        assertEquals(url, db.miscDao().getAllServerProfiles().single().url)
+        assertNull(ServerSession.getApiKeyForProfile(profile.id))
+    }
+
+    @Test
+    fun connectAndSaveEdit_emptyKeyRemovesTheStoredKey() = runBlocking {
+        val profile = editableProfile(url, storedKey = "stored-key")
+        server.enqueue(MockResponse().setBody(SERVER_INFO))
+
+        service.connectAndSaveEdit(profile, "Open", url, newKey = "", allowCleartext = false)
+
+        assertNull(server.awaitRequest().getHeader("Authorization"))
+        assertNull(ServerSession.getApiKeyForProfile(profile.id))
+    }
+
+    private suspend fun editableProfile(profileUrl: String, storedKey: String): ServerProfile {
+        val id = db.miscDao().insertServerProfile(ServerProfile(name = "Before", url = profileUrl, isActive = false))
+        ServerSession.setApiKeyForProfile(id, storedKey)
+        return db.miscDao().getAllServerProfiles().single { it.id == id }
     }
 
     /**

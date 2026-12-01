@@ -60,6 +60,14 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
+    <!-- Edit only, when a key is stored: the key is never shown (audit 2026-11-30 F-04). -->
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/checkbox_remove_api_key"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/lrr_remove_saved_api_key"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/cleartext_row"
         android:layout_width="match_parent"

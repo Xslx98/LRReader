@@ -167,14 +167,15 @@ class ServerListViewModel(
      * @param position adapter position of the profile
      * @param newName new server name
      * @param newUrl normalized URL input
-     * @param newKey new API key (empty means null)
+     * @param newKey the new API key; `""` removes the stored one, null keeps it
+     *   (see [ServerProfileService.connectAndSaveEdit])
      */
     fun testAndSaveEditedProfile(
         profile: ServerProfile,
         position: Int,
         newName: String,
         newUrl: String,
-        newKey: String,
+        newKey: String?,
         allowCleartext: Boolean
     ) {
         viewModelScope.launch {

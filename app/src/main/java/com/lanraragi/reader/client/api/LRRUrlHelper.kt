@@ -2,6 +2,7 @@ package com.lanraragi.reader.client.api
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.net.URI
@@ -59,6 +60,28 @@ object LRRUrlHelper {
      */
     @JvmStatic
     fun isUnencrypted(url: String): Boolean = url.trim().lowercase().startsWith("http://")
+
+    /**
+     * True when [a] and [b] name the same host and port, whatever their
+     * scheme (the cleartext gate governs that): a stored API key is offered
+     * only to the address it was entered for (audit 2026-11-30 F-04). A port
+     * that is its scheme's default counts as no port, so `http://h` and
+     * `https://h` match and `h:8080` does not; an address without a scheme
+     * is read as `http://`. An unreadable address matches nothing.
+     */
+    @JvmStatic
+    fun sameHostAndPort(a: String, b: String): Boolean {
+        val x = parseServerAddress(a) ?: return false
+        val y = parseServerAddress(b) ?: return false
+        return x.host == y.host && explicitPort(x) == explicitPort(y)
+    }
+
+    private fun parseServerAddress(url: String): HttpUrl? {
+        val trimmed = url.trim()
+        return (if (hasExplicitScheme(trimmed)) trimmed else "http://$trimmed").toHttpUrlOrNull()
+    }
+
+    private fun explicitPort(url: HttpUrl): Int? = url.port.takeIf { it != HttpUrl.defaultPort(url.scheme) }
 
     /**
      * Check if the URL points to a private / LAN address.

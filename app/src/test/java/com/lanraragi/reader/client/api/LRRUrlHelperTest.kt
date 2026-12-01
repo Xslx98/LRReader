@@ -65,4 +65,27 @@ class LRRUrlHelperTest {
     fun hasExplicitScheme_ipWithPort() {
         assertFalse(LRRUrlHelper.hasExplicitScheme("192.168.1.1:3000"))
     }
+
+    // ── sameHostAndPort ────────────────────────────────────────────
+
+    @Test
+    fun sameHostAndPort_ignoresTheSchemeAndItsDefaultPort() {
+        assertTrue(LRRUrlHelper.sameHostAndPort("http://lrr.example.com", "https://lrr.example.com/"))
+        assertTrue(LRRUrlHelper.sameHostAndPort("http://192.168.1.5:3000", "192.168.1.5:3000"))
+        assertTrue(LRRUrlHelper.sameHostAndPort(" HTTPS://LRR.example.com:8443", "https://lrr.example.com:8443"))
+    }
+
+    @Test
+    fun sameHostAndPort_aNewHostOrPortIsAnotherServer() {
+        assertFalse(LRRUrlHelper.sameHostAndPort("http://192.168.1.5:3000", "http://192.168.1.6:3000"))
+        assertFalse(LRRUrlHelper.sameHostAndPort("http://192.168.1.5:3000", "http://192.168.1.5:3001"))
+        assertFalse(LRRUrlHelper.sameHostAndPort("https://lrr.example.com", "https://lrr.example.com:8443"))
+        assertFalse(LRRUrlHelper.sameHostAndPort("https://lrr.example.com", "https://lrr.example.com.evil.net"))
+    }
+
+    @Test
+    fun sameHostAndPort_anUnreadableAddressMatchesNothing() {
+        assertFalse(LRRUrlHelper.sameHostAndPort("", ""))
+        assertFalse(LRRUrlHelper.sameHostAndPort("http://", "http://"))
+    }
 }

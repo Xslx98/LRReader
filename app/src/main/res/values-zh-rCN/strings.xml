@@ -719,6 +719,9 @@
     <string name="lrr_server_config_subtitle">连接到LANraragi服务器</string>
     <string name="lrr_server_url_hint">服务器地址 (例如 192.168.1.100:3000)</string>
     <string name="lrr_api_key_hint">API密钥</string>
+    <string name="lrr_api_key_kept_helper">已保存的密钥会保留。输入新密钥即可替换。</string>
+    <string name="lrr_remove_saved_api_key">删除已保存的密钥</string>
+    <string name="lrr_api_key_needed_for_new_address">请输入新地址的 API 密钥</string>
     <string name="lrr_api_key_helper">输入 LANraragi 设置页面中的 API Key（非网页登录密码）</string>
     <string name="lrr_test_connection">测试</string>
     <string name="lrr_connect">连接</string>

@@ -821,6 +821,9 @@
     <string name="lrr_server_config_subtitle">Connect to LANraragi server</string>
     <string name="lrr_server_url_hint">Server URL (e.g. 192.168.1.100:3000)</string>
     <string name="lrr_api_key_hint">API Key</string>
+    <string name="lrr_api_key_kept_helper">The saved key is kept. Type a new one to replace it.</string>
+    <string name="lrr_remove_saved_api_key">Remove the saved key</string>
+    <string name="lrr_api_key_needed_for_new_address">Enter the API key for the new address</string>
     <string name="lrr_api_key_helper">Enter the API Key from LANraragi settings (not the web login password)</string>
     <string name="lrr_test_connection">Test</string>
     <string name="lrr_connect">Connect</string>
