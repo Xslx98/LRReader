@@ -158,7 +158,8 @@ internal object GalleryListHelperFactory {
             searchBarMover = { scene.searchBarMover },
             contentHelper = { scene.mHelper },
             setDrawerLockMode = scene::setDrawerLockMode,
-            doBackPress = scene::onBackPressed
+            doBackPress = scene::onBackPressed,
+            warmTagSuggestions = scene::warmTagSuggestions,
         )
 
         val fabHelper = GalleryFabHelper(

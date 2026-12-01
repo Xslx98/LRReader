@@ -27,6 +27,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.lanraragi.framework.drawable.AddDeleteDrawable
@@ -56,6 +57,7 @@ import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.framework.widget.SearchBarMover
 import com.lanraragi.framework.widget.recyclerview.AutoStaggeredGridLayoutManager
 import java.util.concurrent.CompletableFuture
+import kotlinx.coroutines.launch
 
 class DownloadsScene : ToolbarScene(),
     EasyRecyclerView.OnItemClickListener,
@@ -560,7 +562,13 @@ class DownloadsScene : ToolbarScene(),
     }
 
     override fun onStateChange(searchBar: SearchBar, newState: Int, oldState: Int, animation: Boolean) {
-        // No-op
+        // The tag cache behind the suggestions is warmed here; the fetch ends with the view.
+        if (newState == SearchBar.STATE_SEARCH_LIST) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewModel.warmTagSuggestions()
+                searchBar.refreshSuggestions()
+            }
+        }
     }
 
     override fun isValidView(recyclerView: RecyclerView): Boolean = false

@@ -242,6 +242,14 @@ open class GalleryListScene : BaseScene(),
     }
 
     /** Tank mode's FAB: name dialog, create on the active server, reload. */
+    /** Warms the tag cache, then refreshes [searchBar]'s suggestions; the fetch ends with the view. */
+    internal fun warmTagSuggestions(searchBar: SearchBar) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.warmTagSuggestions()
+            searchBar.refreshSuggestions()
+        }
+    }
+
     internal fun showCreateTankDialog() {
         val context = ehContext ?: return
         TankDialogs.showNameInputDialog(context, R.string.tank_create, "") { name ->
