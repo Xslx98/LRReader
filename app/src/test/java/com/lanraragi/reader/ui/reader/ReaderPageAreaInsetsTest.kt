@@ -37,10 +37,11 @@ class ReaderPageAreaInsetsTest {
             ApplicationProvider.getApplicationContext<Application>(), R.style.AppTheme_Gallery
         )
         val root = LayoutInflater.from(context).inflate(R.layout.activity_gallery, null)
-        val views = listOf(root.findViewById<View>(R.id.gl_root_view), root.findViewById(R.id.stamp_overlay))
-        ReaderChromeController.bindPageAreaInsets(views, fullscreen)
+        val pageView = root.findViewById<View>(R.id.gl_root_view)
+        val stampOverlay = root.findViewById<View>(R.id.stamp_overlay)
+        ReaderChromeController.bindPageAreaInsets(pageView, stampOverlay, fullscreen)
         root.dispatchApplyWindowInsets(insets.toWindowInsets())
-        return views
+        return listOf(pageView, stampOverlay)
     }
 
     private fun View.margins(): List<Int> = (layoutParams as ViewGroup.MarginLayoutParams)

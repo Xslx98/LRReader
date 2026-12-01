@@ -168,10 +168,8 @@ class ReaderChromeController(private val activity: Activity) {
         val fullscreen = ReadingSettings.getReadingFullscreen()
         bindHeaderInsets(activity.findViewById(R.id.gallery_header), fullscreen)
         bindPageAreaInsets(
-            listOf(
-                ViewUtils.requireView(activity, R.id.gl_root_view),
-                ViewUtils.requireView(activity, R.id.stamp_overlay),
-            ),
+            ViewUtils.requireView(activity, R.id.gl_root_view),
+            ViewUtils.requireView(activity, R.id.stamp_overlay),
             fullscreen,
         )
     }
@@ -329,16 +327,16 @@ class ReaderChromeController(private val activity: Activity) {
         /**
          * Unless [fullscreen], insets the page area by the system bars and the
          * display cutout, so pages are not drawn behind the bars that stay up.
-         * [pageViews] share one frame: the page view and the stamp overlay,
-         * which draws in the page view's coordinates.
+         * [stampOverlay] draws in [pageView]'s coordinates, so it gets the same
+         * frame.
          */
-        internal fun bindPageAreaInsets(pageViews: List<View>, fullscreen: Boolean) {
+        internal fun bindPageAreaInsets(pageView: View, stampOverlay: View, fullscreen: Boolean) {
             if (fullscreen) return
-            ViewCompat.setOnApplyWindowInsetsListener(pageViews.first()) { _, insets ->
+            ViewCompat.setOnApplyWindowInsetsListener(pageView) { _, insets ->
                 val bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
                 )
-                for (view in pageViews) {
+                for (view in listOf(pageView, stampOverlay)) {
                     view.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                         setMargins(bars.left, bars.top, bars.right, bars.bottom)
                     }
