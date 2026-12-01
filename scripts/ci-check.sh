@@ -5,10 +5,17 @@
 # tasks). Usage, from the repo root: bash scripts/ci-check.sh [base-ref]
 # The base for the baseline check defaults to origin/main. The release build
 # signs with local.properties (a worktree needs RELEASE_STORE_FILE).
+# Env: PYTHON runs scripts/changelog.py (default: `uv run --no-project python`
+# when uv is installed, else python3).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BASE="${1:-origin/main}"
+if [ -z "${PYTHON:-}" ]; then
+  if command -v uv >/dev/null; then PYTHON="uv run --no-project python"; else PYTHON=python3; fi
+fi
+$PYTHON scripts/changelog.py --check
+bash scripts/ci/check-readme-schema.sh
 ./gradlew app:assembleAppReleaseDebug app:testAppReleaseDebugUnitTest :framework:testDebugUnitTest \
   app:lintAppReleaseDebug :framework:lintDebug \
   detektMain :app:assembleAppReleaseRelease app:jacocoTestReport
