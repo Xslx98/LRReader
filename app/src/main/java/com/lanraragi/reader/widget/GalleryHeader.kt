@@ -26,6 +26,11 @@ import android.view.ViewGroup
 import androidx.annotation.RequiresApi
 import com.lanraragi.reader.R
 
+/**
+ * The reader's clock, progress and battery along the top edge. The children
+ * sit below [getPaddingTop] (the status bar when it stays visible) and step
+ * around the display cutout.
+ */
 class GalleryHeader(context: Context, attrs: AttributeSet) : ViewGroup(context, attrs) {
 
     private var displayCutout: DisplayCutout? = null
@@ -65,8 +70,11 @@ class GalleryHeader(context: Context, attrs: AttributeSet) : ViewGroup(context, 
             progress -> paddingLeft + (width - paddingLeft - paddingRight) / 2 - view.measuredWidth / 2
             else -> width - paddingRight - lp.rightMargin - view.measuredWidth
         }
-        rect.set(left, lp.topMargin, left + view.measuredWidth, lp.topMargin + view.measuredHeight)
+        val top = childTop(lp)
+        rect.set(left, top, left + view.measuredWidth, top + view.measuredHeight)
     }
+
+    private fun childTop(lp: MarginLayoutParams): Int = paddingTop + lp.topMargin
 
     @RequiresApi(api = Build.VERSION_CODES.P)
     private fun offsetVertically(rect: Rect, view: View, width: Int): Boolean {
@@ -75,9 +83,11 @@ class GalleryHeader(context: Context, attrs: AttributeSet) : ViewGroup(context, 
         measureChild(rect, view, width, 0, 0)
         rect.offset(lastX, lastY)
 
+        // The rect already starts below paddingTop; move it only the rest of
+        // the way past the notch.
         for (notch in displayCutout!!.boundingRects) {
             if (Rect.intersects(notch, rect)) {
-                offset = maxOf(offset, notch.bottom - lastY)
+                offset = maxOf(offset, notch.bottom - lastY - paddingTop)
             }
         }
 
@@ -131,7 +141,7 @@ class GalleryHeader(context: Context, attrs: AttributeSet) : ViewGroup(context, 
             val child = getChildAt(i)
             measureChild(child, widthMeasureSpec, heightMeasureSpec)
             val lp = child.layoutParams as MarginLayoutParams
-            height = maxOf(height, child.measuredHeight + lp.topMargin)
+            height = maxOf(height, childTop(lp) + child.measuredHeight)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && displayCutout != null) {
