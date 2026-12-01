@@ -163,7 +163,11 @@ class LRReaderApplication : SceneApplication() {
         initialized = true
     }
 
-    /** Saves a crash log for any uncaught exception, then hands it to the previous handler. */
+    /**
+     * Saves a crash log for an uncaught exception (always before onCreate
+     * finishes, afterwards only with the crash-log setting on), then hands
+     * the exception to the previous handler.
+     */
     private fun installCrashHandling() {
         val handler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
@@ -225,7 +229,7 @@ class LRReaderApplication : SceneApplication() {
         }
         trace("LRRApp.Settings.init") { Settings.initialize(this) }
         // Single-archive progress PUTs that failed are kept here until the
-        // network returns (audit 2026-10-04 C20); flushed below.
+        // network returns (audit 2026-10-04 C20); see launchProgressOutboxFlush.
         com.lanraragi.reader.reading.ArchiveProgressOutbox.install(this)
         // Tank tag re-materializations a member tag edit could not finish
         // (audit 2026-10-04 REL-24); flushed with the progress outbox.
@@ -306,6 +310,7 @@ class LRReaderApplication : SceneApplication() {
                 LegacyDb.mergeOldDB(this@LRReaderApplication)
             }
         }
+
         // Legacy search-history import — one-time lift of the retired
         // SearchDatabase file into the per-profile Room store (issue #12).
         // Waits for the resolved active profile; without one (fresh install
@@ -529,6 +534,12 @@ class LRReaderApplication : SceneApplication() {
         })
     }
 
+    /**
+     * Background boot chores: .nomedia upkeep, temp and leftover-file
+     * cleanup, and the one-time move of download folders from the
+     * app-private path to the user-visible location
+     * (KEY_DOWNLOAD_MIGRATION_DONE).
+     */
     private fun launchBootHousekeeping() {
         // Do io tasks in background thread
         ServiceRegistry.coroutineModule.ioScope.launch {
