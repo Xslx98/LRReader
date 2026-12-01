@@ -103,6 +103,7 @@ class GalleryListViewModelBatchTest {
     fun tearDown() {
         Dispatchers.resetMain()
         SecureCredentialStore.clear()
+        TankListCache.invalidate(mockBaseUrl())
         server.shutdown()
     }
 
@@ -411,23 +412,29 @@ class GalleryListViewModelBatchTest {
 
     @Test
     fun `addToTankoubon drops the cached tank list so the detail row shows the new count`() = runTest {
-        server.dispatcher = recordingDispatcher(CopyOnWriteArrayList()) { request ->
-            if (request.method == "GET" && request.path == "/api/tankoubons") {
-                jsonResponse(200, """{"result":[{"id":"$TANK_ID","name":"T","archives":["$ARC_C","$ARC_A"]}],"total":1,"filtered":1}""")
-            } else {
-                jsonResponse(200, """{"success":1}""")
-            }
+        // A hand-ordered tank (Vol 3 before Vol 2): placement reads it and
+        // writes nothing, so its own cache drop cannot stand in for the fix.
+        val paths = CopyOnWriteArrayList<String>()
+        val members = tankFullDispatcher(paths, listOf(ARC_C, ARC_B, ARC_A))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.method == "GET" && request.path == "/api/tankoubons") {
+                    jsonResponse(200, """{"result":[{"id":"$TANK_ID","name":"T","archives":["$ARC_C","$ARC_B","$ARC_A"]}],"total":1,"filtered":1}""")
+                } else {
+                    members.dispatch(request)
+                }
         }
         // What the picker cached just before the batch: the tank with one member.
-        TankListCache.put(mockBaseUrl(), listOf(Tankoubon(TANK_ID, "T", listOf(ARC_C))))
+        TankListCache.put(mockBaseUrl(), listOf(Tankoubon(TANK_ID, "T", listOf(ARC_C, ARC_B))))
 
         val vm = newVm()
         awaitBatchResult(vm) {
             vm.runBatch(BatchOp.AddToTankoubon(TANK_ID, wasEmpty = false), listOf(archiveOf(ARC_A)))
         }
 
+        assertTrue("placement must not rewrite the order, got: $paths", paths.none { it == "PUT /api/tankoubons/$TANK_ID" })
         val cached = TankListCache.get(ServiceRegistry.networkModule.okHttpClient, mockBaseUrl())
-        assertEquals(listOf(ARC_C, ARC_A), cached.single().archives)
+        assertEquals(listOf(ARC_C, ARC_B, ARC_A), cached.single().archives)
     }
 
     @Test

@@ -23,8 +23,8 @@ import kotlinx.coroutines.launch
  * half-updated.
  *
  * @param afterAddSync tag materialization then static-category promotion
- *   after members joined a tank (spec 2026-09-22 §5.2 / §6); tests swap it
- *   to keep their request counts about the membership writes
+ *   after members joined a tank (spec 2026-09-22 §5.2 / §6); replaceable
+ *   for tests, which keep their request counts about the membership writes
  */
 class TankMembershipService(
     private val scope: CoroutineScope? = null,

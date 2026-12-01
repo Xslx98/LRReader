@@ -566,23 +566,23 @@ class GalleryListViewModel(
     ): Boolean {
         val first = succeeded.firstOrNull() ?: return false
         val profileId = archives.firstOrNull { it.arcid == first }?.serverProfileId ?: return false
-        return try {
-            withContext(Dispatchers.IO) {
-                val conn = connectionFor(profileId)
-                val sorted = if (op.wasEmpty) {
-                    tankMembership.seedTankCoverBestEffort(conn, op.tankId)
-                    succeeded.size > 1
-                } else {
-                    tankMembership.placeBestEffort(conn, op.tankId, succeeded)
-                }
-                tankMembership.syncAfterAddBestEffort(conn, op.tankId, op.tankName, succeeded)
-                tankMembership.afterMembershipWritten(conn, listOf(op.tankId))
-                sorted
+        return withContext(Dispatchers.IO) {
+            val conn = try {
+                connectionFor(profileId)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (ignored: Exception) {
+                return@withContext false // No connection for the follow-ups; the appends stand.
             }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (ignored: Exception) {
-            false // No connection for the follow-ups; the appends stand.
+            val sorted = if (op.wasEmpty) {
+                tankMembership.seedTankCoverBestEffort(conn, op.tankId)
+                succeeded.size > 1
+            } else {
+                tankMembership.placeBestEffort(conn, op.tankId, succeeded)
+            }
+            tankMembership.syncAfterAddBestEffort(conn, op.tankId, op.tankName, succeeded)
+            tankMembership.afterMembershipWritten(conn, listOf(op.tankId))
+            sorted
         }
     }
 
