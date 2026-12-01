@@ -14,7 +14,7 @@
 # Usage: smoke-perf.sh <apk> [out-dir]
 # Env: PYTHON (default python3). The trace needs the `perfetto` package:
 #      PYTHON="uv run --with perfetto python" locally; CI pip-installs it.
-#      PERF_ITERATIONS (default 3) passes.
+#      PERF_ITERATIONS (default 5) passes.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -23,7 +23,7 @@ OUT_DIR="${2:-build/perf}"
 PKG="com.lanraragi.reader"
 LAUNCHER="$PKG/$PKG.ui.splash.SplashActivity"
 PYTHON="${PYTHON:-python3}"
-ITERATIONS="${PERF_ITERATIONS:-3}"
+ITERATIONS="${PERF_ITERATIONS:-5}"
 MOCK_PORT=3939
 MOCK_URL="http://127.0.0.1:$MOCK_PORT"
 COLD_STARTS=5

@@ -12,7 +12,7 @@
 # Runner placement makes startup bimodal (~600 vs ~1000 ms) and the reader
 # p99s heavy-tailed on swiftshader, so those gate only gross regressions.
 # Since 2026-10-24 (2.4 P3 step 0) each measured value is the median of
-# PERF_ITERATIONS (3) fresh-install passes, and startup.cold.fully_drawn_ms the
+# PERF_ITERATIONS (then 3) fresh-install passes, and startup.cold.fully_drawn_ms the
 # median of each pass's 5 launches (was: the last launch only); budgets were
 # seeded from single passes and are deliberately left unchanged.
 # Since 2026-11-30 (audit P1-1) the pss.* values are the LOWEST pass, not the
@@ -23,6 +23,11 @@
 # lrr-api35 (3 runs x 2 passes each) showed no step: pss.list_kb lowest
 # 39707 vs 39804 KB, median 39975 vs 39952. reader and after_reader are
 # bimodal (~91k vs ~96k, ~68k vs ~73k); the budget sits at the upper mode.
+# Since 2026-12-01 PERF_ITERATIONS is 5 (owner ruling after #188 and issue
+# #189): a pass's pss.reader_kb lands on one of three levels, ~91.5k, ~96k
+# or ~100k KB, about one decoded page apart, and three passes all at ~100k
+# failed main with no app change. Budgets unchanged; the other metrics are
+# now the median of five passes.
 mode gate
 # Flipped record -> gate 2026-10-20 (2.4 P0).
 startup.cold.total_ms        900   tol 30%    # 595 / 865 / 1033
