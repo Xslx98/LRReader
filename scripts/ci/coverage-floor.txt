@@ -1,10 +1,10 @@
 # Line-coverage floors (percent) for scripts/ci/check-coverage.sh.
 # <package path in the JaCoCo report, sub-packages included> <floor>
 # Raise a floor when coverage goes up; never lower one to make a change pass.
-com/lanraragi/reader/dao 84.6
-com/lanraragi/reader/download 68.0
-com/lanraragi/reader/reading 43.3
-com/lanraragi/reader/widget 20.6
+com/lanraragi/reader/dao 91.9
+com/lanraragi/reader/download 70.8
+com/lanraragi/reader/reading 51.1
+com/lanraragi/reader/widget 39.3
 # Framework (2.4 P0, seeded 2026-10-20 at v2.3.0): the whole tree, plus the
 # tier A/C packages that survive 2.4. Tier B packages are deleted during 2.4,
 # so they get no line of their own. Pure GL/rendering code unit tests cannot
@@ -12,15 +12,22 @@ com/lanraragi/reader/widget 20.6
 # Re-anchored 19.2 -> 18.4 when P1 deleted conaco + beerbelly (better tested
 # than the rest: 367/1274 lines); the remaining framework was already at
 # 2813/15282 = 18.4 % at v2.3.0. Re-anchor the same way per deleted package.
-com/lanraragi/framework 18.4
-com/lanraragi/framework/drawable 31.7
-com/lanraragi/framework/lib/glgallery 23.8
-com/lanraragi/framework/lib/glview 16.2
-com/lanraragi/framework/lib/image 64.8
-com/lanraragi/framework/scene 51.9
-com/lanraragi/framework/widget 9.6
-com/lanraragi/reader/client 0
-com/lanraragi/reader/security 0
-com/lanraragi/reader/server 0
-com/lanraragi/reader/tankoubon 0
-com/lanraragi/reader/ui 0
+com/lanraragi/framework 39.7
+com/lanraragi/framework/drawable 32.0
+com/lanraragi/framework/lib/glgallery 54.7
+com/lanraragi/framework/lib/glview 37.0
+com/lanraragi/framework/lib/image 65.4
+com/lanraragi/framework/scene 65.8
+com/lanraragi/framework/widget 10.3
+# Added 2026-12-01 (audit 2026-11-30 P1-2): the network, tank, server and
+# security layers, and the whole ui tree, whose low floor still catches a
+# collapse. Every floor in this file was re-seeded then from CI run
+# 46628852518 (the CI number itself; check-coverage.sh's TOLERANCE is the
+# margin), except client: a local Windows run measures it 0.6 lower than CI,
+# more than the tolerance, so its floor is the local 91.7 (ci-check.sh runs
+# this script too).
+com/lanraragi/reader/client 91.7
+com/lanraragi/reader/security 83.2
+com/lanraragi/reader/server 89.6
+com/lanraragi/reader/tankoubon 93.3
+com/lanraragi/reader/ui 20.2
