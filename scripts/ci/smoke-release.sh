@@ -35,6 +35,10 @@ adb install -r "$APK"
 if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
   adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 fi
+# The reader hides the system bars. Some images (the device matrix's API 36)
+# then show a one-time "Viewing full screen" prompt over the reader, which
+# swallows the taps that open its menu. Mark that prompt as already seen.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 
 crashed() {
