@@ -28,7 +28,7 @@ What changed in each LR Reader release, newest first. The GitHub Releases
 carry the same notes in English and Chinese, with the APK.
 
 This file is generated from `fastlane/metadata/android/en-US/changelogs/` by
-`scripts/changelog.py`; edit those files, not this one. Releases before 1.12.1
+`scripts/changelog.py`; edit those files, not this one. Releases before {oldest}
 have no entry.
 """
 
@@ -50,6 +50,8 @@ def strip_version_prefix(line: str, name: str) -> str:
 def render_entry(text: str, name: str) -> str:
     """Turns a changelog file into Markdown: "- " lines into a list, other lines into paragraphs."""
     lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+    # A few early files bullet with "•"; render them as the "- " list the rest use.
+    lines = ["- " + line[2:] if line.startswith("• ") else line for line in lines]
     if lines:
         lines[0] = strip_version_prefix(lines[0], name)
     blocks: list[str] = []
@@ -66,8 +68,9 @@ def generate() -> str:
     for path in CHANGELOGS.glob("*.txt"):
         if re.fullmatch(r"\d+", path.stem):
             entries.append((int(path.stem), path))
-    sections = [HEADER]
-    for code, path in sorted(entries, reverse=True):
+    entries.sort(reverse=True)
+    sections = [HEADER.format(oldest=version_name(entries[-1][0]))]
+    for code, path in entries:
         name = version_name(code)
         body = render_entry(path.read_text(encoding="utf-8"), name)
         sections.append(f"## {name}\n\n{body}\n")
