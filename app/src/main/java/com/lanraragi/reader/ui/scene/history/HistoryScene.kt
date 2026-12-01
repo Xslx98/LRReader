@@ -265,6 +265,12 @@ class HistoryScene : ToolbarScene(),
             }
             showTip(message, LENGTH_SHORT)
         }
+        collectFlow(viewLifecycleOwner, viewModel.editError) { message ->
+            showTip(message, LENGTH_SHORT)
+            // A swiped row whose delete failed is still in the list but slid
+            // off screen; rebinding slides it back (see onBindViewHolder).
+            mAdapter?.notifyDataSetChanged()
+        }
     }
 
     override fun onResume() {
@@ -517,6 +523,9 @@ class HistoryScene : ToolbarScene(),
 
         override fun onBindViewHolder(holder: HistoryHolder, position: Int) {
             val archive = archiveAt(position) ?: return
+            // A bound row is never mid-swipe: one that was swiped away and
+            // rebound (its delete failed) comes back into view.
+            holder.swipeItemHorizontalSlideAmount = 0f
             holder.thumb.load(LRRCacheKeyFactory.getThumbKey(archive.arcid), ArchiveCoverStamps.bust(archive.thumbnailUrl, archive.arcid))
             holder.title.text = archive.title
             holder.uploader.text = null
