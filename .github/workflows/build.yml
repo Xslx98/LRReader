@@ -20,6 +20,7 @@ concurrency:
 jobs:
   validate-metadata:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate Fastlane Supply Metadata
@@ -32,6 +33,7 @@ jobs:
   # locally, so a push cannot go red on a check that was skipped there.
   static:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,6 +125,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,6 +138,18 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # Robolectric fetches its android-all runtime jars at test time, outside
+      # Gradle's cache; a truncated download used to fail the job. The key is
+      # this job's own: the contract tests need only the default SDK's jar, and
+      # an existing key is never overwritten. A new @Config(sdk) level is
+      # fetched on each run until the catalog next changes.
+      - name: Cache Robolectric runtime jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-test-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-test-
 
       - name: Unit Tests
         run: |
@@ -166,6 +181,7 @@ jobs:
 
   release-r8:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -318,6 +334,7 @@ jobs:
 
   dependency-submission:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
@@ -338,3 +355,27 @@ jobs:
         uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           dependency-graph-include-configurations: '^appReleaseReleaseRuntimeClasspath$'
+
+  # A red main reaches the owner as an issue (plan P0-6): one open issue, a
+  # comment per red run, closed by the next green run.
+  report-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # dependency-submission is left out: a failed graph upload is not a red build.
+    needs: [validate-metadata, static, test, release-r8, release-smoke]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'Build & Test is red on main'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: bash scripts/ci/report-failure.sh

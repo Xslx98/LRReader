@@ -1,6 +1,6 @@
 {
   "legs": {
-    "nightly": {
+    "latest": {
       "archive/categories": [
         "categories",
         "operation",

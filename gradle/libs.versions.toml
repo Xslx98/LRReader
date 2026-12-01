@@ -4,12 +4,18 @@
 [versions]
 # --- Build tools ---
 agp = "8.13.2"
-# Kotlin capped at 2.3.21: KSP latest (2.3.9, decoupled versioning since KSP 2.3.0)
-# aligns with the Kotlin 2.3 line; Kotlin 2.4.0 support unconfirmed as of 2026-07.
+# Kotlin capped at 2.3.21: KSP 2.3.9 (decoupled versioning since KSP 2.3.0) is
+# built for the Kotlin 2.3 line.
 # kotlin/ksp/room upgrade in lockstep: KSP 2.3.x is KSP2-only, Room needs >=2.7 for
 # KSP2, and Room >=2.7 breaks under KSP1 (compiler-embedded serialization leak).
 kotlin = "2.3.21"
 ksp = "2.3.9"
+# NDK and CMake that the ubuntu-latest runner image preinstalls (actions/runner-images
+# Ubuntu2404-Readme.md), so CI builds the .so without downloading either. AGP installs
+# the NDK on first use; install CMake once: sdkmanager "cmake;3.31.5". Moving either
+# changes the shipped .so.
+ndk = "27.3.13750724"
+cmake = "3.31.5"
 
 # --- AndroidX ---
 activity = "1.13.0"
@@ -49,12 +55,11 @@ robolectric = "4.16.1"
 
 # --- Test ---
 junit = "4.13.2"
-joor = "0.9.15"
 
-# --- JitPack (no auto-upgrade) ---
-# Pinned by tag or commit hash; Dependabot/Renovate cannot bump them.
-# Track manually; see ROADMAP for fork plan.
+# --- Maven Central, no longer maintained upstream ---
 advrecyclerview = "1.0.0"
+# --- JitPack (the only module settings.gradle lets JitPack serve) ---
+# Pinned by tag; Dependabot cannot bump it. Track by hand.
 spinkit = "1.4.0"
 
 [libraries]
@@ -99,7 +104,6 @@ spinkit = { module = "com.github.ybq:Android-SpinKit", version.ref = "spinkit" }
 # --- Test ---
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
-joor = { module = "org.jooq:joor", version.ref = "joor" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

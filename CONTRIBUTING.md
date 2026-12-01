@@ -10,6 +10,7 @@ see [SECURITY.md](SECURITY.md).
 |---|---|
 | JDK | 21 (CI uses Temurin) |
 | Android SDK | compileSdk / targetSdk 36, minSdk 28 |
+| NDK, CMake | `ndk` and `cmake` in `gradle/libs.versions.toml`; the build installs the NDK, install CMake once with `sdkmanager "cmake;<version>"` |
 | Android Gradle Plugin, Kotlin | see `gradle/libs.versions.toml` |
 
 All library and plugin versions live in `gradle/libs.versions.toml`. Reference
@@ -29,10 +30,11 @@ bash scripts/ci-check.sh                        # every CI gate, locally
 
 The debug APK is written to `app/build/outputs/apk/appRelease/debug/`.
 
-`scripts/ci-check.sh` runs the same gates as CI: assemble, unit tests, lint,
-detekt with type resolution, the release DEX log and retrace checks, Room schema drift,
-baseline growth, the `runCatching` cap, the coverage floor and the JitPack AAR
-checksums. Run it before opening a pull request (`ANDROID_HOME` must be set).
+`scripts/ci-check.sh` runs the same gates as CI, among them assemble, unit tests,
+lint, detekt with type resolution, the release DEX log and retrace checks, Room
+schema drift, baseline growth, the `runCatching` cap, the coverage floor and the
+APK size and profile checks. Run it before opening a pull request (`ANDROID_HOME`
+must be set).
 
 Release builds are signed with a key that is not part of the repository;
 `:app:assembleAppReleaseRelease` needs your own keystore in `local.properties`
@@ -147,9 +149,9 @@ app:
   condition), run its test, see it fail, then restore the code.
 - Unit tests run on the JVM with Robolectric. Avoid `Thread.sleep`: wait for the
   event, or use the coroutine test dispatcher.
-- Line coverage of the `dao`, `download` and `gallery` packages must not drop
-  below the floor in `scripts/ci/coverage-floor.txt`. Raise the floor when your
-  change raises coverage.
+- Line coverage of each package listed in `scripts/ci/coverage-floor.txt` must
+  not drop below its floor there. Raise the floor when your change raises
+  coverage.
 - Tests in `app/src/test/java/com/lanraragi/reader/contract/` run the client
   against a real LANraragi in Docker, weekly and on changes to that job. The
   default test run leaves them out. A new endpoint in `client/api` gets one; see

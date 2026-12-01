@@ -10,6 +10,8 @@ android {
     namespace 'com.lanraragi.reader'
     testNamespace 'com.lanraragi.reader.debug'
     compileSdk 36
+    // Same NDK as :framework: stripping the native libs resolves one here too.
+    ndkVersion libs.versions.ndk.get()
 
     flavorDimensions "distribute"
     productFlavors {
@@ -414,7 +416,7 @@ dependencies {
     implementation libs.coroutines.android
     // lifecycleScope for Fragment coroutines (viewLifecycleOwner.lifecycleScope)
     implementation libs.lifecycle.runtime.ktx
-    // ViewModel for Paging 3 gallery list
+    // ViewModels (gallery list, detail, tank screens)
     implementation libs.lifecycle.viewmodel.ktx
     // ProcessLifecycleOwner — used by AppLockGate to detect background→foreground
     // transitions and re-prompt the security pattern.
@@ -437,7 +439,6 @@ dependencies {
 
     testImplementation libs.junit
     testImplementation libs.robolectric
-    testImplementation libs.joor
     testImplementation libs.okhttp.mockwebserver
     testImplementation libs.okhttp.tls
     testImplementation libs.coroutines.test
