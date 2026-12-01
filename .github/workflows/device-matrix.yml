@@ -1,0 +1,105 @@
+name: Device matrix (API 28, 36)
+
+# The release smoke (scripts/ci/smoke-release.sh) on the oldest supported API
+# and the newest image, beyond build.yml's API 34 gate (audit 2026-11-30 plan
+# P2-1). A weekly signal to read, not a merge gate: nothing requires this
+# check. The perf measurement stays on API 34, where its budgets were set. A
+# red scheduled run opens or updates an issue (report-failure below).
+
+on:
+  schedule:
+    - cron: '47 4 * * 3'
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'One API level to run (empty: 28 and 36)'
+        required: false
+        default: ''
+  # Only for changes to the job itself: a dispatch cannot run until this file
+  # is on main, and the emulator legs are too slow for every PR.
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/device-matrix.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  smoke:
+    name: smoke (API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # A red API 36 leg must not cancel the API 28 one, or the other way round.
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.api_level && format('[{0}]', inputs.api_level) || '[28, 36]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup JDK
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: 'temurin'
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Build signed release with a throwaway key
+        # Same build as build.yml's release-smoke: the real signing key never
+        # leaves the maintainer's machine.
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/smoke.jks" -alias smoke \
+            -keyalg RSA -keysize 2048 -validity 1 -storepass smokepass -keypass smokepass \
+            -dname "CN=LRReader CI smoke"
+          chmod +x ./gradlew
+          RELEASE_STORE_FILE="$RUNNER_TEMP/smoke.jks" RELEASE_STORE_PASSWORD=smokepass \
+            RELEASE_KEY_ALIAS=smoke RELEASE_KEY_PASSWORD=smokepass \
+            ./gradlew :app:assembleAppReleaseRelease -PsmokeX86
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the release smoke on an emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/ci/smoke-release.sh app/build/outputs/apk/appRelease/release/app-appRelease-release.apk
+
+  # A red scheduled run reaches the owner as an issue (plan P0-6): one open
+  # issue, a comment per red run, closed by the next green run.
+  report-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [smoke]
+    if: always() && github.event_name == 'schedule'
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'Device matrix smoke is red'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: bash scripts/ci/report-failure.sh

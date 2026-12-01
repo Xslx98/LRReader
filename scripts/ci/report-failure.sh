@@ -3,7 +3,7 @@
 # (audit 2026-11-30 plan P0-6): a red run comments its URL on the open issue
 # titled $TITLE, or opens that issue; a green run comments and closes it.
 # Writes nothing but the run URL. Run by the report-failure job of
-# build.yml (push to main) and contract.yml (schedule).
+# build.yml (push to main), contract.yml and device-matrix.yml (schedule).
 # Env: TITLE, RUN_URL, FAILED (true|false), GH_TOKEN, GH_REPO.
 set -euo pipefail
 
