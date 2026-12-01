@@ -63,8 +63,7 @@ reported to the community leaders responsible for enforcement. This project has
 no public e-mail address: report privately through GitHub's private reporting
 form (**Security → Report a vulnerability**,
 <https://github.com/Xslx98/LRReader/security/advisories/new>) and start the
-title with "Conduct:". GitHub's **Report content** option also works for a
-comment, issue or pull request.
+title with "Conduct:".
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
