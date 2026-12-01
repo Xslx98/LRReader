@@ -12,6 +12,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.util.MathUtils
 import com.lanraragi.framework.util.ViewUtils
@@ -162,8 +163,11 @@ class ReaderChromeController(private val activity: Activity) {
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
         val galleryHeader = activity.findViewById<GalleryHeader>(R.id.gallery_header)
+        val fullscreen = ReadingSettings.getReadingFullscreen()
         galleryHeader.setOnApplyWindowInsetsListener { _, insets ->
             galleryHeader.setDisplayCutout(insets.displayCutout)
+            val compat = WindowInsetsCompat.toWindowInsetsCompat(insets, galleryHeader)
+            galleryHeader.updatePadding(top = headerTopInset(fullscreen, compat))
             insets
         }
     }
@@ -301,6 +305,22 @@ class ReaderChromeController(private val activity: Activity) {
             last > index -> res.getString(R.string.cd_reader_pages, index + 1, last + 1, size)
             else -> res.getString(R.string.cd_reader_page, index + 1, size)
         }
+
+        /**
+         * How far the header moves down. Fullscreen hides the status bar while
+         * the header shows (the menu fades the header out when it brings the
+         * bar back), so none. Otherwise the window still lays out behind the
+         * bars (edge-to-edge is enforced from targetSdk 35), and the header
+         * clears the status bar and a cutout in it.
+         */
+        internal fun headerTopInset(fullscreen: Boolean, insets: WindowInsetsCompat): Int =
+            if (fullscreen) {
+                0
+            } else {
+                insets.getInsets(
+                    WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+                ).top
+            }
 
         @JvmStatic
         fun resolveOrientation(screenRotation: Int): Int = when (screenRotation) {
