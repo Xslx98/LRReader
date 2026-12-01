@@ -21,6 +21,7 @@ import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.collectInto
 import com.lanraragi.reader.containedTestScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -332,6 +333,16 @@ class DownloadsViewModelTest {
         assertEquals("new", event.to)
 
         job.cancel()
+    }
+
+    @Test
+    fun onRenameLabel_withNoCollector_keepsTheEventForTheNextView() {
+        // The Downloads view is stopped while a label is renamed elsewhere.
+        vm.onRenameLabel("old", "new")
+
+        val events = vm.downloadEvent.collectInto(testScope)
+
+        assertEquals(listOf<DownloadUiEvent>(DownloadUiEvent.LabelRenamed("old", "new")), events)
     }
 
     @Test

@@ -99,8 +99,9 @@ app:
 ### Architecture
 
 - Every functional screen has a ViewModel scoped to the scene
-  (`ViewModelProvider(this)`); scenes observe `StateFlow` / `SharedFlow` and
-  hold no business logic.
+  (`ViewModelProvider(this)`); scenes observe `StateFlow` state and
+  one-shot events from a buffered `Channel` (`receiveAsFlow()`, see
+  `ServerListViewModel`), and hold no business logic.
 - UI code reaches persistence through the repositories on
   `ServiceRegistry.dataModule`, not through `LegacyDb` directly.
 - Network and database work that is not screen state (membership changes,

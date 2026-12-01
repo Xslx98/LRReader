@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.FavouriteStatusRouter
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.awaitViewModelIdle
 import com.lanraragi.reader.collectInto
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.dao.AppDatabase
@@ -155,6 +156,25 @@ class QuickSearchViewModelTest {
         awaitUntil { events.isNotEmpty() }
         assertTrue("Should emit Deleted event",
             events.any { it is QuickSearchViewModel.QuickSearchUiEvent.Deleted })
+    }
+
+    @Test
+    fun deleteQuickSearch_withNoCollector_keepsTheEventForTheNextView() {
+        val qs = insertQuickSearch("Delete Me", time = 100)
+        val vm = QuickSearchViewModel()
+        vm.loadQuickSearches()
+        awaitUntil { vm.state.value.items.size == 1 }
+
+        // The view is gone while the delete runs (the row leaves the list
+        // at once; the event follows the database write).
+        vm.deleteQuickSearch(qs)
+        awaitViewModelIdle(vm)
+
+        // The re-attached view still gets the result exactly once.
+        val events = vm.uiEvent.collectInto(eventScope)
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(1, events.size)
+        assertTrue(events[0] is QuickSearchViewModel.QuickSearchUiEvent.Deleted)
     }
 
     @Test

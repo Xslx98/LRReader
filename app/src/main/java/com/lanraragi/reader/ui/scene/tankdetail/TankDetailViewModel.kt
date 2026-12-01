@@ -29,12 +29,12 @@ import com.lanraragi.reader.domain.FavoriteState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -153,10 +153,12 @@ class TankDetailViewModel : ViewModel() {
 
     private var loadJob: Job? = null
 
-    private val _ratingError = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _ratingError = Channel<String>(Channel.BUFFERED)
 
     /** A rating PUT failed (already rolled back); carries the user-facing message. */
-    val ratingError: SharedFlow<String> = _ratingError.asSharedFlow()
+    val ratingError: Flow<String> = _ratingError.receiveAsFlow()
 
     private var ratingJob: Job? = null
 
@@ -167,8 +169,10 @@ class TankDetailViewModel : ViewModel() {
         data class Error(val message: String) : Event
     }
 
-    private val _events = MutableSharedFlow<Event>(extraBufferCapacity = 4)
-    val events: SharedFlow<Event> = _events.asSharedFlow()
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _events = Channel<Event>(Channel.BUFFERED)
+    val events: Flow<Event> = _events.receiveAsFlow()
 
     // -------------------------------------------------------------------------
     // Seams (production defaults; replaceable for tests)
@@ -324,7 +328,7 @@ class TankDetailViewModel : ViewModel() {
                 Log.e(TAG, "Tank rating PUT failed; rolling back", e)
                 _state.update { s -> if (s != null && s.tags == merged) s.copy(tags = previousTags) else s }
                 val ctx = ServiceRegistry.appModule.getContext()
-                _ratingError.tryEmit(friendlyError(ctx, e))
+                _ratingError.trySend(friendlyError(ctx, e))
             }
         }
     }
@@ -365,12 +369,12 @@ class TankDetailViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 tanks.delete(connection(url), tankId, current.name)
-                _events.tryEmit(Event.Deleted)
+                _events.trySend(Event.Deleted)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val ctx = ServiceRegistry.appModule.getContext()
-                _events.tryEmit(Event.Error(friendlyError(ctx, e)))
+                _events.trySend(Event.Error(friendlyError(ctx, e)))
             }
         }
     }

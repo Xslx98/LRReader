@@ -572,6 +572,19 @@ class TankDetailViewModelTest {
     }
 
     @Test
+    fun submitRating_failureWhileTheViewIsGone_isReportedToTheNextView() {
+        putStatus = 500
+        val vm = loadedVm()
+
+        vm.submitRating(1f)
+        awaitViewModelIdle(vm)
+
+        val errors = vm.ratingError.collectInto(eventScope)
+        awaitUntil { errors.isNotEmpty() }
+        assertEquals(1, errors.size)
+    }
+
+    @Test
     fun submitRating_sameValueIsANoOp() {
         val vm = loadedVm()
 
@@ -620,6 +633,18 @@ class TankDetailViewModelTest {
         assertEquals(listOf(TANK), forgotten)
         assertEquals(listOf(TANK), dissolved)
         assertEquals("categories cleared before the DELETE", listOf("dissolve $TANK My Tank deletes=0"), categoryCalls)
+    }
+
+    @Test
+    fun deleteTank_whileTheViewIsGone_stillClosesTheNextView() {
+        val vm = loadedVm()
+
+        vm.deleteTank()
+        awaitViewModelIdle(vm)
+
+        val events = vm.events.collectInto(eventScope)
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(listOf<TankDetailViewModel.Event>(TankDetailViewModel.Event.Deleted), events.toList())
     }
 
     @Test

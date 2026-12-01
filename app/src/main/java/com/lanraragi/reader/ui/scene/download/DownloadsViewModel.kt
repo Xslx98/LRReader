@@ -20,13 +20,12 @@ import com.lanraragi.reader.download.search.DownloadListInfosExecutor
 import com.lanraragi.reader.download.search.DownloadSearchMatcher
 import com.lanraragi.reader.storage.StorageFile
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -103,10 +102,12 @@ class DownloadsViewModel @JvmOverloads constructor(
     // DownloadInfoListener → sealed DownloadUiEvent forwarding
     // -------------------------------------------------------------------------
 
-    private val _downloadEvent = MutableSharedFlow<DownloadUiEvent>(extraBufferCapacity = 16)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _downloadEvent = Channel<DownloadUiEvent>(Channel.BUFFERED)
 
     /** Single event stream for all [DownloadInfoListener] callbacks. */
-    val downloadEvent: SharedFlow<DownloadUiEvent> = _downloadEvent.asSharedFlow()
+    val downloadEvent: Flow<DownloadUiEvent> = _downloadEvent.receiveAsFlow()
 
     // -------------------------------------------------------------------------
     // Lifecycle: register/unregister listener
@@ -551,19 +552,19 @@ class DownloadsViewModel @JvmOverloads constructor(
     override fun onReplace(newInfo: DownloadInfo, oldInfo: DownloadInfo) {
         downloadDirCache.invalidate(oldInfo.arcid)
         downloadDirCache.invalidate(newInfo.arcid)
-        _downloadEvent.tryEmit(DownloadUiEvent.Replaced(newInfo, oldInfo))
+        _downloadEvent.trySend(DownloadUiEvent.Replaced(newInfo, oldInfo))
     }
 
     override fun onChange() {
-        _downloadEvent.tryEmit(DownloadUiEvent.LabelDeleted)
+        _downloadEvent.trySend(DownloadUiEvent.LabelDeleted)
     }
 
     override fun onRenameLabel(from: String, to: String) {
-        _downloadEvent.tryEmit(DownloadUiEvent.LabelRenamed(from, to))
+        _downloadEvent.trySend(DownloadUiEvent.LabelRenamed(from, to))
     }
 
     override fun onUpdateLabels() {
-        _downloadEvent.tryEmit(DownloadUiEvent.LabelsChanged)
+        _downloadEvent.trySend(DownloadUiEvent.LabelsChanged)
     }
 
     companion object {

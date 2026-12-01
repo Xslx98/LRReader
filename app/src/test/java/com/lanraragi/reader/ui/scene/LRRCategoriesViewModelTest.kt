@@ -214,6 +214,25 @@ class LRRCategoriesViewModelTest {
         awaitUntil { events.any { it is LRRCategoriesViewModel.CategoriesUiEvent.ShowError } }
     }
 
+    /** The failed-reload toast fired while the view was stopped reaches the next collector, once. */
+    @Test
+    fun loadCategories_failedReload_withNoCollector_keepsTheToastForTheNextView() {
+        server.enqueue(MockResponse().setBody(
+            """[{"id":"SET_aaaaaaaaaa","name":"Kept","archives":[],"pinned":"0","search":""}]"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("Unauthorized"))
+        val vm = LRRCategoriesViewModel()
+        vm.loadCategories()
+        awaitUntil { vm.state.value is ListScreenState.Content }
+        vm.loadCategories()
+        awaitUntil { vm.state.value is ListScreenState.Error }
+
+        val events = vm.uiEvent.collectInto(eventScope)
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(1, events.size)
+        assertTrue(events[0] is LRRCategoriesViewModel.CategoriesUiEvent.ShowError)
+    }
+
     @Test
     fun loadCategories_emptyList_setsEmptyCategories() {
         server.enqueue(MockResponse().setBody("[]"))

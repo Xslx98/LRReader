@@ -21,6 +21,9 @@ import java.util.function.Consumer
  * on foreground return. SharedFlow(replay=0) emissions during a STOPPED
  * window are LOST to this collector — if losing an event corrupts a state
  * machine or data consistency, use [collectFlowWhileCreated] instead.
+ * One-shot screen events (tips, results) use a buffered channel
+ * (`Channel(BUFFERED).receiveAsFlow()`) instead: what is sent while the view
+ * is stopped or gone waits, and this collector hands it over on return.
  *
  * Convention: Scene collectors pass `viewLifecycleOwner` — the scene
  * framework detaches covered scenes (view destroyed, fragment alive), so a

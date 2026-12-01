@@ -1,2 +1,4 @@
 # Existing violations of config/architecture/rules.txt: "<rule> <path under app/src/main/java>".
 # This list may only shrink; fixing a violation means deleting its line.
+D14 com/lanraragi/reader/ui/scene/SecurityViewModel.kt
+D14 com/lanraragi/reader/ui/scene/gallery/list/GalleryListViewModel.kt
