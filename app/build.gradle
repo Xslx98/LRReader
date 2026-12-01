@@ -488,9 +488,9 @@ tasks.register('jacocoTestReport', JacocoReport) {
         html.required = true
     }
     def mainSrc = "${project.projectDir}/src/main/java"
+    // Generated code: R, BuildConfig, view binding classes and Room's *_Impl.
     def classExcludes = ['**/R.class', '**/R$*.class', '**/BuildConfig.*', '**/Manifest*.*',
-                         '**/*_MembersInjector.class', '**/Dagger*Component*.*',
-                         '**/*_Factory.class', '**/*_Impl*.class']
+                         '**/databinding/**', '**/*_Impl*.class']
     def debugTree = fileTree(dir: "${buildDir}/tmp/kotlin-classes/appReleaseDebug",
         excludes: classExcludes)
     // javac output: the framework's Java files (com.lanraragi.framework.*),

@@ -157,10 +157,12 @@ jobs:
           ./gradlew app:testAppReleaseDebugUnitTest :framework:testDebugUnitTest
 
       - name: Coverage must not drop below the floor
-        # Line coverage of dao / download / gallery and the framework against
-        # scripts/ci/coverage-floor.txt (audit 2026-10-04 C47 / REL-23).
+        # Line coverage of each package in scripts/ci/coverage-floor.txt
+        # against its floor (audit 2026-10-04 C47 / REL-23); the numbers of
+        # every package go to the step summary.
         run: |
           ./gradlew app:jacocoTestReport
+          { echo '### Line coverage'; echo '```'; bash scripts/ci/check-coverage.sh --print; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           bash scripts/ci/check-coverage.sh
 
       - name: Upload Test Reports

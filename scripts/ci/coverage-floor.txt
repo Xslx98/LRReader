@@ -19,3 +19,8 @@ com/lanraragi/framework/lib/glview 16.2
 com/lanraragi/framework/lib/image 64.8
 com/lanraragi/framework/scene 51.9
 com/lanraragi/framework/widget 9.6
+com/lanraragi/reader/client 0
+com/lanraragi/reader/security 0
+com/lanraragi/reader/server 0
+com/lanraragi/reader/tankoubon 0
+com/lanraragi/reader/ui 0
