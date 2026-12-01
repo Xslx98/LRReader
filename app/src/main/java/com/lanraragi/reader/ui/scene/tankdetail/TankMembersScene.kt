@@ -542,6 +542,7 @@ class TankMembersScene : BaseScene() {
             Toast.makeText(ctx, R.string.error_empty, Toast.LENGTH_SHORT).show()
             return
         }
+        requestNotificationPermissionForDownloads()
         val dm = ServiceRegistry.dataModule.downloadManager
         val plan = TankFillDispatcher.plan(members) { dm.getDownloadState(it) }
         TankFillDispatcher.dispatch(
