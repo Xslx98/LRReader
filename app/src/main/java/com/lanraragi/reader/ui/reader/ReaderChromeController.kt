@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Resources
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.SeekBar
@@ -12,6 +13,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.util.MathUtils
@@ -163,9 +165,12 @@ class ReaderChromeController(private val activity: Activity) {
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 
         // Fixed for this instance: changing it recreates the reader.
-        bindHeaderInsets(
-            activity.findViewById(R.id.gallery_header),
-            ReadingSettings.getReadingFullscreen(),
+        val fullscreen = ReadingSettings.getReadingFullscreen()
+        bindHeaderInsets(activity.findViewById(R.id.gallery_header), fullscreen)
+        bindPageAreaInsets(
+            ViewUtils.requireView(activity, R.id.gl_root_view),
+            ViewUtils.requireView(activity, R.id.stamp_overlay),
+            fullscreen,
         )
     }
 
@@ -318,6 +323,27 @@ class ReaderChromeController(private val activity: Activity) {
                     WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
                 ).top
             }
+
+        /**
+         * Unless [fullscreen], insets the page area by the system bars and the
+         * display cutout, so pages are not drawn behind the bars that stay up.
+         * [stampOverlay] draws in [pageView]'s coordinates, so it gets the same
+         * frame.
+         */
+        internal fun bindPageAreaInsets(pageView: View, stampOverlay: View, fullscreen: Boolean) {
+            if (fullscreen) return
+            ViewCompat.setOnApplyWindowInsetsListener(pageView) { _, insets ->
+                val bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
+                for (view in listOf(pageView, stampOverlay)) {
+                    view.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                        setMargins(bars.left, bars.top, bars.right, bars.bottom)
+                    }
+                }
+                insets
+            }
+        }
 
         /** Keeps [header] off the display cutout and, unless [fullscreen], below the status bar. */
         internal fun bindHeaderInsets(header: GalleryHeader, fullscreen: Boolean) {

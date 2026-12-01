@@ -36,6 +36,7 @@ class GalleryStampOps(
     private val placingBar: View = activity.findViewById(R.id.stamps_placing_bar)
 
     private var card: PopupWindow? = null
+    private val windowOffset = IntArray(2)
 
     init {
         activity.findViewById<Button>(R.id.stamps_placing_cancel)
@@ -153,13 +154,11 @@ class GalleryStampOps(
         val y = (screenY.roundToInt() + offsetPx)
             .coerceAtMost(overlay.height - view.measuredHeight)
             .coerceAtLeast(0)
-        // Coordinate-space invariant: (x, y) are overlay-local while
-        // showAtLocation positions in window coordinates. The overlay fills
-        // the immersive fullscreen root with no inset consumption between
-        // the window origin and the overlay origin, so the two spaces
-        // coincide here. Revisit if this Activity ever gains
-        // fitsSystemWindows or a toolbar above stamp_overlay.
-        popup.showAtLocation(overlay, Gravity.NO_GRAVITY, x, y)
+        // (x, y) are overlay-local; showAtLocation takes window coordinates.
+        // The overlay starts below the status bar when fullscreen is off
+        // (ReaderChromeController.bindPageAreaInsets).
+        overlay.getLocationInWindow(windowOffset)
+        popup.showAtLocation(overlay, Gravity.NO_GRAVITY, windowOffset[0] + x, windowOffset[1] + y)
         card = popup
     }
 
