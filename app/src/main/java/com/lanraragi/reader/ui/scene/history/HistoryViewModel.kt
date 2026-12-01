@@ -18,11 +18,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -162,10 +159,12 @@ class HistoryViewModel @JvmOverloads constructor(
         _editError.trySend(friendlyError(ServiceRegistry.appModule.getContext(), e))
     }
 
-    private val _batchRemoveDone = MutableSharedFlow<Pair<Int, Int>>(extraBufferCapacity = 1)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _batchRemoveDone = Channel<Pair<Int, Int>>(Channel.BUFFERED)
 
     /** Emits `(succeeded, failed)` once a [removeHistories] run completes. */
-    val batchRemoveDone: SharedFlow<Pair<Int, Int>> = _batchRemoveDone.asSharedFlow()
+    val batchRemoveDone: Flow<Pair<Int, Int>> = _batchRemoveDone.receiveAsFlow()
 
     /**
      * Removes the given archives from history (multi-select batch), then
@@ -176,7 +175,7 @@ class HistoryViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val tally = historyEdits.remove(archives)
             loadHistory()
-            _batchRemoveDone.tryEmit(tally)
+            _batchRemoveDone.trySend(tally)
         }
     }
 

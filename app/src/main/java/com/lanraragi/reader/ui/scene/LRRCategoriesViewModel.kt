@@ -12,12 +12,12 @@ import com.lanraragi.reader.client.api.friendlyError
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -63,10 +63,12 @@ class LRRCategoriesViewModel(
     // One-shot UI events
     // -------------------------------------------------------------------------
 
-    private val _uiEvent = MutableSharedFlow<CategoriesUiEvent>(extraBufferCapacity = 8)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _uiEvent = Channel<CategoriesUiEvent>(Channel.BUFFERED)
 
     /** One-shot events for Toast display (success/error messages). */
-    val uiEvent: SharedFlow<CategoriesUiEvent> = _uiEvent.asSharedFlow()
+    val uiEvent: Flow<CategoriesUiEvent> = _uiEvent.receiveAsFlow()
 
     /**
      * Sealed interface for one-shot UI events emitted by this ViewModel.
@@ -123,7 +125,7 @@ class LRRCategoriesViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 if (!write()) return@launch
-                _uiEvent.tryEmit(CategoriesUiEvent.ShowSuccess(successRes))
+                _uiEvent.trySend(CategoriesUiEvent.ShowSuccess(successRes))
                 reload()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -147,13 +149,13 @@ class LRRCategoriesViewModel(
             Log.e(TAG, "Failed to load categories", e)
             val message = friendlyError(ServiceRegistry.appModule.getContext(), e)
             on(ListScreenState.Event.Failed(message))
-            if (_state.value.items.isNotEmpty()) _uiEvent.tryEmit(CategoriesUiEvent.ShowError(message))
+            if (_state.value.items.isNotEmpty()) _uiEvent.trySend(CategoriesUiEvent.ShowError(message))
         }
     }
 
     private fun emitError(e: Exception) {
         val context = ServiceRegistry.appModule.getContext()
-        _uiEvent.tryEmit(CategoriesUiEvent.ShowError(friendlyError(context, e)))
+        _uiEvent.trySend(CategoriesUiEvent.ShowError(friendlyError(context, e)))
     }
 
     /**

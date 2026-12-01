@@ -262,6 +262,22 @@ class HistoryViewModelTest {
         assertOneEditError(vm)
     }
 
+    @Test
+    fun removeHistories_withNoCollector_keepsTheTallyForTheNextView() = runBlocking {
+        insertGalleries(1L to "Gallery One", 2L to "Gallery Two")
+        val vm = HistoryViewModel()
+        vm.loadHistory()
+        awaitViewModelIdle(vm)
+
+        // The scene is stopped (Home) while the batch runs.
+        vm.removeHistories(vm.state.value.items.map { it.archive })
+        awaitViewModelIdle(vm)
+
+        // The returning view gets the tally exactly once.
+        assertEquals(2 to 0, withTimeout(2_000) { vm.batchRemoveDone.first() })
+        assertNull(withTimeoutOrNull(200) { vm.batchRemoveDone.first() })
+    }
+
     // ═══════════════════════════════════════════════════════════
     // Helpers
     // ═══════════════════════════════════════════════════════════

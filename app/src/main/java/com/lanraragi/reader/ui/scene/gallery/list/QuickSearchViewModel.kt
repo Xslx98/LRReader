@@ -10,12 +10,12 @@ import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,10 +62,12 @@ class QuickSearchViewModel : ViewModel() {
         data class Deleted(val quickSearch: QuickSearch) : QuickSearchUiEvent
     }
 
-    private val _uiEvent = MutableSharedFlow<QuickSearchUiEvent>(extraBufferCapacity = 1)
+    // Buffered channel: an event sent while the view is stopped or gone
+    // waits for the next collector (see ServerListViewModel._uiEvent).
+    private val _uiEvent = Channel<QuickSearchUiEvent>(Channel.BUFFERED)
 
     /** Emitted for one-shot UI events (error messages, deletion confirmations). */
-    val uiEvent: SharedFlow<QuickSearchUiEvent> = _uiEvent.asSharedFlow()
+    val uiEvent: Flow<QuickSearchUiEvent> = _uiEvent.receiveAsFlow()
 
     // -------------------------------------------------------------------------
     // Data loading
@@ -110,10 +112,10 @@ class QuickSearchViewModel : ViewModel() {
                 withContext(Dispatchers.IO + NonCancellable) {
                     ServiceRegistry.dataModule.quickSearchRepository.delete(quickSearch)
                 }
-                _uiEvent.tryEmit(QuickSearchUiEvent.Deleted(quickSearch))
+                _uiEvent.trySend(QuickSearchUiEvent.Deleted(quickSearch))
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to delete quick search", e)
-                _uiEvent.tryEmit(QuickSearchUiEvent.ShowError(friendlyError(ServiceRegistry.appModule.getContext(), e)))
+                _uiEvent.trySend(QuickSearchUiEvent.ShowError(friendlyError(ServiceRegistry.appModule.getContext(), e)))
                 // Reconcile: the row is still in the DB — reload so it
                 // reappears instead of leaving UI and DB diverged.
                 loadQuickSearches()
@@ -152,7 +154,7 @@ class QuickSearchViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to move quick search", e)
-                _uiEvent.tryEmit(QuickSearchUiEvent.ShowError(friendlyError(ServiceRegistry.appModule.getContext(), e)))
+                _uiEvent.trySend(QuickSearchUiEvent.ShowError(friendlyError(ServiceRegistry.appModule.getContext(), e)))
             }
         }
     }
