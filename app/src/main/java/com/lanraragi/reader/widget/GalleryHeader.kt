@@ -83,9 +83,11 @@ class GalleryHeader(context: Context, attrs: AttributeSet) : ViewGroup(context, 
         measureChild(rect, view, width, 0, 0)
         rect.offset(lastX, lastY)
 
+        // The rect already starts below paddingTop; move it only the rest of
+        // the way past the notch.
         for (notch in displayCutout!!.boundingRects) {
             if (Rect.intersects(notch, rect)) {
-                offset = maxOf(offset, notch.bottom - lastY)
+                offset = maxOf(offset, notch.bottom - lastY - paddingTop)
             }
         }
 

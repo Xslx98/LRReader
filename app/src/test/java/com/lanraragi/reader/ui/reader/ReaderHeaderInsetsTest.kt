@@ -73,6 +73,14 @@ class ReaderHeaderInsetsTest {
     }
 
     @Test
+    fun `a notch reaching past the inset moves the progress just below it`() {
+        val header = laidOutHeader(fullscreen = false, insets(statusBar = 136, safeTop = 100, bottom = 200))
+
+        assertEquals(200 + margin, header.topOf(R.id.progress))
+        assertEquals(136 + margin, header.topOf(R.id.clock))
+    }
+
+    @Test
     fun `fullscreen keeps the header at the top edge and steps the progress past the notch`() {
         val header = laidOutHeader(fullscreen = true, insets(statusBar = 136, safeTop = 100, bottom = 100))
 
