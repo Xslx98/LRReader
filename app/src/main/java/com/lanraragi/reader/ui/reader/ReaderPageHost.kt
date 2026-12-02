@@ -90,11 +90,12 @@ class ReaderPageHost(private val activity: Activity) {
     ) {
         val gv = galleryView ?: return
         val pageFit = PageFit.of(layoutMode, scaleMode)
-        if (pageFit != this.pageFit) {
+        val fitChanged = pageFit != this.pageFit
+        if (fitChanged) {
             // Decoded pages are sampled for the old fit (a FIT-sampled wide
             // page is far too small for fit height): drop the cached ones so
-            // they re-decode for the new mode. Pages on screen keep their
-            // texture until they are bound again.
+            // they re-decode for the new mode. The pages on screen are
+            // reloaded below, once the new modes are posted.
             this.pageFit = pageFit
             provider?.onTrimMemory(MemoryTrim.Action.CLEAR)
         }
@@ -107,6 +108,9 @@ class ReaderPageHost(private val activity: Activity) {
         }
         gv.setScaleMode(scaleMode)
         gv.setStartPosition(startPosition)
+        if (fitChanged) {
+            gv.reloadPages()
+        }
 
         gv.setPagerInterval(
             if (showPageInterval) {
