@@ -12,10 +12,8 @@ import android.graphics.ImageDecoder.ImageInfo
 import android.graphics.ImageDecoder.Source
 import android.graphics.PixelFormat
 import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.AnimationDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
@@ -72,59 +70,52 @@ class Image private constructor(
             // Sampling depends on the pixel size and the target only (audit
             // 2026-10-06c PERF-01): the old EhViewer floor of fileSize / 10 MiB + 1
             // halved large lossless pages that already fit the screen.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val src = ImageDecoder.createSource(
-                    source.channel.map(
-                        FileChannel.MapMode.READ_ONLY, 0,
-                        fileSize
-                    )
+            val src = ImageDecoder.createSource(
+                source.channel.map(
+                    FileChannel.MapMode.READ_ONLY, 0,
+                    fileSize
                 )
-                try {
-                    mDrawableRef.set(
-                        ImageDecoder.decodeDrawable(src) { decoder: ImageDecoder, info: ImageInfo, _: Source ->
-                            decoder.allocator =
-                                if (hardware) ALLOCATOR_DEFAULT else ALLOCATOR_SOFTWARE
-                            // Sadly we must use software memory since we need copy it to tile buffer, fuck glgallery
-                            // Idk it will cause how much performance regression
-                            // Thumbnail loads pass an explicit target; the reader
-                            // passes none and samples by its scale mode.
-                            val sampleSize = computeDecodeSampleSize(
-                                info.size.width, info.size.height,
-                                targetWidth, targetHeight, sampleMultiplier, pageFit
-                            )
-                            if (Log.isLoggable(TAG, Log.DEBUG)) {
-                                Log.d(
-                                    TAG,
-                                    "decode ${info.size.width}x${info.size.height}" +
-                                        " sample=$sampleSize" +
-                                        " target=${targetWidth}x$targetHeight fit=$pageFit"
-                                )
-                            }
-                            decoder.setTargetSampleSize(sampleSize)
-                            // Don't
-                        }
-                    )
-                } catch (e: DecodeException) {
-                    // ImageDecoder 失败时回退到 BitmapFactory
-                    try {
-                        // 重置流位置以便重新读取
-                        source.channel.position(0)
-                        val bitmap = decodeSampledBitmap(
-                            source, targetWidth, targetHeight, sampleMultiplier, pageFit
+            )
+            try {
+                mDrawableRef.set(
+                    ImageDecoder.decodeDrawable(src) { decoder: ImageDecoder, info: ImageInfo, _: Source ->
+                        decoder.allocator =
+                            if (hardware) ALLOCATOR_DEFAULT else ALLOCATOR_SOFTWARE
+                        // Sadly we must use software memory since we need copy it to tile buffer, fuck glgallery
+                        // Idk it will cause how much performance regression
+                        // Thumbnail loads pass an explicit target; the reader
+                        // passes none and samples by its scale mode.
+                        val sampleSize = computeDecodeSampleSize(
+                            info.size.width, info.size.height,
+                            targetWidth, targetHeight, sampleMultiplier, pageFit
                         )
-                        mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
-                    } catch (fallbackException: Exception) {
-                        ImageTelemetry.recordException(fallbackException)
-                        throw Exception("Android 9 解码失败", e)
+                        if (Log.isLoggable(TAG, Log.DEBUG)) {
+                            Log.d(
+                                TAG,
+                                "decode ${info.size.width}x${info.size.height}" +
+                                    " sample=$sampleSize" +
+                                    " target=${targetWidth}x$targetHeight fit=$pageFit"
+                            )
+                        }
+                        decoder.setTargetSampleSize(sampleSize)
+                        // Don't
                     }
-                }
-                // Should we lazy decode it?
-            } else {
-                val bitmap = decodeSampledBitmap(
-                    source, targetWidth, targetHeight, sampleMultiplier, pageFit
                 )
-                mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
+            } catch (e: DecodeException) {
+                // ImageDecoder 失败时回退到 BitmapFactory
+                try {
+                    // 重置流位置以便重新读取
+                    source.channel.position(0)
+                    val bitmap = decodeSampledBitmap(
+                        source, targetWidth, targetHeight, sampleMultiplier, pageFit
+                    )
+                    mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
+                } catch (fallbackException: Exception) {
+                    ImageTelemetry.recordException(fallbackException)
+                    throw Exception("Android 9 解码失败", e)
+                }
             }
+            // Should we lazy decode it?
         }
         if (mDrawableRef.get() == null) {
             mDrawableRef.set(
@@ -136,11 +127,7 @@ class Image private constructor(
         val initDrawable = checkNotNull(mDrawableRef.get()) {
             "Image has no drawable after initialization"
         }
-        animated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            initDrawable is AnimatedImageDrawable
-        } else {
-            initDrawable is AnimationDrawable
-        }
+        animated = initDrawable is AnimatedImageDrawable
         width = (initDrawable as? BitmapDrawable)?.bitmap?.width
             ?: initDrawable.intrinsicWidth
         height = (initDrawable as? BitmapDrawable)?.bitmap?.height
@@ -160,9 +147,7 @@ class Image private constructor(
     @Synchronized
     fun recycle() {
         val drawable = mDrawableRef.getAndSet(null) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            (drawable as? AnimatedImageDrawable)?.stop()
-        }
+        (drawable as? AnimatedImageDrawable)?.stop()
         if (drawable is BitmapDrawable) {
             drawable.bitmap?.recycle()
         }
@@ -301,9 +286,7 @@ class Image private constructor(
     }
 
     fun start() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            (mDrawableRef.get() as? AnimatedImageDrawable)?.start()
-        }
+        (mDrawableRef.get() as? AnimatedImageDrawable)?.start()
     }
 
     val delay: Int
