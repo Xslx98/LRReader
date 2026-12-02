@@ -560,6 +560,17 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         postMethod(METHOD_SET_START_POSITION, startPosition)
     }
 
+    /**
+     * Unbinds the pages on screen and binds them again, so the adapter requests
+     * each one anew. For a change in how pages are decoded: a page keeps the
+     * image it was bound with until then. The reader lands on the current
+     * page as a layout switch does: long-strip mode drops the offset within
+     * the page, and a two-page spread pairs again from the page aspects.
+     */
+    fun reloadPages() {
+        postMethod(METHOD_RELOAD_PAGES)
+    }
+
     fun setPagerInterval(interval: Int) {
         postMethod(METHOD_SET_PAGER_INTERVAL, interval)
     }
@@ -929,6 +940,14 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         pagerLayoutManager?.setStartPosition(startPosition)
     }
 
+    private fun reloadPagesInternal() {
+        val layoutManager = this.layoutManager ?: return
+        val index = layoutManager.internalCurrentIndex
+        layoutManager.onAttach(layoutManager.onDetach())
+        layoutManager.setCurrentIndex(index)
+        requestFill()
+    }
+
     @RenderThread
     @JvmName("forceFill")
     internal fun forceFill() {
@@ -990,6 +1009,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     METHOD_SET_SCROLL_INTERVAL -> setScrollIntervalInternal(calls.intArg(i, 0))
                     METHOD_SET_SPREAD_MODE -> setSpreadModeInternal(calls.intArg(i, 0))
                     METHOD_SET_SPREAD_PAIRING -> setSpreadPairingInternal(calls.intArg(i, 0))
+                    METHOD_RELOAD_PAGES -> reloadPagesInternal()
                 }
             }
         } finally {
@@ -1455,6 +1475,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         private const val METHOD_SET_CURRENT_PAGE_WITH_FRACTION = 23
         private const val METHOD_SET_SPREAD_MODE = 24
         private const val METHOD_SET_SPREAD_PAIRING = 25
+        private const val METHOD_RELOAD_PAGES = 26
 
         /** [currentSpreadParity] while single pages are shown; [setSpreadPairing] with no stored parity. */
         const val PARITY_UNKNOWN = SpreadPlanner.PARITY_UNKNOWN
