@@ -324,6 +324,9 @@ class Image private constructor(
 
         private const val ARGB_8888_BYTES = 4
 
+        /** See [isTallStrip]. */
+        private const val TALL_STRIP_ASPECT_FACTOR = 2L
+
         /** See [byteCount]: [sourceBytes] plus a 4-byte-per-pixel upload copy when one is needed. */
         internal fun residentBytes(width: Int, height: Int, sourceBytes: Int, config: Bitmap.Config?): Int {
             val uploadCopy = width * height * ARGB_8888_BYTES
@@ -409,7 +412,11 @@ class Image private constructor(
          * handled in place (decoded pages are kept) never shows a page below
          * its 1x size.
          * - FIT: the page fits inside the screen -> the larger ratio; the
-         *   smaller of the portrait and landscape samples.
+         *   smaller of the portrait and landscape samples. A tall strip
+         *   ([isTallStrip]) is sampled as in FIT_WIDTH instead: at 1x it is a
+         *   sliver the reader always zooms to the screen width, and the
+         *   height-bound sample left a 900x9456 strip 300 px wide, blurry at
+         *   that zoom (owner decision 2026-12-02).
          * - FIT_WIDTH (pager fit width, every top-to-bottom page): the width
          *   ratio against the longer screen side. Tall strips keep full width
          *   whatever their height (the earlier "strips stay sharp" ruling);
@@ -431,16 +438,34 @@ class Image private constructor(
         ): Int {
             if (screenW <= 0 || screenH <= 0) return 1
             val longSide = max(screenW, screenH)
+            val widthSample = srcWidth / longSide
             val sample = when (fit) {
-                PageFit.FIT -> min(
-                    max(srcWidth / screenW, srcHeight / screenH),
-                    max(srcWidth / screenH, srcHeight / screenW)
-                )
-                PageFit.FIT_WIDTH -> srcWidth / longSide
+                PageFit.FIT -> if (isTallStrip(srcWidth, srcHeight, screenW, screenH)) {
+                    widthSample
+                } else {
+                    min(
+                        max(srcWidth / screenW, srcHeight / screenH),
+                        max(srcWidth / screenH, srcHeight / screenW)
+                    )
+                }
+                PageFit.FIT_WIDTH -> widthSample
                 PageFit.FIT_HEIGHT -> srcHeight / longSide
                 PageFit.ORIGIN -> computeSampleSize(srcWidth, srcHeight, screenW, screenH)
             }
             return sample.coerceAtLeast(1)
+        }
+
+        /**
+         * A page at least [TALL_STRIP_ASPECT_FACTOR] times the screen's own
+         * aspect ratio (height / width, portrait): in FIT it shows narrower
+         * than half the screen width even in portrait. Independent of the
+         * current orientation, like every [readerSampleSize] rule.
+         */
+        private fun isTallStrip(srcWidth: Int, srcHeight: Int, screenW: Int, screenH: Int): Boolean {
+            if (srcWidth <= 0 || screenW <= 0 || screenH <= 0) return false
+            val longSide = max(screenW, screenH).toLong()
+            val shortSide = min(screenW, screenH).toLong()
+            return srcHeight.toLong() * shortSide >= TALL_STRIP_ASPECT_FACTOR * longSide * srcWidth
         }
 
         /**
