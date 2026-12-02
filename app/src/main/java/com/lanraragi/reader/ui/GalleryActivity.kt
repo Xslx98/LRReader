@@ -330,7 +330,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mChrome.setUpSystemUi()
         val progress = mChrome.bindHeader()
 
-        mChrome.bindSlider(mSliderController, mInputHandler, galleryView, progress)
+        mChrome.bindSlider(mSliderController, mInputHandler, progress)
         mChrome.bindTopBar(
             mSliderController, this, mLaunch.displayTitle(),
             { page0 -> mLaunch.tankMemberTitle(mGalleryProvider, page0) },
@@ -340,6 +340,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         ).also {
             it.bind(ViewUtils.requireView(this, R.id.reader_top_bar_toc), mSliderController::hideMenu)
         }
+        mSliderController.onSeek = ::jumpToPage
 
         val size = galleryProvider.size()
         mSliderController.size = size
