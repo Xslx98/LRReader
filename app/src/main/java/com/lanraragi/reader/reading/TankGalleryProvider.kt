@@ -312,7 +312,8 @@ class TankGalleryProvider(
         }
         if (image != null) {
             if (!notifyPageSucceed(global0, image, generation)) {
-                // The map moved while decoding; the remap's rebind asks again.
+                // The map moved, or the page fit changed, while decoding: the
+                // rebind that follows either asks again.
                 image.recycle()
                 throw TankPageCancelledException(IOException("remapped"))
             }

@@ -105,6 +105,20 @@ abstract class GalleryProvider protected constructor(
         }
     }
 
+    /**
+     * The reader's page fit changed (the new one is already what
+     * [Image.pageFitSource] returns): drop every decoded page, all sampled for
+     * the old fit. Under the lock [notifyPageSucceed] checks the fit in, so a
+     * decode finishing now is either evicted here or refused there.
+     */
+    @UiThread
+    fun onPageFitChanged() {
+        OSUtils.checkMainLoop()
+        synchronized(aspectsLock) {
+            imageCache.evictAll()
+        }
+    }
+
     fun setGLRoot(glRoot: GLRoot?) {
         this.glRoot = glRoot
     }
@@ -253,14 +267,19 @@ abstract class GalleryProvider protected constructor(
     /**
      * Publish page [index]'s decoded [image]. Returns false, and leaves
      * [image] to the caller, when the page was located under an older
-     * [generation]: [index] now means another page. The check and the cache
-     * entry share one lock hold with [forgetPageAspects], so a remap that
-     * then empties the cache cannot miss an entry from before it.
+     * [generation] ([index] now means another page), or when it was sampled
+     * for a reader fit that is no longer the reader's ([Image.readerFit]): the
+     * caller treats it as a cancelled job, so a page bound meanwhile is asked
+     * for again. The checks and the cache entry share one lock hold with
+     * [forgetPageAspects] and [onPageFitChanged], so a remap or a fit change
+     * that then empties the cache cannot miss an entry from before it.
      */
     fun notifyPageSucceed(index: Int, image: Image, generation: Int = pageGeneration): Boolean {
         val imageWrapper: ImageWrapper
         synchronized(aspectsLock) {
             if (generation != pageGeneration) return false
+            val fit = image.readerFit
+            if (fit != null && fit != Image.pageFitSource()) return false
             recordPageBounds(index, image.width, image.height)
             imageWrapper = ImageWrapper(image)
             if (stopped) {

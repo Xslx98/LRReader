@@ -346,7 +346,7 @@ class LRRGalleryProvider(
         )
         if (warmedStart != null) {
             Log.i(TAG, "[PROGRESS] decoded slot HIT (pre-notify) for page=$warmStartPage")
-            notifyPageSucceed(warmStartPage, warmedStart)
+            publishWarmPage(warmStartPage, warmedStart)
         }
     }
 
@@ -412,7 +412,7 @@ class LRRGalleryProvider(
         )
         if (warmed != null) {
             Log.i(TAG, "[PROGRESS] decoded slot HIT for page=$finalPage")
-            notifyPageSucceed(finalPage, warmed)
+            publishWarmPage(finalPage, warmed)
         }
 
         jumpToRestoredPage(pages.size, finalPage, finalFraction)
@@ -725,7 +725,12 @@ class LRRGalleryProvider(
             },
         ).run()
         when (result) {
-            is PageLoadResult.Loaded -> notifyPageSucceed(index, result.value)
+            is PageLoadResult.Loaded -> if (!notifyPageSucceed(index, result.value)) {
+                // Sampled for a page fit the reader left while it decoded:
+                // a quiet cancel, so a page bound meanwhile asks again.
+                result.value.recycle()
+                throw PageCancelledException(IOException("page fit changed"))
+            }
             is PageLoadResult.Failed -> notifyPageFailed(index, result.failure.message(context))
         }
     }

@@ -34,8 +34,13 @@ class Image private constructor(
     targetHeight: Int = 0,
     /** Extra sampling factor; 2 on the retry after an OutOfMemoryError (audit C11). */
     sampleMultiplier: Int = 1,
-    /** Reader fit for no-target decodes, read once per [decode] call. */
-    pageFit: PageFit = PageFit.FIT,
+    /**
+     * The reader fit this page was sampled for, read once per reader [decode]
+     * call; null for every other image (thumbnails, drawables), which no
+     * scale-mode change makes stale. GalleryProvider refuses a page whose fit
+     * is no longer the reader's.
+     */
+    val readerFit: PageFit? = null,
     val release: () -> Unit? = {},
 ) {
     private val mDrawableRef = AtomicReference<Drawable?>(null)
@@ -65,6 +70,8 @@ class Image private constructor(
     val byteCount: Int
 
     init {
+        // Decodes without a target outside the reader keep the screen rule.
+        val pageFit = readerFit ?: PageFit.ORIGIN
         source?.let {
             val fileSize = source.channel.size()
             // Sampling depends on the pixel size and the target only (audit
@@ -504,7 +511,7 @@ class Image private constructor(
             val fit = pageFitSource()
             return traceSection(TraceSections.READER_DECODE) {
                 retryOnOutOfMemory(rewind = { stream.channel.position(0) }) { multiplier ->
-                    Image(stream, hardware = hardware, sampleMultiplier = multiplier, pageFit = fit)
+                    Image(stream, hardware = hardware, sampleMultiplier = multiplier, readerFit = fit)
                 }
             }
         }
@@ -528,9 +535,8 @@ class Image private constructor(
                     targetWidth = targetWidth,
                     targetHeight = targetHeight,
                     sampleMultiplier = multiplier,
-                    // Conaco loads without a target keep the old screen rule
-                    // (both sides >= the screen), not a reader scale mode.
-                    pageFit = PageFit.ORIGIN,
+                    // No readerFit: target-size loads keep the old
+                    // screen rule (both sides >= the target), not a scale mode.
                 )
             }
         }
@@ -557,7 +563,7 @@ class Image private constructor(
             val fit = pageFitSource()
             return traceSection(TraceSections.READER_DECODE) {
                 decodeWithOomRetry(rewind = { stream.channel.position(0) }) { multiplier ->
-                    Image(stream, hardware = hardware, sampleMultiplier = multiplier, pageFit = fit)
+                    Image(stream, hardware = hardware, sampleMultiplier = multiplier, readerFit = fit)
                 }
             }
         }
