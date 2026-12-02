@@ -12,10 +12,8 @@ import android.graphics.ImageDecoder.ImageInfo
 import android.graphics.ImageDecoder.Source
 import android.graphics.PixelFormat
 import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.AnimationDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
@@ -72,59 +70,52 @@ class Image private constructor(
             // Sampling depends on the pixel size and the target only (audit
             // 2026-10-06c PERF-01): the old EhViewer floor of fileSize / 10 MiB + 1
             // halved large lossless pages that already fit the screen.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val src = ImageDecoder.createSource(
-                    source.channel.map(
-                        FileChannel.MapMode.READ_ONLY, 0,
-                        fileSize
-                    )
+            val src = ImageDecoder.createSource(
+                source.channel.map(
+                    FileChannel.MapMode.READ_ONLY, 0,
+                    fileSize
                 )
-                try {
-                    mDrawableRef.set(
-                        ImageDecoder.decodeDrawable(src) { decoder: ImageDecoder, info: ImageInfo, _: Source ->
-                            decoder.allocator =
-                                if (hardware) ALLOCATOR_DEFAULT else ALLOCATOR_SOFTWARE
-                            // Sadly we must use software memory since we need copy it to tile buffer, fuck glgallery
-                            // Idk it will cause how much performance regression
-                            // Thumbnail loads pass an explicit target; the reader
-                            // passes none and samples by its scale mode.
-                            val sampleSize = computeDecodeSampleSize(
-                                info.size.width, info.size.height,
-                                targetWidth, targetHeight, sampleMultiplier, pageFit
-                            )
-                            if (Log.isLoggable(TAG, Log.DEBUG)) {
-                                Log.d(
-                                    TAG,
-                                    "decode ${info.size.width}x${info.size.height}" +
-                                        " sample=$sampleSize" +
-                                        " target=${targetWidth}x$targetHeight fit=$pageFit"
-                                )
-                            }
-                            decoder.setTargetSampleSize(sampleSize)
-                            // Don't
-                        }
-                    )
-                } catch (e: DecodeException) {
-                    // ImageDecoder 失败时回退到 BitmapFactory
-                    try {
-                        // 重置流位置以便重新读取
-                        source.channel.position(0)
-                        val bitmap = decodeSampledBitmap(
-                            source, targetWidth, targetHeight, sampleMultiplier, pageFit
+            )
+            try {
+                mDrawableRef.set(
+                    ImageDecoder.decodeDrawable(src) { decoder: ImageDecoder, info: ImageInfo, _: Source ->
+                        decoder.allocator =
+                            if (hardware) ALLOCATOR_DEFAULT else ALLOCATOR_SOFTWARE
+                        // Sadly we must use software memory since we need copy it to tile buffer, fuck glgallery
+                        // Idk it will cause how much performance regression
+                        // Thumbnail loads pass an explicit target; the reader
+                        // passes none and samples by its scale mode.
+                        val sampleSize = computeDecodeSampleSize(
+                            info.size.width, info.size.height,
+                            targetWidth, targetHeight, sampleMultiplier, pageFit
                         )
-                        mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
-                    } catch (fallbackException: Exception) {
-                        ImageTelemetry.recordException(fallbackException)
-                        throw Exception("Android 9 解码失败", e)
+                        if (Log.isLoggable(TAG, Log.DEBUG)) {
+                            Log.d(
+                                TAG,
+                                "decode ${info.size.width}x${info.size.height}" +
+                                    " sample=$sampleSize" +
+                                    " target=${targetWidth}x$targetHeight fit=$pageFit"
+                            )
+                        }
+                        decoder.setTargetSampleSize(sampleSize)
+                        // Don't
                     }
-                }
-                // Should we lazy decode it?
-            } else {
-                val bitmap = decodeSampledBitmap(
-                    source, targetWidth, targetHeight, sampleMultiplier, pageFit
                 )
-                mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
+            } catch (e: DecodeException) {
+                // ImageDecoder 失败时回退到 BitmapFactory
+                try {
+                    // 重置流位置以便重新读取
+                    source.channel.position(0)
+                    val bitmap = decodeSampledBitmap(
+                        source, targetWidth, targetHeight, sampleMultiplier, pageFit
+                    )
+                    mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
+                } catch (fallbackException: Exception) {
+                    ImageTelemetry.recordException(fallbackException)
+                    throw Exception("Android 9 解码失败", e)
+                }
             }
+            // Should we lazy decode it?
         }
         if (mDrawableRef.get() == null) {
             mDrawableRef.set(
@@ -136,11 +127,7 @@ class Image private constructor(
         val initDrawable = checkNotNull(mDrawableRef.get()) {
             "Image has no drawable after initialization"
         }
-        animated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            initDrawable is AnimatedImageDrawable
-        } else {
-            initDrawable is AnimationDrawable
-        }
+        animated = initDrawable is AnimatedImageDrawable
         width = (initDrawable as? BitmapDrawable)?.bitmap?.width
             ?: initDrawable.intrinsicWidth
         height = (initDrawable as? BitmapDrawable)?.bitmap?.height
@@ -160,9 +147,7 @@ class Image private constructor(
     @Synchronized
     fun recycle() {
         val drawable = mDrawableRef.getAndSet(null) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            (drawable as? AnimatedImageDrawable)?.stop()
-        }
+        (drawable as? AnimatedImageDrawable)?.stop()
         if (drawable is BitmapDrawable) {
             drawable.bitmap?.recycle()
         }
@@ -301,9 +286,7 @@ class Image private constructor(
     }
 
     fun start() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            (mDrawableRef.get() as? AnimatedImageDrawable)?.start()
-        }
+        (mDrawableRef.get() as? AnimatedImageDrawable)?.start()
     }
 
     val delay: Int
@@ -323,6 +306,9 @@ class Image private constructor(
         internal fun needsArgb8888Copy(config: Bitmap.Config?): Boolean = config != Bitmap.Config.ARGB_8888
 
         private const val ARGB_8888_BYTES = 4
+
+        /** See [isTallStrip]. */
+        private const val TALL_STRIP_ASPECT_FACTOR = 2L
 
         /** See [byteCount]: [sourceBytes] plus a 4-byte-per-pixel upload copy when one is needed. */
         internal fun residentBytes(width: Int, height: Int, sourceBytes: Int, config: Bitmap.Config?): Int {
@@ -409,7 +395,11 @@ class Image private constructor(
          * handled in place (decoded pages are kept) never shows a page below
          * its 1x size.
          * - FIT: the page fits inside the screen -> the larger ratio; the
-         *   smaller of the portrait and landscape samples.
+         *   smaller of the portrait and landscape samples. A tall strip
+         *   ([isTallStrip]) is sampled as in FIT_WIDTH instead: at 1x it is a
+         *   sliver the reader always zooms to the screen width, and the
+         *   height-bound sample left a 900x9456 strip 300 px wide, blurry at
+         *   that zoom (owner decision 2026-12-02).
          * - FIT_WIDTH (pager fit width, every top-to-bottom page): the width
          *   ratio against the longer screen side. Tall strips keep full width
          *   whatever their height (the earlier "strips stay sharp" ruling);
@@ -431,16 +421,34 @@ class Image private constructor(
         ): Int {
             if (screenW <= 0 || screenH <= 0) return 1
             val longSide = max(screenW, screenH)
+            val widthSample = srcWidth / longSide
             val sample = when (fit) {
-                PageFit.FIT -> min(
-                    max(srcWidth / screenW, srcHeight / screenH),
-                    max(srcWidth / screenH, srcHeight / screenW)
-                )
-                PageFit.FIT_WIDTH -> srcWidth / longSide
+                PageFit.FIT -> if (isTallStrip(srcWidth, srcHeight, screenW, screenH)) {
+                    widthSample
+                } else {
+                    min(
+                        max(srcWidth / screenW, srcHeight / screenH),
+                        max(srcWidth / screenH, srcHeight / screenW)
+                    )
+                }
+                PageFit.FIT_WIDTH -> widthSample
                 PageFit.FIT_HEIGHT -> srcHeight / longSide
                 PageFit.ORIGIN -> computeSampleSize(srcWidth, srcHeight, screenW, screenH)
             }
             return sample.coerceAtLeast(1)
+        }
+
+        /**
+         * A page at least [TALL_STRIP_ASPECT_FACTOR] times the screen's own
+         * aspect ratio (height / width, portrait): in FIT it shows narrower
+         * than half the screen width even in portrait. Independent of the
+         * current orientation, like every [readerSampleSize] rule.
+         */
+        private fun isTallStrip(srcWidth: Int, srcHeight: Int, screenW: Int, screenH: Int): Boolean {
+            if (srcWidth <= 0 || screenW <= 0 || screenH <= 0) return false
+            val longSide = max(screenW, screenH).toLong()
+            val shortSide = min(screenW, screenH).toLong()
+            return srcHeight.toLong() * shortSide >= TALL_STRIP_ASPECT_FACTOR * longSide * srcWidth
         }
 
         /**

@@ -9,6 +9,7 @@ import org.junit.Test
  * Reader page sampling by scale mode (owner decision 2026-10-06, audits R1 /
  * PERF-02): [Image.readerSampleSize] keeps the decoded page at or above what
  * the mode shows at 1x zoom, in both screen orientations, and no larger.
+ * A tall strip in FIT counts at its width fit (owner decision 2026-12-02).
  */
 class ImageReaderSampleSizeTest {
 
@@ -48,6 +49,33 @@ class ImageReaderSampleSizeTest {
         // 1000x30000 webtoon strip: narrower than the screen, so never sampled.
         assertEquals(1, Image.readerSampleSize(1000, 30000, w, h, PageFit.FIT_WIDTH))
         assertEquals(1, Image.readerSampleSize(1440, 60000, w, h, PageFit.FIT_WIDTH))
+    }
+
+    @Test
+    fun `tall strip in fit keeps full width`() {
+        // 900x9456 strip: the height-bound sample was 3 (300 px wide, blurry once
+        // zoomed to the screen width); FIT now samples it as FIT_WIDTH does.
+        assertEquals(1, Image.readerSampleSize(900, 9456, w, h, PageFit.FIT))
+        assertEquals(1, Image.readerSampleSize(1000, 30000, w, h, PageFit.FIT))
+        assertEquals(1, Image.readerSampleSize(3000, 30000, w, h, PageFit.FIT))
+        assertEquals(2, Image.readerSampleSize(4800, 60000, w, h, PageFit.FIT))
+    }
+
+    @Test
+    fun `a strip is twice the screen aspect ratio in either orientation`() {
+        // The phone is 2400 / 1080 = 2.22 tall, so a strip is >= 4.44 tall.
+        // 4000x17000 (4.25) keeps the fit sample; 4000x18000 (4.5) keeps 4000 / 2400.
+        assertEquals(7, Image.readerSampleSize(4000, 17000, w, h, PageFit.FIT))
+        assertEquals(1, Image.readerSampleSize(4000, 18000, w, h, PageFit.FIT))
+        assertEquals(
+            Image.readerSampleSize(4000, 18000, w, h, PageFit.FIT),
+            Image.readerSampleSize(4000, 18000, h, w, PageFit.FIT)
+        )
+        // Exactly at the bound (2400 * 2 / 1080 = 4.444): 4000x17777 stays a page,
+        // 4000x17778 is a strip.
+        assertEquals(7, Image.readerSampleSize(4000, 17777, w, h, PageFit.FIT))
+        assertEquals(1, Image.readerSampleSize(4000, 17778, w, h, PageFit.FIT))
+        assertEquals(1, Image.readerSampleSize(4000, 17778, h, w, PageFit.FIT))
     }
 
     @Test
@@ -102,7 +130,14 @@ class ImageReaderSampleSizeTest {
     }
 
     private fun displayScale(fit: PageFit, sw: Int, sh: Int, vw: Int, vh: Int): Double = when (fit) {
-        PageFit.FIT -> minOf(vw.toDouble() / sw, vh.toDouble() / sh)
+        // A strip (at least twice the screen's portrait aspect, w x h being the
+        // portrait screen; Image.TALL_STRIP_ASPECT_FACTOR) is shown at its width
+        // fit, as the reader zooms it there.
+        PageFit.FIT -> if (sh.toLong() * w >= 2L * h * sw) {
+            vw.toDouble() / sw
+        } else {
+            minOf(vw.toDouble() / sw, vh.toDouble() / sh)
+        }
         PageFit.FIT_WIDTH -> vw.toDouble() / sw
         PageFit.FIT_HEIGHT -> vh.toDouble() / sh
         PageFit.ORIGIN -> 1.0
