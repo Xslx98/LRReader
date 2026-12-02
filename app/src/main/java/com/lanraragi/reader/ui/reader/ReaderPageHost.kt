@@ -15,7 +15,6 @@ import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.reading.SpreadPairingStore
 import com.lanraragi.reader.settings.ReadingSettings
-import com.lanraragi.framework.util.MemoryTrim
 
 /**
  * The GL page stack of the reader — GLRootView, GalleryView and the adapter
@@ -94,10 +93,11 @@ class ReaderPageHost(private val activity: Activity) {
         if (fitChanged) {
             // Decoded pages are sampled for the old fit (a FIT-sampled wide
             // page is far too small for fit height): drop the cached ones so
-            // they re-decode for the new mode. The pages on screen are
+            // they re-decode for the new mode; a decode still running for the
+            // old fit is refused when it publishes. The pages on screen are
             // reloaded below, once the new modes are posted.
             this.pageFit = pageFit
-            provider?.onTrimMemory(MemoryTrim.Action.CLEAR)
+            provider?.onPageFitChanged()
         }
         gv.layoutMode = layoutMode
         gv.setSpreadMode(ReadingSettings.getSpreadReading())

@@ -448,7 +448,7 @@ class DirGalleryProvider : GalleryProvider2 {
                 )
                 if (warmed != null) {
                     Log.i(TAG, "[PROGRESS] decoded slot HIT (post-resolve) for page=$resolvedPage")
-                    notifyPageSucceed(resolvedPage, warmed)
+                    publishWarmPage(resolvedPage, warmed)
                 }
                 jumpToRestoredPage(resolvedPage, savedFraction)
             } else {
@@ -613,7 +613,7 @@ class DirGalleryProvider : GalleryProvider2 {
             )
             if (warmed != null) {
                 Log.i(TAG, "[PROGRESS] decoded slot HIT for page=$warmIndex")
-                notifyPageSucceed(warmIndex, warmed)
+                publishWarmPage(warmIndex, warmed)
             }
         }
     }
@@ -728,22 +728,27 @@ class DirGalleryProvider : GalleryProvider2 {
                     } catch (e: InterruptedException) {
                         break
                     }
+                    var needsRedecode = false
                     try {
-                        processRequest(request, totalPages)
+                        needsRedecode = processRequest(request, totalPages)
                     } finally {
                         pendingIndices.remove(request.index)
                     }
+                    // Queued only now: while the page was pending, a rebind's
+                    // request for it was dropped.
+                    if (needsRedecode) enqueueRequest(request.index, request.priority)
                 }
             }
         }
     }
 
-    private suspend fun processRequest(request: PageRequest, totalPages: Int) {
+    /** @return true when the page must be decoded again (sampled for a page fit the reader left). */
+    private suspend fun processRequest(request: PageRequest, totalPages: Int): Boolean {
         val index = request.index
-        if (fileList.get() == null) return
+        if (fileList.get() == null) return false
         if (index < 0 || index >= totalPages) {
             notifyPageFailed(index, GetText.getString(R.string.error_out_of_range))
-            return
+            return false
         }
         // A preload whose page is already decoded has nothing to do. The
         // skip must stay limited to PRELOAD priority: CURRENT requests are
@@ -751,7 +756,7 @@ class DirGalleryProvider : GalleryProvider2 {
         // queueing) or explicit force-redecodes from onForceRequest, which
         // must bypass the cache.
         if (request.priority == PRIO_PRELOAD && hasCache(index)) {
-            return
+            return false
         }
         val file = fileAt(index)
         if (file == null) {
@@ -759,13 +764,22 @@ class DirGalleryProvider : GalleryProvider2 {
             // a download gap. Surface it as an explicit per-page error
             // instead of shifting a neighbour's image into this slot.
             notifyPageFailed(index, GetText.getString(R.string.error_reading_failed))
-            return
+            return false
         }
+        return decodeAndPublish(index, file, request.priority, totalPages)
+    }
+
+    /** Decodes [file] as page [index]. @return true when the page must be decoded again (sampled for a page fit the reader left). */
+    private suspend fun decodeAndPublish(index: Int, file: StorageFile, priority: Int, totalPages: Int): Boolean {
         try {
             val image = decodePage(file)
-            if (image != null) {
-                notifyPageSucceed(index, image)
-                if (request.priority == PRIO_CURRENT) {
+            if (image == null) {
+                notifyPageFailed(index, GetText.getString(R.string.error_decoding_failed))
+            } else if (!notifyPageSucceed(index, image)) {
+                image.recycle()
+                return true
+            } else {
+                if (priority == PRIO_CURRENT) {
                     providerScope?.launch { aspectProbe.probeAround(index, totalPages, openPageFile, probeActive) }
                 }
                 // Reader-anchored preload window — never marches past
@@ -775,8 +789,6 @@ class DirGalleryProvider : GalleryProvider2 {
                 ).forEach { next ->
                     enqueueRequest(next, PRIO_PRELOAD)
                 }
-            } else {
-                notifyPageFailed(index, GetText.getString(R.string.error_decoding_failed))
             }
         } catch (e: CancellationException) {
             throw e
@@ -786,6 +798,7 @@ class DirGalleryProvider : GalleryProvider2 {
             Log.w(TAG, "decode failed for index=$index: ${e.message}")
             notifyPageFailed(index, GetText.getString(R.string.error_decoding_failed))
         }
+        return false
     }
 
     /**

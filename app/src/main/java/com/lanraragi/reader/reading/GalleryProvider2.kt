@@ -20,6 +20,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
+import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.reader.DeviceMemory
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRArchiveApi
@@ -53,6 +54,15 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
             field = value
             if (value != null) galleryViewAttached.complete(value)
         }
+
+    /**
+     * Publishes a page decoded before the reader opened (ReaderPageCache's
+     * warm slot). One sampled for a page fit that has changed since is
+     * dropped: the page's first bind decodes it again.
+     */
+    protected fun publishWarmPage(index: Int, image: Image) {
+        if (!notifyPageSucceed(index, image)) image.recycle()
+    }
 
     /** Pages to download ahead of the reader, for the pages on screen now (see the companion's pagesAhead). */
     protected fun pagesAhead(single: Int): Int =
