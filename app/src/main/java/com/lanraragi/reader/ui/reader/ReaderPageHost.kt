@@ -162,6 +162,21 @@ class ReaderPageHost(private val activity: Activity) {
         }
     }
 
+    /**
+     * The intra-page scroll position to come back to, by the rule
+     * [saveScrollFraction] follows: vertical mode only, else 0.
+     */
+    fun currentScrollFraction(): Float {
+        val gv = galleryView ?: return 0f
+        return if (gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) gv.currentScrollFraction else 0f
+    }
+
+    /** Shows [page0], at [fraction] of its height when that is past its top (vertical mode). */
+    fun showPage(page0: Int, fraction: Float) {
+        val gv = galleryView ?: return
+        if (fraction > 0f) gv.setCurrentPageScrollFraction(page0, fraction) else gv.setCurrentPage(page0)
+    }
+
     fun onPause() {
         glRootView?.onPause()
     }

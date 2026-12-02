@@ -189,6 +189,27 @@
                 android:layout_gravity="end"
                 android:src="@drawable/ic_start_play_24" />
 
+            <!-- Back to the page a jump left from; floats up after a jump and
+                 goes with the next page turn. ReaderReturnController. -->
+            <TextView
+                android:id="@+id/reader_return"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_gravity="start|bottom"
+                android:layout_marginStart="16dp"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/reader_return_button"
+                android:drawablePadding="4dp"
+                android:gravity="center_vertical"
+                android:minWidth="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="12dp"
+                android:textColor="@color/reader_return_content"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="invisible"
+                app:drawableStartCompat="@drawable/v_undo_x16" />
+
             <!-- The page the slider thumb points at while it is dragged;
                  GallerySliderController moves it over the thumb. -->
             <TextView

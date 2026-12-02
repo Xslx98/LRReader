@@ -956,6 +956,8 @@
     <string name="cd_start_auto_read">開始自動翻頁</string>
     <string name="cd_reader_settings">閲讀設定</string>
     <string name="reader_chapters">目錄</string>
+    <string name="reader_return_to_page">返回第 %1$d 頁</string>
+    <string name="reader_return_to_member_page">返回「%2$s」第 %1$d 頁</string>
     <string name="reader_chapters_untitled">未命名章節</string>
     <string name="reader_chapters_loading">正在載入章節…</string>
     <string name="reader_chapters_failed">無法載入章節，輕觸重試</string>
