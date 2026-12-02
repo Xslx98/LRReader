@@ -26,6 +26,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,12 +54,14 @@ import com.lanraragi.reader.ui.reader.ReaderContinuationController
 import com.lanraragi.reader.ui.reader.ReaderGalleryViews
 import com.lanraragi.reader.ui.reader.ReaderLaunch
 import com.lanraragi.reader.ui.reader.ReaderPageHost
+import com.lanraragi.reader.ui.reader.ReaderReturnController
 import com.lanraragi.reader.ui.reader.ReaderSessionSetup
 import com.lanraragi.reader.ui.reader.ReaderStampsCoordinator
 import com.lanraragi.reader.ui.reader.ReaderTopBar
 import com.lanraragi.reader.reading.TankoubonProgressSync
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import com.lanraragi.reader.widget.GalleryGuideView
+import com.lanraragi.reader.widget.ReversibleSeekBar
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.lib.glgallery.PageShown
 import androidx.core.util.Pools
@@ -127,6 +130,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private var mTankProgress: TankoubonProgressSync? = null
 
     private var mChapters: ReaderChaptersController? = null
+
+    private var mReturn: ReaderReturnController? = null
 
     private val mStampsCoordinator = ReaderStampsCoordinator(this) { mGalleryView }
 
@@ -201,6 +206,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mLaunch.save(outState)
         outState.putInt(KEY_CURRENT_INDEX, mSliderController.currentIndex)
         outState.putString(KEY_PENDING_SAVE_FILE, mImageOps.pendingSaveFileName)
+        mReturn?.save(outState)
     }
 
     /**
@@ -330,16 +336,24 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mChrome.setUpSystemUi()
         val progress = mChrome.bindHeader()
 
-        mChrome.bindSlider(mSliderController, mInputHandler, galleryView, progress)
+        mChrome.bindSlider(mSliderController, mInputHandler, progress)
+        val memberTitleAt: (Int) -> String? = { page0 -> mLaunch.tankMemberTitle(mGalleryProvider, page0) }
         mChrome.bindTopBar(
             mSliderController, this, mLaunch.displayTitle(),
-            { page0 -> mLaunch.tankMemberTitle(mGalleryProvider, page0) },
+            memberTitleAt,
         ) { mPageHost.isSpreadShown }
         mChapters = ReaderChaptersController(
             this, galleryProvider, { mSliderController.lastShownIndex }, mImageOps::applyImmersiveToDialog
         ).also {
             it.bind(ViewUtils.requireView(this, R.id.reader_top_bar_toc), mSliderController::hideMenu)
         }
+        mReturn = ReaderReturnController(
+            ViewUtils.requireView(this, R.id.reader_return) as TextView,
+            ViewUtils.requireView(this, R.id.seek_bar) as ReversibleSeekBar,
+            memberTitleAt,
+        ) { point -> mPageHost.showPage(point.page0, point.fraction) }.also { it.restore(savedInstanceState) }
+        mSliderController.onSeek = ::jumpToPage
+        mSliderController.onTrackingChanged = { tracking -> mReturn?.setTracking(tracking) }
 
         val size = galleryProvider.size()
         mSliderController.size = size
@@ -389,6 +403,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mStampsCoordinator.clear()
         mChapters?.clear()
         mChapters = null
+        mReturn = null
 
         super.onDestroy()
     }
@@ -636,7 +651,15 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mStampsCoordinator.startPlacement()
     }
 
+    /**
+     * A jump the user asked for (chapter list, page slider, stamp list): it
+     * offers the way back until the next page turn, see ReaderReturnController.
+     */
     internal fun jumpToPage(page0: Int) {
+        mReturn?.onJump(
+            mSliderController.currentIndex, mSliderController.lastShownIndex,
+            mPageHost.currentScrollFraction(), page0,
+        )
         mGalleryView?.setCurrentPage(page0)
     }
 
@@ -735,11 +758,13 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                     mContinuation?.onPageShown(mValue, mGalleryProvider?.size() ?: 0)
                     mTankProgress?.onPageShown(mValue)
                     mPageHost.onSpreadShown(mValue2)
+                    mReturn?.onPageShown(mValue, mGalleryProvider?.size() ?: 0)
                 }
                 NOTIFY_KEY_CURRENT_SPREAD -> {
                     mSliderController.setShownPages(mValue, mValue2)
                     // The last spread reports its first page as the index.
                     mContinuation?.onPageShown(mValue2, mGalleryProvider?.size() ?: 0)
+                    mReturn?.onPageShown(mValue, mGalleryProvider?.size() ?: 0)
                 }
                 // GalleryView still splits the centre column into a menu and
                 // a slider area; both halves (and the menu keys) toggle the

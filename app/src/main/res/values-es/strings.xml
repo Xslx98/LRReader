@@ -997,6 +997,8 @@ Esta acción no se puede deshacer.</string>
     <string name="cd_start_auto_read">Iniciar transferencia automática</string>
     <string name="cd_reader_settings">Ajustes de lectura</string>
     <string name="reader_chapters">Índice</string>
+    <string name="reader_return_to_page">Volver a la página %1$d</string>
+    <string name="reader_return_to_member_page">Volver a «%2$s», página %1$d</string>
     <string name="reader_chapters_untitled">Capítulo sin título</string>
     <string name="reader_chapters_loading">Cargando capítulos…</string>
     <string name="reader_chapters_failed">No se pudieron cargar los capítulos. Toca para reintentar.</string>

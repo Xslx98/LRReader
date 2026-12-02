@@ -15,7 +15,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
-import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.util.MathUtils
 import com.lanraragi.framework.util.ViewUtils
 import com.lanraragi.framework.widget.ColorView
@@ -94,15 +93,14 @@ class ReaderChromeController(private val activity: Activity) {
     }
 
     /**
-     * Wires the bottom menu — page slider and auto page-turn button — to the
-     * page view, and gives the page surface its TalkBack actions
-     * ([bindSurfaceActions]). [progress] is the header progress text the
-     * slider updates.
+     * Wires the bottom menu — page slider and auto page-turn button — and
+     * gives the page surface its TalkBack actions ([bindSurfaceActions]).
+     * [progress] is the header progress text the slider updates; a drag lands
+     * through [GallerySliderController.onSeek].
      */
     fun bindSlider(
         slider: GallerySliderController,
         input: GalleryInputHandler,
-        galleryView: GalleryView,
         progress: TextView,
     ) {
         val seekBarPanel = ViewUtils.requireView(activity, R.id.seek_bar_panel)
@@ -116,7 +114,6 @@ class ReaderChromeController(private val activity: Activity) {
         )
         slider.setBubble(ViewUtils.requireView(activity, R.id.seek_bar_bubble) as TextView)
         slider.setSystemUi(systemUi)
-        slider.setGalleryView(galleryView)
 
         input.autoTransferPanel = autoTransferPanel
         autoTransferPanel.setOnClickListener { v -> input.toggleAutoRead(v) }

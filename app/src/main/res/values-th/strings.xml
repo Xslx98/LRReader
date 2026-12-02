@@ -940,6 +940,8 @@
     <string name="cd_start_auto_read">Start auto page-turn</string>
     <string name="cd_reader_settings">การตั้งค่าการอ่าน</string>
     <string name="reader_chapters">สารบัญ</string>
+    <string name="reader_return_to_page">กลับไปหน้า %1$d</string>
+    <string name="reader_return_to_member_page">กลับไป “%2$s” หน้า %1$d</string>
     <string name="reader_chapters_untitled">บทที่ไม่มีชื่อ</string>
     <string name="reader_chapters_loading">กำลังโหลดบท…</string>
     <string name="reader_chapters_failed">โหลดบทไม่สำเร็จ แตะเพื่อลองอีกครั้ง</string>

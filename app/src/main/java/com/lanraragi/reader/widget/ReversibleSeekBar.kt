@@ -18,9 +18,12 @@ package com.lanraragi.reader.widget
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.MotionEvent
 import androidx.appcompat.widget.AppCompatSeekBar
+import com.lanraragi.framework.util.attrColor
 
 class ReversibleSeekBar : AppCompatSeekBar {
 
@@ -30,6 +33,29 @@ class ReversibleSeekBar : AppCompatSeekBar {
 
 
     private var mReverse = false
+
+    /**
+     * A progress value to mark on the track (the page a jump left from), or -1
+     * for none. Drawn over the track like the thumb, so it follows [setReverse].
+     */
+    var markProgress: Int = -1
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    // A light dot ringed in the accent: it stays visible on the accent-filled
+    // part of the track as well as on the empty part.
+    private val markFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val markRing by lazy(LazyThreadSafetyMode.NONE) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = MARK_RING_DP * resources.displayMetrics.density
+            color = context.attrColor(androidx.appcompat.R.attr.colorAccent)
+        }
+    }
 
     fun setReverse(reverse: Boolean) {
         mReverse = reverse
@@ -46,6 +72,7 @@ class ReversibleSeekBar : AppCompatSeekBar {
             canvas.scale(-1f, 1f, px, py)
         }
         super.draw(canvas)
+        drawMark(canvas)
         if (reverse) {
             canvas.restoreToCount(saveCount)
         }
@@ -71,4 +98,38 @@ class ReversibleSeekBar : AppCompatSeekBar {
     }
 
     override fun performClick(): Boolean = super.performClick()
+
+    private fun drawMark(canvas: Canvas) {
+        val mark = markProgress
+        if (mark < 0 || mark > max || max <= 0) return
+        val thumbWidth = thumb?.intrinsicWidth ?: 0
+        val x = markCenterX(mark, max, width, paddingLeft, paddingRight, thumbWidth, thumbOffset)
+        val radius = MARK_RADIUS_DP * resources.displayMetrics.density
+        canvas.drawCircle(x, height / 2f, radius, markFill)
+        canvas.drawCircle(x, height / 2f, radius, markRing)
+    }
+
+    companion object {
+        private const val MARK_RADIUS_DP = 4f
+        private const val MARK_RING_DP = 1.5f
+
+        /**
+         * Where AbsSeekBar centres its thumb for [progress] out of [max]: the
+         * thumb slides over the width between the paddings, widened by twice
+         * the thumb offset, with its left edge shifted back by that offset.
+         */
+        @Suppress("LongParameterList") // the thumb geometry AbsSeekBar uses
+        internal fun markCenterX(
+            progress: Int,
+            max: Int,
+            width: Int,
+            paddingLeft: Int,
+            paddingRight: Int,
+            thumbWidth: Int,
+            thumbOffset: Int,
+        ): Float {
+            val available = (width - paddingLeft - paddingRight - thumbWidth + 2 * thumbOffset).coerceAtLeast(0)
+            return paddingLeft - thumbOffset + available * progress.toFloat() / max + thumbWidth / 2f
+        }
+    }
 }

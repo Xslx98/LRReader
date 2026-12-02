@@ -64,7 +64,6 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
     private var mSeekBar: ReversibleSeekBar? = null
     private var mProgress: TextView? = null
     private var mSystemUi: ImmersiveSystemUi? = null
-    private var mGalleryView: GalleryView? = null
 
     private var mTopBar: View? = null
     private var mBubble: TextView? = null
@@ -80,6 +79,12 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
 
     /** Told when the menu starts showing (true) or hiding (false). */
     var onMenuVisibilityChanged: ((Boolean) -> Unit)? = null
+
+    /** Told the 0-indexed page a slider drag let go on, when it is not the current one. */
+    var onSeek: ((Int) -> Unit)? = null
+
+    /** Told when a slider drag starts (true) and ends (false). */
+    var onTrackingChanged: ((Boolean) -> Unit)? = null
 
     /**
      * Told the current 0-indexed page, the last page on screen (the second
@@ -170,10 +175,6 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
         mSystemUi = systemUi
     }
 
-    fun setGalleryView(galleryView: GalleryView?) {
-        mGalleryView = galleryView
-    }
-
     @SuppressLint("SetTextI18n")
     fun updateProgress() {
         val last = lastShownIndex
@@ -223,6 +224,7 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
     override fun onStartTrackingTouch(seekBar: SeekBar) {
         mainHandler.removeCallbacks(mHideSliderRunnable)
         mTracking = true
+        onTrackingChanged?.invoke(true)
         showBubble(seekBar, seekBar.progress)
     }
 
@@ -231,9 +233,8 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
         mBubble?.visibility = View.INVISIBLE
         mainHandler.postDelayed(mHideSliderRunnable, HIDE_SLIDER_DELAY)
         val progress = seekBar.progress
-        if (progress != currentIndex && mGalleryView != null) {
-            mGalleryView!!.setCurrentPage(progress)
-        }
+        if (progress != currentIndex) onSeek?.invoke(progress)
+        onTrackingChanged?.invoke(false)
     }
 
     /** Puts the 1-indexed [progress] page in the bubble, centred over the thumb. */

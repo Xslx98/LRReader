@@ -947,6 +947,8 @@
     <string name="cd_start_auto_read">자동 전환 시작</string>
     <string name="cd_reader_settings">읽기 설정</string>
     <string name="reader_chapters">목차</string>
+    <string name="reader_return_to_page">%1$d페이지로 돌아가기</string>
+    <string name="reader_return_to_member_page">“%2$s” %1$d페이지로 돌아가기</string>
     <string name="reader_chapters_untitled">제목 없는 챕터</string>
     <string name="reader_chapters_loading">챕터를 불러오는 중…</string>
     <string name="reader_chapters_failed">챕터를 불러올 수 없습니다. 탭하여 다시 시도</string>
