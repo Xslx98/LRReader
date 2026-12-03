@@ -3,11 +3,13 @@
 
 [versions]
 # --- Build tools ---
+# AGP 9 is an upgrade of its own; Dependabot skips AGP majors.
 agp = "8.13.2"
-# Kotlin capped at 2.3.21: KSP 2.3.9 (decoupled versioning since KSP 2.3.0) is
+# Kotlin held on the 2.3 line (patches allowed): KSP 2.3.9 (decoupled versioning since KSP 2.3.0) is
 # built for the Kotlin 2.3 line.
 # kotlin/ksp/room upgrade in lockstep: KSP 2.3.x is KSP2-only, Room needs >=2.7 for
 # KSP2, and Room >=2.7 breaks under KSP1 (compiler-embedded serialization leak).
+# Dependabot groups them (kotlin-toolchain) and ignores Kotlin >=2.4 (.github/dependabot.yml).
 kotlin = "2.3.21"
 ksp = "2.3.9"
 # NDK and CMake that the ubuntu-latest runner image preinstalls (actions/runner-images
@@ -22,7 +24,7 @@ activity = "1.13.0"
 appcompat = "1.7.1"
 biometric = "1.1.0"
 cardview = "1.0.0"
-# Capped at 1.18.0: core-ktx 1.19+ requires compileSdk 37 and AGP 9.
+# Capped at 1.18.0: core-ktx 1.19+ requires compileSdk 37 and AGP 9 (Dependabot ignores 1.19+).
 core-ktx = "1.18.0"
 fragment = "1.8.9"
 lifecycle = "2.11.0"
@@ -47,8 +49,9 @@ serialization-json = "1.11.0"
 
 # --- Third-party ---
 detekt = "1.23.8"
+# OkHttp 5 is an upgrade of its own; Dependabot skips OkHttp majors.
 okhttp = "4.12.0"
-# Coil capped at 3.4.0: 3.5.0+ requires kotlin-stdlib 2.4.x (we are on 2.3.21).
+# Coil capped at 3.4.0: 3.5.0+ requires kotlin-stdlib 2.4.x (we are on 2.3.21; Dependabot ignores 3.5+).
 # coil-network-okhttp 3.4.0 is built against OkHttp 4.12.0, our version.
 coil = "3.4.0"
 robolectric = "4.16.1"
@@ -59,7 +62,7 @@ junit = "4.13.2"
 # --- Maven Central, no longer maintained upstream ---
 advrecyclerview = "1.0.0"
 # --- JitPack (the only module settings.gradle lets JitPack serve) ---
-# Pinned by tag; Dependabot cannot bump it. Track by hand.
+# Pinned by tag, no release since 1.4.0. Dependabot may not see JitPack tags; track by hand.
 spinkit = "1.4.0"
 
 [libraries]
