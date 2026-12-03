@@ -45,6 +45,8 @@ material = "1.14.0"
 
 # --- Kotlin/JetBrains ---
 coroutines = "1.11.0"
+# serialization 1.12+ needs kotlin-stdlib 2.4 (lint then misreads its metadata):
+# held on 1.11.x with Kotlin; Dependabot ignores >=1.12 (.github/dependabot.yml).
 serialization-json = "1.11.0"
 
 # --- Third-party ---
