@@ -29,6 +29,7 @@ class TankNameSuggesterTest {
         // A decimal episode leaves no "25." behind.
         assertEquals("作品", TankNameSuggester.strip("作品 25.5话"))
         assertEquals("作品", TankNameSuggester.strip("作品 第24.6話"))
+        assertEquals("作品", TankNameSuggester.strip("作品 24.5"))
         assertEquals("连载", suggest("连载 第24话", "连载 第24.5话", "连载 24.6话"))
     }
 

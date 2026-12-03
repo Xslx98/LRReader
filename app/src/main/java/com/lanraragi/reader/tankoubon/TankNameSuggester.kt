@@ -44,7 +44,7 @@ object TankNameSuggester {
     private const val SEPARATORS = "\\-–—~～・·:：_/"
     private val EMPTY_BRACKETS = Regex("[\\[(【（]\\s*[\\])】）]")
     private val EDGE_SEPARATORS = Regex("^[\\s$SEPARATORS]+|[\\s$SEPARATORS]+$")
-    private val TRAILING_NUMBER = Regex("[\\s$SEPARATORS]*[0-9]+\\s*$")
+    private val TRAILING_NUMBER = Regex("[\\s$SEPARATORS]*(?:${EpisodeMarkers.ARABIC})\\s*$")
     private val WHITESPACE = Regex("\\s+")
 
     /** Leading `[…]` blocks that name a translation or release, not a circle or artist. */
