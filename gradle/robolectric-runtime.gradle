@@ -56,9 +56,17 @@ def writeRobolectricDeps = tasks.register('writeRobolectricDeps') {
         // same jars always give the same file (it is a cache key of the tests).
         // A key's colons are escaped; a value's are not special. Paths use '/',
         // which java.nio reads on Windows too, so no backslash needs escaping.
+        // Robolectric loads the file with Properties.load(InputStream), which
+        // reads ISO-8859-1: anything outside ASCII (a Gradle home under a
+        // Chinese user name) is written as a backslash-u escape. (Built from two
+        // literals: Groovy, like Java, would read the pair in source as an escape.)
+        def unicodeEscape = '\\' + 'u'
+        def ascii = { String text ->
+            text.collect { String ch -> ch.charAt(0) < 0x80 ? ch : unicodeEscape + String.format('%04x', (int) ch.charAt(0)) }.join('')
+        }
         def lines = robolectricArtifacts.get().collect {
             def key = it.id.componentIdentifier.displayName.replace(':', '\\:')
-            def path = it.file.absolutePath.replace('\\', '/')
+            def path = ascii(it.file.absolutePath.replace('\\', '/'))
             "${key}=${path}".toString()
         }.sort()
         def out = robolectricDeps.get().asFile
