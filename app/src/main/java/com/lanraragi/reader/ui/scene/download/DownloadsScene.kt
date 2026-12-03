@@ -26,6 +26,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
@@ -594,7 +595,7 @@ class DownloadsScene : ToolbarScene(),
         override val mList: List<DownloadInfo>? get() = this@DownloadsScene.mList
         override val mRecyclerView: EasyRecyclerView? get() = this@DownloadsScene.recyclerView
         override val mAdapter: RecyclerView.Adapter<*>? get() = this@DownloadsScene.mAdapter
-        override val viewLifecycleOwner get() = this@DownloadsScene.viewLifecycleOwner
+        override val viewLifecycleOwner: LifecycleOwner get() = this@DownloadsScene.viewLifecycleOwner
         override val selection: DownloadSelectionHelper? get() = mSelectionHelper
         override fun positionInList(position: Int): Int = this@DownloadsScene.positionInList(position)
         override fun listIndexInPage(position: Int): Int = this@DownloadsScene.listIndexInPage(position)
@@ -644,7 +645,7 @@ class DownloadsScene : ToolbarScene(),
         override val mList: List<DownloadInfo>? get() = this@DownloadsScene.mList
         override val mRecyclerView: EasyRecyclerView? get() = this@DownloadsScene.recyclerView
         override val mFabLayout: FabLayout? get() = if (this@DownloadsScene::mFabLayout.isInitialized) this@DownloadsScene.mFabLayout else null
-        override val viewLifecycleOwner get() = this@DownloadsScene.viewLifecycleOwner
+        override val viewLifecycleOwner: LifecycleOwner get() = this@DownloadsScene.viewLifecycleOwner
         override val selection: DownloadSelectionHelper? get() = mSelectionHelper
         override fun keyAt(position: Int): String? = this@DownloadsScene.keyAt(position)
         override fun requestNotificationPermissionForDownloads() =
