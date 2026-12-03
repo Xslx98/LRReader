@@ -383,6 +383,20 @@ class DragSelectTouchListenerTest {
         assertTrue(scrolledFromTop() > 0)
     }
 
+    @Test
+    fun aFingerOverTheOverlayPicksOnlyRowsAboveIt() {
+        val card = View(list.context)
+        root.addView(card, FrameLayout.LayoutParams(1000, 300).apply { topMargin = 700 })
+        idle()
+        attach(overlay = card)
+        longPress(2)
+        moveTo(3)
+        moveTo(9) // under the card
+
+        assertEquals(checked(2, 3, 4, 5, 6), model.checked)
+        touch(MotionEvent.ACTION_UP, 9)
+    }
+
     private companion object {
         const val ROW = 100
         const val FRAME_MS = 16L

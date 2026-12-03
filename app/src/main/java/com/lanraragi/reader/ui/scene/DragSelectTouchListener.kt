@@ -236,8 +236,11 @@ class DragSelectTouchListener(
     // ─── Range ───────────────────────────────────────────────────────────
 
     private fun updateCursor() {
+        // Rows under the search bar or the batch card are not picked: the
+        // finger past an edge stands on the last row the user can see.
+        val top = autoScroller.visibleTop
         val x = lastX.coerceIn(0f, max(0, recyclerView.width - 1).toFloat())
-        val y = lastY.coerceIn(0f, max(0, recyclerView.height - 1).toFloat())
+        val y = lastY.coerceIn(top, max(top, autoScroller.visibleBottom - 1))
         val child = recyclerView.findChildViewUnder(x, y) ?: return
         val position = recyclerView.getChildAdapterPosition(child)
         if (position == RecyclerView.NO_POSITION || position == cursor) return

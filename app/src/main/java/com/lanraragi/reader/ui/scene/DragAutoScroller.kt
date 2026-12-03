@@ -33,10 +33,17 @@ class DragAutoScroller(
     /** The sub-pixel part of the steps so far. */
     private var carry = 0f
 
+    /** The top of the visible band (list coordinates): below the top padding. */
+    val visibleTop: Float get() = recyclerView.paddingTop.toFloat()
+
+    /** The bottom of the visible band: above the bottom padding or [bottomOverlay]. */
+    val visibleBottom: Float
+        get() = (recyclerView.height - max(recyclerView.paddingBottom, overlayCover())).toFloat()
+
     /** The finger is at [y] (list coordinates): start, retune or stop scrolling. */
     fun follow(y: Float) {
-        val top = recyclerView.paddingTop.toFloat()
-        val bottom = (recyclerView.height - max(recyclerView.paddingBottom, overlayCover())).toFloat()
+        val top = visibleTop
+        val bottom = visibleBottom
         val zone = DragAutoScroll.zone(bottom - top, MIN_ZONE_DP * density)
         speed = DragAutoScroll.speed(y, top, bottom, zone, MAX_SPEED_DP_PER_S * density)
         when {
