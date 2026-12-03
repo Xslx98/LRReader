@@ -160,6 +160,22 @@ class TankTitleSortKeyTest {
     }
 
     @Test
+    fun thePlainEpisodeLeadsItsVariantsWhateverTheGroupOrForm() {
+        // Members from different groups or naming forms: the tail after the
+        // marker decides inside one episode, not the prefix.
+        assertEquals(
+            listOf("[B汉化] 作品 第24话", "[A汉化] 作品 第24话加笔", "[A汉化] 作品 第24.5话"),
+            sorted("[A汉化] 作品 第24.5话", "[A汉化] 作品 第24话加笔", "[B汉化] 作品 第24话"),
+        )
+        assertEquals(listOf("作品 第24话", "作品 24话加笔"), sorted("作品 24话加笔", "作品 第24话"))
+        // Bracket blocks after the marker are not a variant.
+        assertEquals(
+            listOf("作品 第24话 [中国翻訳]", "作品 第24话加笔 [DL版]"),
+            sorted("作品 第24话加笔 [DL版]", "作品 第24话 [中国翻訳]"),
+        )
+    }
+
+    @Test
     fun decimalsCompareByValueNotByDigits() {
         // 25.9 > 25.10 (= 25.1) as real numbers; equal values tie down to the title.
         assertEquals(listOf("第25.10话", "第25.9话"), sorted("第25.9话", "第25.10话"))
