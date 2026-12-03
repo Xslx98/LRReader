@@ -365,9 +365,10 @@ class TankMembersViewModelTest {
 
         vm.setCover(memberIndex = 1, page0 = 3)
 
-        // The mock logs the PUT on receipt; the choice is stored only after
-        // the response returns, so wait for that final effect.
+        // The mock logs the PUT on receipt; the choice and then the crop are
+        // stored only after the response returns, so wait for the job to end.
         awaitUntil { store.get(TANK) != null }
+        awaitViewModelIdle(vm)
         assertEquals(listOf(14), coverPuts.toList())
         assertEquals(TankCoverChoiceStore.Choice(ID_EXTRA, 3, 5L), store.get(TANK))
         // A member's page picked here, not in the reader: a long strip is cropped from its top.
