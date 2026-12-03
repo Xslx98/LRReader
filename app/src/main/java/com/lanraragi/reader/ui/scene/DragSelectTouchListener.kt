@@ -135,14 +135,21 @@ class DragSelectTouchListener(
 
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
         trackPointer(e)
-        if (!active) return watchSideways(e)
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-            // A new gesture while a drag is still on (its UP never reached
-            // the list): let it go.
-            endDrag()
-            return false
+        if (active) {
+            when (e.actionMasked) {
+                // A new gesture while a drag is still on (its UP never
+                // reached the list): let it go, and watch the new one.
+                MotionEvent.ACTION_DOWN -> endDrag()
+                // A lift before any move: RecyclerView passes the event that
+                // it intercepts to no onTouchEvent, so the drag ends here.
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    endDrag()
+                    return true
+                }
+                else -> return true
+            }
         }
-        return true
+        return watchSideways(e)
     }
 
     override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
@@ -274,6 +281,7 @@ class DragSelectTouchListener(
         cursor = RecyclerView.NO_POSITION
         preDrag = emptySet()
         written = emptySet()
+        swipeRow = RecyclerView.NO_POSITION
         releaseAncestors()
         // A deselect drag may have dropped every row: the mode ends on lift.
         model.exitIfEmpty()

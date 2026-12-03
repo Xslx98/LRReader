@@ -231,6 +231,30 @@ class DragSelectTouchListenerTest {
     }
 
     @Test
+    fun aLiftWithoutAMove_endsTheDrag() {
+        // RecyclerView hands the UP that it intercepts to no onTouchEvent.
+        model.replace(checked(3), stayOn = true)
+        longPress(3)
+        touch(MotionEvent.ACTION_UP, 3)
+
+        assertEquals(false, drag.isDragging)
+        assertEquals(false, model.isActive)
+    }
+
+    @Test
+    fun aLiftWithoutAMove_leavesNoSidewaysStartBehind() {
+        model.replace(checked(1), stayOn = true)
+        longPress(3)
+        touch(MotionEvent.ACTION_UP, 3)
+
+        // A tap far from the old down point: its jitter is no sideways swipe.
+        touch(MotionEvent.ACTION_DOWN, 4, x = 100f)
+        touch(MotionEvent.ACTION_MOVE, 4, x = 102f)
+        touch(MotionEvent.ACTION_UP, 4, x = 102f)
+        assertEquals(checked(1, 3), model.checked)
+    }
+
+    @Test
     fun aLongPressOutsideTheModeEntersIt_andDragsOn() {
         longPress(5)
         moveTo(6)
