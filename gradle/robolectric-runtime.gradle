@@ -25,9 +25,16 @@ def robolectricAndroidAll = [
     36: '16-robolectric-13921718',
 ]
 
+// The contract tests (-PlrrContract, scripts/ci/contract/README.md) all run on
+// the default level, targetSdkVersion 36: the other five jars (~700 MB) would
+// only slow that job's cold start and grow its Gradle cache.
+def robolectricLevels = project.hasProperty('lrrContract')
+    ? robolectricAndroidAll.subMap([36])
+    : robolectricAndroidAll
+
 // One configuration per level: in a single configuration Gradle's conflict
 // resolution would keep only the highest version of android-all-instrumented.
-def robolectricConfigurations = robolectricAndroidAll.collect { level, version ->
+def robolectricConfigurations = robolectricLevels.collect { level, version ->
     def configuration = configurations.create("robolectricRuntimeSdk${level}") {
         canBeConsumed = false
         canBeResolved = true
