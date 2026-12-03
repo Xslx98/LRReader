@@ -60,8 +60,15 @@ updates:
       # Coil 3.5+ needs kotlin-stdlib 2.4.
       - dependency-name: "io.coil-kt.coil3:*"
         versions: ["[3.5.0,)"]
-      # Policy skips: AGP 9 and OkHttp 5 are upgrades of their own, not bumps.
+      # kotlinx-serialization 1.12+ needs kotlin-stdlib 2.4.
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-serialization*"
+        versions: ["[1.12.0,)"]
+      # Policy skips: AGP 9, OkHttp 5 and Gradle 9 are upgrades of their own,
+      # not bumps (AGP 8 does not run on Gradle 9). The wrapper's skip has no
+      # catalog comment: its version lives in gradle/wrapper/gradle-wrapper.properties.
       - dependency-name: "com.android*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "com.squareup.okhttp3:*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "gradle-wrapper"
         update-types: ["version-update:semver-major"]
