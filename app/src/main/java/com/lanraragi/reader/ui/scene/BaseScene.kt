@@ -88,6 +88,14 @@ abstract class BaseScene : SceneFragment() {
         }
     }
 
+    /** Locks both drawers shut (a mode that owns edge swipes, e.g. multi-select), or unlocks them. */
+    @SuppressLint("RtlHardcoded")
+    fun setDrawersLocked(locked: Boolean) {
+        val mode = if (locked) DrawerLayout.LOCK_MODE_LOCKED_CLOSED else DrawerLayout.LOCK_MODE_UNLOCKED
+        setDrawerLockMode(mode, Gravity.LEFT)
+        setDrawerLockMode(mode, Gravity.RIGHT)
+    }
+
     open fun openDrawer(drawerGravity: Int) {
         val activity = activity
         if (activity is MainActivity) {

@@ -198,6 +198,8 @@ class HistoryScene : ToolbarScene(),
             selectableKeys = { mRows.items.map { it.archive.arcid } },
             onModeChanged = { active ->
                 batchBar?.let { if (active) BatchBarAnimator.show(it) else BatchBarAnimator.hide(it) }
+                // A sideways swipe near an edge selects rows, never opens a drawer.
+                setDrawersLocked(active)
             },
             onCheckedChanged = { count ->
                 batchCountView?.let {

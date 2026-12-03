@@ -93,7 +93,11 @@ object GalleryListSelection {
             selectableKeys = {
                 scene.mHelper?.data.orEmpty().filter { isSelectable(scene, it) }.map { it.arcid }
             },
-            onModeChanged = { active -> scene.batchOpsHelper?.onModeChanged(active) },
+            onModeChanged = { active ->
+                scene.batchOpsHelper?.onModeChanged(active)
+                // A sideways swipe near an edge selects rows, never opens a drawer.
+                scene.setDrawersLocked(active)
+            },
             onCheckedChanged = { count -> scene.batchOpsHelper?.onCheckedChanged(count) },
         )
         scene.multiSelectHelper = multiSelect

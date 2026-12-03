@@ -4,16 +4,21 @@ import com.lanraragi.reader.ui.Haptics
 import com.lanraragi.reader.ui.list.SelectionModel
 import android.view.Choreographer
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * Drag-to-select (spec 2026-09-22-drag-select §4, 2026-12-03-drag-select-in-mode
  * §3): the host's long-press handler calls [startDrag], in or out of the
- * mode. The pressed row (the anchor) flips, and until the finger lifts the
+ * mode; while the mode is on a sideways swipe that starts on a row does the
+ * same (§3.1, [watchSideways]). The pressed row (the anchor) flips, and until the finger lifts the
  * drag paints the anchor's new state over every row from the anchor to the
  * finger ([DragSelectRange.paint]): a drag from an unchecked row checks,
  * one from a checked row un-checks, and rows outside the range always show
@@ -51,6 +56,12 @@ class DragSelectTouchListener(
     private var paint = DragSelectRange.Paint.SELECT
     /** A finger is on the list (DOWN seen, UP/CANCEL not yet). */
     private var pointerDown = false
+    /** The row a sideways swipe would start on; NO_POSITION once the gesture is something else. */
+    private var swipeRow = RecyclerView.NO_POSITION
+    private var downX = 0f
+    private var downY = 0f
+    private val touchSlop = ViewConfiguration.get(recyclerView.context).scaledTouchSlop
+    private val windowLocation = IntArray(2)
     /** The selection this drag last wrote to [model]. */
     private var written: Set<String> = emptySet()
     private var lastX = 0f
@@ -127,7 +138,7 @@ class DragSelectTouchListener(
 
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
         trackPointer(e)
-        if (!active) return false
+        if (!active) return watchSideways(e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             // A new gesture while a drag is still on (its UP never reached
             // the list): let it go.
@@ -149,6 +160,64 @@ class DragSelectTouchListener(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> endDrag()
         }
+    }
+
+    /**
+     * Idle, mode on: a gesture that starts on a selectable row and whose first
+     * move past touch slop is clearly sideways (`|dx| ≥ 2·|dy|`, before the
+     * list scrolls) becomes a drag from that row. A mostly vertical start
+     * scrolls as always. Downs in the system gesture insets are left alone.
+     * @return true from the move that starts the drag on (the gesture is taken)
+     */
+    private fun watchSideways(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x
+                downY = e.y
+                swipeRow = if (model.isActive && isIdle() && !inSystemGestureInsets(e.x)) {
+                    rowUnder(e.x, e.y)
+                } else {
+                    RecyclerView.NO_POSITION
+                }
+            }
+            MotionEvent.ACTION_MOVE -> if (swipeRow != RecyclerView.NO_POSITION) {
+                val dx = abs(e.x - downX)
+                val dy = abs(e.y - downY)
+                when {
+                    !isIdle() -> swipeRow = RecyclerView.NO_POSITION
+                    dx >= touchSlop && dx >= SIDEWAYS_RATIO * dy -> return startSideways(e)
+                    dy >= touchSlop -> swipeRow = RecyclerView.NO_POSITION
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> swipeRow = RecyclerView.NO_POSITION
+        }
+        return false
+    }
+
+    private fun startSideways(e: MotionEvent): Boolean {
+        val row = swipeRow
+        swipeRow = RecyclerView.NO_POSITION
+        if (!startDrag(row) || !active) return false
+        // No long-press buzz confirms a sideways start.
+        Haptics.tick(recyclerView)
+        lastX = e.x
+        lastY = e.y
+        updateCursor()
+        return true
+    }
+
+    private fun isIdle() = recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE
+
+    private fun rowUnder(x: Float, y: Float): Int =
+        recyclerView.findChildViewUnder(x, y)?.let(recyclerView::getChildAdapterPosition) ?: RecyclerView.NO_POSITION
+
+    /** [x] (list coordinates) lies in the left or right system gesture inset (back gesture). */
+    private fun inSystemGestureInsets(x: Float): Boolean {
+        val insets = ViewCompat.getRootWindowInsets(recyclerView)
+            ?.getInsets(WindowInsetsCompat.Type.systemGestures()) ?: return false
+        recyclerView.getLocationInWindow(windowLocation)
+        val windowX = windowLocation[0] + x
+        return windowX < insets.left || windowX > recyclerView.rootView.width - insets.right
     }
 
     private fun trackPointer(e: MotionEvent) {
@@ -252,6 +321,8 @@ class DragSelectTouchListener(
     }
 
     companion object {
+        /** A sideways start: |dx| at least this many times |dy| (about 27° from horizontal). */
+        private const val SIDEWAYS_RATIO = 2f
         private const val HOT_ZONE_FRACTION = 0.12f
         private const val HOT_ZONE_MIN_DP = 48f
         private const val MAX_SPEED_DP_PER_FRAME = 24f

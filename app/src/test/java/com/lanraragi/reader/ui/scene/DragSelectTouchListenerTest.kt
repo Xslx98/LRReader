@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
  * auto-scroll zones.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], application = android.app.Application::class)
+@Config(sdk = [30], qualifiers = "w1100dp-h1100dp", application = android.app.Application::class)
 class DragSelectTouchListenerTest {
 
     private class Rows(var keys: List<String>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -59,10 +59,16 @@ class DragSelectTouchListenerTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun touch(action: Int, row: Int) {
-        val e = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 500f, row * ROW + ROW / 2f, 0)
+    private fun touch(action: Int, row: Int, x: Float = 500f, dy: Float = 0f) {
+        val e = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, row * ROW + ROW / 2f + dy, 0)
         list.dispatchTouchEvent(e)
         e.recycle()
+    }
+
+    /** Finger down on [row], then a flat move sideways: the iOS Photos "Select" start. */
+    private fun swipeSideways(row: Int) {
+        touch(MotionEvent.ACTION_DOWN, row)
+        touch(MotionEvent.ACTION_MOVE, row, x = 600f)
     }
 
     /** Finger down on [row], held until the host's long press starts the drag. */
@@ -219,6 +225,57 @@ class DragSelectTouchListenerTest {
 
         assertEquals(false, drag.startDrag(2))
         assertEquals(false, model.isActive)
+    }
+
+    @Test
+    fun inTheMode_aSidewaysSwipeStartsADrag() {
+        model.replace(checked(9), stayOn = true)
+        swipeSideways(2)
+        assertEquals(checked(9, 2), model.checked)
+
+        moveTo(5)
+        touch(MotionEvent.ACTION_UP, 5)
+        assertEquals(checked(9, 2, 3, 4, 5), model.checked)
+    }
+
+    @Test
+    fun aSidewaysSwipeFromACheckedRowDeselects() {
+        model.replace(checked(2, 3, 4), stayOn = true)
+        swipeSideways(2)
+        moveTo(3)
+        touch(MotionEvent.ACTION_UP, 3)
+
+        assertEquals(checked(4), model.checked)
+    }
+
+    @Test
+    fun aMostlyVerticalStartStaysAScroll() {
+        model.replace(checked(9), stayOn = true)
+        touch(MotionEvent.ACTION_DOWN, 2)
+        touch(MotionEvent.ACTION_MOVE, 2, x = 510f, dy = 40f)
+        touch(MotionEvent.ACTION_MOVE, 2, x = 700f, dy = 40f)
+        touch(MotionEvent.ACTION_UP, 2, x = 700f, dy = 40f)
+
+        assertEquals(checked(9), model.checked)
+    }
+
+    @Test
+    fun outsideTheMode_aSidewaysSwipeDoesNothing() {
+        swipeSideways(2)
+        moveTo(5)
+        touch(MotionEvent.ACTION_UP, 5)
+
+        assertEquals(false, model.isActive)
+    }
+
+    @Test
+    fun aSidewaysSwipeOnAnUnselectableRowDoesNothing() {
+        model.replace(checked(9), stayOn = true)
+        unselectable = setOf(2)
+        swipeSideways(2)
+        moveTo(5)
+
+        assertEquals(checked(9), model.checked)
     }
 
     private companion object {
