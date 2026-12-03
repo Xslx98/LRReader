@@ -11,7 +11,7 @@ agp = "8.13.2"
 # KSP2, and Room >=2.7 breaks under KSP1 (compiler-embedded serialization leak).
 # Dependabot groups them (kotlin-toolchain) and ignores Kotlin >=2.4 (.github/dependabot.yml).
 kotlin = "2.3.21"
-ksp = "2.3.9"
+ksp = "2.3.14"
 # NDK and CMake that the ubuntu-latest runner image preinstalls (actions/runner-images
 # Ubuntu2404-Readme.md), so CI builds the .so without downloading either. AGP installs
 # the NDK on first use; install CMake once: sdkmanager "cmake;3.31.5". Moving either
@@ -31,7 +31,7 @@ lifecycle = "2.11.0"
 preference = "1.2.1"
 recyclerview = "1.4.0"
 swiperefreshlayout = "1.1.0"
-room = "2.8.4"
+room = "2.8.5"
 test-core = "1.7.0"
 # Perf tooling: :benchmark (Macrobenchmark + baseline profile generator) and
 # the profile installer that AOTs sideloaded installs.
@@ -45,7 +45,7 @@ material = "1.14.0"
 
 # --- Kotlin/JetBrains ---
 coroutines = "1.11.0"
-serialization-json = "1.11.0"
+serialization-json = "1.13.0"
 
 # --- Third-party ---
 detekt = "1.23.8"
