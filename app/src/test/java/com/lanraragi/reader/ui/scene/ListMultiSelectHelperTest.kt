@@ -57,11 +57,11 @@ class ListMultiSelectHelperTest {
             recyclerView = { list },
             keyAt = { rows.keys.getOrNull(it) },
             selectableKeys = { rows.keys },
-            longClickListener = { contextMenu },
             onModeChanged = { modes += it },
             onCheckedChanged = { counts += it },
         )
         helper.attach(list)
+        helper.attachDragSelect(list) { true }
         return helper
     }
 
@@ -83,7 +83,8 @@ class ListMultiSelectHelperTest {
         assertEquals(listOf(true), modes)
         assertEquals(listOf(1, 2), counts)
         assertEquals(listOf(1, 3), drawnChecked())
-        assertFalse(list.isLongClickable)
+        // A long press stays live in the mode: it starts a drag.
+        assertTrue(list.isLongClickable)
 
         helper.toggleChecked(1)
         helper.toggleChecked(3)
@@ -119,7 +120,20 @@ class ListMultiSelectHelperTest {
         assertEquals(listOf(true), modes)
         assertEquals(listOf(2), counts)
         assertEquals(listOf(2, 5), drawnChecked())
-        assertFalse(list.isLongClickable)
+    }
+
+    @Test
+    fun aLongPressOnACheckedRow_unchecksIt_andTheLastOneLeaves() {
+        // No finger down (an accessibility long click): the row flips, no drag follows.
+        val helper = bind(SelectionModel())
+        helper.enterAndCheck(1)
+        helper.enterAndCheck(4)
+        helper.enterAndCheck(1)
+        assertEquals(setOf("k4"), helper.checkedKeys)
+
+        helper.enterAndCheck(4)
+        assertEquals(listOf(true, false), modes)
+        assertEquals(emptyList<Int>(), drawnChecked())
     }
 
     @Test

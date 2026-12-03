@@ -81,11 +81,30 @@ abstract class BaseScene : SceneFragment() {
         }
     }
 
+    /** Both drawers are held shut ([setDrawersLocked]). */
+    private var drawersLocked = false
+
     open fun setDrawerLockMode(lockMode: Int, edgeGravity: Int) {
         val activity = activity
         if (activity is MainActivity) {
-            activity.setDrawerLockMode(lockMode, edgeGravity)
+            activity.setDrawerLockMode(if (drawersLocked) DrawerLayout.LOCK_MODE_LOCKED_CLOSED else lockMode, edgeGravity)
         }
+    }
+
+    /**
+     * Holds both drawers shut while a mode owns edge swipes (multi-select):
+     * until released, every [setDrawerLockMode] call (search bar, fast
+     * scroller, FAB) keeps them closed. Released, each drawer gets the
+     * scene's own default back: the left one per [needShowLeftDrawer], the
+     * right one only when the scene has a drawer view.
+     */
+    @SuppressLint("RtlHardcoded")
+    fun setDrawersLocked(locked: Boolean) {
+        drawersLocked = locked
+        val closed = DrawerLayout.LOCK_MODE_LOCKED_CLOSED
+        val open = DrawerLayout.LOCK_MODE_UNLOCKED
+        setDrawerLockMode(if (locked || !needShowLeftDrawer()) closed else open, Gravity.LEFT)
+        setDrawerLockMode(if (locked || drawerView == null) closed else open, Gravity.RIGHT)
     }
 
     open fun openDrawer(drawerGravity: Int) {

@@ -93,14 +93,17 @@ object GalleryListSelection {
             selectableKeys = {
                 scene.mHelper?.data.orEmpty().filter { isSelectable(scene, it) }.map { it.arcid }
             },
-            longClickListener = { scene },
-            onModeChanged = { active -> scene.batchOpsHelper?.onModeChanged(active) },
+            onModeChanged = { active ->
+                scene.batchOpsHelper?.onModeChanged(active)
+                // A sideways swipe near an edge selects rows, never opens a drawer.
+                scene.setDrawersLocked(active)
+            },
             onCheckedChanged = { count -> scene.batchOpsHelper?.onCheckedChanged(count) },
         )
         scene.multiSelectHelper = multiSelect
         multiSelect.attach(recyclerView)
         // Unselectable rows are passed over by a drag, never checked.
-        multiSelect.attachDragSelect(recyclerView) { position ->
+        multiSelect.attachDragSelect(recyclerView, bottomOverlay = batchBar) { position ->
             scene.mHelper?.getDataAtEx(position)?.let { isSelectable(scene, it) } ?: false
         }
     }

@@ -69,7 +69,10 @@ class GalleryListInteractions(private val scene: GalleryListScene) {
         )
     }
 
-    /** Long-press enters multi-select — except on rows that cannot be selected (tank rows outside tank mode). */
+    /**
+     * Long-press picks the row and drags on, in or out of multi-select —
+     * except on rows that cannot be selected (tank rows outside tank mode).
+     */
     fun onItemLongClick(position: Int): Boolean {
         val archive = scene.mHelper?.getDataAtEx(position)
         if (archive != null && !GalleryListSelection.isSelectable(scene, archive)) return true // swallow

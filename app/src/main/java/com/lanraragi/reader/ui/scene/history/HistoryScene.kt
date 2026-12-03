@@ -196,9 +196,10 @@ class HistoryScene : ToolbarScene(),
             recyclerView = { if (::mRecyclerView.isInitialized) mRecyclerView else null },
             keyAt = { position -> archiveAt(position)?.arcid },
             selectableKeys = { mRows.items.map { it.archive.arcid } },
-            longClickListener = { this },
             onModeChanged = { active ->
                 batchBar?.let { if (active) BatchBarAnimator.show(it) else BatchBarAnimator.hide(it) }
+                // A sideways swipe near an edge selects rows, never opens a drawer.
+                setDrawersLocked(active)
             },
             onCheckedChanged = { count ->
                 batchCountView?.let {
@@ -208,7 +209,7 @@ class HistoryScene : ToolbarScene(),
         )
         multiSelectHelper = multiSelect
         multiSelect.attach(mRecyclerView)
-        multiSelect.attachDragSelect(mRecyclerView) { true }
+        multiSelect.attachDragSelect(mRecyclerView, bottomOverlay = bar) { true }
 
         val interval = resources.getDimensionPixelOffset(R.dimen.gallery_list_interval)
         val paddingH = resources.getDimensionPixelOffset(R.dimen.gallery_list_margin_h)

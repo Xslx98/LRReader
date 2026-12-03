@@ -81,6 +81,18 @@ class SelectionModel(
         if (kept.size != count) update(kept)
     }
 
+    /**
+     * Replaces the whole selection with [rowKeys] in one change (a drag step:
+     * one [onChanged], one saved-state write). [stayOn] keeps the mode on
+     * even when [rowKeys] is empty, and enters it when it was off.
+     */
+    fun replace(rowKeys: Set<String>, stayOn: Boolean) = update(rowKeys, stayOn)
+
+    /** Leaves the mode when nothing is picked (the end of a drag that dropped every row). */
+    fun exitIfEmpty() {
+        if (isActive && checked.isEmpty()) exit()
+    }
+
     /** Leaves the mode. */
     fun exit() = update(emptySet())
 

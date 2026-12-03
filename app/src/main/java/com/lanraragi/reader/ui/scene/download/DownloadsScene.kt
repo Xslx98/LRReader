@@ -606,7 +606,6 @@ class DownloadsScene : ToolbarScene(),
         override val mRecyclerView: EasyRecyclerView? get() = this@DownloadsScene.recyclerView
         override val mFabLayout: FabLayout? get() = if (this@DownloadsScene::mFabLayout.isInitialized) this@DownloadsScene.mFabLayout else null
         override val actionFabDrawable: AddDeleteDrawable? get() = mActionFabDrawable
-        override val longClickListener: EasyRecyclerView.OnItemLongClickListener get() = this@DownloadsScene
         override val selection get() = viewModel.selection
         override fun keyAt(position: Int): String? = this@DownloadsScene.keyAt(position)
         override fun setDrawerLockMode(lockMode: Int, gravity: Int) =

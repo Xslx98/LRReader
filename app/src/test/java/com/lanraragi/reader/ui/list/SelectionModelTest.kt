@@ -111,4 +111,40 @@ class SelectionModelTest {
         assertTrue(model.count > SelectionModel.MAX_SAVED)
         assertEquals(SelectionState.None, SelectionModel(saved).state)
     }
+
+    @Test
+    fun `replace swaps the whole set in one change, and stayOn keeps an emptied mode on`() {
+        val saved = SavedStateHandle()
+        val model = SelectionModel(saved)
+        val heard = mutableListOf<SelectionState>()
+        model.onChanged = { heard += it }
+
+        model.replace(linkedSetOf("a", "b", "c"), stayOn = true)
+        model.replace(emptySet(), stayOn = true)
+
+        assertEquals(
+            listOf(SelectionState.Selecting(setOf("a", "b", "c")), SelectionState.Selecting(emptySet())),
+            heard,
+        )
+        assertEquals(SelectionState.Selecting(emptySet()), SelectionModel(saved).state)
+
+        model.replace(setOf("d"), stayOn = false)
+        model.replace(emptySet(), stayOn = false)
+        assertEquals(SelectionState.None, model.state)
+    }
+
+    @Test
+    fun `exitIfEmpty leaves an emptied mode and keeps one that still holds rows`() {
+        val model = SelectionModel()
+        model.exitIfEmpty()
+        assertEquals(SelectionState.None, model.state)
+
+        model.replace(setOf("a"), stayOn = true)
+        model.exitIfEmpty()
+        assertEquals(setOf("a"), model.checked)
+
+        model.replace(emptySet(), stayOn = true)
+        model.exitIfEmpty()
+        assertEquals(SelectionState.None, model.state)
+    }
 }
