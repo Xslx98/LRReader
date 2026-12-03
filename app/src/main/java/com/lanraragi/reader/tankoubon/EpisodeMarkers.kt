@@ -60,16 +60,24 @@ object EpisodeMarkers {
     }
 
     /**
-     * Arabic or Chinese numeral → its real value, trailing zeros stripped so
-     * equal values are equal (`01` ≡ `1`, `25.50` ≡ `25.5`). One dot is a
-     * decimal (`25.5`); more dots are not one number (`2023.5.1`, a date or
-     * a version), so only the leading integer counts.
+     * Arabic or Chinese numeral → its real value, trailing zeros stripped
+     * (`01` → 1, `25.50` → 25.5, `十` → 10), so one value has one form.
+     *
+     * One dot is a decimal episode (`25.5`) unless the integer part has four
+     * or more digits: `2023.10` is a year and month, not 2023.1. More dots
+     * are not one number (`2023.5.1`, a version) either. In both cases only
+     * the leading integer counts and the title tie-break orders the rest.
      */
     fun numberValue(raw: String): BigDecimal? {
         val chinese = ChineseNumeral.parse(raw)
-        if (chinese != null) return chinese.toBigDecimal()
-        val parts = raw.split('.')
-        val number = if (parts.size == 2) raw else parts[0]
-        return number.toBigDecimalOrNull()?.stripTrailingZeros()
+        val value = chinese?.toBigDecimal() ?: run {
+            val parts = raw.split('.')
+            val decimal = parts.size == 2 && parts[0].trimStart('0').length < YEAR_DIGITS
+            (if (decimal) raw else parts[0]).toBigDecimalOrNull()
+        }
+        return value?.stripTrailingZeros()
     }
+
+    /** An integer part this long before a dot is a year (`2023.10`), not an episode. */
+    private const val YEAR_DIGITS = 4
 }

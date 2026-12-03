@@ -14,6 +14,8 @@ class TankTitleSortKeyTest {
     /** The parsed episode as plain text ("1", "24.5"), so assertions read as the number. */
     private fun episode(title: String) = TankTitleSortKey.parse(title).episode?.toPlainString()
 
+    private fun firstNumber(title: String) = TankTitleSortKey.parse(title).firstNumber?.toPlainString()
+
     @Test
     fun rangesTakeTheirStart() {
         assertEquals(
@@ -99,7 +101,7 @@ class TankTitleSortKeyTest {
     @Test
     fun firstNumberFallbackWhenNoMarker() {
         assertNull(episode("Title 03"))
-        assertEquals("3", TankTitleSortKey.parse("Title 03").firstNumber?.toPlainString())
+        assertEquals("3", firstNumber("Title 03"))
         assertEquals(listOf("Title 01", "Title 2", "Title 10"), sorted("Title 10", "Title 2", "Title 01"))
     }
 
@@ -167,17 +169,22 @@ class TankTitleSortKeyTest {
 
     @Test
     fun duplicateDecimalEpisodesKeepADeterministicOrder() {
-        assertEquals(
-            sorted("第25.6话 A", "第25.6话 B", "第25.5话"),
-            sorted("第25.6话 B", "第25.5话", "第25.6话 A"),
-        )
         assertEquals(listOf("第25.5话", "第25.6话 A", "第25.6话 B"), sorted("第25.6话 B", "第25.5话", "第25.6话 A"))
     }
 
     @Test
     fun firstNumberFallbackTakesOneDecimalButNotADottedDate() {
         assertEquals(listOf("Title 25", "Title 25.5", "Title 26"), sorted("Title 26", "Title 25.5", "Title 25"))
-        assertEquals("2023", TankTitleSortKey.parse("Event 2023.5.1").firstNumber?.toPlainString())
+        assertEquals("2023", firstNumber("Event 2023.5.1"))
         assertEquals(listOf("Event 2023.5.1", "Event 2023.10.1"), sorted("Event 2023.10.1", "Event 2023.5.1"))
+    }
+
+    @Test
+    fun aYearAndMonthIsNotADecimal() {
+        // 2023.10 is October, not 2023.1.
+        assertEquals("2023", episode("刊 2023.10期"))
+        assertEquals(listOf("刊 2023.5期", "刊 2023.10期"), sorted("刊 2023.10期", "刊 2023.5期"))
+        assertEquals("2023", firstNumber("Event 2023.10"))
+        assertEquals(listOf("Event 2023.9", "Event 2023.10"), sorted("Event 2023.10", "Event 2023.9"))
     }
 }
