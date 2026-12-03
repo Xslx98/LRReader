@@ -45,7 +45,7 @@ material = "1.14.0"
 
 # --- Kotlin/JetBrains ---
 coroutines = "1.11.0"
-serialization-json = "1.13.0"
+serialization-json = "1.11.0"
 
 # --- Third-party ---
 detekt = "1.23.8"
