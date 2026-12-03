@@ -60,7 +60,7 @@ class ListMultiSelectHelper(
      * [canSelect] rows the drag passes over but never checks.
      */
     fun attachDragSelect(rv: EasyRecyclerView, canSelect: (Int) -> Boolean) {
-        val listener = DragSelectTouchListener(rv, dragSelection(rv, canSelect))
+        val listener = DragSelectTouchListener(rv, model, keyAt, canSelect)
         rv.addOnItemTouchListener(listener)
         dragSelect = listener
     }
@@ -122,23 +122,4 @@ class ListMultiSelectHelper(
         if (state is SelectionState.Selecting) onCheckedChanged(state.checked.size)
         recyclerView()?.refreshChecked()
     }
-
-    /** The drag's view of the selection: adapter positions over [model]. */
-    private fun dragSelection(rv: EasyRecyclerView, canSelect: (Int) -> Boolean) =
-        object : DragSelectTouchListener.Selection {
-            override fun isActive(): Boolean = model.isActive
-
-            override fun checkedPositions(): Set<Int> {
-                val checked = model.checked
-                if (checked.isEmpty()) return emptySet()
-                val count = rv.adapter?.itemCount ?: 0
-                return (0 until count).filterTo(LinkedHashSet()) { keyAt(it)?.let(checked::contains) == true }
-            }
-
-            override fun setChecked(position: Int, checked: Boolean) {
-                keyAt(position)?.let { model.setSelected(it, checked) }
-            }
-
-            override fun canSelect(position: Int): Boolean = canSelect(position)
-        }
 }

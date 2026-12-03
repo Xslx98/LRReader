@@ -13029,7 +13029,6 @@ HSPLcom/lanraragi/reader/ui/scene/DragSelectTouchListener$$ExternalSyntheticLamb
 Lcom/lanraragi/reader/ui/scene/DragSelectTouchListener$Companion;
 HSPLcom/lanraragi/reader/ui/scene/DragSelectTouchListener$Companion;-><init>()V
 HSPLcom/lanraragi/reader/ui/scene/DragSelectTouchListener$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-Lcom/lanraragi/reader/ui/scene/DragSelectTouchListener$Selection;
 Lcom/lanraragi/reader/ui/scene/LRRCategoriesScene;
 Lcom/lanraragi/reader/ui/scene/LegacyLockRemovedNotice;
 HSPLcom/lanraragi/reader/ui/scene/LegacyLockRemovedNotice;-><clinit>()V

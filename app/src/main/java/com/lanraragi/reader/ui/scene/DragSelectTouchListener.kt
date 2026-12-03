@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene
 
 import com.lanraragi.reader.ui.Haptics
+import com.lanraragi.reader.ui.list.SelectionModel
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.ViewGroup
@@ -13,8 +14,14 @@ import kotlin.math.roundToInt
  * Drag-to-select (spec 2026-09-22-drag-select §4): after the host's
  * long-press handler enters multi-select it calls [startDrag]; from then
  * until the finger lifts every row the finger passes joins the selection
- * (range semantics in [DragSelectRange]) and holding the finger in the top
- * or bottom hot zone auto-scrolls the list a little every frame.
+ * and holding the finger in the top or bottom hot zone auto-scrolls the
+ * list a little every frame.
+ *
+ * The drag writes [model] directly, one [SelectionModel.replace] per step,
+ * and remembers its anchor and the pre-drag selection by row key ([keyAt]),
+ * so a list that re-emits under the drag cannot shift either onto another
+ * row. Rows checked before the drag are never un-checked by it, and sliding
+ * back toward the anchor un-checks only rows the drag itself added.
  *
  * Attached with [RecyclerView.addOnItemTouchListener]. Idle it intercepts
  * nothing, so taps, scrolls and the library's own press handling are
@@ -25,24 +32,21 @@ import kotlin.math.roundToInt
  */
 class DragSelectTouchListener(
     private val recyclerView: RecyclerView,
-    private val selection: Selection,
+    private val model: SelectionModel,
+    /** The key of the row at an adapter position, or null past the end. */
+    private val keyAt: (position: Int) -> String?,
+    /** Rows the drag passes over but never checks (e.g. tank pseudo-rows). */
+    private val canSelect: (position: Int) -> Boolean,
 ) : RecyclerView.OnItemTouchListener {
 
-    /** The host's checked-state port. */
-    interface Selection {
-        /** Multi-select mode is on. */
-        fun isActive(): Boolean
-        fun checkedPositions(): Set<Int>
-        fun setChecked(position: Int, checked: Boolean)
-        /** Rows the drag passes over but never checks (e.g. tank pseudo-rows). */
-        fun canSelect(position: Int): Boolean
-    }
-
     private var active = false
-    private var anchor = RecyclerView.NO_POSITION
+    private var anchorKey: String? = null
+    /** Where [anchorKey] was last seen; re-resolved when the list moves it. */
+    private var anchorPosition = RecyclerView.NO_POSITION
     private var cursor = RecyclerView.NO_POSITION
-    private var preDrag: Set<Int> = emptySet()
-    private var current: Set<Int> = emptySet()
+    private var preDrag: Set<String> = emptySet()
+    /** The selection this drag last wrote to [model]. */
+    private var written: Set<String> = emptySet()
     private var lastX = 0f
     private var lastY = 0f
     private var scrollStep = 0
@@ -62,12 +66,14 @@ class DragSelectTouchListener(
      * checked. The pressed row is the anchor; the finger is still down.
      */
     fun startDrag(anchorPosition: Int) {
-        if (!selection.isActive() || anchorPosition == RecyclerView.NO_POSITION) return
+        val key = keyAt(anchorPosition)
+        if (!model.isActive || key == null) return
         active = true
-        anchor = anchorPosition
+        anchorKey = key
+        this.anchorPosition = anchorPosition
         cursor = anchorPosition
-        preDrag = selection.checkedPositions()
-        current = preDrag
+        preDrag = model.checked
+        written = preDrag
         holdOffAncestors()
     }
 
@@ -143,15 +149,31 @@ class DragSelectTouchListener(
     }
 
     private fun applyRange() {
+        val anchor = resolveAnchor()
+        if (anchor == null || !model.isActive) {
+            endDrag()
+            return
+        }
+        // A row someone else dropped since the last step (it left the list)
+        // stays dropped.
+        preDrag = preDrag - (written - model.checked)
         val itemCount = recyclerView.adapter?.itemCount ?: 0
-        val target = DragSelectRange.apply(anchor, cursor, preDrag, itemCount, selection::canSelect)
-        val diff = DragSelectRange.diff(current, target)
-        // Check before un-checking so the count never dips to zero mid-way
-        // (zero leaves multi-select mode in every host).
-        diff.check.forEach { selection.setChecked(it, true) }
-        diff.uncheck.forEach { selection.setChecked(it, false) }
-        if (diff.check.isNotEmpty() || diff.uncheck.isNotEmpty()) Haptics.tick(recyclerView)
-        current = target
+        val covered = DragSelectRange.range(anchor, cursor, itemCount, canSelect).mapNotNull(keyAt)
+        val target = preDrag + covered
+        if (target == written) return
+        written = target
+        model.replace(target, stayOn = true)
+        Haptics.tick(recyclerView)
+    }
+
+    /** The anchor's adapter position now, or null when its row left the list. */
+    private fun resolveAnchor(): Int? {
+        val key = anchorKey ?: return null
+        if (keyAt(anchorPosition) == key) return anchorPosition
+        val count = recyclerView.adapter?.itemCount ?: 0
+        val found = (0 until count).firstOrNull { keyAt(it) == key } ?: return null
+        anchorPosition = found
+        return found
     }
 
     // ─── Edge auto-scroll ────────────────────────────────────────────────
@@ -195,10 +217,11 @@ class DragSelectTouchListener(
     private fun endDrag() {
         active = false
         stopScrolling()
-        anchor = RecyclerView.NO_POSITION
+        anchorKey = null
+        anchorPosition = RecyclerView.NO_POSITION
         cursor = RecyclerView.NO_POSITION
         preDrag = emptySet()
-        current = emptySet()
+        written = emptySet()
         releaseAncestors()
     }
 
