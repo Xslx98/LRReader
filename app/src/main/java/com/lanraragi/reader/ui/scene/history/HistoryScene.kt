@@ -209,7 +209,7 @@ class HistoryScene : ToolbarScene(),
         )
         multiSelectHelper = multiSelect
         multiSelect.attach(mRecyclerView)
-        multiSelect.attachDragSelect(mRecyclerView) { true }
+        multiSelect.attachDragSelect(mRecyclerView, bottomOverlay = bar) { true }
 
         val interval = resources.getDimensionPixelOffset(R.dimen.gallery_list_interval)
         val paddingH = resources.getDimensionPixelOffset(R.dimen.gallery_list_margin_h)

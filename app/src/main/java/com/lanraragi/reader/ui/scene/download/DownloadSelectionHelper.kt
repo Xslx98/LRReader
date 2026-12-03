@@ -74,7 +74,7 @@ internal class DownloadSelectionHelper(private val callback: Callback) {
 
     /** Enables drag-to-select on [rv]; every download row (tank cards included) is selectable. */
     fun attachDragSelect(rv: EasyRecyclerView) {
-        val listener = DragSelectTouchListener(rv, model, callback::keyAt) { true }
+        val listener = DragSelectTouchListener(rv, model, callback::keyAt, canSelect = { true })
         rv.addOnItemTouchListener(listener)
         dragSelect = listener
     }

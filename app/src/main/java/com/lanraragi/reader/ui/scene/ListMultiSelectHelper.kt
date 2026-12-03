@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene
 
+import android.view.View
 import com.lanraragi.reader.ui.list.SelectionModel
 import com.lanraragi.reader.ui.list.SelectionState
 import com.lanraragi.reader.widget.list.EasyRecyclerView
@@ -58,10 +59,11 @@ class ListMultiSelectHelper(
     /**
      * Enables drag-to-select on [rv] (spec 2026-09-22-drag-select,
      * 2026-12-03-drag-select-in-mode): a long press keeps sliding to paint
-     * the rows it passes. [canSelect] rows the drag passes over but never checks.
+     * the rows it passes. [canSelect] rows the drag passes over but never
+     * checks; edge auto-scroll starts above [bottomOverlay] (the batch bar).
      */
-    fun attachDragSelect(rv: EasyRecyclerView, canSelect: (Int) -> Boolean) {
-        val listener = DragSelectTouchListener(rv, model, keyAt, canSelect)
+    fun attachDragSelect(rv: EasyRecyclerView, bottomOverlay: View? = null, canSelect: (Int) -> Boolean) {
+        val listener = DragSelectTouchListener(rv, model, keyAt, canSelect, bottomOverlay)
         rv.addOnItemTouchListener(listener)
         dragSelect = listener
     }

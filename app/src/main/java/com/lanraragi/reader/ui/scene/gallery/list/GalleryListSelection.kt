@@ -103,7 +103,7 @@ object GalleryListSelection {
         scene.multiSelectHelper = multiSelect
         multiSelect.attach(recyclerView)
         // Unselectable rows are passed over by a drag, never checked.
-        multiSelect.attachDragSelect(recyclerView) { position ->
+        multiSelect.attachDragSelect(recyclerView, bottomOverlay = batchBar) { position ->
             scene.mHelper?.getDataAtEx(position)?.let { isSelectable(scene, it) } ?: false
         }
     }

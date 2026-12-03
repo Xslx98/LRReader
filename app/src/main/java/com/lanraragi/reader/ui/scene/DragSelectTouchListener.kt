@@ -2,8 +2,8 @@ package com.lanraragi.reader.ui.scene
 
 import com.lanraragi.reader.ui.Haptics
 import com.lanraragi.reader.ui.list.SelectionModel
-import android.view.Choreographer
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * Drag-to-select (spec 2026-09-22-drag-select §4, 2026-12-03-drag-select-in-mode
@@ -23,7 +22,7 @@ import kotlin.math.roundToInt
  * finger ([DragSelectRange.paint]): a drag from an unchecked row checks,
  * one from a checked row un-checks, and rows outside the range always show
  * their pre-drag state. Holding the finger in the top or bottom hot zone
- * auto-scrolls the list a little every frame.
+ * of the visible list auto-scrolls it ([DragAutoScroller]).
  *
  * The drag writes [model] directly, one [SelectionModel.replace] per step,
  * and remembers its anchor and the pre-drag selection by row key ([keyAt]),
@@ -45,6 +44,8 @@ class DragSelectTouchListener(
     private val keyAt: (position: Int) -> String?,
     /** Rows the drag passes over but never checks (e.g. tank pseudo-rows). */
     private val canSelect: (position: Int) -> Boolean,
+    /** A card floating over the list's bottom (the batch bar); auto-scroll starts above it. */
+    bottomOverlay: View? = null,
 ) : RecyclerView.OnItemTouchListener {
 
     private var active = false
@@ -66,15 +67,11 @@ class DragSelectTouchListener(
     private var written: Set<String> = emptySet()
     private var lastX = 0f
     private var lastY = 0f
-    private var scrollStep = 0
-    private var scrolling = false
 
     /** Pull-to-refresh layouts disabled for the drag; re-enabled on end. */
     private val frozenRefreshLayouts = mutableListOf<SwipeRefreshLayout>()
 
-    private val density = recyclerView.resources.displayMetrics.density
-    private val choreographer = Choreographer.getInstance()
-    private val frameCallback = Choreographer.FrameCallback { onScrollFrame() }
+    private val autoScroller = DragAutoScroller(recyclerView, bottomOverlay) { if (active) updateCursor() }
 
     val isDragging: Boolean get() = active
 
@@ -156,7 +153,7 @@ class DragSelectTouchListener(
                 lastX = e.x
                 lastY = e.y
                 updateCursor()
-                updateAutoScroll()
+                autoScroller.follow(lastY)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> endDrag()
         }
@@ -269,47 +266,9 @@ class DragSelectTouchListener(
         return found
     }
 
-    // ─── Edge auto-scroll ────────────────────────────────────────────────
-
-    private fun updateAutoScroll() {
-        val height = recyclerView.height
-        val zone = max(height * HOT_ZONE_FRACTION, HOT_ZONE_MIN_DP * density)
-        val maxStep = MAX_SPEED_DP_PER_FRAME * density
-        scrollStep = when {
-            lastY < zone -> -(maxStep * (1f - (lastY / zone).coerceIn(0f, 1f))).roundToInt()
-            lastY > height - zone -> (maxStep * (1f - ((height - lastY) / zone).coerceIn(0f, 1f))).roundToInt()
-            else -> 0
-        }
-        if (scrollStep != 0 && !scrolling) {
-            scrolling = true
-            choreographer.postFrameCallback(frameCallback)
-        } else if (scrollStep == 0) {
-            stopScrolling()
-        }
-    }
-
-    private fun onScrollFrame() {
-        if (!active || scrollStep == 0) {
-            scrolling = false
-            return
-        }
-        if (recyclerView.canScrollVertically(if (scrollStep < 0) -1 else 1)) {
-            recyclerView.scrollBy(0, scrollStep)
-        }
-        updateCursor()
-        choreographer.postFrameCallback(frameCallback)
-    }
-
-    private fun stopScrolling() {
-        if (!scrolling) return
-        scrolling = false
-        scrollStep = 0
-        choreographer.removeFrameCallback(frameCallback)
-    }
-
     private fun endDrag() {
         active = false
-        stopScrolling()
+        autoScroller.stop()
         anchorKey = null
         anchorPosition = RecyclerView.NO_POSITION
         cursor = RecyclerView.NO_POSITION
@@ -323,8 +282,5 @@ class DragSelectTouchListener(
     companion object {
         /** A sideways start: |dx| at least this many times |dy| (about 27° from horizontal). */
         private const val SIDEWAYS_RATIO = 2f
-        private const val HOT_ZONE_FRACTION = 0.12f
-        private const val HOT_ZONE_MIN_DP = 48f
-        private const val MAX_SPEED_DP_PER_FRAME = 24f
     }
 }

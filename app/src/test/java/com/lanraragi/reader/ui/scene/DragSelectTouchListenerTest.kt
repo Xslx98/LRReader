@@ -7,10 +7,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import java.time.Duration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lanraragi.reader.ui.list.SelectionModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +20,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowChoreographer
 
 /**
  * A drag driven by real touch events through the RecyclerView: it writes the
@@ -43,19 +46,48 @@ class DragSelectTouchListenerTest {
     private var unselectable: Set<Int> = emptySet()
     private lateinit var list: RecyclerView
     private lateinit var drag: DragSelectTouchListener
+    private lateinit var root: FrameLayout
     private val downTime = SystemClock.uptimeMillis()
 
     @Before
     fun setUp() {
+        ShadowChoreographer.setPaused(false)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME_MS))
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         list = RecyclerView(activity)
         list.layoutManager = LinearLayoutManager(activity)
         list.adapter = rows
-        activity.setContentView(FrameLayout(activity).apply { addView(list, 1000, 1000) })
+        root = FrameLayout(activity).apply { addView(list, 1000, 1000) }
+        activity.setContentView(root)
         idle()
-        drag = DragSelectTouchListener(list, model, { rows.keys.getOrNull(it) }) { it !in unselectable }
+        attach(overlay = null)
+    }
+
+    private fun attach(overlay: View?) {
+        if (::drag.isInitialized) list.removeOnItemTouchListener(drag)
+        drag = DragSelectTouchListener(list, model, { rows.keys.getOrNull(it) }, { it !in unselectable }, overlay)
         list.addOnItemTouchListener(drag)
     }
+
+    /**
+     * A finger held at [y] (list px) for half a second of frames. From here on
+     * frames run only when the test moves the clock: an unpaused Choreographer
+     * runs the auto-scroll's self-reposting frame callback on every idle, forever.
+     */
+    private fun holdAt(y: Float) {
+        ShadowChoreographer.setPaused(true)
+        val e = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, 500f, y, 0)
+        list.dispatchTouchEvent(e)
+        e.recycle()
+        frames(30)
+    }
+
+    /** Runs [count] 60 Hz frames. */
+    private fun frames(count: Int) = repeat(count) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME_MS))
+    }
+
+    private fun scrolledFromTop() = list.computeVerticalScrollOffset()
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
@@ -278,7 +310,57 @@ class DragSelectTouchListenerTest {
         assertEquals(checked(9), model.checked)
     }
 
+    @Test
+    fun holdingAtTheBottomEdgeScrollsAndKeepsSelecting() {
+        longPress(5)
+        moveTo(6)
+        holdAt(990f)
+
+        assertTrue(scrolledFromTop() > 0)
+        assertTrue("k12" in model.checked)
+        val lastShown = list.getChildAdapterPosition(list.findChildViewUnder(500f, 990f)!!)
+        assertEquals((5..lastShown).map { "k$it" }.toSet(), model.checked)
+
+        // Leaving the zone stops at once; the rest of the hold scrolls nothing.
+        moveTo(5)
+        val stopped = scrolledFromTop()
+        frames(20)
+        assertEquals(stopped, scrolledFromTop())
+    }
+
+    @Test
+    fun holdingAtTheTopEdgeScrollsBackUp() {
+        list.scrollBy(0, 1500)
+        idle()
+        val start = scrolledFromTop()
+        longPress(5)
+        moveTo(4)
+        holdAt(10f)
+
+        assertTrue(scrolledFromTop() < start)
+    }
+
+    @Test
+    fun theHotZoneSitsAboveABottomOverlay() {
+        // Without an overlay 650 px is mid-list: no scroll.
+        longPress(2)
+        moveTo(3)
+        holdAt(650f)
+        assertEquals(0, scrolledFromTop())
+        touch(MotionEvent.ACTION_UP, 3)
+
+        val card = View(list.context)
+        root.addView(card, FrameLayout.LayoutParams(1000, 300).apply { topMargin = 700 })
+        frames(2) // lays the card out (frames are paused since the first hold)
+        attach(overlay = card)
+        longPress(2)
+        moveTo(3)
+        holdAt(650f)
+        assertTrue(scrolledFromTop() > 0)
+    }
+
     private companion object {
         const val ROW = 100
+        const val FRAME_MS = 16L
     }
 }
