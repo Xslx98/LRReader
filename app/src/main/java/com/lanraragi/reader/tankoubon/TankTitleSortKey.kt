@@ -1,5 +1,7 @@
 package com.lanraragi.reader.tankoubon
 
+import java.math.BigDecimal
+
 /**
  * Episode-aware sort key for tankoubon member titles (spec 2026-09-21 §2).
  *
@@ -8,8 +10,13 @@ package com.lanraragi.reader.tankoubon
  *    or a `Vol` / `Ch` / `Chapter` / `Ep` / `Episode` / `#` prefix; Arabic
  *    or Chinese numerals; a range `A-B` / `A~B` / `A至B` takes `A`. Marker
  *    words never compare, so 「第一回」 ≡ 「第1话」 ≡ 「第01话」.
+ *    Episodes compare as real numbers: 24 < 24.5 < 24.6 < 25
+ *    ([EpisodeMarkers.numberValue]). A suffix after the marker
+ *    (「24话加笔」) keeps episode 24 and the natural layer puts it after
+ *    「24话」 and before 「24.5话」.
  *    Sub-order inside one episode: 上 < 中 < 下, 前篇 < 后篇.
- * 2. **First number**: no episode marker → the first digit run in the title.
+ * 2. **First number**: no episode marker → the first number in the title
+ *    (a decimal when it has one dot).
  * 3. **Natural** comparison of the whole title (digit runs numeric, case-
  *    and width-insensitive) as the final tie-break.
  *
@@ -18,14 +25,14 @@ package com.lanraragi.reader.tankoubon
  */
 data class TankTitleSortKey(
     val extra: Boolean,
-    val episode: Int?,
+    val episode: BigDecimal?,
     val subOrder: Int,
-    val firstNumber: Int?,
+    val firstNumber: BigDecimal?,
     val natural: String,
 ) {
 
     /** Episode when marked, else the first number — the layer-1/2 value. */
-    val primary: Int? get() = episode ?: firstNumber
+    val primary: BigDecimal? get() = episode ?: firstNumber
 
     companion object {
 
@@ -35,14 +42,16 @@ data class TankTitleSortKey(
         private val SUB_ORDER get() = EpisodeMarkers.SUB_ORDER
         private const val EXTRA_MARKER = EpisodeMarkers.EXTRA_MARKER
 
-        private val FIRST_NUMBER = Regex("[0-9]+")
+        private val FIRST_NUMBER = Regex(EpisodeMarkers.ARABIC)
 
         private val NATURAL_TOKEN = Regex("[0-9]+|[^0-9]+")
 
         val comparator: Comparator<TankTitleSortKey> = Comparator { a, b ->
+            // compareTo, not equals: BigDecimal equality also compares scale.
+            val byNumber = compareNullable(a.primary, b.primary)
             when {
                 a.extra != b.extra -> if (a.extra) 1 else -1
-                a.primary != b.primary -> compareNullable(a.primary, b.primary)
+                byNumber != 0 -> byNumber
                 a.subOrder != b.subOrder -> a.subOrder.compareTo(b.subOrder)
                 else -> compareNatural(a.natural, b.natural)
             }
@@ -54,20 +63,18 @@ data class TankTitleSortKey(
                 extra = EXTRA_MARKER in text,
                 episode = findEpisode(text),
                 subOrder = findSubOrder(text),
-                firstNumber = FIRST_NUMBER.find(text)?.value?.toIntOrNull(),
+                firstNumber = FIRST_NUMBER.find(text)?.value?.let(EpisodeMarkers::numberValue),
                 natural = text.lowercase(),
             )
         }
 
-        private fun findEpisode(text: String): Int? {
+        private fun findEpisode(text: String): BigDecimal? {
             CJK_EPISODE.find(text)?.let { m ->
                 val raw = m.groups[1]?.value ?: m.groups[2]?.value
-                raw?.let(::numeralValue)?.let { return it }
+                raw?.let(EpisodeMarkers::numberValue)?.let { return it }
             }
-            return LATIN_EPISODE.find(text)?.groups?.get(1)?.value?.toIntOrNull()
+            return LATIN_EPISODE.find(text)?.groups?.get(1)?.value?.let(EpisodeMarkers::numberValue)
         }
-
-        private fun numeralValue(raw: String): Int? = EpisodeMarkers.numeralValue(raw)
 
         private fun findSubOrder(text: String): Int {
             val m = SUB_ORDER.find(text) ?: return 0
@@ -80,7 +87,8 @@ data class TankTitleSortKey(
 
         private fun normalizeWidth(s: String): String = EpisodeMarkers.normalizeWidth(s)
 
-        private fun compareNullable(a: Int?, b: Int?): Int = when {
+        private fun compareNullable(a: BigDecimal?, b: BigDecimal?): Int = when {
+            a == null && b == null -> 0
             a == null -> 1
             b == null -> -1
             else -> a.compareTo(b)

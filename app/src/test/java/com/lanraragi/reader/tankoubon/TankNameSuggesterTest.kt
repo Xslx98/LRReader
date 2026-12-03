@@ -25,6 +25,14 @@ class TankNameSuggesterTest {
     }
 
     @Test
+    fun decimalEpisodesAreStrippedWhole() {
+        // A decimal episode leaves no "25." behind.
+        assertEquals("作品", TankNameSuggester.strip("作品 25.5话"))
+        assertEquals("作品", TankNameSuggester.strip("作品 第24.6話"))
+        assertEquals("连载", suggest("连载 第24话", "连载 第24.5话", "连载 24.6话"))
+    }
+
+    @Test
     fun latinEpisodeSeries() {
         assertEquals("Series", suggest("Series Vol.1", "Series Vol.2", "Series Vol.10"))
         assertEquals("Series", suggest("Series Ch 3", "Series #4", "Series EP5"))
