@@ -5,6 +5,7 @@ apply plugin: "org.jetbrains.kotlin.plugin.serialization"
 apply plugin: "com.google.devtools.ksp"
 apply plugin: "io.gitlab.arturbosch.detekt"
 apply plugin: "jacoco"
+apply from: rootProject.file("gradle/robolectric-runtime.gradle")
 
 android {
     namespace 'com.lanraragi.reader'
