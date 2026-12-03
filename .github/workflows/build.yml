@@ -143,36 +143,6 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # Robolectric fetches its android-all runtime jars at test time, outside
-      # Gradle's cache; a truncated download used to fail the job. The key is
-      # this job's own: the contract tests need only the default SDK's jar.
-      # An existing key is never overwritten, so the key also names every SDK
-      # level the tests run on (each numeric @Config(sdk = [...]) plus
-      # targetSdkVersion, the default): a new level makes a new key, restored
-      # from the last one and saved once with the new jar, instead of being
-      # downloaded on every run (#202).
-      - name: List the Robolectric SDK levels
-        id: robolectric-sdks
-        run: |
-          target=$(grep -hoE 'targetSdkVersion +[0-9]+' app/build.gradle | grep -oE '[0-9]+')
-          if [ -z "$target" ]; then
-            echo "::error::targetSdkVersion not found in app/build.gradle"
-            exit 1
-          fi
-          levels=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test framework/src/test || true; } \
-            | grep -oE '[0-9]+' | cat - <(echo "$target") | sort -nu | paste -sd- -)
-          echo "Robolectric SDK levels: $levels"
-          echo "levels=$levels" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Robolectric runtime jars
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-test-${{ hashFiles('gradle/libs.versions.toml') }}-sdk-${{ steps.robolectric-sdks.outputs.levels }}
-          restore-keys: |
-            robolectric-test-${{ hashFiles('gradle/libs.versions.toml') }}-
-            robolectric-test-
-
       - name: Unit Tests
         run: |
           chmod +x ./gradlew

@@ -19,8 +19,10 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.module.NetworkMonitor
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -125,7 +127,19 @@ class LRRUrlHelperConnectTest {
         // Schemeless 127.0.0.1:port → HTTPS attempt against the plaintext
         // MockWebServer fails the TLS handshake fast, then the LAN gate admits
         // the HTTP fallback which succeeds.
-        server.enqueue(MockResponse().setResponseCode(200).setBody(infoJson))
+        // The ClientHello is random bytes: now and then they hold "\n\n", which
+        // MockWebServer reads as a complete request and answers. A queued
+        // response would go to it, leave the real fallback request waiting on an
+        // empty queue until the read timeout, and fail the test (main, 12-01).
+        // Only the info request gets the answer.
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.path?.substringBefore('?') == "/api/info") {
+                    MockResponse().setResponseCode(200).setBody(infoJson)
+                } else {
+                    MockResponse().setResponseCode(400)
+                }
+        }
 
         val hostPort = baseUrl().removePrefix("http://")
         val result = LRRUrlHelper.connectWithFallback(client, hostPort, "k").asSuccess()
