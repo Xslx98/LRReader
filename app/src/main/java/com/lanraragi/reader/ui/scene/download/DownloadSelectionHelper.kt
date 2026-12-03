@@ -38,7 +38,6 @@ internal class DownloadSelectionHelper(private val callback: Callback) {
         val mRecyclerView: EasyRecyclerView?
         val mFabLayout: FabLayout?
         val actionFabDrawable: AddDeleteDrawable?
-        val longClickListener: EasyRecyclerView.OnItemLongClickListener
         val selection: SelectionModel
 
         /** The arcid of the row at adapter [position] (a page position), or null. */
@@ -67,8 +66,9 @@ internal class DownloadSelectionHelper(private val callback: Callback) {
 
     /** Stops drawing and reporting; the selection itself stays in the model. */
     fun detach() {
-        dragSelect?.cancel()
+        // Unhook first: ending a drag may end the mode, which the old view must not draw.
         model.onChanged = null
+        dragSelect?.cancel()
         callback.mRecyclerView?.checkedProvider = null
     }
 
@@ -101,13 +101,16 @@ internal class DownloadSelectionHelper(private val callback: Callback) {
         if (model.isActive) model.exit() else model.enter()
     }
 
+    /**
+     * Long-press entry point, in or out of the mode: flips the pressed row
+     * (entering the mode with it) and, the finger still down, drags on from
+     * it. Tank cards are picked like any row (spec 2026-09-21 §4); batch ops
+     * expand them into member rows. @return handled
+     */
     fun onItemLongClick(position: Int): Boolean {
-        // Tank cards enter multi-select like any row (spec 2026-09-21 §4);
-        // batch ops expand them into member rows.
+        dragSelect?.let { return it.startDrag(position) }
         val key = callback.keyAt(position) ?: return false
         model.toggle(key)
-        // The finger is still down: the same touch stream becomes a drag.
-        dragSelect?.startDrag(position)
         return true
     }
 
@@ -133,16 +136,12 @@ internal class DownloadSelectionHelper(private val callback: Callback) {
         val active = state is SelectionState.Selecting
         if (active != shownActive) {
             shownActive = active
-            val rv = callback.mRecyclerView
             if (active) {
-                rv?.setOnItemLongClickListener(null)
-                rv?.isLongClickable = false
                 callback.mFabLayout?.isExpanded = true
                 callback.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, Gravity.LEFT)
                 callback.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, Gravity.RIGHT)
             } else {
                 dragSelect?.cancel()
-                rv?.setOnItemLongClickListener(callback.longClickListener)
                 callback.mFabLayout?.isExpanded = false
                 callback.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, Gravity.LEFT)
                 callback.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, Gravity.RIGHT)

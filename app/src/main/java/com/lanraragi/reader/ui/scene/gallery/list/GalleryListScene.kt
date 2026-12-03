@@ -668,7 +668,7 @@ open class GalleryListScene : BaseScene(),
     override fun onItemLongClick(parent: EasyRecyclerView, view: View, position: Int, id: Long): Boolean =
         onListItemLongClick(position)
 
-    /** Long-press enters multi-select — except on tank pseudo-entries. */
+    /** Long-press picks the row and drags on (in or out of multi-select) — except on tank pseudo-entries. */
     internal fun onListItemLongClick(position: Int): Boolean = interactions.onItemLongClick(position)
 
     override fun onClick(v: View) {

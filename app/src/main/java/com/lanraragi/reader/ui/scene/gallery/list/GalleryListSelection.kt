@@ -93,7 +93,6 @@ object GalleryListSelection {
             selectableKeys = {
                 scene.mHelper?.data.orEmpty().filter { isSelectable(scene, it) }.map { it.arcid }
             },
-            longClickListener = { scene },
             onModeChanged = { active -> scene.batchOpsHelper?.onModeChanged(active) },
             onCheckedChanged = { count -> scene.batchOpsHelper?.onCheckedChanged(count) },
         )

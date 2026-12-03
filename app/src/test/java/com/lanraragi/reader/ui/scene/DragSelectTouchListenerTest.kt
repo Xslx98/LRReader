@@ -65,10 +65,9 @@ class DragSelectTouchListenerTest {
         e.recycle()
     }
 
-    /** Finger down on [row], held until the host's long press enters the mode and starts the drag. */
+    /** Finger down on [row], held until the host's long press starts the drag. */
     private fun longPress(row: Int) {
         touch(MotionEvent.ACTION_DOWN, row)
-        model.toggle(rows.keys[row])
         drag.startDrag(row)
     }
 
@@ -156,6 +155,70 @@ class DragSelectTouchListenerTest {
         moveTo(7)
 
         assertEquals(checked(2, 3, 4), model.checked)
+    }
+
+    @Test
+    fun aDragFromACheckedRow_unchecksTheRun_andBackSlideRestoresIt() {
+        model.replace(checked(2, 3, 4, 5, 6, 9), stayOn = true)
+        longPress(4)
+        assertEquals(checked(2, 3, 5, 6, 9), model.checked)
+
+        moveTo(5)
+        moveTo(7)
+        assertEquals(checked(2, 3, 9), model.checked)
+
+        moveTo(5)
+        moveTo(2)
+        assertEquals(checked(5, 6, 9), model.checked)
+
+        moveTo(4)
+        touch(MotionEvent.ACTION_UP, 4)
+        assertEquals(checked(2, 3, 5, 6, 9), model.checked)
+    }
+
+    @Test
+    fun theModeSurvivesZeroRowsUnderTheFinger_andEndsOnLiftAtZero() {
+        model.replace(checked(3, 4), stayOn = true)
+        longPress(3)
+        moveTo(4)
+        moveTo(5)
+        assertEquals(emptySet<String>(), model.checked)
+        assertEquals(true, model.isActive)
+
+        moveTo(3)
+        assertEquals(checked(4), model.checked)
+        moveTo(5)
+        touch(MotionEvent.ACTION_UP, 5)
+        assertEquals(false, model.isActive)
+    }
+
+    @Test
+    fun aLongPressOutsideTheModeEntersIt_andDragsOn() {
+        longPress(5)
+        moveTo(6)
+        moveTo(7)
+        touch(MotionEvent.ACTION_UP, 7)
+
+        assertEquals(checked(5, 6, 7), model.checked)
+    }
+
+    @Test
+    fun withoutAFingerDown_onlyTheRowFlips() {
+        drag.startDrag(2)
+        touch(MotionEvent.ACTION_DOWN, 5)
+        moveTo(6)
+        moveTo(8)
+
+        assertEquals(checked(2), model.checked)
+    }
+
+    @Test
+    fun anUnselectableRowStartsNothing() {
+        unselectable = setOf(2)
+        touch(MotionEvent.ACTION_DOWN, 2)
+
+        assertEquals(false, drag.startDrag(2))
+        assertEquals(false, model.isActive)
     }
 
     private companion object {

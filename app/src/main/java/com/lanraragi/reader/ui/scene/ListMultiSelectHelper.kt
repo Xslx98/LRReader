@@ -6,8 +6,9 @@ import com.lanraragi.reader.widget.list.EasyRecyclerView
 
 /**
  * Multi-select on a list scene (gallery list, history), driven by the
- * screen's [SelectionModel]: long-press enters the mode with the pressed row,
- * clicks toggle rows while it is on, and the view only draws the model
+ * screen's [SelectionModel]: a long press flips the pressed row (entering
+ * the mode with it) and drags on from there, in or out of the mode; clicks
+ * toggle rows while it is on, and the view only draws the model
  * ([EasyRecyclerView.checkedProvider]). Rows are named by [keyAt], so a list
  * that changes under the selection keeps every check on its own row.
  *
@@ -22,7 +23,6 @@ class ListMultiSelectHelper(
     private val keyAt: (position: Int) -> String?,
     /** The keys "select all" picks: every selectable row of the list. */
     private val selectableKeys: () -> List<String>,
-    private val longClickListener: () -> EasyRecyclerView.OnItemLongClickListener?,
     private val onModeChanged: (active: Boolean) -> Unit,
     private val onCheckedChanged: (checkedCount: Int) -> Unit,
 ) {
@@ -49,15 +49,16 @@ class ListMultiSelectHelper(
 
     /** Stops drawing and reporting; the selection itself stays in the model. */
     fun detach() {
-        dragSelect?.cancel()
+        // Unhook first: ending a drag may end the mode, which the old view must not draw.
         model.onChanged = null
+        dragSelect?.cancel()
         recyclerView()?.checkedProvider = null
     }
 
     /**
-     * Enables drag-to-select on [rv] (spec 2026-09-22-drag-select): the
-     * long-press that enters the mode keeps sliding to extend the selection.
-     * [canSelect] rows the drag passes over but never checks.
+     * Enables drag-to-select on [rv] (spec 2026-09-22-drag-select,
+     * 2026-12-03-drag-select-in-mode): a long press keeps sliding to paint
+     * the rows it passes. [canSelect] rows the drag passes over but never checks.
      */
     fun attachDragSelect(rv: EasyRecyclerView, canSelect: (Int) -> Boolean) {
         val listener = DragSelectTouchListener(rv, model, keyAt, canSelect)
@@ -66,14 +67,14 @@ class ListMultiSelectHelper(
     }
 
     /**
-     * Long-press entry point: toggles the pressed row, entering the mode with
+     * Long-press entry point, in or out of the mode: flips the pressed row
+     * (entering the mode with it) and, the finger still down, drags on from
      * it. Returns true when the gesture was handled.
      */
     fun enterAndCheck(position: Int): Boolean {
+        dragSelect?.let { return it.startDrag(position) }
         val key = keyAt(position) ?: return false
         model.toggle(key)
-        // The finger is still down: the same touch stream becomes a drag.
-        dragSelect?.startDrag(position)
         return true
     }
 
@@ -104,18 +105,6 @@ class ListMultiSelectHelper(
         val active = state is SelectionState.Selecting
         if (active != shownActive) {
             shownActive = active
-            recyclerView()?.let { rv ->
-                if (active) {
-                    // Long-press is the entry gesture; while the mode is on a
-                    // long press must not fall through to the item context
-                    // handler (setting a null listener re-enables
-                    // isLongClickable, hence the order).
-                    rv.setOnItemLongClickListener(null)
-                    rv.isLongClickable = false
-                } else {
-                    rv.setOnItemLongClickListener(longClickListener())
-                }
-            }
             if (!active) dragSelect?.cancel()
             onModeChanged(active)
         }

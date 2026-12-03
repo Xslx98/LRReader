@@ -196,7 +196,6 @@ class HistoryScene : ToolbarScene(),
             recyclerView = { if (::mRecyclerView.isInitialized) mRecyclerView else null },
             keyAt = { position -> archiveAt(position)?.arcid },
             selectableKeys = { mRows.items.map { it.archive.arcid } },
-            longClickListener = { this },
             onModeChanged = { active ->
                 batchBar?.let { if (active) BatchBarAnimator.show(it) else BatchBarAnimator.hide(it) }
             },

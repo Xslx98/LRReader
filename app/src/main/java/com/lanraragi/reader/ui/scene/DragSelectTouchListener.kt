@@ -11,17 +11,20 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Drag-to-select (spec 2026-09-22-drag-select §4): after the host's
- * long-press handler enters multi-select it calls [startDrag]; from then
- * until the finger lifts every row the finger passes joins the selection
- * and holding the finger in the top or bottom hot zone auto-scrolls the
- * list a little every frame.
+ * Drag-to-select (spec 2026-09-22-drag-select §4, 2026-12-03-drag-select-in-mode
+ * §3): the host's long-press handler calls [startDrag], in or out of the
+ * mode. The pressed row (the anchor) flips, and until the finger lifts the
+ * drag paints the anchor's new state over every row from the anchor to the
+ * finger ([DragSelectRange.paint]): a drag from an unchecked row checks,
+ * one from a checked row un-checks, and rows outside the range always show
+ * their pre-drag state. Holding the finger in the top or bottom hot zone
+ * auto-scrolls the list a little every frame.
  *
  * The drag writes [model] directly, one [SelectionModel.replace] per step,
  * and remembers its anchor and the pre-drag selection by row key ([keyAt]),
  * so a list that re-emits under the drag cannot shift either onto another
- * row. Rows checked before the drag are never un-checked by it, and sliding
- * back toward the anchor un-checks only rows the drag itself added.
+ * row. While the finger is down the mode stays on even with zero rows; it
+ * ends on lift when nothing is checked ([SelectionModel.exitIfEmpty]).
  *
  * Attached with [RecyclerView.addOnItemTouchListener]. Idle it intercepts
  * nothing, so taps, scrolls and the library's own press handling are
@@ -45,6 +48,9 @@ class DragSelectTouchListener(
     private var anchorPosition = RecyclerView.NO_POSITION
     private var cursor = RecyclerView.NO_POSITION
     private var preDrag: Set<String> = emptySet()
+    private var paint = DragSelectRange.Paint.SELECT
+    /** A finger is on the list (DOWN seen, UP/CANCEL not yet). */
+    private var pointerDown = false
     /** The selection this drag last wrote to [model]. */
     private var written: Set<String> = emptySet()
     private var lastX = 0f
@@ -62,19 +68,28 @@ class DragSelectTouchListener(
     val isDragging: Boolean get() = active
 
     /**
-     * Called by the host from its long-press handler once the pressed row is
-     * checked. The pressed row is the anchor; the finger is still down.
+     * Called by the host from its long-press handler, in or out of the mode:
+     * flips the row at [anchorPosition] (entering the mode with it when it
+     * was off) and, while the finger is still down, turns the rest of the
+     * gesture into a drag. Without a finger down (an accessibility long
+     * click, a long press on a popup) only the row flips.
+     *
+     * @return false when the row cannot be picked (no key, not selectable)
      */
-    fun startDrag(anchorPosition: Int) {
+    fun startDrag(anchorPosition: Int): Boolean {
         val key = keyAt(anchorPosition)
-        if (!model.isActive || key == null) return
-        active = true
+        if (key == null || !canSelect(anchorPosition)) return false
+        if (active) endDrag()
+        paint = if (model.isSelected(key)) DragSelectRange.Paint.DESELECT else DragSelectRange.Paint.SELECT
+        preDrag = model.checked
+        written = DragSelectRange.paint(preDrag, listOf(key), paint)
+        model.replace(written, stayOn = true)
         anchorKey = key
         this.anchorPosition = anchorPosition
         cursor = anchorPosition
-        preDrag = model.checked
-        written = preDrag
-        holdOffAncestors()
+        active = true
+        if (pointerDown) holdOffAncestors() else endDrag()
+        return true
     }
 
     /**
@@ -111,10 +126,11 @@ class DragSelectTouchListener(
     }
 
     override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+        trackPointer(e)
         if (!active) return false
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-            // A new gesture: the drag was started without a matching touch
-            // stream (e.g. an accessibility long click). Let it go.
+            // A new gesture while a drag is still on (its UP never reached
+            // the list): let it go.
             endDrag()
             return false
         }
@@ -122,6 +138,7 @@ class DragSelectTouchListener(
     }
 
     override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+        trackPointer(e)
         if (!active) return
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
@@ -131,6 +148,13 @@ class DragSelectTouchListener(
                 updateAutoScroll()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> endDrag()
+        }
+    }
+
+    private fun trackPointer(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> pointerDown = true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pointerDown = false
         }
     }
 
@@ -159,7 +183,7 @@ class DragSelectTouchListener(
         preDrag = preDrag - (written - model.checked)
         val itemCount = recyclerView.adapter?.itemCount ?: 0
         val covered = DragSelectRange.range(anchor, cursor, itemCount, canSelect).mapNotNull(keyAt)
-        val target = preDrag + covered
+        val target = DragSelectRange.paint(preDrag, covered, paint)
         if (target == written) return
         written = target
         model.replace(target, stayOn = true)
@@ -223,6 +247,8 @@ class DragSelectTouchListener(
         preDrag = emptySet()
         written = emptySet()
         releaseAncestors()
+        // A deselect drag may have dropped every row: the mode ends on lift.
+        model.exitIfEmpty()
     }
 
     companion object {

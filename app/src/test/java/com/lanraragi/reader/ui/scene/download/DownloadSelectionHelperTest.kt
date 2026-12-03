@@ -58,7 +58,6 @@ class DownloadSelectionHelperTest {
             override val mRecyclerView: EasyRecyclerView get() = list
             override val mFabLayout: FabLayout? = null
             override val actionFabDrawable: AddDeleteDrawable? = null
-            override val longClickListener = contextMenu
             override val selection = model
             override fun keyAt(position: Int): String? = rows.keys.getOrNull(position)
             override fun setDrawerLockMode(lockMode: Int, gravity: Int) {
@@ -66,6 +65,7 @@ class DownloadSelectionHelperTest {
             }
         })
         helper.attach(list)
+        helper.attachDragSelect(list)
         return helper
     }
 
@@ -87,7 +87,8 @@ class DownloadSelectionHelperTest {
         assertTrue(helper.isActive)
         assertEquals(emptySet<String>(), helper.checkedKeys)
         assertEquals(listOf(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, DrawerLayout.LOCK_MODE_LOCKED_CLOSED), drawerLocks)
-        assertFalse(list.isLongClickable)
+        // A long press stays live in the mode: it starts a drag.
+        assertTrue(list.isLongClickable)
 
         assertTrue(helper.toggleChecked(1))
         assertEquals(setOf("TANK_1"), helper.checkedKeys)
@@ -143,6 +144,18 @@ class DownloadSelectionHelperTest {
 
         assertEquals(listOf(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, DrawerLayout.LOCK_MODE_LOCKED_CLOSED), drawerLocks)
         assertEquals(listOf(3), drawnChecked())
-        assertFalse(list.isLongClickable)
+    }
+
+    @Test
+    fun aLongPressWithoutAFingerDown_flipsTheRowInOrOutOfTheMode() {
+        // An accessibility long click: no touch stream, so no drag follows.
+        val helper = bind(SelectionModel())
+        helper.onItemLongClick(2)
+        helper.onItemLongClick(3)
+        assertEquals(setOf("b", "c"), helper.checkedKeys)
+
+        helper.onItemLongClick(2)
+        helper.onItemLongClick(3)
+        assertFalse(helper.isActive)
     }
 }
