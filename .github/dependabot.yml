@@ -1,6 +1,6 @@
-# Only GitHub Actions are updated automatically. Gradle dependencies are bumped
-# by hand: kotlin, ksp and room must move in lockstep, which single-dependency
-# PRs cannot do (see gradle/libs.versions.toml).
+# Monthly update PRs for GitHub Actions and for the Gradle version catalog
+# (gradle/libs.versions.toml). Every PR runs the full Build & Test gates;
+# nothing merges on its own.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,3 +10,58 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    labels: ["dependencies"]
+    # Minor and patch updates come grouped, one PR per group. A dependency
+    # joins the first group it matches, so the order matters. Major updates
+    # come one PR each, to be weighed on their own.
+    groups:
+      # kotlin, ksp and room move only in lockstep: KSP 2.3+ is KSP2-only and
+      # every room/KSP mix across that line breaks the build. kotlinx follows
+      # the compiler it was built against. The group covers minor and patch
+      # only: a major of any of the three arrives alone and must be combined
+      # with the other two on one branch before it can merge.
+      kotlin-toolchain:
+        update-types: ["minor", "patch"]
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "com.google.devtools.ksp*"
+          - "androidx.room*"
+      # AGP alone: its updates bring new lint checks and R8 behaviour, read
+      # apart from library changes.
+      android-gradle-plugin:
+        update-types: ["minor", "patch"]
+        patterns: ["com.android*"]
+      androidx:
+        update-types: ["minor", "patch"]
+        patterns:
+          - "androidx.*"
+          - "com.google.android.material*"
+      other-libraries:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+        # Robolectric alone: a new version can change the android-all jars that
+        # gradle/robolectric-runtime.gradle lists, and its PR then needs that
+        # list updated; it should not hold every other library back.
+        exclude-patterns: ["org.robolectric*"]
+    # Caps and policy skips. Each one also stands as a comment next to the
+    # version in gradle/libs.versions.toml; lift both together.
+    ignore:
+      # Kotlin 2.4 waits for a KSP built for it.
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: ["[2.4.0,)"]
+      # core-ktx 1.19+ needs compileSdk 37 and AGP 9.
+      - dependency-name: "androidx.core:core-ktx"
+        versions: ["[1.19.0,)"]
+      # Coil 3.5+ needs kotlin-stdlib 2.4.
+      - dependency-name: "io.coil-kt.coil3:*"
+        versions: ["[3.5.0,)"]
+      # Policy skips: AGP 9 and OkHttp 5 are upgrades of their own, not bumps.
+      - dependency-name: "com.android*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "com.squareup.okhttp3:*"
+        update-types: ["version-update:semver-major"]
