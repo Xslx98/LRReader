@@ -66,7 +66,18 @@ class SpreadPairingStore(private val prefs: SharedPreferences) {
         private const val PREFS = "reader_spread_pairing"
 
         /** No shared instance to hold: the platform keeps one SharedPreferences per file. */
-        fun of(context: Context): SpreadPairingStore =
-            SpreadPairingStore(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+        fun of(context: Context): SpreadPairingStore = SpreadPairingStore(prefs(context))
+
+        /**
+         * Reads the store's file now; call it off the main thread (boot
+         * housekeeping). The reader asks for a book's pairing on the main
+         * thread as it opens, and the first read of the file waits for the disk.
+         */
+        fun prime(context: Context) {
+            prefs(context).all
+        }
+
+        private fun prefs(context: Context): SharedPreferences =
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
 }
