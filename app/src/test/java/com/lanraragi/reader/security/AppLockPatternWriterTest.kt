@@ -118,6 +118,21 @@ class AppLockPatternWriterTest {
         assertFalse("fingerprint unlock needs a bound pattern", SecuritySettings.getEnableFingerprint())
     }
 
+    @Test
+    fun a_binding_is_prepared_on_the_worker_and_answers_null_when_the_keystore_fails() {
+        // No AndroidKeyStore under Robolectric: generating the key throws, as on a broken device keystore.
+        val pending = writer.prepareBinding()
+        assertFalse("not run in the caller's frame", pending.isCompleted)
+
+        assertNull(pending.settle())
+    }
+
+    @Test
+    fun a_plain_save_after_a_failed_binding_still_stores_the_pattern() {
+        assertEquals(Outcome.Saved(keystoreBound = false), writer.savePlain("0123", dropKeystoreKey = true).settle())
+        assertTrue(SecuritySettings.verifyPattern("0123"))
+    }
+
     /** Audit 2026-10-06f R3: the lock screen switches fingerprint unlock off for an unbound pattern. */
     @Test
     fun an_unbound_pattern_never_turns_fingerprint_unlock_on() {

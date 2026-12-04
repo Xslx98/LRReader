@@ -46,8 +46,33 @@ class AppLockPatternWriter(
         Outcome.Saved(keystoreBound = false)
     }
 
-    /** Stores [pattern] as a plain PBKDF2 hash; fingerprint unlock stays off (it needs a bound pattern). */
-    fun savePlain(pattern: String): Deferred<Outcome> = write { storePlain(pattern) }
+    /**
+     * Stores [pattern] as a plain PBKDF2 hash; fingerprint unlock stays off
+     * (it needs a bound pattern). [dropKeystoreKey] first deletes the keystore
+     * key a failed binding left behind.
+     */
+    fun savePlain(pattern: String, dropKeystoreKey: Boolean = false): Deferred<Outcome> = write {
+        if (dropKeystoreKey) AppLockCredentials.deletePatternKeystoreKey()
+        storePlain(pattern)
+    }
+
+    /**
+     * Creates the keystore key a bound pattern is encrypted with and returns
+     * an encrypt cipher for the BiometricPrompt to authenticate, or null when
+     * the keystore cannot provide one (the key is dropped again then, and the
+     * caller saves a plain hash). Key generation talks to the keystore
+     * daemon, too slow for the main thread.
+     */
+    fun prepareBinding(): Deferred<Cipher?> = scope.async(dispatcher) {
+        try {
+            AppLockCredentials.generatePatternKeystoreKey()
+            AppLockCredentials.getEncryptCipher()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to prepare the keystore binding, falling back to PBKDF2", e)
+            AppLockCredentials.deletePatternKeystoreKey()
+            null
+        }
+    }
 
     /**
      * Stores [pattern] encrypted with the [cipher] a BiometricPrompt

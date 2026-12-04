@@ -33,7 +33,6 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.lanraragi.reader.R
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
-import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.security.AppLockPatternWriter
 import com.lanraragi.reader.settings.PatternConfirmFlow
 import com.lanraragi.reader.settings.SecuritySettings
@@ -198,32 +197,22 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
         return fingerprint != null && fingerprint.isVisible && fingerprint.isChecked && security.isNotEmpty()
     }
 
-    private fun setPatternPbkdf2Only(security: String) {
+    private fun setPatternPbkdf2Only(security: String, dropKeystoreKey: Boolean = false) {
         val requested = fingerprintRequested(security)
-        saver.run(start = { writer.savePlain(security) }, then = { outcome -> onSaved(outcome, requested) })
+        saver.run(
+            start = { writer.savePlain(security, dropKeystoreKey) },
+            then = { outcome -> onSaved(outcome, requested) },
+        )
     }
 
+    /** Creates the keystore key off the main thread, then asks the BiometricPrompt to bind the pattern to it. */
     private fun setPatternWithKeystoreBinding(security: String) {
-        // Generate the KeyStore key first
-        try {
-            AppLockCredentials.generatePatternKeystoreKey()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to generate KeyStore key, falling back to PBKDF2", e)
-            setPatternPbkdf2Only(security)
-            return
-        }
+        saver.run(start = { writer.prepareBinding() }, then = { cipher ->
+            if (cipher == null) setPatternPbkdf2Only(security) else promptForBinding(security, cipher)
+        })
+    }
 
-        // Get an encrypt cipher to present to BiometricPrompt
-        val cipher: javax.crypto.Cipher
-        try {
-            cipher = AppLockCredentials.getEncryptCipher()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to get encrypt cipher, falling back to PBKDF2", e)
-            AppLockCredentials.deletePatternKeystoreKey()
-            setPatternPbkdf2Only(security)
-            return
-        }
-
+    private fun promptForBinding(security: String, cipher: javax.crypto.Cipher) {
         val executor = ContextCompat.getMainExecutor(this)
         val prompt = BiometricPrompt(this, executor,
             object : BiometricPrompt.AuthenticationCallback() {
@@ -245,8 +234,7 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
                         setPatternPbkdf2Only(security)
                     } else {
                         Toast.makeText(this@SetSecurityActivity, errString, Toast.LENGTH_SHORT).show()
-                        AppLockCredentials.deletePatternKeystoreKey()
-                        setPatternPbkdf2Only(security)
+                        setPatternPbkdf2Only(security, dropKeystoreKey = true)
                     }
                 }
 
