@@ -67,8 +67,7 @@ class DownloadManagerTest {
         Settings.initialize(context)
 
         // Initialize CoroutineModule for ServiceRegistry (needed by DownloadManager default scope)
-        // Own the network module too: initializeForTest keeps whatever an earlier
-        // test class left there, and with a usable client the manager's
+        // Own the network module too: with a usable client the manager's
         // background rating sync would run into this test's data module.
         ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
 
@@ -82,18 +81,7 @@ class DownloadManagerTest {
         // but sActiveProfileId defaults to 0 which is fine for our tests.
         SecureCredentialStore.initialize(context)
         // In Robolectric, EncryptedSharedPreferences always fails — inject plain prefs.
-        // The method is 'internal' in Kotlin, so its JVM name may be mangled.
-        // Search by prefix to handle both plain and mangled names.
-        val method = SecureCredentialStore::class.java.declaredMethods.first {
-            it.name.startsWith("initializeForTesting") &&
-                it.parameterTypes.size == 1 &&
-                it.parameterTypes[0] == android.content.SharedPreferences::class.java
-        }
-        method.isAccessible = true
-        method.invoke(
-            null,
-            context.getSharedPreferences("lrr_auth_test", Context.MODE_PRIVATE)
-        )
+        SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_test", Context.MODE_PRIVATE))
 
         // Create in-memory Room database with synchronous executors so that
         // `suspend` DAO methods (which Room normally dispatches to its query
@@ -111,7 +99,7 @@ class DownloadManagerTest {
         // Provide a DataModule with downloadDbRepository so that
         // DownloadRepository (the in-memory layer) can resolve DB operations
         // through ServiceRegistry.
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = object : com.lanraragi.reader.module.IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("not needed")
                 override val downloadDbRepository get() =

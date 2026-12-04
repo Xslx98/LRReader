@@ -56,8 +56,7 @@ class DownloadServiceTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         Settings.initialize(context)
-        // Own the network module too: initializeForTest keeps whatever an earlier
-        // test class left there, and with a usable client the manager's
+        // Own the network module too: with a usable client the manager's
         // background rating sync would run into this test's data module.
         ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
         scope = containedTestScope()
@@ -67,7 +66,7 @@ class DownloadServiceTest {
             .setTransactionExecutor { it.run() }
             .build()
         val repo = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = object : IDataModule {
                 override val searchHistoryRepository get() = unset()
                 override val downloadDbRepository get() = repo

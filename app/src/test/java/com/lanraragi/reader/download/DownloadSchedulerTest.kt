@@ -57,16 +57,7 @@ class DownloadSchedulerTest {
         testScope = containedTestScope()
 
         SecureCredentialStore.initialize(context)
-        val method = SecureCredentialStore::class.java.declaredMethods.first {
-            it.name.startsWith("initializeForTesting") &&
-                it.parameterTypes.size == 1 &&
-                it.parameterTypes[0] == android.content.SharedPreferences::class.java
-        }
-        method.isAccessible = true
-        method.invoke(
-            null,
-            context.getSharedPreferences("lrr_auth_scheduler_test", Context.MODE_PRIVATE)
-        )
+        SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_scheduler_test", Context.MODE_PRIVATE))
 
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()

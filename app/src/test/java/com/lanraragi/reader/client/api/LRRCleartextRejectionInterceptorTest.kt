@@ -30,7 +30,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
-import java.lang.reflect.Field
 import java.util.concurrent.TimeUnit
 import com.lanraragi.reader.server.SecureCredentialStore
 
@@ -72,9 +71,7 @@ class LRRCleartextRejectionInterceptorTest {
         prefs = ctx.getSharedPreferences("test_lrr_cleartext", Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
         // Inject plain prefs into the SecureCredentialStore singleton (object)
-        val sPrefsField: Field = SecureCredentialStore::class.java.getDeclaredField("prefs")
-        sPrefsField.isAccessible = true
-        sPrefsField.set(SecureCredentialStore, prefs)
+        SecureCredentialStore.initializeForTesting(prefs)
     }
 
     @After

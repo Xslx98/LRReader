@@ -50,8 +50,7 @@ fun stubNetworkModule(client: OkHttpClient? = null, cacheDir: File? = null): INe
  * UnsupportedOperationException, an Exception, so production code that
  * catches Exception (background syncs, best-effort writes) treats it as a
  * failure instead of dying on an Error. Install it rather than leaving the
- * data module out: initializeForTest keeps whatever an earlier test class
- * installed in the same Robolectric sandbox.
+ * data module out, where reading it throws IllegalStateException.
  */
 fun stubDataModule(): IDataModule = object : IDataModule {
     override val favouriteStatusRouter: FavouriteStatusRouter get() = unsupported()
@@ -85,8 +84,7 @@ fun installProfiles(vararg profiles: ServerProfile): MutableStateFlow<List<Serve
     val flow = MutableStateFlow(profiles.toList())
     val cache = ProfileLookupCache(flow, CoroutineScope(Dispatchers.Unconfined))
     val current = runCatching { ServiceRegistry.dataModule }.getOrNull() ?: stubDataModule()
-    ServiceRegistry.initializeForTest(
-        coroutine = null,
+    ServiceRegistry.overrideForTest(
         data = object : IDataModule by current {
             override val profileLookupCache: ProfileLookupCache = cache
         },

@@ -73,8 +73,7 @@ class DownloadsViewModelTest {
         context = ApplicationProvider.getApplicationContext()
 
         Settings.initialize(context)
-        // Own the network module too: initializeForTest keeps whatever an earlier
-        // test class left there, and with a usable client the manager's
+        // Own the network module too: with a usable client the manager's
         // background rating sync would run into this test's data module.
         ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
 
@@ -82,24 +81,13 @@ class DownloadsViewModelTest {
         testScope = containedTestScope()
 
         SecureCredentialStore.initialize(context)
-        val method = SecureCredentialStore::class.java.declaredMethods.first {
-            it.name.startsWith("initializeForTesting") &&
-                it.parameterTypes.size == 1 &&
-                it.parameterTypes[0] == android.content.SharedPreferences::class.java
-        }
-        method.isAccessible = true
-        method.invoke(
-            null,
-            context.getSharedPreferences("lrr_auth_vm_test", Context.MODE_PRIVATE)
-        )
+        SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_vm_test", Context.MODE_PRIVATE))
 
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor { it.run() }
             .setTransactionExecutor { it.run() }
             .build()
-
-        installActiveServer("http://localhost:3000")
 
         ShadowLooper.idleMainLooper()
 
@@ -109,7 +97,7 @@ class DownloadsViewModelTest {
         // Use lateinit to break the circular dependency: DataModule needs
         // manager, but manager needs DataModule to exist during construction.
         lateinit var manager: DownloadManager
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = object : IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("Not needed for these tests")
                 override val downloadManager: DownloadManager get() = manager
@@ -134,6 +122,9 @@ class DownloadsViewModelTest {
                 override fun clearArchiveDetailCache() {}
             }
         )
+
+        // On top of the data module above, as DownloadManagerTest does.
+        installActiveServer("http://localhost:3000")
 
         // Now create the manager — its internal DownloadRepository will
         // find downloadDbRepository via ServiceRegistry.

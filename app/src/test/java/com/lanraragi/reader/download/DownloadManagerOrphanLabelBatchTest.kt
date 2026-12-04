@@ -45,24 +45,14 @@ class DownloadManagerOrphanLabelBatchTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         Settings.initialize(context)
-        // Own the network module too: initializeForTest keeps whatever an earlier
-        // test class left there, and with a usable client the manager's
+        // Own the network module too: with a usable client the manager's
         // background rating sync would run into this test's data module.
         ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
         // Handler-bearing scope: see containedTestScope's KDoc.
         testScope = containedTestScope()
 
         SecureCredentialStore.initialize(context)
-        val method = SecureCredentialStore::class.java.declaredMethods.first {
-            it.name.startsWith("initializeForTesting") &&
-                it.parameterTypes.size == 1 &&
-                it.parameterTypes[0] == android.content.SharedPreferences::class.java
-        }
-        method.isAccessible = true
-        method.invoke(
-            null,
-            context.getSharedPreferences("lrr_auth_orphan_test", Context.MODE_PRIVATE)
-        )
+        SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_orphan_test", Context.MODE_PRIVATE))
 
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -70,7 +60,7 @@ class DownloadManagerOrphanLabelBatchTest {
             .setTransactionExecutor { it.run() }
             .build()
 
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = object : com.lanraragi.reader.module.IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("not needed")
                 override val downloadDbRepository get() =

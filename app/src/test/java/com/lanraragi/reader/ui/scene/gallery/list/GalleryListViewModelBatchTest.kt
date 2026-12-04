@@ -89,7 +89,6 @@ class GalleryListViewModelBatchTest {
         SecureCredentialStore.initializeForTesting(
             ctx.getSharedPreferences("batch_vm_test", Context.MODE_PRIVATE)
         )
-        installActiveServer(server.url("").toString().removeSuffix("/"))
 
         val client = OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
@@ -98,6 +97,8 @@ class GalleryListViewModelBatchTest {
             .build()
         val testNetworkModule = stubNetworkModule(client, File(ctx.cacheDir, "batch-test-cache"))
         ServiceRegistry.initializeForTest(network = testNetworkModule)
+        // After initializeForTest, which starts from a clean registry.
+        installActiveServer(server.url("").toString().removeSuffix("/"))
     }
 
     @After
@@ -674,7 +675,7 @@ class GalleryListViewModelBatchTest {
 
     @Test
     fun `downloadTanks on an empty tank fails that tank with the empty reason`() = runTest {
-        ServiceRegistry.initializeForTest(app = stubAppModule(ctx))
+        ServiceRegistry.overrideForTest(app = stubAppModule(ctx))
         server.dispatcher = recordingDispatcher(CopyOnWriteArrayList()) {
             jsonResponse(200, """{"result":{"id":"$TANK_ID","name":"T","archives":[],"full_data":[]},"total":0,"filtered":0}""")
         }

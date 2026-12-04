@@ -90,13 +90,15 @@ object ServiceRegistry {
     }
 
     /**
-     * Install test doubles for any subset of modules. Any module left `null` keeps
-     * whatever was previously installed, allowing callers to layer mocks on top of a
-     * previous [initializeForTest] call. That is usually NOT nothing: Robolectric
-     * reuses a sandbox (and this object) across test classes with the same config,
-     * so a module a test leaves out is whatever an earlier class installed. A test
-     * whose code under test reads a module, even from a background job, installs
-     * it (stubNetworkModule / stubDataModule in the test sources).
+     * Install test doubles on a clean registry: a module passed as `null` is
+     * not installed, so reading it throws (the coroutine module defaults to a
+     * real one; pass `coroutine = null` for none), and the registered caches and purge
+     * steps are dropped. Robolectric reuses a sandbox (and this object) across
+     * test classes with the same config; before 2026-12 a module left out was
+     * whatever an earlier class had installed, which made failures depend on
+     * class order. A test whose code under test reads a module, even from a
+     * background job, installs it (stubNetworkModule / stubDataModule in the
+     * test sources). To change one module on top of this, use [overrideForTest].
      */
     @androidx.annotation.VisibleForTesting
     fun initializeForTest(
@@ -108,6 +110,26 @@ object ServiceRegistry {
     ) {
         cacheables.clear()
         profilePurgeListeners.clear()
+        _coroutineModule = coroutine
+        _networkModule = network
+        _clientModule = client
+        _dataModule = data
+        _appModule = app
+    }
+
+    /**
+     * Replace some modules and keep the rest, registered caches and purge
+     * steps included: for a test helper that changes one module on top of
+     * the test's own [initializeForTest] (TestModules.installProfiles).
+     */
+    @androidx.annotation.VisibleForTesting
+    fun overrideForTest(
+        coroutine: ICoroutineModule? = null,
+        network: INetworkModule? = null,
+        client: IClientModule? = null,
+        data: IDataModule? = null,
+        app: IAppModule? = null,
+    ) {
         if (coroutine != null) _coroutineModule = coroutine
         if (network != null) _networkModule = network
         if (client != null) _clientModule = client
