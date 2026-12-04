@@ -1,11 +1,14 @@
 package com.lanraragi.reader
 
 import android.app.Application
-import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.Description
 import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -18,10 +21,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class ServiceRegistryTestIsolationTest {
 
-    @After
-    fun tearDown() {
-        ServiceRegistry.initializeForTest(coroutine = null)
-    }
+    @get:Rule
+    val appState = AppStateResetRule()
 
     @Test
     fun `a module the next setup leaves out is gone, not inherited`() {
@@ -30,6 +31,23 @@ class ServiceRegistryTestIsolationTest {
         ServiceRegistry.initializeForTest(coroutine = null, data = stubDataModule())
 
         assertThrows(IllegalStateException::class.java) { ServiceRegistry.networkModule }
+    }
+
+    @Test
+    fun `the reset rule runs a test with no module installed`() {
+        ServiceRegistry.initializeForTest(network = stubNetworkModule())
+        var ran = false
+        val body = object : Statement() {
+            override fun evaluate() {
+                assertThrows(IllegalStateException::class.java) { ServiceRegistry.networkModule }
+                assertThrows(IllegalStateException::class.java) { ServiceRegistry.coroutineModule }
+                ran = true
+            }
+        }
+
+        AppStateResetRule().apply(body, Description.EMPTY).evaluate()
+
+        assertTrue(ran)
     }
 
     @Test
