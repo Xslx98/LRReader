@@ -31,6 +31,7 @@ class PhoenixTrimMemoryTest {
             client = object : IClientModule {
                 override val coverImageLoader: ImageLoader get() = throw UnsupportedOperationException()
                 override fun clearMemoryCache() { cleared += "covers" }
+                override fun clearCoverCaches() { cleared += "cover disk" }
             },
             data = object : IDataModule by data {
                 override fun clearArchiveDetailCache() { cleared += "archive details" }
