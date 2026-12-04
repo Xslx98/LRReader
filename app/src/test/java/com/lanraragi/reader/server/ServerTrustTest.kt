@@ -12,6 +12,8 @@ import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -250,6 +252,27 @@ class ServerTrustTest {
     }
 
     @Test
+    fun importedCa_waitsForTheProfileList_onAColdStart() {
+        // A request made before Room's first emission (the boot outbox flush)
+        // must not see an empty profile list and refuse a configured server.
+        val (ca, leaf) = caAndLeaf()
+        serve(leaf, ca)
+        ServerTrust.importCertificates(ca.certificatePem().toByteArray())
+        val rows = MutableStateFlow<List<ServerProfile>?>(null)
+        val cache = ProfileLookupCache(rows.filterNotNull(), containedTestScope().also { scope = it })
+        ServiceRegistry.initializeForTest(data = object : IDataModule by UnsetDataModule {
+            override val profileLookupCache get() = cache
+        })
+        val url = "https://${server.hostName}:${server.port}"
+        Thread {
+            Thread.sleep(PROFILE_LOAD_DELAY_MS)
+            rows.value = listOf(ServerProfile(id = 1, name = "S", url = url))
+        }.start()
+
+        assertEquals(200, get(ServerTrust.serverClientTrust))
+    }
+
+    @Test
     fun importedCa_stillChecksTheHostName() {
         val (ca, leaf) = caAndLeaf("some.other.name")
         serve(leaf, ca)
@@ -360,5 +383,8 @@ class ServerTrustTest {
         val LOOPBACK_NAMES = arrayOf("127.0.0.1", "localhost")
 
         const val SERVER_INFO_JSON = """{"name":"Test Server","version":"0.9.0","archives_per_page":100}"""
+
+        /** Well inside ProfileLookupCache's main-thread wait (2 s), so only a missing wait fails. */
+        const val PROFILE_LOAD_DELAY_MS = 300L
     }
 }
