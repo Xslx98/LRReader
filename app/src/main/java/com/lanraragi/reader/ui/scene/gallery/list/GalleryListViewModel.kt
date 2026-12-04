@@ -608,7 +608,9 @@ class GalleryListViewModel(
     suspend fun warmTagSuggestions() {
         // The stats body can be several MB: the shared client's 30s call cap
         // would truncate it on slow links.
-        withContext(Dispatchers.IO) { LRRTagCache.getTags(ServiceRegistry.networkModule.largeFileClient) }
+        withContext(Dispatchers.IO) {
+            LRRTagCache.getTags(ServiceRegistry.networkModule.largeFileClient) { ServerConnections.active()?.baseUrl }
+        }
     }
 
     /** Undo of a [BatchOp.SortTanks] run: PUT each previous order back (best-effort per tank). */
