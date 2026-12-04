@@ -33,6 +33,7 @@ import android.os.Trace
 import android.util.Log
 import com.lanraragi.reader.util.LocaleContext
 import com.lanraragi.framework.scene.SceneApplication
+import com.lanraragi.reader.reading.ReaderPageCache
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.module.AppModule
@@ -549,6 +550,10 @@ class LRReaderApplication : SceneApplication() {
     private fun launchBootHousekeeping() {
         // Do io tasks in background thread
         ServiceRegistry.coroutineModule.ioScope.launch {
+            // Usually before the first reader opens: its start() asks for page-cache paths
+            // on the main thread, and resolving the cache root reads the disk.
+            ReaderPageCache.primeCacheRoot(this@LRReaderApplication)
+
             // Check no media file
             try {
                 val downloadLocation = DownloadSettings.getDownloadLocation()
