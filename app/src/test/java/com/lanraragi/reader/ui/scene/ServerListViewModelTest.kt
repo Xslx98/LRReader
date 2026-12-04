@@ -264,7 +264,7 @@ class ServerListViewModelTest {
                 throw IllegalStateException("simulated Room insert failure")
             }
         }
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = throwingDataModule(ProfileRepository(throwingDao))
         )
 
@@ -352,7 +352,7 @@ class ServerListViewModelTest {
                 throw IllegalStateException("simulated Room write failure")
             }
         }
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = throwingDataModule(ProfileRepository(throwingDao))
         )
 
@@ -382,7 +382,7 @@ class ServerListViewModelTest {
                 throw IllegalStateException("simulated Room write failure")
             }
         }
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = throwingDataModule(ProfileRepository(throwingDao))
         )
 

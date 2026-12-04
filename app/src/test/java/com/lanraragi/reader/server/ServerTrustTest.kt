@@ -56,8 +56,8 @@ class ServerTrustTest {
     @Before
     fun setUp() {
         ctx = ApplicationProvider.getApplicationContext()
-        // A network module left by an earlier test class may report "offline",
-        // and the API refuses requests then (LRROfflineException): start online.
+        // A network module that reports "offline" makes the API refuse requests
+        // (LRROfflineException): install one that is online.
         ServiceRegistry.initializeForTest(network = stubNetworkModule(OkHttpClient()))
         ctx.getSharedPreferences("server_trust", Context.MODE_PRIVATE).edit().clear().commit()
         ServerTrust.resetForTesting()
@@ -260,7 +260,7 @@ class ServerTrustTest {
         ServerTrust.importCertificates(ca.certificatePem().toByteArray())
         val rows = MutableStateFlow<List<ServerProfile>?>(null)
         val cache = ProfileLookupCache(rows.filterNotNull(), containedTestScope().also { scope = it })
-        ServiceRegistry.initializeForTest(data = object : IDataModule by UnsetDataModule {
+        ServiceRegistry.overrideForTest(data = object : IDataModule by UnsetDataModule {
             override val profileLookupCache get() = cache
         })
         val url = "https://${server.hostName}:${server.port}"
@@ -353,7 +353,7 @@ class ServerTrustTest {
         scope = testScope
         val cache = ProfileLookupCache(repo, testScope)
         runBlocking { cache.awaitInitialized() }
-        ServiceRegistry.initializeForTest(data = object : IDataModule by UnsetDataModule {
+        ServiceRegistry.overrideForTest(data = object : IDataModule by UnsetDataModule {
             override val profileLookupCache get() = cache
         })
     }

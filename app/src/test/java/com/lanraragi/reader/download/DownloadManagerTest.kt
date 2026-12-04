@@ -67,8 +67,7 @@ class DownloadManagerTest {
         Settings.initialize(context)
 
         // Initialize CoroutineModule for ServiceRegistry (needed by DownloadManager default scope)
-        // Own the network module too: initializeForTest keeps whatever an earlier
-        // test class left there, and with a usable client the manager's
+        // Own the network module too: with a usable client the manager's
         // background rating sync would run into this test's data module.
         ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
 
@@ -100,7 +99,7 @@ class DownloadManagerTest {
         // Provide a DataModule with downloadDbRepository so that
         // DownloadRepository (the in-memory layer) can resolve DB operations
         // through ServiceRegistry.
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = object : com.lanraragi.reader.module.IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("not needed")
                 override val downloadDbRepository get() =

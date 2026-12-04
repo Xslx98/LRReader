@@ -71,7 +71,7 @@ class HistoryViewModelTest {
             .build()
 
         // Provide a DataModule with HistoryRepository so the ViewModel can resolve it
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = object : IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("Not needed for these tests")
                 override val historyRepository get() = HistoryRepository(db.archiveLocalStateDao(), db)

@@ -175,13 +175,14 @@ class TankMembersViewModelTest {
         SecureCredentialStore.initializeForTesting(
             ctx.getSharedPreferences("tank_detail_vm_test", Context.MODE_PRIVATE)
         )
-        installActiveServer(server.url("").toString().removeSuffix("/"))
         // A tracking server, already known: these tests log every request and expect no /api/info.
         ServerCapabilityCache.setTracksProgress(server.url("").toString().removeSuffix("/"), true)
 
         val testNetworkModule = stubNetworkModule(client, File(ctx.cacheDir, "test-cache"))
         val testAppModule = stubAppModule(ctx)
         ServiceRegistry.initializeForTest(network = testNetworkModule, app = testAppModule)
+        // After initializeForTest, which starts from a clean registry.
+        installActiveServer(server.url("").toString().removeSuffix("/"))
         eventScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     }
 

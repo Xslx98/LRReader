@@ -45,8 +45,7 @@ class DownloadManagerOrphanLabelBatchTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         Settings.initialize(context)
-        // Own the network module too: initializeForTest keeps whatever an earlier
-        // test class left there, and with a usable client the manager's
+        // Own the network module too: with a usable client the manager's
         // background rating sync would run into this test's data module.
         ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
         // Handler-bearing scope: see containedTestScope's KDoc.
@@ -61,7 +60,7 @@ class DownloadManagerOrphanLabelBatchTest {
             .setTransactionExecutor { it.run() }
             .build()
 
-        ServiceRegistry.initializeForTest(
+        ServiceRegistry.overrideForTest(
             data = object : com.lanraragi.reader.module.IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("not needed")
                 override val downloadDbRepository get() =

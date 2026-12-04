@@ -194,11 +194,12 @@ class TankDetailViewModelTest {
             .build()
         SecureCredentialStore.initialize(ctx)
         SecureCredentialStore.initializeForTesting(ctx.getSharedPreferences("tank_detail_test", Context.MODE_PRIVATE))
-        installActiveServer(server.url("").toString().removeSuffix("/"))
 
         val testNetworkModule = stubNetworkModule(client, File(ctx.cacheDir, "test-cache"))
         val testAppModule = stubAppModule(ctx)
         ServiceRegistry.initializeForTest(network = testNetworkModule, app = testAppModule)
+        // After initializeForTest, which starts from a clean registry.
+        installActiveServer(server.url("").toString().removeSuffix("/"))
         eventScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     }
 
