@@ -367,12 +367,14 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             mReadingSession, mLaunch.archive, mLaunch.tankSeed, startPage
         ) { mGalleryProvider?.size() ?: 0 }
 
-        mChrome.applyInitialWindowSettings()
-
-        if (GuideSettings.getGuideGallery()) {
-            val mainLayout = ViewUtils.requireView(this, R.id.main) as FrameLayout
-            mainLayout.addView(GalleryGuideView(this))
+        // Added before the window settings bind the page-area insets, so the
+        // guide's thirds frame the same area as the real tap zones.
+        val guide = if (GuideSettings.getGuideGallery()) {
+            GalleryGuideView(this).also { (ViewUtils.requireView(this, R.id.main) as FrameLayout).addView(it) }
+        } else {
+            null
         }
+        mChrome.applyInitialWindowSettings(guide)
     }
 
     private fun showGlFallbackView() {
