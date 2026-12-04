@@ -299,8 +299,34 @@ class BackupRoundTripTest {
         BackupCodec.read(ByteArrayInputStream("""{"format":"something-else"}""".toByteArray()))
     }
 
+    @Test
+    fun a_file_over_the_cap_is_refused_without_reading_it_whole() {
+        // A wrongly picked video or archive must not be pulled into memory (SCAL-03).
+        var served = 0L
+        val big = object : java.io.InputStream() {
+            override fun read(): Int = if (served++ < BIG_FILE_BYTES) ' '.code else -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (served >= BIG_FILE_BYTES) return -1
+                val n = minOf(len.toLong(), BIG_FILE_BYTES - served).toInt()
+                b.fill(' '.code.toByte(), off, off + n)
+                served += n
+                return n
+            }
+        }
+        try {
+            BackupCodec.read(big, maxBytes = 1024)
+            org.junit.Assert.fail("an oversized file must be refused")
+        } catch (e: BackupFormatException) {
+            assertTrue("read $served bytes", served < BIG_FILE_BYTES / 4)
+        }
+    }
+
     @Test(expected = BackupFormatException::class)
     fun a_backup_from_a_newer_app_is_refused() {
         BackupCodec.read(ByteArrayInputStream("""{"format":"lrreader-backup","version":99}""".toByteArray()))
+    }
+
+    private companion object {
+        const val BIG_FILE_BYTES = 8L * 1024 * 1024
     }
 }
