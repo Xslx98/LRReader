@@ -16,7 +16,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
-import com.lanraragi.reader.server.ServerCapabilityCache
 
 /**
  * API class for LANraragi Tankoubon operations.
@@ -351,14 +350,20 @@ object LRRTankoubonApi {
 
     /**
      * PUT /api/tankoubons/{id}/progress/{page} — GLOBAL 1-indexed reading
-     * progress. Skipped on clientside-progress servers (F5 pattern, mirrors
-     * LRRArchiveApi.updateProgress).
+     * progress. Skipped when [serverTracksProgress] is false, a
+     * clientside-progress server (mirrors LRRArchiveApi.updateProgress).
      */
     @JvmStatic
-    suspend fun updateTankProgress(client: OkHttpClient, baseUrl: String, tankId: String, globalPage1: Int) {
+    suspend fun updateTankProgress(
+        client: OkHttpClient,
+        baseUrl: String,
+        tankId: String,
+        globalPage1: Int,
+        serverTracksProgress: Boolean?,
+    ) {
         withContext(Dispatchers.IO) {
             if (globalPage1 < 1) throw LRRClientValidationException("globalPage1 must be >= 1: $globalPage1")
-            if (ServerCapabilityCache.tracksProgress(baseUrl) == false) return@withContext
+            if (serverTracksProgress == false) return@withContext
             val url = parseBaseUrl(baseUrl).newBuilder()
                 .addPathSegments("api/tankoubons")
                 .addPathSegment(requireValidTankId(tankId))

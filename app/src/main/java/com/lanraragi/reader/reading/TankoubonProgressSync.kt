@@ -11,6 +11,7 @@ package com.lanraragi.reader.reading
 
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRTankoubonApi
+import com.lanraragi.reader.server.ServerCapabilityCache
 
 /**
  * Mirrors the per-archive server progress sync at the TANKOUBON level: when
@@ -38,6 +39,7 @@ class TankoubonProgressSync(private val arcid: String) {
             ctx.sourceBaseUrl,
             ctx.tankId,
             globalPage1,
+            ServerCapabilityCache.tracksProgress(ctx.sourceBaseUrl),
         )
     }
 

@@ -31,6 +31,7 @@ import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.dao.toDownloadInfoView
 import com.lanraragi.reader.client.api.LRRArchiveApi
+import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.resolveSourceBaseUrl
 import kotlinx.coroutines.CancellationException
 import com.lanraragi.reader.settings.DownloadSettings
@@ -723,7 +724,7 @@ class DownloadManager(
                     try {
                         val baseUrl = resolveSourceBaseUrl(di.serverProfileId, lookupCache)
                         pushProgressReset(baseUrl, di.arcid) {
-                            LRRArchiveApi.updateProgress(client, baseUrl, di.arcid, 1)
+                            LRRArchiveApi.updateProgress(client, baseUrl, di.arcid, 1, ServerCapabilityCache.tracksProgress(baseUrl))
                         }
                     } catch (e: CancellationException) {
                         throw e

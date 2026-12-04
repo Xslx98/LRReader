@@ -136,7 +136,7 @@ class ArchiveContractTest {
 
     @Test
     fun progress_roundTripsWithAnEpochSecondsReadTime() = contractTest {
-        LRRArchiveApi.updateProgress(client, url, seed.bravo.id, 2)
+        LRRArchiveApi.updateProgress(client, url, seed.bravo.id, 2, serverTracksProgress = true)
 
         val archive = LRRArchiveApi.getArchiveMetadata(client, url, seed.bravo.id)
         assertEquals(2, archive.progress)

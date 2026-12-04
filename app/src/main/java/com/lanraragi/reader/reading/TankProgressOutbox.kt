@@ -5,6 +5,7 @@ import android.util.Log
 import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.client.api.LRRTankoubonApi
 import com.lanraragi.reader.server.OrphanProfileException
+import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.ServerConnections
 import com.lanraragi.reader.server.tracksProgress
 import kotlinx.coroutines.CancellationException
@@ -114,6 +115,8 @@ object TankProgressOutbox {
 
     private suspend fun serverPut(profileId: Long, tankId: String, page1: Int) {
         val conn = ServerConnections.forProfile(profileId)
-        LRRTankoubonApi.updateTankProgress(conn.client, conn.baseUrl, tankId, page1)
+        LRRTankoubonApi.updateTankProgress(
+            conn.client, conn.baseUrl, tankId, page1, ServerCapabilityCache.tracksProgress(conn.baseUrl),
+        )
     }
 }

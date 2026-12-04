@@ -27,6 +27,7 @@ import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRTankoubonApi
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.domain.ReaderChapterList
+import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.storage.StorageFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -258,12 +259,12 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         val client = ServiceRegistry.networkModule.okHttpClient
         when (target) {
             is ProgressTarget.Archive -> ArchiveProgressOutbox.tracked(url, target.arcid, page0) {
-                LRRArchiveApi.updateProgress(client, url, target.arcid, page0 + 1)
+                LRRArchiveApi.updateProgress(client, url, target.arcid, page0 + 1, ServerCapabilityCache.tracksProgress(url))
             }
             is ProgressTarget.Tank -> {
                 TankProgress.markSending(target.context, target.profileId, target.tankId, page0)
                 try {
-                    LRRTankoubonApi.updateTankProgress(client, url, target.tankId, page0 + 1)
+                    LRRTankoubonApi.updateTankProgress(client, url, target.tankId, page0 + 1, ServerCapabilityCache.tracksProgress(url))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

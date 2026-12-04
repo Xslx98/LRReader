@@ -17,7 +17,6 @@ import com.lanraragi.reader.client.api.data.*
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import com.lanraragi.reader.server.ServerCapabilityCache
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LRRArchiveApiTest {
@@ -169,7 +168,7 @@ class LRRArchiveApiTest {
     fun updateProgress_sendsPut() = runTest {
         server.enqueue(MockResponse().setBody("""{"operation":"update_progress","success":1}"""))
 
-        LRRArchiveApi.updateProgress(client, baseUrl, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 5)
+        LRRArchiveApi.updateProgress(client, baseUrl, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 5, serverTracksProgress = null)
 
         val req = server.awaitRequest()
         assertEquals("PUT", req.method)
@@ -179,16 +178,11 @@ class LRRArchiveApiTest {
     @Test
     fun updateProgress_skipsWhenServerUsesClientsideTracking() = runTest {
         // Spec: check /api/info first. On a clientside-progress server this
-        // endpoint 400s, so when a prior /api/info recorded
-        // server_tracks_progress=false we skip the doomed call entirely.
-        ServerCapabilityCache.setTracksProgress(baseUrl, false)
-        try {
-            server.enqueue(MockResponse().setBody("""{"operation":"update_progress","success":1}"""))
-            LRRArchiveApi.updateProgress(client, baseUrl, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 5)
-            assertEquals("no request should be sent on a clientside-progress server", 0, server.requestCount)
-        } finally {
-            ServerCapabilityCache.clear()
-        }
+        // endpoint 400s, so when /api/info said server_tracks_progress=false
+        // we skip the doomed call entirely.
+        server.enqueue(MockResponse().setBody("""{"operation":"update_progress","success":1}"""))
+        LRRArchiveApi.updateProgress(client, baseUrl, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 5, serverTracksProgress = false)
+        assertEquals("no request should be sent on a clientside-progress server", 0, server.requestCount)
     }
 
     @Test
