@@ -52,7 +52,7 @@ serialization-json = "1.11.0"
 # --- Third-party ---
 detekt = "1.23.8"
 # OkHttp 5 is an upgrade of its own; Dependabot skips OkHttp majors.
-okhttp = "4.12.0"
+okhttp = "4.12.1"
 # Coil capped at 3.4.0: 3.5.0+ requires kotlin-stdlib 2.4.x (we are on 2.3.21; Dependabot ignores 3.5+).
 # coil-network-okhttp 3.4.0 is built against OkHttp 4.12.0, our version.
 coil = "3.4.0"
