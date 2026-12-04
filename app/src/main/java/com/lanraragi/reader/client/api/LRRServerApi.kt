@@ -29,7 +29,7 @@ object LRRServerApi {
      *
      * LANraragi protects /api/info when "Enable Password/API protection for
      * all API access" is on. Test clients strip LRRAuthInterceptor (see
-     * [LRRUrlHelper.buildTestClient]), so candidate-server probes never depend
+     * [com.lanraragi.reader.server.ServerConnector.buildTestClient]), so candidate-server probes never depend
      * on process-global auth state (NET-7); the candidate key rides the
      * request itself, in the interceptor's token format.
      */

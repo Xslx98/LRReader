@@ -61,11 +61,11 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
     suspend fun connectAndActivate(rawInput: String, apiKey: String?, allowCleartext: Boolean): Outcome<Onboarded> =
         onProcessScope {
             val candidateKey = apiKey?.ifEmpty { null }
-            val testClient = LRRUrlHelper.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
-            when (val r = LRRUrlHelper.connectWithFallback(testClient, rawInput, candidateKey, allowCleartext)) {
-                is LRRUrlHelper.ConnectResult.Failure -> Outcome.Failed(r.error)
-                is LRRUrlHelper.ConnectResult.UntrustedCertificate -> Outcome.Untrusted(r.certificate)
-                is LRRUrlHelper.ConnectResult.Success -> commitOnboarding(r.resolvedUrl, r.info, candidateKey, allowCleartext)
+            val testClient = ServerConnector.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
+            when (val r = ServerConnector.connectWithFallback(testClient, rawInput, candidateKey, allowCleartext)) {
+                is ServerConnector.ConnectResult.Failure -> Outcome.Failed(r.error)
+                is ServerConnector.ConnectResult.UntrustedCertificate -> Outcome.Untrusted(r.certificate)
+                is ServerConnector.ConnectResult.Success -> commitOnboarding(r.resolvedUrl, r.info, candidateKey, allowCleartext)
             }
         }
 
@@ -250,11 +250,11 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
     ): Outcome<Edited> = onProcessScope {
         val keyEdit = newKey ?: if (LRRUrlHelper.sameServerAddress(profile.url, newUrl)) null else ""
         val probeKey = keyEdit ?: ServerSession.getApiKeyForProfile(profile.id)
-        val testClient = LRRUrlHelper.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
-        when (val r = LRRUrlHelper.connectWithFallback(testClient, newUrl, probeKey?.ifEmpty { null }, allowCleartext)) {
-            is LRRUrlHelper.ConnectResult.Failure -> Outcome.Failed(r.error)
-            is LRRUrlHelper.ConnectResult.UntrustedCertificate -> Outcome.Untrusted(r.certificate)
-            is LRRUrlHelper.ConnectResult.Success ->
+        val testClient = ServerConnector.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
+        when (val r = ServerConnector.connectWithFallback(testClient, newUrl, probeKey?.ifEmpty { null }, allowCleartext)) {
+            is ServerConnector.ConnectResult.Failure -> Outcome.Failed(r.error)
+            is ServerConnector.ConnectResult.UntrustedCertificate -> Outcome.Untrusted(r.certificate)
+            is ServerConnector.ConnectResult.Success ->
                 saveEdit(ServerProfile(profile.id, newName, r.resolvedUrl, profile.isActive, allowCleartext), keyEdit)
                     .map { Edited(it, r.usedHttpFallback) }
         }
@@ -312,11 +312,11 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
         allowCleartext: Boolean,
     ): Outcome<Added> = onProcessScope {
         val finalKey = apiKey?.ifEmpty { null }
-        val testClient = LRRUrlHelper.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
-        when (val r = LRRUrlHelper.connectWithFallback(testClient, normalizedUrl, finalKey, allowCleartext)) {
-            is LRRUrlHelper.ConnectResult.Failure -> Outcome.Failed(r.error)
-            is LRRUrlHelper.ConnectResult.UntrustedCertificate -> Outcome.Untrusted(r.certificate)
-            is LRRUrlHelper.ConnectResult.Success ->
+        val testClient = ServerConnector.buildTestClient(ServiceRegistry.networkModule.okHttpClient)
+        when (val r = ServerConnector.connectWithFallback(testClient, normalizedUrl, finalKey, allowCleartext)) {
+            is ServerConnector.ConnectResult.Failure -> Outcome.Failed(r.error)
+            is ServerConnector.ConnectResult.UntrustedCertificate -> Outcome.Untrusted(r.certificate)
+            is ServerConnector.ConnectResult.Success ->
                 // The persisted cleartext flag is the user's consent (audit
                 // C27, ruling R11), not the resolved scheme; LAN hosts need none.
                 add(ServerProfile(0, name, r.resolvedUrl, false, allowCleartext), finalKey)

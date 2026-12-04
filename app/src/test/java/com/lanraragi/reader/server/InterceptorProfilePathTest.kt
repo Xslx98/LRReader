@@ -1,10 +1,13 @@
-package com.lanraragi.reader.client.api
+package com.lanraragi.reader.server
 
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.client.api.LRRCleartextRefusedException
+import com.lanraragi.reader.client.api.LRRPlaintextRefusedException
+import com.lanraragi.reader.client.api.bearerAuthHeaderValue
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ProfileRepository
@@ -26,9 +29,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
-import com.lanraragi.reader.server.ProfileLookupCache
-import com.lanraragi.reader.server.ServerSession
-import com.lanraragi.reader.server.SecureCredentialStore
 
 /**
  * Both interceptors over several profiles in a Room-backed

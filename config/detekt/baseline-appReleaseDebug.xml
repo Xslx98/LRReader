@@ -200,7 +200,6 @@
     <ID>NestedBlockDepth:LRRDownloadWorker.kt$LRRDownloadWorker$@Throws(IOException::class) private fun downloadPage( client: OkHttpClient, pagePath: String, outFile: File, index: Int, total: Int )</ID>
     <ID>NestedBlockDepth:LRRDownloadWorker.kt$LRRDownloadWorker$private suspend fun doDownload()</ID>
     <ID>NestedBlockDepth:LRRGalleryProvider.kt$LRRGalleryProvider$override fun save(index: Int, file: StorageFile): Boolean</ID>
-    <ID>NestedBlockDepth:LRRUrlHelper.kt$LRRUrlHelper$@Suppress("ReturnCount", "ThrowsCount") suspend fun connectWithFallback( testClient: OkHttpClient, rawInput: String, apiKey: String?, allowCleartext: Boolean = false ): ConnectResult</ID>
     <ID>NestedBlockDepth:LegacyDb.kt$LegacyDb$suspend fun mergeOldDB(context: Context)</ID>
     <ID>NestedBlockDepth:LegacySearchHistoryImporter.kt$LegacySearchHistoryImporter$suspend fun importIfPresent(context: Context, db: AppDatabase, activeProfileId: Long)</ID>
     <ID>NestedBlockDepth:ReaderPageCache.kt$ReaderPageCache$@Throws(IOException::class) fun downloadToFile( client: OkHttpClient, url: String, cacheFile: File, pageIndex: Int = 0, progressCallback: ProgressCallback? = null, onCallCreated: ((Call) -&gt; Unit)? = null )</ID>

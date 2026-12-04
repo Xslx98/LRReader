@@ -1,13 +1,12 @@
-package com.lanraragi.reader.client.api
+package com.lanraragi.reader.server
 
-import android.util.Base64
 import android.util.Log
+import com.lanraragi.reader.client.api.LRRPlaintextRefusedException
+import com.lanraragi.reader.client.api.basePath
+import com.lanraragi.reader.client.api.bearerAuthHeaderValue
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
-import com.lanraragi.reader.server.ProfileLookupCache
-import com.lanraragi.reader.server.ProfileUrlCandidate
-import com.lanraragi.reader.server.ServerSession
 
 /**
  * OkHttp interceptor that injects the LANraragi Bearer token for requests
@@ -95,17 +94,6 @@ class LRRAuthInterceptor(
 }
 
 /**
- * The single LANraragi authorization header value: `Bearer Base64(apiKey)`
- * with [Base64.NO_WRAP] so the token stays on one line. Shared by
- * [LRRAuthInterceptor] and the connection-test probe
- * ([LRRServerApi.getServerInfo]) so the wire format can never drift.
- */
-internal fun bearerAuthHeaderValue(apiKey: String): String {
-    val token = Base64.encodeToString(apiKey.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-    return "Bearer $token"
-}
-
-/**
  * Pick the candidate whose configured scheme matches [requestUrl] and
  * whose base path best matches its path. Returns null when no candidate
  * has both the scheme and a base path owning the request path; the caller
@@ -129,9 +117,6 @@ internal fun pickSchemeMatch(
         .filter { isPathPrefix(basePath(it.url), requestPath) }
         .maxWithOrNull(compareBy<ProfileUrlCandidate>({ basePath(it.url).length }, { it.profile.isActive }))
 }
-
-/** A profile URL's path without its trailing slash ("" for the root). */
-internal fun basePath(url: HttpUrl): String = url.encodedPath.trimEnd('/')
 
 /** Whether [prefix] is [path] or one of its parent paths, on segment boundaries. */
 private fun isPathPrefix(prefix: String, path: String): Boolean =

@@ -324,15 +324,15 @@ class ServerTrustTest {
     fun connectWithFallback_offersTheCertificate_thenConnectsOnceTrusted() = runBlocking {
         serve(selfSigned())
         server.enqueue(MockResponse().setBody(SERVER_INFO_JSON))
-        val test = LRRUrlHelper.buildTestClient(OkHttpClient())
+        val test = ServerConnector.buildTestClient(OkHttpClient())
         val url = "https://${server.hostName}:${server.port}"
 
-        val first = LRRUrlHelper.connectWithFallback(test, url, null)
-        assertTrue("first connect: $first", first is LRRUrlHelper.ConnectResult.UntrustedCertificate)
-        ServerTrust.trust((first as LRRUrlHelper.ConnectResult.UntrustedCertificate).certificate)
+        val first = ServerConnector.connectWithFallback(test, url, null)
+        assertTrue("first connect: $first", first is ServerConnector.ConnectResult.UntrustedCertificate)
+        ServerTrust.trust((first as ServerConnector.ConnectResult.UntrustedCertificate).certificate)
 
-        val second = LRRUrlHelper.connectWithFallback(test, url, null)
-        assertTrue("second connect: $second", second is LRRUrlHelper.ConnectResult.Success)
+        val second = ServerConnector.connectWithFallback(test, url, null)
+        assertTrue("second connect: $second", second is ServerConnector.ConnectResult.Success)
     }
 
     @Test

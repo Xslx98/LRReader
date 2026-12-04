@@ -89,8 +89,8 @@ class NetworkModule(private val context: Context) : INetworkModule, Cacheable {
             // profile to plain HTTP. A network interceptor re-evaluates every
             // hop. Placed before the auth interceptor so a rejected hop never
             // gets an API key attached.
-            .addNetworkInterceptor(com.lanraragi.reader.client.api.LRRCleartextRejectionInterceptor(profileLookupCache))
-            .addNetworkInterceptor(com.lanraragi.reader.client.api.LRRAuthInterceptor(profileLookupCache))
+            .addNetworkInterceptor(com.lanraragi.reader.server.LRRCleartextRejectionInterceptor(profileLookupCache))
+            .addNetworkInterceptor(com.lanraragi.reader.server.LRRAuthInterceptor(profileLookupCache))
             .build()
     }
 

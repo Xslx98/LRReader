@@ -1,12 +1,12 @@
-package com.lanraragi.reader.client.api
+package com.lanraragi.reader.server
 
+import com.lanraragi.reader.client.api.*
+import com.lanraragi.reader.client.api.LRRCleartextRefusedException
+import com.lanraragi.reader.client.api.data.*
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.server.ProfileLookupCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import com.lanraragi.reader.client.api.*
-import com.lanraragi.reader.client.api.data.*
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
@@ -31,7 +31,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import com.lanraragi.reader.server.SecureCredentialStore
 
 /**
  * Unit tests for [LRRCleartextRejectionInterceptor].
