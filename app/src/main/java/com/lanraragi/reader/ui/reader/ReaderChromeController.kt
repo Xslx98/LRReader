@@ -150,8 +150,12 @@ class ReaderChromeController(private val activity: Activity) {
         }
     }
 
-    /** Keep-screen-on, orientation, brightness and the display cutout, from the saved settings. */
-    fun applyInitialWindowSettings() {
+    /**
+     * Keep-screen-on, orientation, brightness and the display cutout, from the saved settings.
+     *
+     * @param guide the first-run tap-zone guide when it is shown; it frames the page area like the pages do.
+     */
+    fun applyInitialWindowSettings(guide: View?) {
         setKeepScreenOn(ReadingSettings.getKeepScreenOn())
         activity.requestedOrientation = resolveOrientation(ReadingSettings.getScreenRotation())
         setScreenLightness(
@@ -166,7 +170,7 @@ class ReaderChromeController(private val activity: Activity) {
         bindHeaderInsets(activity.findViewById(R.id.gallery_header), fullscreen)
         bindPageAreaInsets(
             ViewUtils.requireView(activity, R.id.gl_root_view),
-            ViewUtils.requireView(activity, R.id.stamp_overlay),
+            listOfNotNull(ViewUtils.requireView(activity, R.id.stamp_overlay), guide),
             fullscreen,
         )
     }
@@ -324,16 +328,17 @@ class ReaderChromeController(private val activity: Activity) {
         /**
          * Unless [fullscreen], insets the page area by the system bars and the
          * display cutout, so pages are not drawn behind the bars that stay up.
-         * [stampOverlay] draws in [pageView]'s coordinates, so it gets the same
-         * frame.
+         * [framed] views get the same frame: the stamp overlay draws in
+         * [pageView]'s coordinates, and the first-run guide shows the tap
+         * zones, which [pageView] computes from its own size.
          */
-        internal fun bindPageAreaInsets(pageView: View, stampOverlay: View, fullscreen: Boolean) {
+        internal fun bindPageAreaInsets(pageView: View, framed: List<View>, fullscreen: Boolean) {
             if (fullscreen) return
             ViewCompat.setOnApplyWindowInsetsListener(pageView) { _, insets ->
                 val bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
                 )
-                for (view in listOf(pageView, stampOverlay)) {
+                for (view in listOf(pageView) + framed) {
                     view.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                         setMargins(bars.left, bars.top, bars.right, bars.bottom)
                     }
