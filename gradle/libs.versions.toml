@@ -11,7 +11,7 @@ agp = "8.13.2"
 # KSP2, and Room >=2.7 breaks under KSP1 (compiler-embedded serialization leak).
 # Dependabot groups them (kotlin-toolchain) and ignores Kotlin >=2.4 (.github/dependabot.yml).
 kotlin = "2.3.21"
-ksp = "2.3.9"
+ksp = "2.3.14"
 # NDK and CMake that the ubuntu-latest runner image preinstalls (actions/runner-images
 # Ubuntu2404-Readme.md), so CI builds the .so without downloading either. AGP installs
 # the NDK on first use; install CMake once: sdkmanager "cmake;3.31.5". Moving either
@@ -31,7 +31,7 @@ lifecycle = "2.11.0"
 preference = "1.2.1"
 recyclerview = "1.4.0"
 swiperefreshlayout = "1.2.0"
-room = "2.8.4"
+room = "2.8.5"
 test-core = "1.7.0"
 # Perf tooling: :benchmark (Macrobenchmark + baseline profile generator) and
 # the profile installer that AOTs sideloaded installs.
@@ -45,16 +45,18 @@ material = "1.14.0"
 
 # --- Kotlin/JetBrains ---
 coroutines = "1.11.0"
+# serialization 1.12+ needs kotlin-stdlib 2.4 (lint then misreads its metadata):
+# held on 1.11.x with Kotlin; Dependabot ignores >=1.12 (.github/dependabot.yml).
 serialization-json = "1.11.0"
 
 # --- Third-party ---
 detekt = "1.23.8"
 # OkHttp 5 is an upgrade of its own; Dependabot skips OkHttp majors.
-okhttp = "4.12.0"
+okhttp = "4.12.1"
 # Coil capped at 3.4.0: 3.5.0+ requires kotlin-stdlib 2.4.x (we are on 2.3.21; Dependabot ignores 3.5+).
 # coil-network-okhttp 3.4.0 is built against OkHttp 4.12.0, our version.
 coil = "3.4.0"
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 
 # --- Test ---
 junit = "4.13.2"

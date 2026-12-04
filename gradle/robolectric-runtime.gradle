@@ -21,8 +21,8 @@ def robolectricAndroidAll = [
     29: '10-robolectric-5803371',
     30: '11-robolectric-6757853',
     34: '14-robolectric-10818077',
-    35: '15-robolectric-13954326',
-    36: '16-robolectric-13921718',
+    35: '15-robolectric-14663667-2',
+    36: '16-robolectric-13921718-2',
 ]
 
 // The contract tests (-PlrrContract, scripts/ci/contract/README.md) all run on
