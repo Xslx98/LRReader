@@ -41,20 +41,69 @@ fi
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 
-crashed() {
-  adb logcat -d -b crash,main | grep -E "FATAL EXCEPTION|Process: $PKG|ANR in $PKG" || true
+# The device's seconds since boot. It only grows: a smaller value later
+# means the emulator rebooted and took the app's state with it.
+uptime_s() {
+  local up
+  up=$(adb shell cat /proc/uptime 2>/dev/null | tr -d '\r') || return 1
+  up=${up%%.*}
+  [ -n "$up" ] && printf '%s' "$up"
 }
+LAST_UPTIME=$(uptime_s)
+
+# adb_ok: the transport is back (within 60 s), the device has booted, and it
+# is still the same boot.
+adb_ok() {
+  timeout 60 adb wait-for-device || return 1
+  [ "$(adb get-state 2>/dev/null | tr -d '\r')" = device ] || return 1
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || return 1
+  local up
+  up=$(uptime_s) || return 1
+  [ "$up" -ge "$LAST_UPTIME" ] || return 1
+  LAST_UPTIME=$up
+}
+
+# Crash lines in the logcat. Fails, instead of reporting none, when adb
+# cannot read the log.
+crashed() {
+  local log
+  log=$(adb logcat -d -b crash,main) || return 1
+  grep -E "FATAL EXCEPTION|Process: $PKG|ANR in $PKG" <<<"$log" || true
+}
+# The app's pid, empty when it is not running; fails when adb cannot ask.
+# pidof exits 1 for no such process, as adb does for a lost transport, so
+# the marker echoed after it tells the two apart.
+app_pid() {
+  local out
+  out=$(adb shell "pidof $PKG; echo adb-ok" 2>/dev/null | tr -d '\r') || true
+  case "$out" in
+    *adb-ok) printf '%s' "${out%adb-ok}" | tr -d ' \n' ;;
+    *) return 1 ;;
+  esac
+}
+# check STEP [SLEEP]: after STEP the app has not crashed and still runs. The
+# API 36 emulator sometimes drops the adb transport while it keeps running
+# (#207): then reconnect once and look again; the step is not repeated. A
+# device that does not come back, or comes back rebooted, fails the smoke.
 check() {
   local step="$1"
   sleep "${2:-8}"
-  local found
-  found=$(crashed)
+  local found pid
+  if ! found=$(crashed) || ! pid=$(app_pid); then
+    echo "::warning::release smoke: adb transport dropped after '$step'"
+    adb reconnect offline >/dev/null 2>&1 || true
+    if ! adb_ok || ! found=$(crashed) || ! pid=$(app_pid); then
+      echo "::error::release smoke: emulator lost after '$step'"
+      adb devices -l || true
+      exit 1
+    fi
+  fi
   if [ -n "$found" ]; then
     echo "::error::release smoke: crash after '$step'"
     adb logcat -d -b crash,main | grep -A40 -E "FATAL EXCEPTION|ANR in $PKG" | head -80
     exit 1
   fi
-  if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then
+  if [ -z "$pid" ]; then
     echo "::error::release smoke: $PKG is not running after '$step'"
     adb logcat -d | tail -80
     exit 1
