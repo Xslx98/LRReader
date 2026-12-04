@@ -340,14 +340,7 @@ class LRRGalleryProvider(
         // still covers the case where server progress resolves to a
         // different page: consumeDecodedPage is index-matched and leaves
         // a non-matching slot intact, so at most one of the two consumes hits.
-        val warmStartPage = restore.entryPage.coerceIn(0, pageCount - 1)
-        val warmedStart = ReaderPageCache.consumeDecodedPage(
-            arcId, warmStartPage, awaitInflightWarmMs = WARM_AWAIT_MS
-        )
-        if (warmedStart != null) {
-            Log.i(TAG, "[PROGRESS] decoded slot HIT (pre-notify) for page=$warmStartPage")
-            publishWarmPage(warmStartPage, warmedStart)
-        }
+        consumeWarmSlot(arcId, restore.entryPage.coerceIn(0, pageCount - 1), " (pre-notify)", TAG)
     }
 
     /**
@@ -407,13 +400,7 @@ class LRRGalleryProvider(
         // race: when warm and provider start race in parallel,
         // a brief wait (here 300ms, ample for ~280ms LRR
         // decode) turns the otherwise-MISS into a HIT.
-        val warmed = ReaderPageCache.consumeDecodedPage(
-            arcId, finalPage, awaitInflightWarmMs = WARM_AWAIT_MS
-        )
-        if (warmed != null) {
-            Log.i(TAG, "[PROGRESS] decoded slot HIT for page=$finalPage")
-            publishWarmPage(finalPage, warmed)
-        }
+        consumeWarmSlot(arcId, finalPage, "", TAG)
 
         jumpToRestoredPage(pages.size, finalPage, finalFraction)
         return finalPage
@@ -793,15 +780,6 @@ class LRRGalleryProvider(
         private const val PRELOAD_COUNT = 5 // Preload next 5 pages (LAN is fast); 10 while spreads show
         private const val PRELOAD_PARALLELISM = 2 // Concurrent preload downloads
         private const val RETRY_DELAY_MS = 1_000L // 1 second retry delay (suspending)
-
-        /**
-         * Bound on how long the consumer waits for an in-flight warm
-         * to land in the slot before falling through to the cold
-         * decode path. 300ms covers a typical LRR decode (~280ms
-         * including local-network bytes); a slow warm beyond that
-         * is better skipped than waited on.
-         */
-        private const val WARM_AWAIT_MS: Long = 300L
 
         /** Bound on the start()-time metadata fetch for progress restore. */
         private const val METADATA_TIMEOUT_MS = 3_000L
