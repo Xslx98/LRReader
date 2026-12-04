@@ -18,9 +18,9 @@ package com.lanraragi.reader.reading
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
-import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.reader.DeviceMemory
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRArchiveApi
@@ -56,12 +56,24 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         }
 
     /**
-     * Publishes a page decoded before the reader opened (ReaderPageCache's
-     * warm slot). One sampled for a page fit that has changed since is
-     * dropped: the page's first bind decodes it again.
+     * Takes the page decoded before the reader opened (ReaderPageCache's
+     * warm slot) for [arcid]:[page], waiting up to [PROVIDER_WARM_AWAIT_MS]
+     * for a warm still decoding, and publishes it. One sampled for a page fit
+     * that has changed since (#198), or located before the pages were
+     * remapped, is released, not cached: the page's first
+     * bind decodes it again. The slot is index-matched, so a slot for another
+     * page stays for that page's consume. [label] tells the call sites apart
+     * in the `[PROGRESS]` log. False when there was no matching page or it
+     * was refused; after stop() the page is taken and released (true).
      */
-    protected fun publishWarmPage(index: Int, image: Image) {
-        if (!notifyPageSucceed(index, image)) image.recycle()
+    protected suspend fun consumeWarmSlot(arcid: String, page: Int, label: String, logTag: String): Boolean {
+        val image = ReaderPageCache.consumeDecodedPage(arcid, page, awaitInflightWarmMs = PROVIDER_WARM_AWAIT_MS)
+            ?: return false
+        Log.i(logTag, "[PROGRESS] decoded slot HIT$label for page=$page")
+        if (notifyPageSucceed(page, image)) return true
+        Log.i(logTag, "[PROGRESS] decoded slot refused (stale fit or remapped pages)$label for page=$page")
+        image.recycle()
+        return false
     }
 
     /** Pages to download ahead of the reader, for the pages on screen now (see the companion's pagesAhead). */
@@ -331,6 +343,15 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     companion object {
         /** How long a start-position jump waits for the reader to attach its GalleryView. */
         private const val GALLERY_VIEW_ATTACH_TIMEOUT_MS = 5_000L
+
+        /**
+         * Bound on how long [consumeWarmSlot] waits for an in-flight warm to
+         * land in the slot before the page takes the regular decode path:
+         * about a typical LRR decode (~280 ms including LAN bytes) and twice
+         * a typical Dir warm (~130 ms). A slower warm is better skipped than
+         * waited on.
+         */
+        internal const val PROVIDER_WARM_AWAIT_MS: Long = 300L
 
         /**
          * Pages to download ahead: [single] for single pages, twice as many

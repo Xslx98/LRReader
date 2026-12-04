@@ -443,13 +443,7 @@ class DirGalleryProvider : GalleryProvider2 {
                 // instead of a loading placeholder. Index-matched: a
                 // non-matching slot is left intact, at most one of the
                 // two consumes hits.
-                val warmed = ReaderPageCache.consumeDecodedPage(
-                    arcId, resolvedPage, awaitInflightWarmMs = WARM_AWAIT_MS
-                )
-                if (warmed != null) {
-                    Log.i(TAG, "[PROGRESS] decoded slot HIT (post-resolve) for page=$resolvedPage")
-                    publishWarmPage(resolvedPage, warmed)
-                }
+                consumeWarmSlot(arcId, resolvedPage, " (post-resolve)", TAG)
                 jumpToRestoredPage(resolvedPage, savedFraction)
             } else {
                 // No saved fraction and no server progress.
@@ -607,14 +601,7 @@ class DirGalleryProvider : GalleryProvider2 {
             // numeric naming a partial download has fewer files than
             // pages, and a file-count clamp would shift the consume
             // index off the page the warm published (RD-2 consume side).
-            val warmIndex = restore.entryPage.coerceIn(0, pageCount - 1)
-            val warmed = ReaderPageCache.consumeDecodedPage(
-                targetArcid, warmIndex, awaitInflightWarmMs = WARM_AWAIT_MS
-            )
-            if (warmed != null) {
-                Log.i(TAG, "[PROGRESS] decoded slot HIT for page=$warmIndex")
-                publishWarmPage(warmIndex, warmed)
-            }
+            consumeWarmSlot(targetArcid, restore.entryPage.coerceIn(0, pageCount - 1), "", TAG)
         }
     }
 
@@ -852,16 +839,6 @@ class DirGalleryProvider : GalleryProvider2 {
          * the queue to outrun the visible window on a fast scroll.
          */
         private const val PRELOAD_RADIUS = 2
-
-        /**
-         * Bound on how long the consumer waits for an in-flight warm
-         * to land in the slot before falling through to the regular
-         * decode pipeline. 300ms is roughly 2× a typical Dir warm
-         * (~130ms); enough headroom that a warm that started just
-         * before us still wins, but bounded so a slow warm doesn't
-         * make the cold path worse.
-         */
-        private const val WARM_AWAIT_MS: Long = 300L
 
         /** Bound on the start()-time metadata fetch for progress restore. */
         private const val METADATA_TIMEOUT_MS = 3_000L
