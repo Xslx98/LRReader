@@ -1174,7 +1174,10 @@ internal class ScrollLayoutManager(
             if (targetPage != null) {
                 // Cancel all animations
                 cancelAllAnimations()
-                offsetY -= targetPage.bounds().top
+                // offsetY is the first page's top once laid out. Measure from
+                // that page, not from offsetY: a second jump before the next
+                // layout sees the same bounds and must not add to the first.
+                offsetY = pages.first().bounds().top - targetPage.bounds().top
                 // Request fill
                 galleryView.requestFill()
             } else {

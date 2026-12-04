@@ -3,7 +3,6 @@ package com.lanraragi.framework.lib.glgallery
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.GLView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -119,11 +118,19 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
         view.jumpToPage(TARGET + 2, 2)
         view.render(canvas)
 
-        // Where two jumps in one frame end up is the layout's business; the
-        // landing is reported once, for the newer jump.
-        val landings = listener.events.filter { it.startsWith("landed") }
-        assertEquals(1, landings.size)
-        assertTrue(landings.single().endsWith("#2"))
+        assertEquals("landed ${TARGET + 2}-${TARGET + 2} #2", listener.events.first())
+    }
+
+    @Test
+    fun `two jumps to nearby pages in one frame land on the second`() {
+        attachedAtStart()
+
+        // Both targets are laid out already: the second must not add to the first.
+        view.jumpToPage(START + 1, 1)
+        view.jumpToPage(START + 2, 2)
+        view.render(canvas)
+
+        assertEquals("landed ${START + 2}-${START + 2} #2", listener.events.first())
     }
 
     @Test
