@@ -8,7 +8,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.lanraragi.reader.R
 import com.lanraragi.reader.dao.DatabaseDowngradeException
 import com.lanraragi.reader.module.AppModule
+import com.lanraragi.reader.server.ServerSession
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -17,10 +19,14 @@ import kotlinx.coroutines.launch
  *   failure the profile loader reports in [AppModule.bootProfileLoadError]
  *   (audit 2026-10-06d STAB-02);
  * - a one-time notice that a corrupt database was moved aside and replaced
- *   by an empty one, from [AppModule.databaseResetNotice] (REL-02).
+ *   by an empty one, from [AppModule.databaseResetNotice] (REL-02);
+ * - the prompt to re-enter API keys when the KeyStore failed or saved keys
+ *   are missing, from [ServerSession.needsReauthenticationFlow]. The boot profile
+ *   check sets that flag after Room loads, so a one-time read in `onCreate`
+ *   missed it on most cold starts (audit 2026-10-06 STAB-01).
  *
  * The loader runs on `bootScope` and usually reports after MainActivity was
- * created, so both slots are collected while the host is STARTED rather than
+ * created, so all three are collected while the host is STARTED rather than
  * read once in `onCreate`:
  * - a dialog appears whenever its value arrives, before or after `onCreate`;
  * - it waits while [isLockScreenUp] (the app lock was not passed yet) — the
@@ -30,10 +36,16 @@ import kotlinx.coroutines.launch
  *   activity (rotation, theme switch) shows it again instead of a second copy,
  *   and a re-lock after the app went to the background does not leave it
  *   over the lock screen;
- * - answering clears the value (`compareAndSet`), so it is shown once.
+ * - for the boot error and the reset notice, answering clears the value
+ *   (`compareAndSet`), so it is shown once.
  *
- * KeyStore-only failures do not come here: they flow through the reauth
- * dialog (`ServerSession.isNeedsReauthentication`), which takes precedence.
+ * The reauth flag is not cleared by an answer (only saving the keys clears
+ * it), so its prompt is shown once per host instance: answered, it stays
+ * away until the activity is recreated or the flag clears and is set
+ * again; dismissed unanswered by leaving STARTED, it shows again on the
+ * next start. KeyStore-only failures never
+ * reach the boot-error slot; they flow through this prompt, which is shown
+ * last so it ends up on top.
  */
 class BootNoticePresenter(
     private val activity: AppCompatActivity,
@@ -41,13 +53,17 @@ class BootNoticePresenter(
     private val onRetry: () -> Unit,
     private val onResetDatabase: () -> Unit,
     private val onResetNoticeSeen: (Long) -> Unit,
+    private val showReauthPrompt: () -> AlertDialog,
     private val bootError: MutableStateFlow<Throwable?> = AppModule.bootProfileLoadError,
     private val resetNotice: MutableStateFlow<Long?> = AppModule.databaseResetNotice,
+    private val reauthNeeded: StateFlow<Boolean> = ServerSession.needsReauthenticationFlow,
 ) {
     private var errorDialog: AlertDialog? = null
     private var shownError: Throwable? = null
     private var noticeDialog: AlertDialog? = null
     private var shownNotice: Long? = null
+    private var reauthDialog: AlertDialog? = null
+    private var reauthShown = false
 
     /** Starts observing; call once from the host's `onCreate`. */
     fun install() {
@@ -55,6 +71,14 @@ class BootNoticePresenter(
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
                     launch { resetNotice.collect { maybeShow() } }
+                    launch {
+                        reauthNeeded.collect { needed ->
+                            // Saved keys clear the flag; a later KeyStore failure
+                            // in the same activity must prompt again.
+                            if (!needed) reauthShown = false
+                            maybeShow()
+                        }
+                    }
                     bootError.collect { maybeShow() }
                 } finally {
                     dismissShown()
@@ -78,6 +102,10 @@ class BootNoticePresenter(
         if (err != null && err !== shownError) {
             shownError = err
             errorDialog = showBootFailureDialog(err)
+        }
+        if (reauthNeeded.value && !reauthShown) {
+            reauthShown = true
+            reauthDialog = showReauthPrompt()
         }
     }
 
@@ -130,6 +158,10 @@ class BootNoticePresenter(
         noticeDialog?.dismiss()
         noticeDialog = null
         shownNotice = null
+        // An answered prompt has closed itself; only an unanswered one comes back.
+        if (reauthDialog?.isShowing == true) reauthShown = false
+        reauthDialog?.dismiss()
+        reauthDialog = null
     }
 
     private companion object {

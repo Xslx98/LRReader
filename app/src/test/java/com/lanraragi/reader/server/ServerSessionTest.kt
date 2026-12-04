@@ -236,6 +236,18 @@ class ServerSessionTest {
     }
 
     @Test
+    fun needsReauthenticationFlow_followsTheBootCheck() {
+        // The startup prompt observes the flow (STAB-01): it must see what the
+        // boot check marks and what a later check clears.
+        assertFalse(ServerSession.needsReauthenticationFlow.value)
+        ServerSession.markReauthIfProfilesUnprotected(listOf(7L))
+        assertTrue(ServerSession.needsReauthenticationFlow.value)
+        ServerSession.setApiKeyForProfile(7L, "k7")
+        ServerSession.markReauthIfProfilesUnprotected(listOf(7L))
+        assertFalse(ServerSession.needsReauthenticationFlow.value)
+    }
+
+    @Test
     fun markReauthIfProfilesUnprotected_doesNotClearExistingFlag() {
         // Once flagged, additional checks should not unset the flag — only an
         // explicit clear() (after re-auth) should reset it.

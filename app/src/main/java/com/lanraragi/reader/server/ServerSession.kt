@@ -3,6 +3,7 @@ package com.lanraragi.reader.server
 import androidx.core.content.edit
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.server.CredentialStoreLayout.profileApiKey
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The active server and the per-profile API keys. The active server is
@@ -58,6 +59,16 @@ object ServerSession {
         store.awaitInit()
         return store.needsReauthentication
     }
+
+    /**
+     * [isNeedsReauthentication] as a flow. The boot profile check
+     * ([markReauthIfProfilesUnprotected]) runs after Room loads, usually after
+     * MainActivity was created, so the startup prompt observes this instead of
+     * reading the flag once (audit 2026-10-06 STAB-01).
+     */
+    @JvmStatic
+    val needsReauthenticationFlow: StateFlow<Boolean>
+        get() = store.needsReauthenticationState
 
     /**
      * Inspect every known server profile and mark reauthentication required if any

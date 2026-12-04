@@ -42,6 +42,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -89,9 +90,18 @@ object SecureCredentialStore {
     @Volatile
     internal var plainPrefs: SharedPreferences? = null
 
-    /** True when KeyStore became unavailable and the user must re-enter credentials. */
-    @Volatile
-    internal var needsReauthentication: Boolean = false
+    /**
+     * True when KeyStore became unavailable or saved keys are missing and the user must re-enter credentials.
+     * Observable because the boot profile check sets it on a background thread, usually after MainActivity
+     * was created ([ServerSession.needsReauthenticationFlow]).
+     */
+    internal val needsReauthenticationState = MutableStateFlow(false)
+
+    internal var needsReauthentication: Boolean
+        get() = needsReauthenticationState.value
+        set(value) {
+            needsReauthenticationState.value = value
+        }
 
     /**
      * In-memory per-profile API-key cache. [ServerSession.getApiKeyForProfile]
