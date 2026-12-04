@@ -85,8 +85,7 @@ fun installProfiles(vararg profiles: ServerProfile): MutableStateFlow<List<Serve
     val flow = MutableStateFlow(profiles.toList())
     val cache = ProfileLookupCache(flow, CoroutineScope(Dispatchers.Unconfined))
     val current = runCatching { ServiceRegistry.dataModule }.getOrNull() ?: stubDataModule()
-    ServiceRegistry.initializeForTest(
-        coroutine = null,
+    ServiceRegistry.overrideForTest(
         data = object : IDataModule by current {
             override val profileLookupCache: ProfileLookupCache = cache
         },

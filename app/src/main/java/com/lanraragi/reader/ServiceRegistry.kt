@@ -116,6 +116,26 @@ object ServiceRegistry {
     }
 
     /**
+     * Replace some modules and keep the rest, registered caches and purge
+     * steps included: for a test helper that changes one module on top of
+     * the test's own [initializeForTest] (TestModules.installProfiles).
+     */
+    @androidx.annotation.VisibleForTesting
+    fun overrideForTest(
+        coroutine: ICoroutineModule? = null,
+        network: INetworkModule? = null,
+        client: IClientModule? = null,
+        data: IDataModule? = null,
+        app: IAppModule? = null,
+    ) {
+        if (coroutine != null) _coroutineModule = coroutine
+        if (network != null) _networkModule = network
+        if (client != null) _clientModule = client
+        if (data != null) _dataModule = data
+        if (app != null) _appModule = app
+    }
+
+    /**
      * Register a [Cacheable] whose [Cacheable.clearCache] will be called
      * by [clearAllCaches]. Modules call this during their initialization
      * to register caches they own, following the open/closed principle.
