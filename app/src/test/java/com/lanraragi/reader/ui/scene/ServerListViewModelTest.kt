@@ -18,7 +18,13 @@ import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.module.IClientModule
 import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.module.Cacheable
+import com.lanraragi.reader.ProfilePurgeRegistrations
+import com.lanraragi.reader.reading.ReaderPageCache
+import coil3.ImageLoader
+import java.util.concurrent.atomic.AtomicInteger
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.server.ProfileLookupCache
@@ -67,6 +73,7 @@ class ServerListViewModelTest {
     private lateinit var eventScope: CoroutineScope
     private lateinit var cacheScope: CoroutineScope
     private lateinit var cache: ProfileLookupCache
+    private val coverCacheClears = AtomicInteger()
 
     /** Every view model a test made, so tearDown can let their work finish first. */
     private val viewModels = mutableListOf<ServerListViewModel>()
@@ -117,9 +124,16 @@ class ServerListViewModelTest {
 
         ServiceRegistry.initializeForTest(
             network = testNetworkModule,
+            client = object : IClientModule {
+                override val coverImageLoader: ImageLoader get() = throw UnsupportedOperationException("not needed")
+                override fun clearMemoryCache() {}
+                override fun clearCoverCaches() { coverCacheClears.incrementAndGet() }
+            },
             app = testAppModule,
             data = testDataModule
         )
+        // The production list of what a delete clears (audit SEC-16, C22).
+        ProfilePurgeRegistrations.registerAll(ctx)
 
         eventScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     }
@@ -432,6 +446,44 @@ class ServerListViewModelTest {
     }
 
     // ── activateProfile ────────────────────────────────────────────
+
+    /**
+     * A switch clears the registry's caches but keeps covers and reader pages
+     * on disk: their keys name the server (cover URL) or the content (arcid),
+     * so wiping them would only download them again. A delete wipes them.
+     */
+    @Test
+    fun activateProfile_keepsTheCoverAndPageDiskCaches() {
+        insertProfile("A", "https://a.com", isActive = true)
+        val idB = insertProfile("B", "https://b.com")
+        val page = cachedPage()
+        val switchCleared = AtomicInteger()
+        ServiceRegistry.registerCacheable(object : Cacheable {
+            override fun clearCache() { switchCleared.incrementAndGet() }
+        })
+
+        newVm().activateProfile(ServerProfile(id = idB, name = "B", url = "https://b.com"))
+
+        awaitUntil { switchCleared.get() == 1 }
+        assertEquals(0, coverCacheClears.get())
+        assertTrue(page.exists())
+    }
+
+    @Test
+    fun deleteProfile_wipesTheCoverAndPageDiskCaches() {
+        val gone = insertProfile("Gone", "https://gone.example")
+        val page = cachedPage()
+
+        newVm().deleteProfile(ServerProfile(id = gone, name = "Gone", url = "https://gone.example"))
+
+        awaitUntil { coverCacheClears.get() == 1 && !page.exists() }
+    }
+
+    private fun cachedPage(): java.io.File =
+        ReaderPageCache.getCacheFile(ctx, "arc", 0).also {
+            it.parentFile!!.mkdirs()
+            it.writeBytes(ByteArray(16))
+        }
 
     @Test
     fun activateProfile_deactivatesOthersAndActivatesTarget() {

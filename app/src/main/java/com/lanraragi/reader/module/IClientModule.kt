@@ -17,4 +17,11 @@ interface IClientModule {
 
     /** Clears the cover memory cache. Used under memory pressure. */
     fun clearMemoryCache()
+
+    /**
+     * Drops every cached cover, in memory and on disk, without building the
+     * image loader for it. A profile delete calls it (audit C22); a profile
+     * switch does not. Call off the main thread.
+     */
+    fun clearCoverCaches()
 }

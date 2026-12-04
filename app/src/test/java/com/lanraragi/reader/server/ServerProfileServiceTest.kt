@@ -11,6 +11,7 @@ import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.module.DeletedServerProfile
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
@@ -61,6 +62,7 @@ class ServerProfileServiceTest {
     private lateinit var service: ServerProfileService
     private lateinit var url: String
     private val cacheScope = com.lanraragi.reader.containedTestScope()
+    @Volatile private var failSearchHistory = false
 
     @Before
     fun setUp() {
@@ -78,7 +80,9 @@ class ServerProfileServiceTest {
             network = stubNetworkModule(client, File(ctx.cacheDir, "test-cache")),
             app = stubAppModule(ctx),
             data = object : IDataModule {
-                override val searchHistoryRepository get() = SearchHistoryRepository(db.browsingDao(), db)
+                override val searchHistoryRepository get() =
+                    if (failSearchHistory) throw IllegalStateException("search history down")
+                    else SearchHistoryRepository(db.browsingDao(), db)
                 override val profileRepository get() = ProfileRepository(db.miscDao())
                 // Lags Room on purpose: a commit must return only once the
                 // cache shows it, so the reads right after it see the new server.
@@ -204,6 +208,38 @@ class ServerProfileServiceTest {
 
         assertNull(server.awaitRequest().getHeader("Authorization"))
         assertNull(ServerSession.getApiKeyForProfile(profile.id))
+    }
+
+    /**
+     * Once the profile row is gone its per-profile state goes too, even when a
+     * later Room step fails (before, a failed history purge skipped the
+     * stores, and the shortcut to the deleted profile stayed: issue #16).
+     */
+    @Test
+    fun delete_runsThePurgeStepsOnceTheRowIsGone_evenIfALaterRoomStepFails() = runBlocking {
+        val purged = mutableListOf<DeletedServerProfile>()
+        ServiceRegistry.registerProfilePurgeListener { purged += it }
+        val id = db.miscDao().insertServerProfile(ServerProfile(name = "Gone", url = "https://gone.example/"))
+        failSearchHistory = true
+
+        withTimeout(10_000) { service.delete(ServerProfile(id = id, name = "Gone", url = "https://gone.example/"))!!.await() }
+
+        assertEquals(listOf(DeletedServerProfile(id, "https://gone.example")), purged)
+    }
+
+    /** A profile whose row could not be deleted still exists: its reading state stays. */
+    @Test
+    fun delete_purgesNothingWhileTheProfileRowStillExists() = runBlocking {
+        val purged = mutableListOf<DeletedServerProfile>()
+        ServiceRegistry.registerProfilePurgeListener { purged += it }
+        val id = db.miscDao().insertServerProfile(ServerProfile(name = "Kept", url = "https://kept.example"))
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER keep_profiles BEFORE DELETE ON SERVER_PROFILES BEGIN SELECT RAISE(ABORT, 'injected'); END"
+        )
+
+        withTimeout(10_000) { service.delete(ServerProfile(id = id, name = "Kept", url = "https://kept.example"))!!.await() }
+
+        assertEquals(emptyList<DeletedServerProfile>(), purged)
     }
 
     private suspend fun editableProfile(profileUrl: String, storedKey: String): ServerProfile {

@@ -443,6 +443,18 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         }
     }
 
+    /**
+     * Deletes every cached page and its access stamp. A profile delete calls
+     * it (audit C22): pages are keyed by arcid alone, so the deleted server's
+     * cannot be told apart. Deletes the same way [cleanupOldCaches] evicts.
+     * Call off the main thread.
+     */
+    fun clearDiskCache(context: Context) {
+        val appContext = context.applicationContext
+        cacheRoot(appContext).listFiles()?.forEach { if (it.isDirectory) deleteDir(it) }
+        appContext.getSharedPreferences(SP_CACHE_ACCESS, Context.MODE_PRIVATE).edit { clear() }
+    }
+
     private fun getDirSize(dir: File): Long {
         val files = dir.listFiles() ?: return 0
         var size: Long = 0

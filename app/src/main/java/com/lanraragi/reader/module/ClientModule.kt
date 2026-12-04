@@ -14,6 +14,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.reading.ReaderPageCache
 import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.cover.PageThumbnailCache
+import com.lanraragi.reader.util.FileUtils
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
@@ -45,7 +46,7 @@ class ClientModule(
         com.lanraragi.framework.util.MemoryTrim.register(PageThumbnailCache)
     }
 
-    override val coverImageLoader: ImageLoader by lazy {
+    private val coverImageLoaderLazy: Lazy<ImageLoader> = lazy {
         // Memory and disk budgets: the RAM tiers below.
         ImageLoader.Builder(context)
             .components {
@@ -66,7 +67,7 @@ class ClientModule(
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(File(context.cacheDir, "cover").toOkioPath())
+                    .directory(File(context.cacheDir, COVER_CACHE_DIR).toOkioPath())
                     .maxSizeBytes(diskCacheMaxSize(context).toLong())
                     .build()
             }
@@ -74,11 +75,33 @@ class ClientModule(
             .build()
     }
 
+    override val coverImageLoader: ImageLoader by coverImageLoaderLazy
+
+    override fun clearCoverCaches() {
+        if (coverImageLoaderLazy.isInitialized()) {
+            val loader = coverImageLoaderLazy.value
+            loader.memoryCache?.clear()
+            loader.diskCache?.clear()
+        } else {
+            // Covers cached by an earlier process are still on disk. The
+            // default lazy initialises under a lock on itself: holding it keeps
+            // Coil from opening the cache while its files are deleted.
+            synchronized(coverImageLoaderLazy) {
+                if (coverImageLoaderLazy.isInitialized()) {
+                    coverImageLoaderLazy.value.diskCache?.clear()
+                } else {
+                    FileUtils.deleteContent(File(context.cacheDir, COVER_CACHE_DIR))
+                }
+            }
+        }
+    }
+
     override fun clearMemoryCache() {
         coverImageLoader.memoryCache?.clear()
     }
 
     companion object {
+        private const val COVER_CACHE_DIR = "cover"
         private const val MB = 1024L * 1024
 
         // Disk tier thresholds on total RAM (/proc/meminfo MemTotal, which
