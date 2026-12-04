@@ -5,7 +5,7 @@
 # --- Build tools ---
 # AGP 9 is an upgrade of its own; Dependabot skips AGP majors.
 agp = "8.13.2"
-# Kotlin held on the 2.3 line (patches allowed): KSP 2.3.9 (decoupled versioning since KSP 2.3.0) is
+# Kotlin held on the 2.3 line (patches allowed): KSP 2.3.x (decoupled versioning since KSP 2.3.0) is
 # built for the Kotlin 2.3 line.
 # kotlin/ksp/room upgrade in lockstep: KSP 2.3.x is KSP2-only, Room needs >=2.7 for
 # KSP2, and Room >=2.7 breaks under KSP1 (compiler-embedded serialization leak).

@@ -124,7 +124,7 @@ Tap **Test connection**; seeing the server name and version means you are in —
 | Android Studio | 支持 AGP 8.13 的版本 / Any version supporting AGP 8.13 |
 | JDK | 21+ |
 | Android SDK | API 36 (compileSdk / targetSdk) |
-| Kotlin | 2.3.21 (KSP 2.3.9) |
+| Kotlin | 2.3.21 (KSP 2.3.14) |
 | Android 最低版本 / Min SDK | 9.0 (API 28) |
 
 ### 快速开始 | Quick Start
@@ -191,6 +191,8 @@ LRReader/
 │   ├── java/com/lanraragi/framework/   # Reader GL view system, scene stack, widgets (Kotlin, from EhViewer)
 │   ├── cpp/                            # Minimal JNI helper (GL texture upload)
 │   └── res/                            # Resources the framework itself reads
+├── benchmark/                          # Macrobenchmarks + baseline-profile generator (run locally)
+├── config/                             # detekt config, architecture rules (verifyArchitecture)
 ├── fastlane/metadata/android/          # Store metadata + per-release changelogs (source of CHANGELOG.md)
 ├── scripts/                            # ci-check.sh and the CI gate scripts
 ├── .github/                            # Workflows, issue / PR templates, Dependabot
