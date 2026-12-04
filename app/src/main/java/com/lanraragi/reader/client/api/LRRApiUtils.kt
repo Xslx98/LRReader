@@ -19,11 +19,10 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
-import java.io.FilterInputStream
 import java.io.IOException
-import java.io.InputStream
 import javax.net.ssl.SSLException
 import com.lanraragi.reader.server.isCertificateTrustFailure
+import com.lanraragi.reader.util.CappedInputStream
 
 /**
  * Shared utilities for all LRR API classes.
@@ -183,36 +182,9 @@ internal inline fun <reified T> decodeJsonBody(response: Response, maxBytes: Lon
 internal fun <T> decodeJsonBody(response: Response, deserializer: DeserializationStrategy<T>, maxBytes: Long): T {
     val body = response.body ?: throw LRREmptyBodyException()
     if (body.contentLength() > maxBytes) throw LRRBodyTooLargeException(maxBytes)
-    return CappedInputStream(body.byteStream(), maxBytes).use { lrrJson.decodeFromStream(deserializer, it) }
+    return CappedInputStream(body.byteStream(), maxBytes, ::LRRBodyTooLargeException).use { lrrJson.decodeFromStream(deserializer, it) }
 }
 
-/** Throws [LRRBodyTooLargeException] once more than [limit] bytes have been read. */
-private class CappedInputStream(input: InputStream, private val limit: Long) : FilterInputStream(input) {
-    private var count = 0L
-
-    override fun read(): Int {
-        val b = super.read()
-        if (b >= 0) add(1)
-        return b
-    }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        val n = super.read(b, off, len)
-        if (n > 0) add(n.toLong())
-        return n
-    }
-
-    override fun skip(n: Long): Long {
-        val skipped = super.skip(n)
-        if (skipped > 0) add(skipped)
-        return skipped
-    }
-
-    private fun add(n: Long) {
-        count += n
-        if (count > limit) throw LRRBodyTooLargeException(limit)
-    }
-}
 
 /**
  * Thrown by [LRRAuthInterceptor] when the configured server URL is malformed

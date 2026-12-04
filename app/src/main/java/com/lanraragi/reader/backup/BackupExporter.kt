@@ -2,6 +2,7 @@ package com.lanraragi.reader.backup
 
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.util.CappedInputStream
 import android.content.SharedPreferences
 import androidx.room.withTransaction
 import kotlinx.serialization.ExperimentalSerializationApi
