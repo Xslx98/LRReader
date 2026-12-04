@@ -615,7 +615,15 @@ class GalleryListViewModel(
     fun restoreTankOrders(orders: Map<String, List<String>>, profileId: Long) {
         viewModelScope.launch {
             batchWrites.run {
-                val conn = connectionFor(profileId)
+                // The undo snackbar can outlive the profile (deleted meanwhile).
+                val conn = try {
+                    connectionFor(profileId)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (ignored: Exception) {
+                    Log.w(TAG, "tank order restore skipped: no connection for the profile")
+                    return@run
+                }
                 for ((tankId, order) in orders) {
                     try {
                         tanks.putOrder(conn, tankId, order)

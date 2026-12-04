@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.awaitViewModelIdle
 import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.ServiceRegistry
@@ -705,6 +706,28 @@ class GalleryListViewModelBatchTest {
             listOf("PUT /api/tankoubons/$TANK_ID {\"archives\":[\"$ARC_C\",\"$ARC_A\",\"$ARC_B\"]}"),
             bodies,
         )
+    }
+
+    @Test
+    fun `restoreTankOrders after the profile was deleted does not crash`() {
+        // The undo snackbar outlives the profile: connectionFor then throws
+        // (OrphanProfileException) and must not escape viewModelScope.
+        val requests = CopyOnWriteArrayList<String>()
+        server.dispatcher = recordingDispatcher(requests) { jsonResponse(200, """{"success":1}""") }
+        val uncaught = CopyOnWriteArrayList<Throwable>()
+        val thread = Thread.currentThread()
+        val previous = thread.uncaughtExceptionHandler
+        thread.uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, e -> uncaught += e }
+        try {
+            val vm = newVm().apply { connectionFor = { throw IllegalStateException("profile $it was deleted") } }
+            vm.restoreTankOrders(mapOf(TANK_ID to listOf(ARC_A, ARC_B)), profileId = 42L)
+            awaitViewModelIdle(vm)
+        } finally {
+            thread.uncaughtExceptionHandler = previous
+        }
+
+        assertTrue("uncaught: $uncaught", uncaught.isEmpty())
+        assertTrue("no write without a connection: $requests", requests.isEmpty())
     }
 
     private companion object {
