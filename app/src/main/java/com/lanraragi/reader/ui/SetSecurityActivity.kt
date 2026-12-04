@@ -28,12 +28,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.lanraragi.reader.R
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
 import com.lanraragi.reader.security.AppLockCredentials
-import com.lanraragi.reader.server.LRRSecureStorageUnavailableException
-import com.lanraragi.reader.settings.AppLockGate
+import com.lanraragi.reader.security.AppLockPatternWriter
 import com.lanraragi.reader.settings.PatternConfirmFlow
 import com.lanraragi.reader.settings.SecuritySettings
 import com.lanraragi.framework.util.ViewUtils
@@ -52,15 +53,6 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
                 BiometricManager.BIOMETRIC_SUCCESS
         }
 
-        /**
-         * Fingerprint unlock needs the pattern bound to the keystore key: the lock
-         * screen only unlocks with a cipher that decrypts it. Saving it on for an
-         * unbound pattern (prompt cancelled, keystore failure) only made the next
-         * lock screen switch it off again (audit 2026-10-06f R3).
-         */
-        @JvmStatic
-        fun fingerprintUnlockAfterSave(requested: Boolean, keystoreBound: Boolean): Boolean =
-            requested && keystoreBound
     }
 
     private var mPatternView: LockPatternView? = null
@@ -69,6 +61,17 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
     private var mFingerprint: CheckBox? = null
     private var mTip: TextView? = null
     private val confirmFlow = PatternConfirmFlow()
+    private val writer = AppLockPatternWriter()
+    private val saver = SingleSave(lifecycleScope, onBusyChanged = { busy ->
+        mSet?.isEnabled = !busy
+        mCancel?.isEnabled = !busy
+        // The write finishes without the screen; staying until it answers
+        // keeps its result (close, or the storage error) visible.
+        holdBack.isEnabled = busy
+    })
+    private val holdBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = Unit
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,6 +95,7 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
 
         mCancel?.setOnClickListener(this)
         mSet?.setOnClickListener(this)
+        onBackPressedDispatcher.addCallback(this, holdBack)
     }
 
     override fun onDestroy() {
@@ -112,7 +116,7 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
-                finish()
+                if (!saver.busy) finish()
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -157,18 +161,7 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
     private fun savePattern(security: String) {
         if (security.isEmpty()) {
             // Clearing the pattern — no biometric needed
-            try {
-                SecuritySettings.setPattern("")
-                SecuritySettings.putEnableFingerprint(false)
-            } catch (e: LRRSecureStorageUnavailableException) {
-                showStorageErrorDialog()
-                return
-            }
-            // Pattern just cleared — drop any pending re-lock state so the
-            // user isn't bounced back to a now-impossible lock prompt next
-            // time they background the app.
-            AppLockGate.reset()
-            finish()
+            saver.run(start = { writer.clear() }, then = { outcome -> onSaved(outcome, fingerprintRequested = false) })
             return
         }
 
@@ -178,6 +171,19 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
         } else {
             // No biometrics: PBKDF2-only flow
             setPatternPbkdf2Only(security)
+        }
+    }
+
+    /** Closes the screen after a save, or explains why nothing was saved. */
+    private fun onSaved(outcome: AppLockPatternWriter.Outcome, fingerprintRequested: Boolean) {
+        when (outcome) {
+            AppLockPatternWriter.Outcome.StorageFailed -> showStorageErrorDialog()
+            is AppLockPatternWriter.Outcome.Saved -> {
+                if (fingerprintRequested && !outcome.keystoreBound) {
+                    Toast.makeText(this, R.string.security_fingerprint_not_bound, Toast.LENGTH_LONG).show()
+                }
+                finish()
+            }
         }
     }
 
@@ -194,17 +200,7 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
 
     private fun setPatternPbkdf2Only(security: String) {
         val requested = fingerprintRequested(security)
-        try {
-            SecuritySettings.setPattern(security)
-            SecuritySettings.putEnableFingerprint(fingerprintUnlockAfterSave(requested, keystoreBound = false))
-        } catch (e: LRRSecureStorageUnavailableException) {
-            showStorageErrorDialog()
-            return
-        }
-        if (requested) {
-            Toast.makeText(this, R.string.security_fingerprint_not_bound, Toast.LENGTH_LONG).show()
-        }
-        finish()
+        saver.run(start = { writer.savePlain(security) }, then = { outcome -> onSaved(outcome, requested) })
     }
 
     private fun setPatternWithKeystoreBinding(security: String) {
@@ -238,21 +234,7 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
                         setPatternPbkdf2Only(security)
                         return
                     }
-                    try {
-                        AppLockCredentials.setPatternWithCipher(security, authCipher)
-                        SecuritySettings.putEnableFingerprint(
-                            fingerprintUnlockAfterSave(fingerprintRequested(security), keystoreBound = true)
-                        )
-                    } catch (e: LRRSecureStorageUnavailableException) {
-                        showStorageErrorDialog()
-                        return
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Failed to set pattern with cipher, falling back", e)
-                        AppLockCredentials.deletePatternKeystoreKey()
-                        setPatternPbkdf2Only(security)
-                        return
-                    }
-                    finish()
+                    saveBoundPattern(security, authCipher)
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -280,6 +262,15 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
             .build()
 
         prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))
+    }
+
+    /** Stores [security] encrypted with the cipher the prompt authenticated (plain hash when that fails). */
+    private fun saveBoundPattern(security: String, authCipher: javax.crypto.Cipher) {
+        val requested = fingerprintRequested(security)
+        saver.run(
+            start = { writer.saveBound(security, authCipher, requested) },
+            then = { outcome -> onSaved(outcome, requested) },
+        )
     }
 
     private fun showStorageErrorDialog() {
