@@ -142,10 +142,10 @@ def connect(pkg, url):
             print_raw_dump()
             return 1
         # The cleartext row only appears for an http:// URL.
-        box = wait("resource-id", f"{pkg}:id/checkbox_allow_cleartext", 10)
+        box = wait_in_form(pkg, f"{pkg}:id/checkbox_allow_cleartext", 10)
         if box and box.get("checked") != "true":
             tap_node(box, "checkbox_allow_cleartext")
-        button = wait("resource-id", f"{pkg}:id/connect", 10)
+        button = wait_in_form(pkg, f"{pkg}:id/connect", 10)
         if not button:
             print("smoke_ui: Connect button not shown; visible: " + visible(), file=sys.stderr)
             print_raw_dump()
@@ -161,6 +161,24 @@ def connect(pkg, url):
         return 1
     print("smoke_ui: connected, list shown")
     return 0
+
+
+def wait_in_form(pkg, rid, seconds):
+    """Waits for view [rid] of the server form, scrolling the form up while it
+    is not on screen. The keyboard can still come up on some images (the
+    device matrix's API 36) and push the cleartext row and Connect below the
+    visible part of the form, where uiautomator does not list them."""
+    deadline = time.time() + seconds
+    while True:
+        hit = find("resource-id", rid)
+        if hit or time.time() > deadline:
+            return hit
+        form = find("resource-id", f"{pkg}:id/config_form")
+        if form:
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", form["bounds"]))
+            x = (x1 + x2) // 2
+            shell("input", "swipe", str(x), str(y1 + (y2 - y1) * 4 // 5), str(x), str(y1 + (y2 - y1) // 5), "300")
+        time.sleep(1)
 
 
 def visible():
