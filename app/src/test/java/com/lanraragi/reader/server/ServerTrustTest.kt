@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.client.api.LRRUrlHelper
+import com.lanraragi.reader.client.exception.isCertificateTrustFailure
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ProfileRepository
@@ -36,7 +38,6 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 import java.security.cert.CertificateException
 import java.util.concurrent.TimeUnit
-import com.lanraragi.reader.client.api.LRRUrlHelper
 
 /**
  * Audit C27 phase 2: real TLS handshakes against a MockWebServer with

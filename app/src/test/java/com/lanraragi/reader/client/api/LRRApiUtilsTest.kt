@@ -154,12 +154,19 @@ class LRRApiUtilsTest {
             ConnectException("refused") to ctx.getString(R.string.lrr_connect_error_check),
             UnknownHostException("bad.host") to ctx.getString(R.string.lrr_dns_error),
             SSLException("handshake failed") to ctx.getString(R.string.lrr_ssl_error),
+            // The trust policy's failure, found by its marker in the cause chain.
+            SSLException("handshake failed", UntrustedCert()) to ctx.getString(R.string.lrr_cert_untrusted_error),
+            javax.net.ssl.SSLPeerUnverifiedException("Hostname x not verified") to
+                ctx.getString(R.string.lrr_cert_untrusted_error),
         )
         for ((e, expected) in cases) {
             assertEquals("${e.javaClass.simpleName} ${(e as? LRRHttpException)?.code ?: ""}",
                 expected, friendlyError(ctx, e))
         }
     }
+
+    private class UntrustedCert : java.security.cert.CertificateException("untrusted"),
+        com.lanraragi.reader.client.exception.CertificateTrustFailure
 
     @Test
     fun friendlyError_serverErrorMessageTakesPrecedenceOverTheStatusCode() {
