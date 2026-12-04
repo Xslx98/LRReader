@@ -3,6 +3,7 @@ package com.lanraragi.framework.lib.glgallery
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.GLView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,7 +123,7 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
         // landing is reported once, for the newer jump.
         val landings = listener.events.filter { it.startsWith("landed") }
         assertEquals(1, landings.size)
-        assertEquals(true, landings.single().endsWith("#2"))
+        assertTrue(landings.single().endsWith("#2"))
     }
 
     @Test
