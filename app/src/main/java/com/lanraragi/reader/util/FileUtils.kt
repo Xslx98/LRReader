@@ -90,17 +90,21 @@ object FileUtils {
         var length = 0
         while (length < name.length) {
             val ch = name[length]
-            byteCount += when {
+            // A surrogate pair is one 4-byte character: cut before it or keep both halves.
+            val pair = Character.isHighSurrogate(ch) && length + 1 < name.length &&
+                Character.isLowSurrogate(name[length + 1])
+            val bytes = when {
                 ch.code <= 0x7F -> 1
                 ch.code <= 0x7FF -> 2
-                Character.isHighSurrogate(ch) -> { length++; 4 }
+                pair -> 4
                 else -> 3
             }
-            if (byteCount > MAX_FILENAME_BYTES) {
+            if (byteCount + bytes > MAX_FILENAME_BYTES) {
                 name = name.substring(0, length)
                 break
             }
-            length++
+            byteCount += bytes
+            length += if (pair) 2 else 1
         }
         return name.trim { it in WHITE_SPACE }
     }

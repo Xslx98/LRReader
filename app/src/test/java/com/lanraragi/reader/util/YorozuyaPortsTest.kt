@@ -60,6 +60,18 @@ class YorozuyaPortsTest {
     }
 
     @Test
+    fun sanitizeFilename_never_keeps_half_of_a_surrogate_pair() {
+        // 253 bytes of ASCII + one 4-byte emoji = 257 bytes: the emoji goes whole.
+        val prefix = "a".repeat(253)
+        val cut = FileUtils.sanitizeFilename(prefix + "😀" + "b")
+        assertEquals(prefix, cut)
+        // 251 + 4 = 255 bytes: the emoji stays whole.
+        val fits = "a".repeat(251) + "😀"
+        assertEquals(fits, FileUtils.sanitizeFilename(fits + "b"))
+        assertEquals(255, fits.toByteArray(Charsets.UTF_8).size)
+    }
+
+    @Test
     fun humanReadableByteCount_and_extension() {
         assertEquals("999 B", FileUtils.humanReadableByteCount(999, false))
         assertEquals("1.5 KiB", FileUtils.humanReadableByteCount(1536, false))
