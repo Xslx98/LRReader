@@ -15,7 +15,6 @@ import org.junit.Test
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import com.lanraragi.reader.server.ServerCapabilityCache
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LRRServerApiTest {
@@ -63,30 +62,6 @@ class LRRServerApiTest {
         val request = server.awaitRequest()
         assertEquals("GET", request.method)
         assertEquals("/api/info", request.path)
-    }
-
-    @Test
-    fun getServerInfo_cachesProgressCapability() = runTest {
-        // getServerInfo must record server_tracks_progress so updateProgress can
-        // skip the call (which 400s) on clientside-progress servers, per spec.
-        ServerCapabilityCache.clear()
-        server.enqueue(MockResponse().setBody("""{"name":"T","version":"1.0","server_tracks_progress":false}"""))
-
-        LRRServerApi.getServerInfo(client, baseUrl)
-
-        assertEquals(false, ServerCapabilityCache.tracksProgress(baseUrl))
-    }
-
-    @Test
-    fun getServerInfo_cachesExcludedNamespaces() = runTest {
-        // excluded_namespaces feeds the offline reading-stats exclusions; it must be
-        // recorded per server (normalized) whenever /api/info is observed.
-        ServerCapabilityCache.clear()
-        server.enqueue(MockResponse().setBody("""{"name":"T","version":"0.9.81","excluded_namespaces":["Date_Added"," source ",""]}"""))
-
-        LRRServerApi.getServerInfo(client, baseUrl)
-
-        assertEquals(setOf("date_added", "source"), ServerCapabilityCache.excludedNamespaces(baseUrl))
     }
 
     @Test

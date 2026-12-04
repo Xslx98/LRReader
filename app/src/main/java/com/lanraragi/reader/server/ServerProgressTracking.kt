@@ -21,7 +21,7 @@ suspend fun tracksProgress(conn: ServerConnection): Boolean {
     if (baseUrl.isEmpty()) return true
     ServerCapabilityCache.tracksProgress(baseUrl)?.let { return it }
     return try {
-        LRRServerApi.getServerInfo(conn.client, baseUrl)
+        ServerCapabilityCache.recordServerInfo(baseUrl, LRRServerApi.getServerInfo(conn.client, baseUrl))
         ServerCapabilityCache.tracksProgress(baseUrl) ?: true
     } catch (e: CancellationException) {
         throw e

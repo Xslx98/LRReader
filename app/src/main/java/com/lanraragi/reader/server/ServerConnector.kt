@@ -4,6 +4,7 @@ import android.util.Log
 import com.lanraragi.reader.client.api.LRRCleartextRefusedException
 import com.lanraragi.reader.client.api.LRRServerApi
 import com.lanraragi.reader.client.api.LRRUrlHelper
+import com.lanraragi.reader.client.api.data.LRRServerInfo
 import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -132,7 +133,7 @@ object ServerConnector {
                 )
             }
             try {
-                val info = LRRServerApi.getServerInfo(testClient, rawInput, apiKey)
+                val info = probe(testClient, rawInput, apiKey)
                 return ConnectResult.Success(rawInput, info.toServerIdentity(), usedHttpFallback = false)
             } catch (ce: CancellationException) {
                 throw ce
@@ -151,7 +152,7 @@ object ServerConnector {
 
         try {
             Log.d(TAG, "Trying HTTPS: $httpsUrl")
-            val info = LRRServerApi.getServerInfo(testClient, httpsUrl, apiKey)
+            val info = probe(testClient, httpsUrl, apiKey)
             return ConnectResult.Success(httpsUrl, info.toServerIdentity(), usedHttpFallback = false)
         } catch (ce: CancellationException) {
             throw ce
@@ -170,6 +171,15 @@ object ServerConnector {
         }
         return httpFallback(testClient, httpUrl, apiKey)
     }
+
+    /**
+     * GET /api/info on a candidate and record what it reports (progress
+     * tracking, excluded namespaces), so later calls honor the spec's "check
+     * /api/info first" guidance.
+     */
+    private suspend fun probe(testClient: OkHttpClient, baseUrl: String, apiKey: String?): LRRServerInfo =
+        LRRServerApi.getServerInfo(testClient, baseUrl, apiKey)
+            .also { ServerCapabilityCache.recordServerInfo(baseUrl, it) }
 
     /**
      * Localizable cleartext refusal: friendlyError maps
@@ -195,7 +205,7 @@ object ServerConnector {
     ): ConnectResult {
         return try {
             Log.d(TAG, "Trying HTTP fallback: $httpUrl")
-            val info = LRRServerApi.getServerInfo(testClient, httpUrl, apiKey)
+            val info = probe(testClient, httpUrl, apiKey)
             ConnectResult.Success(httpUrl, info.toServerIdentity(), usedHttpFallback = true)
         } catch (ce: CancellationException) {
             throw ce

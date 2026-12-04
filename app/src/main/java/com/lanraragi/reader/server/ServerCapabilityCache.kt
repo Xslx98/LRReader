@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
  * - `server_tracks_progress`: when false the server uses clientside progress
  *   tracking and `PUT /archives/{id}/progress/{page}` returns 400 — the spec
  *   explicitly says to check `/api/info` before calling that endpoint. Read by
- *   [LRRArchiveApi.updateProgress].
+ *   the progress callers, which pass it to the progress PUTs.
  * - `excluded_namespaces`: tag namespaces the admin excluded from suggestions
  *   and statistics. The server filters `/api/database/stats` only when asked
  *   (`hide_excluded_namespaces`, sent by [LRRDatabaseApi.getTagStats]); this
@@ -23,8 +23,9 @@ import java.util.concurrent.ConcurrentHashMap
  *   if a key-only feature can run on a profile without one. In-memory only:
  *   unknown means "try it", and a 401 answers that.
  *
- * Keyed by base URL so multi-server setups stay correct; populated by
- * [LRRServerApi.getServerInfo].
+ * Keyed by base URL so multi-server setups stay correct; populated by the
+ * server-side callers of `GET /api/info` ([ServerConnector] on connect,
+ * excludedNamespaces, tracksProgress).
  */
 object ServerCapabilityCache {
 
