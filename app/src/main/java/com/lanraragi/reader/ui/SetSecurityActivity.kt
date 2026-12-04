@@ -31,6 +31,8 @@ import androidx.core.content.ContextCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
+import kotlinx.coroutines.launch
 import com.lanraragi.reader.R
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
 import com.lanraragi.reader.security.AppLockPatternWriter
@@ -205,10 +207,19 @@ class SetSecurityActivity : ToolbarActivity(), View.OnClickListener {
         )
     }
 
-    /** Creates the keystore key off the main thread, then asks the BiometricPrompt to bind the pattern to it. */
+    /**
+     * Creates the keystore key off the main thread, then asks the
+     * BiometricPrompt to bind the pattern to it. The prompt waits until the
+     * screen is started: one created after the screen stopped (the user left
+     * while the key was made) is dropped without a callback.
+     */
     private fun setPatternWithKeystoreBinding(security: String) {
         saver.run(start = { writer.prepareBinding() }, then = { cipher ->
-            if (cipher == null) setPatternPbkdf2Only(security) else promptForBinding(security, cipher)
+            if (cipher == null) {
+                setPatternPbkdf2Only(security)
+            } else {
+                lifecycleScope.launch { lifecycle.withStarted { promptForBinding(security, cipher) } }
+            }
         })
     }
 
