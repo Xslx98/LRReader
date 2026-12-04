@@ -1,5 +1,6 @@
 package com.lanraragi.reader.server
 
+import com.lanraragi.reader.client.exception.CertificateTrustFailure
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -57,7 +58,8 @@ data class ServerCertificate(
 class UntrustedServerCertificateException(
     val certificate: ServerCertificate,
     cause: Throwable?,
-) : CertificateException("Untrusted server certificate for ${certificate.displayAddress}", cause)
+) : CertificateException("Untrusted server certificate for ${certificate.displayAddress}", cause),
+    CertificateTrustFailure
 
 /**
  * The certificate in [error]'s cause chain that a connection to [host]:[port]
@@ -75,18 +77,6 @@ fun untrustedCertificateIn(error: Throwable, host: String, port: Int): ServerCer
         depth++
     }
     return null
-}
-
-/** Whether [error] is a server certificate the app does not trust, or one issued for another name. */
-fun isCertificateTrustFailure(error: Throwable): Boolean {
-    var t: Throwable? = error
-    var depth = 0
-    while (t != null && depth < MAX_CAUSE_DEPTH) {
-        if (t is UntrustedServerCertificateException || t is javax.net.ssl.SSLPeerUnverifiedException) return true
-        t = t.cause
-        depth++
-    }
-    return false
 }
 
 private const val MAX_CAUSE_DEPTH = 8

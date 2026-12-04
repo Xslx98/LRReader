@@ -1,6 +1,5 @@
 package com.lanraragi.reader.client.api.data
 
-import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.client.api.isTankoubonId
 import com.lanraragi.reader.domain.Archive
 import kotlinx.serialization.SerialName
@@ -24,16 +23,16 @@ class LRRSearchResult {
      * drops tanks even when included: without a base URL there is no renderable
      * thumbnail route (mirrors toArchive's null-URL tolerance).
      *
-     * Archive entries use [sourceProfileId] / [sourceBaseUrl], resolved once
-     * for the whole page rather than per entry by toArchive's defaults, so a
-     * page never mixes two servers across a switch.
+     * Archive entries use [sourceProfileId] / [sourceBaseUrl], which the
+     * caller resolves once for the whole page, so a page never mixes two
+     * servers across a switch.
      */
     fun toArchiveList(
         includeTanks: Boolean = false,
         tankProfileId: Long = -1L,
         tankBaseUrl: String? = null,
-        sourceProfileId: Long = ServerSession.getActiveProfileId(),
-        sourceBaseUrl: String? = ServerSession.getServerUrl(),
+        sourceProfileId: Long,
+        sourceBaseUrl: String?,
     ): List<Archive> = data.mapNotNull { entry ->
         when {
             !isTankoubonId(entry.arcid) -> entry.toArchive(sourceProfileId, sourceBaseUrl)

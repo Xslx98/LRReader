@@ -2,7 +2,6 @@ package com.lanraragi.reader.client.api.data
 
 import android.os.Parcel
 import android.os.Parcelable
-import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.client.api.LRRTankoubonApi
 
 import com.lanraragi.reader.domain.Archive
@@ -49,22 +48,17 @@ class LRRArchive() : Parcelable {
      * No hashing, no legacy field mapping — fields map 1:1.
      *
      * @param sourceProfileId id of the profile this metadata was fetched
-     *   against. Defaults to the active profile, which is correct for
-     *   search results / paging / any "browse the active server" path.
-     *   ArchiveDetailLoader passes the archive's pinned source profile
-     *   id explicitly so a cross-server detail fetch (e.g. while active
-     *   is profile A but the archive belongs to profile B) does NOT
-     *   corrupt the in-memory Archive's `serverProfileId` to the active
-     *   value — that would make the badge flip and route subsequent
-     *   refreshes to the wrong server.
-     * @param sourceBaseUrl base URL of [sourceProfileId]'s server, used
-     *   to construct [Archive.thumbnailUrl]. Defaults to the active
-     *   server URL, again correct for the browse path. Cross-server
-     *   callers pass the originating server's URL.
+     *   against. No default: the caller resolves it once, with the base
+     *   URL, from the connection it fetched over. A default of "the active
+     *   profile" let a cross-server fetch (active is profile A, the archive
+     *   belongs to profile B) stamp the wrong `serverProfileId`, which flips
+     *   the badge and routes later refreshes to the wrong server.
+     * @param sourceBaseUrl base URL of [sourceProfileId]'s server, used to
+     *   construct [Archive.thumbnailUrl]; null leaves the thumbnail blank.
      */
     fun toArchive(
-        sourceProfileId: Long = ServerSession.getActiveProfileId(),
-        sourceBaseUrl: String? = ServerSession.getServerUrl(),
+        sourceProfileId: Long,
+        sourceBaseUrl: String?,
     ): Archive {
         return Archive(
             arcid = arcid,
@@ -119,8 +113,8 @@ class LRRArchive() : Parcelable {
      * @param sourceBaseUrl @see [toArchive]
      */
     fun toArchiveDetail(
-        sourceProfileId: Long = ServerSession.getActiveProfileId(),
-        sourceBaseUrl: String? = ServerSession.getServerUrl(),
+        sourceProfileId: Long,
+        sourceBaseUrl: String?,
     ): ArchiveDetail {
         val parsedTags = getParsedTags()
         val tagGroups = parsedTags.map { (namespace, values) ->

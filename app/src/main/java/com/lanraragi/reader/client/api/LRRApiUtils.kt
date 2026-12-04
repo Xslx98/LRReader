@@ -3,6 +3,7 @@ package com.lanraragi.reader.client.api
 import android.content.Context
 import android.util.Log
 import com.lanraragi.reader.R
+import com.lanraragi.reader.client.exception.isCertificateTrustFailure
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -21,7 +22,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
 import java.io.IOException
 import javax.net.ssl.SSLException
-import com.lanraragi.reader.server.isCertificateTrustFailure
 import com.lanraragi.reader.util.CappedInputStream
 
 /**

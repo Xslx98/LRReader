@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import com.lanraragi.reader.client.api.await
 
 /**
  * Synchronously-readable snapshot of all configured [ServerProfile]s.

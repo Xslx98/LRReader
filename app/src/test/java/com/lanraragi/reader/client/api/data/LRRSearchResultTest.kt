@@ -44,7 +44,7 @@ class LRRSearchResultTest {
         ],"draw":1,"recordsFiltered":2,"recordsTotal":2}"""
         val result = lrrJson.decodeFromString<LRRSearchResult>(json)
 
-        val out = result.toArchiveList()
+        val out = result.toArchiveList(sourceProfileId = PROFILE, sourceBaseUrl = null)
 
         assertEquals(1, out.size)
         assertEquals("a".repeat(40), out[0].arcid)
@@ -57,7 +57,10 @@ class LRRSearchResultTest {
         ],"draw":1,"recordsFiltered":1,"recordsTotal":1}"""
         val result = lrrJson.decodeFromString<LRRSearchResult>(json)
 
-        val out = result.toArchiveList(includeTanks = true, tankProfileId = 3L, tankBaseUrl = "http://h:3000")
+        val out = result.toArchiveList(
+            includeTanks = true, tankProfileId = 3L, tankBaseUrl = "http://h:3000",
+            sourceProfileId = PROFILE, sourceBaseUrl = null,
+        )
 
         assertEquals(1, out.size)
         assertEquals("TANK_1688616437", out[0].arcid)
@@ -72,6 +75,14 @@ class LRRSearchResultTest {
             {"arcid":"TANK_1688616437","title":"T","tags":"","isnew":"false","extension":"","filename":"","pagecount":0,"progress":0,"lastreadtime":0}
         ],"draw":1,"recordsFiltered":1,"recordsTotal":1}"""
         val result = lrrJson.decodeFromString<LRRSearchResult>(json)
-        assertEquals(0, result.toArchiveList(includeTanks = true, tankProfileId = 3L, tankBaseUrl = null).size)
+        val out = result.toArchiveList(
+            includeTanks = true, tankProfileId = 3L, tankBaseUrl = null,
+            sourceProfileId = PROFILE, sourceBaseUrl = null,
+        )
+        assertEquals(0, out.size)
+    }
+
+    private companion object {
+        const val PROFILE = 7L
     }
 }
