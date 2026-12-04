@@ -88,16 +88,7 @@ class HistoryViewModelTest {
             // A failed edit's message is read from the app context.
             app = stubAppModule(context),
         )
-        val method = SecureCredentialStore::class.java.declaredMethods.first {
-            it.name.startsWith("initializeForTesting") &&
-                it.parameterTypes.size == 1 &&
-                it.parameterTypes[0] == android.content.SharedPreferences::class.java
-        }
-        method.isAccessible = true
-        method.invoke(
-            null,
-            context.getSharedPreferences("lrr_auth_hist_test", Context.MODE_PRIVATE)
-        )
+        SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_hist_test", Context.MODE_PRIVATE))
     }
 
     @After
