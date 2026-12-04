@@ -3,7 +3,7 @@ package com.lanraragi.reader.backup
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadManager
-import java.io.FilterInputStream
+import com.lanraragi.reader.util.CappedInputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -138,21 +138,3 @@ fun readDownloadCsv(input: InputStream, maxBytes: Long = MAX_DOWNLOAD_CSV_BYTES)
         .filterNot { it.startsWith(DownloadManager.DOWNLOAD_INFO_HEADER) }
         .mapNotNull(::archiveFromCsvLine)
         .toList()
-
-/** Throws [tooLarge] once more than [maxBytes] bytes were read from [input]. */
-internal class CappedInputStream(
-    input: InputStream,
-    private val maxBytes: Long,
-    private val tooLarge: (maxBytes: Long) -> IOException,
-) : FilterInputStream(input) {
-    private var count = 0L
-
-    override fun read(): Int = super.read().also { if (it >= 0) add(1) }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) add(it.toLong()) }
-
-    private fun add(n: Long) {
-        count += n
-        if (count > maxBytes) throw tooLarge(maxBytes)
-    }
-}

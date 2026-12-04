@@ -9502,10 +9502,10 @@ HSPLcom/lanraragi/reader/client/api/CallAwaitKt$await$2$2;-><init>(Lkotlinx/coro
 HSPLcom/lanraragi/reader/client/api/CallAwaitKt$await$2$2;->onResponse(Lokhttp3/Call;Lokhttp3/Response;)V
 Lcom/lanraragi/reader/client/api/CallAwaitKt$await$2$2$onResponse$1;
 HSPLcom/lanraragi/reader/client/api/CallAwaitKt$await$2$2$onResponse$1;-><init>(Lcom/lanraragi/reader/client/api/CallAwaitKt$await$2$2;)V
-Lcom/lanraragi/reader/client/api/CappedInputStream;
-HSPLcom/lanraragi/reader/client/api/CappedInputStream;-><init>(Ljava/io/InputStream;J)V
-HSPLcom/lanraragi/reader/client/api/CappedInputStream;->add(J)V
-HSPLcom/lanraragi/reader/client/api/CappedInputStream;->read([BII)I
+Lcom/lanraragi/reader/util/CappedInputStream;
+HSPLcom/lanraragi/reader/util/CappedInputStream;-><init>(Ljava/io/InputStream;JLkotlin/jvm/functions/Function1;)V
+HSPLcom/lanraragi/reader/util/CappedInputStream;->add(J)V
+HSPLcom/lanraragi/reader/util/CappedInputStream;->read([BII)I
 Lcom/lanraragi/reader/client/api/LRRApiUtilsKt;
 HSPLcom/lanraragi/reader/client/api/LRRApiUtilsKt;->$r8$lambda$UvtJK0aXRUFUVms8Nfk-Y5X4-6M(Lkotlinx/serialization/json/JsonBuilder;)Lkotlin/Unit;
 HSPLcom/lanraragi/reader/client/api/LRRApiUtilsKt;-><clinit>()V
