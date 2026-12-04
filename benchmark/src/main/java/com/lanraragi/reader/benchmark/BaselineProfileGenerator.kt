@@ -12,9 +12,10 @@ import org.junit.runner.RunWith
 /**
  * Collects the baseline (and startup) profile over the hot path: cold start
  * to the list, flings, detail page, reader. `./gradlew
- * :app:generateAppReleaseBaselineProfile` writes it to
- * app/src/main/generated/baselineProfiles/ — commit the result; CI checks it
- * is packaged (scripts/ci/check-baseline-profile.sh).
+ * :benchmark:collectAppReleaseNonMinifiedReleaseBaselineProfile` collects it and
+ * scripts/perf/update-baseline-profile.sh copies it to
+ * app/src/main/baseline-prof.txt (see benchmark/build.gradle) — commit the
+ * result; CI checks it is packaged (scripts/ci/check-baseline-profile.sh).
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {

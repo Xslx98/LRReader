@@ -102,37 +102,56 @@ class BackupController(private val fragment: Fragment) {
     }
 
     private fun restore(context: Context, backup: LrrBackup) {
-        val app = context.applicationContext
+        // Resolved now: after a rotation this controller's fragment is detached
+        // and can no longer reach the application (audit 2026-10-06 REL-05).
+        val appContext = context.applicationContext
+        val app = appContext as? LRReaderApplication
         val progress = AlertDialog.Builder(context)
             .setMessage(R.string.restore_running)
             .setCancelable(false)
             .show()
         ServiceRegistry.coroutineModule.ioScope.launch {
             val result = try {
-                importer(app).restore(backup)
+                importer(appContext).restore(backup)
             } catch (e: Exception) {
                 // The database part is one transaction: a failure leaves it unchanged.
                 Log.e(TAG, "Restore failed", e)
                 null
             }
             withContext(Dispatchers.Main) {
-                progress.dismiss()
-                showResult(result)
+                dismissQuietly(progress)
+                showResult(result, appContext, app)
             }
         }
     }
 
-    private fun showResult(result: BackupImporter.Result?) {
-        val context = fragment.context
-        val app = fragment.activity?.application as? LRReaderApplication
-        if (context == null || app == null) {
-            app?.restart()
-            return
+    /** The dialog may belong to an activity destroyed meanwhile (rotation). */
+    private fun dismissQuietly(dialog: AlertDialog) {
+        if (!dialog.isShowing) return
+        try {
+            dialog.dismiss()
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Restore progress dialog outlived its window", e)
         }
-        if (result == null) {
-            Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_LONG).show()
-            return
+    }
+
+    private fun showResult(result: BackupImporter.Result?, appContext: Context, app: LRReaderApplication?) {
+        val context = fragment.context?.takeIf { fragment.isAdded }
+        when (afterRestore(restored = result != null, screenAttached = context != null)) {
+            AfterRestore.REPORT_FAILURE -> {
+                Toast.makeText(context ?: appContext, R.string.restore_failed, Toast.LENGTH_LONG).show()
+                return
+            }
+            AfterRestore.RESTART_NOW -> {
+                // The screen that would show the summary is gone, but the
+                // download manager and caches still hold pre-restore copies.
+                Toast.makeText(appContext, R.string.restore_done_restart, Toast.LENGTH_LONG).show()
+                app?.restart()
+                return
+            }
+            AfterRestore.SHOW_SUMMARY -> Unit
         }
+        if (context == null || result == null) return
         val counts = context.getString(
             R.string.restore_done_message,
             result.archivesRestored, result.downloadsRelinked, result.downloadsSkipped, result.profilesAdded,
@@ -144,9 +163,12 @@ class BackupController(private val fragment: Fragment) {
             .setTitle(R.string.restore_done_title)
             .setMessage(message)
             .setCancelable(false)
-            .setPositiveButton(android.R.string.ok) { _, _ -> app.restart() }
+            .setPositiveButton(android.R.string.ok) { _, _ -> app?.restart() }
             .show()
     }
+
+    /** What follows a finished restore. */
+    internal enum class AfterRestore { REPORT_FAILURE, RESTART_NOW, SHOW_SUMMARY }
 
     private fun exporter(app: Context) = BackupExporter(
         AppDatabase.getInstance(app), Settings.getPreferences(), readingProgress(app),
@@ -160,9 +182,21 @@ class BackupController(private val fragment: Fragment) {
     private fun readingProgress(app: Context) =
         app.getSharedPreferences(GalleryProvider2.SP_READING_PROGRESS, Context.MODE_PRIVATE)
 
-    private companion object {
-        const val TAG = "BackupController"
-        const val MIME_JSON = "application/json"
-        const val MILLIS = 1000L
+    internal companion object {
+        private const val TAG = "BackupController"
+
+        /**
+         * A failed restore changed nothing, so it only reports. A successful one
+         * must restart the app; when the screen that shows the summary (and its
+         * restart button) is gone, restart right away instead of never.
+         */
+        fun afterRestore(restored: Boolean, screenAttached: Boolean): AfterRestore = when {
+            !restored -> AfterRestore.REPORT_FAILURE
+            !screenAttached -> AfterRestore.RESTART_NOW
+            else -> AfterRestore.SHOW_SUMMARY
+        }
+
+        private const val MIME_JSON = "application/json"
+        private const val MILLIS = 1000L
     }
 }

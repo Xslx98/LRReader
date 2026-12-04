@@ -4,8 +4,10 @@ import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.dao.AppDatabase
 import android.content.SharedPreferences
 import androidx.room.withTransaction
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -26,9 +28,21 @@ object BackupCodec {
         out.flush()
     }
 
-    /** @throws BackupFormatException for another file type or a backup from a newer app */
-    fun read(input: InputStream): LrrBackup {
-        val backup = decode(input.readBytes().decodeToString())
+    /**
+     * Largest backup file [read] accepts. A backup holds one row per archive
+     * with local state (about 1-2 KB of archive JSON each), so this fits
+     * libraries far past 50,000 such archives, while a wrongly picked video
+     * or archive (the picker also offers `application/octet-stream`) is
+     * refused instead of read into memory (audit 2026-10-06 SCAL-03).
+     */
+    const val MAX_BACKUP_BYTES: Long = 128L * 1024 * 1024
+
+    /** @throws BackupFormatException for another file type, a backup from a newer app, or a file over [maxBytes] */
+    fun read(input: InputStream, maxBytes: Long = MAX_BACKUP_BYTES): LrrBackup {
+        // Decoded straight from the stream: no whole-file byte array or String
+        // copy, and a file that is not JSON fails on its first byte.
+        val capped = CappedInputStream(input, maxBytes) { BackupFormatException("File larger than $it bytes") }
+        val backup = decode(capped)
         val problem = when {
             backup.format != LrrBackup.FORMAT -> "Unknown format ${backup.format}"
             backup.version > LrrBackup.VERSION -> "Backup version ${backup.version} is newer"
@@ -38,8 +52,9 @@ object BackupCodec {
         return backup
     }
 
-    private fun decode(text: String): LrrBackup = try {
-        json.decodeFromString(LrrBackup.serializer(), text)
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun decode(input: InputStream): LrrBackup = try {
+        json.decodeFromStream(LrrBackup.serializer(), input)
     } catch (e: SerializationException) {
         throw BackupFormatException("Not a backup file", e)
     } catch (e: IllegalArgumentException) {

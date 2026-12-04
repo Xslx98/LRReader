@@ -134,12 +134,17 @@ class DownloadCsvTooLargeException(maxBytes: Long) : IOException("CSV larger tha
  * [DownloadCsvTooLargeException] beyond that. Does not close [input].
  */
 fun readDownloadCsv(input: InputStream, maxBytes: Long = MAX_DOWNLOAD_CSV_BYTES): List<Archive> =
-    CappedInputStream(input, maxBytes).bufferedReader(Charsets.UTF_8).lineSequence()
+    CappedInputStream(input, maxBytes, ::DownloadCsvTooLargeException).bufferedReader(Charsets.UTF_8).lineSequence()
         .filterNot { it.startsWith(DownloadManager.DOWNLOAD_INFO_HEADER) }
         .mapNotNull(::archiveFromCsvLine)
         .toList()
 
-private class CappedInputStream(input: InputStream, private val maxBytes: Long) : FilterInputStream(input) {
+/** Throws [tooLarge] once more than [maxBytes] bytes were read from [input]. */
+internal class CappedInputStream(
+    input: InputStream,
+    private val maxBytes: Long,
+    private val tooLarge: (maxBytes: Long) -> IOException,
+) : FilterInputStream(input) {
     private var count = 0L
 
     override fun read(): Int = super.read().also { if (it >= 0) add(1) }
@@ -148,6 +153,6 @@ private class CappedInputStream(input: InputStream, private val maxBytes: Long) 
 
     private fun add(n: Long) {
         count += n
-        if (count > maxBytes) throw DownloadCsvTooLargeException(maxBytes)
+        if (count > maxBytes) throw tooLarge(maxBytes)
     }
 }

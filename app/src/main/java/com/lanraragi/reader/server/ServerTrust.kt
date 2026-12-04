@@ -261,6 +261,11 @@ object ServerTrust {
             // Registry not set up yet: no configured server to vouch for.
             return false
         }
+        // A handshake before Room's first emission (e.g. the boot outbox
+        // flush) would otherwise see no profiles and refuse a configured
+        // server; the wait is bounded, like the interceptors' (which run
+        // after the handshake, so theirs does not cover this).
+        cache.awaitLoadedBlocking()
         return cache.findParsedCandidatesByHostPort(host, port).any { it.url.isHttps }
     }
 

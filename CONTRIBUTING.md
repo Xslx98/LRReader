@@ -52,8 +52,9 @@ command-line tools.
 
 ## Project layout
 
-Two Gradle modules. `app/` depends on `framework/`, and the framework cannot see the
-app:
+Three Gradle modules. `app/` depends on `framework/`, and the framework cannot see the
+app; `benchmark/` holds macrobenchmarks and the baseline-profile generator, run
+locally against the app (not part of CI):
 
 - `app/`: `com.lanraragi.reader.*` — application code, 100% Kotlin.
   - `client/api/` — every LANraragi REST call and its `@Serializable` DTOs;

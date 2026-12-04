@@ -244,40 +244,21 @@ class MainActivity : StageActivity(), AppUnlockHost,
         }
         TagTranslationDatabase.update(this)
 
-        // Prompt user to re-enter credentials: the KeyStore became unavailable,
-        // or it works but saved API keys are missing (after a credential reset
-        // or a restore on a new device).
-        if (ServerSession.isNeedsReauthentication()) {
-            val storeAvailable = SecureCredentialStore.isSecureStorageAvailable()
-            val prompt = ReauthPrompt.startup(storeAvailable)
-            val openServerList: () -> Unit = {
-                val args = Bundle().apply { putBoolean(ReauthPrompt.ARG_KEYS_MISSING_PROMPTED, storeAvailable) }
-                startScene(Announcer(ServerListScene::class.java).setArgs(args))
-            }
-            val builder = AlertDialog.Builder(this)
-                .setTitle(prompt.title)
-                .setMessage(prompt.message)
-                .setPositiveButton(android.R.string.ok) { _, _ -> openServerList() }
-                .setCancelable(false)
-            // A store that can never be read again (e.g. copied from another
-            // phone) needs a way out for users without an app lock (REL-01).
-            CredentialResetDialog.offerResetIfStuck(builder, this, onCancel = openServerList)
-                .show()
-        }
-
         // An old SHA-256 app lock was dropped on upgrade: say so once (SEC-08).
         LegacyLockRemovedNotice.showIfPending(this)
 
-        // Surface non-KeyStore boot failures (e.g., DB corruption, Room migration
-        // error). The loader usually fails after this point, so the presenter
-        // observes the slot while STARTED and waits out the lock screen
-        // (STAB-02). KeyStore-only failures take precedence above.
+        // Surface what the background boot work reports: boot failures (DB
+        // corruption, Room migration error) and the prompt to re-enter API
+        // keys. Both usually arrive after this point, so the presenter
+        // observes them while STARTED and waits out the lock screen
+        // (STAB-01 / STAB-02).
         bootNotices = BootNoticePresenter(
             activity = this,
             isLockScreenUp = ::isLockScreenUp,
             onRetry = ::triggerRebirth,
             onResetDatabase = mDatabaseReset::showConfirm,
             onResetNoticeSeen = { stamp -> DatabaseResetNotice.markSeen(Settings.getPreferences(), stamp) },
+            showReauthPrompt = ::showReauthPrompt,
         ).also { it.install() }
 
         // Cold-start auto update check. No-op if user disabled the toggle, the
@@ -336,6 +317,29 @@ class MainActivity : StageActivity(), AppUnlockHost,
 
     /** Shows boot notices ([BootNoticePresenter]); set in onCreate2. */
     private var bootNotices: BootNoticePresenter? = null
+
+    /**
+     * Asks the user to re-enter credentials: the KeyStore became unavailable,
+     * or it works but saved API keys are missing (after a credential reset or
+     * a restore on a new device). Shown by [bootNotices].
+     */
+    private fun showReauthPrompt(): AlertDialog {
+        val storeAvailable = SecureCredentialStore.isSecureStorageAvailable()
+        val prompt = ReauthPrompt.startup(storeAvailable)
+        val openServerList: () -> Unit = {
+            val args = Bundle().apply { putBoolean(ReauthPrompt.ARG_KEYS_MISSING_PROMPTED, storeAvailable) }
+            startScene(Announcer(ServerListScene::class.java).setArgs(args))
+        }
+        val builder = AlertDialog.Builder(this)
+            .setTitle(prompt.title)
+            .setMessage(prompt.message)
+            .setPositiveButton(android.R.string.ok) { _, _ -> openServerList() }
+            .setCancelable(false)
+        // A store that can never be read again (e.g. copied from another
+        // phone) needs a way out for users without an app lock (REL-01).
+        return CredentialResetDialog.offerResetIfStuck(builder, this, onCancel = openServerList)
+            .show()
+    }
 
     /**
      * The app lock has not been passed yet, or its screen is on top: boot

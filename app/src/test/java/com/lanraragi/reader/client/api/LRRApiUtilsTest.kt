@@ -12,7 +12,9 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.mockwebserver.MockResponse
+import okio.buffer
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.*
@@ -94,6 +96,38 @@ class LRRApiUtilsTest {
             assertEquals(503, e.code)
             assertFalse("HTTP exception message must not contain HTML", e.message!!.contains("<html"))
         }
+    }
+
+    @Test
+    fun ensureSuccess_readsOnlyTheHeadOfAHugeErrorPage() {
+        // A proxy error page of several MB must not be pulled into memory just
+        // to look for the {error} envelope; a real envelope is still found.
+        val envelope = """{"success":0,"error":"Archive locked"}"""
+        server.enqueue(MockResponse().setResponseCode(423).setBody(envelope + " ".repeat(HUGE_BODY_BYTES)))
+        // Count what is actually pulled off the wire, below OkHttp's own buffering.
+        var bytesRead = 0L
+        val client = okhttp3.OkHttpClient.Builder()
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                val body = response.body!!
+                val counted = object : okio.ForwardingSource(body.source()) {
+                    override fun read(sink: okio.Buffer, byteCount: Long): Long =
+                        super.read(sink, byteCount).also { if (it > 0) bytesRead += it }
+                }.buffer()
+                response.newBuilder().body(counted.asResponseBody(body.contentType(), body.contentLength())).build()
+            }
+            .build()
+        val request = okhttp3.Request.Builder().url(server.url("/")).build()
+        client.newCall(request).execute().use { response ->
+            try {
+                ensureSuccess(response)
+                fail("Should have thrown")
+            } catch (e: LRRHttpException) {
+                assertEquals(423, e.code)
+                assertEquals("Archive locked", e.serverError)
+            }
+        }
+        assertTrue("read $bytesRead bytes", bytesRead < HUGE_BODY_BYTES / 4)
     }
 
     // ── friendlyError ──────────────────────────────────────────────
@@ -407,4 +441,7 @@ class LRRApiUtilsTest {
         assertEquals(1, attempts)
     }
 
+    private companion object {
+        const val HUGE_BODY_BYTES = 4 * 1024 * 1024
+    }
 }

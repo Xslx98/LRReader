@@ -165,6 +165,9 @@ internal fun parseRetryAfterMillis(header: String?): Long? =
  */
 internal const val MAX_JSON_BODY_BYTES: Long = 32L * 1024 * 1024
 
+/** How much of a non-2xx body [ensureSuccess] reads to find LANraragi's `{error}` envelope. */
+internal const val MAX_ERROR_BODY_BYTES: Long = 64L * 1024
+
 /** Thrown when a JSON body is larger than the decode cap; permanent, never retried. */
 class LRRBodyTooLargeException(val limit: Long) : IOException("Response body exceeds $limit bytes")
 
@@ -316,8 +319,13 @@ internal fun ensureSuccess(response: Response) {
         // `{success:0, error:"…"}` body on documented non-2xx responses (409
         // duplicate, 417 checksum, 423 locked, 400 "tracking disabled", …) that a
         // bare status code throws away. Reading the body here is safe: the caller
-        // never reads it on the error path because this throws.
-        val serverError = runCatching { response.body?.string()?.let(::parseLrrError) }.getOrNull()
+        // never reads it on the error path because this throws. Only the head is
+        // read: a reverse proxy's error page can be arbitrarily large, and the
+        // envelope is a few hundred bytes. peekBody does not consume or close the
+        // body: callers must still close the response (they all use `.use {}`).
+        val serverError = runCatching {
+            response.peekBody(MAX_ERROR_BODY_BYTES).string().let(::parseLrrError)
+        }.getOrNull()
         throw LRRHttpException(
             response.code, serverError, parseRetryAfterMillis(response.header("Retry-After"))
         )

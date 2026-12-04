@@ -93,10 +93,10 @@ class AppModule(private val context: Context) : IAppModule {
          * shows the recovery dialog whenever the value arrives and clears it
          * (`compareAndSet(err, null)`) once the user answers.
          *
-         * KeyStore-specific failures continue to flow through
-         * [com.lanraragi.reader.server.ServerSession.isNeedsReauthentication]
-         * and the existing reauth dialog — this slot is for the "everything
-         * else" branch that previously vanished into Log.e.
+         * KeyStore-specific failures flow through
+         * [com.lanraragi.reader.server.ServerSession.needsReauthenticationFlow]
+         * and the reauth prompt the same presenter shows — this slot is for the
+         * "everything else" branch that previously vanished into Log.e.
          */
         @JvmStatic
         val bootProfileLoadError: MutableStateFlow<Throwable?> = MutableStateFlow(null)

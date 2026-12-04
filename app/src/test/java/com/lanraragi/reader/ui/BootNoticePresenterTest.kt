@@ -41,6 +41,8 @@ class BootNoticePresenterTest {
         ShadowDialog.reset()
         bootError.value = null
         resetNotice.value = null
+        reauthNeeded.value = false
+        reauthPrompts = 0
         seenStamps.clear()
         lockUp = false
         retries = 0
@@ -52,6 +54,92 @@ class BootNoticePresenterTest {
         if (::controller.isInitialized) controller.pause().stop().destroy()
         bootError.value = null
         resetNotice.value = null
+        reauthNeeded.value = false
+    }
+
+    /**
+     * Audit 2026-10-06 STAB-01: the boot profile check marks reauthentication
+     * after Room loads, usually after MainActivity's onCreate, so a one-time
+     * read there missed it.
+     */
+    @Test(timeout = 10_000)
+    fun reauthFlagArrivingAfterStart_showsThePrompt() {
+        startHost()
+        assertEquals(0, showingDialogs().size)
+
+        reauthNeeded.value = true
+        idle()
+
+        assertEquals(REAUTH_MESSAGE, messageOf(showingDialogs().single()))
+    }
+
+    @Test(timeout = 10_000)
+    fun reauthPrompt_waitsForTheLock_andIsNotRepeatedOnceAnswered() {
+        lockUp = true
+        reauthNeeded.value = true
+        startHost()
+        assertEquals(0, showingDialogs().size)
+
+        lockUp = false
+        controller.get().presenter.maybeShow()
+        idle()
+        (showingDialogs().single() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+
+        // The flag stays set until keys are saved; going to the background and
+        // back must not ask again in the same activity.
+        controller.pause().stop()
+        idle()
+        controller.start().resume()
+        idle()
+        assertEquals(0, showingDialogs().size)
+        assertEquals(1, reauthPrompts)
+    }
+
+    @Test(timeout = 10_000)
+    fun reauthPrompt_comesBackWhenTheFlagIsSetAgainAfterKeysWereSaved() {
+        reauthNeeded.value = true
+        startHost()
+        (showingDialogs().single() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+
+        reauthNeeded.value = false // keys saved
+        idle()
+        reauthNeeded.value = true // the KeyStore failed again
+        idle()
+
+        assertEquals(REAUTH_MESSAGE, messageOf(showingDialogs().single()))
+        assertEquals(2, reauthPrompts)
+    }
+
+    @Test(timeout = 10_000)
+    fun reauthPrompt_unansweredComesBackAfterRestart_andOnRecreate() {
+        reauthNeeded.value = true
+        startHost()
+        val first = showingDialogs().single()
+
+        controller.pause().stop()
+        idle()
+        assertTrue("leaving STARTED dismisses the prompt", !first.isShowing)
+        controller.start().resume()
+        idle()
+        assertEquals(1, showingDialogs().size)
+
+        controller.recreate()
+        idle()
+        assertEquals(1, showingDialogs().size)
+        assertEquals(3, reauthPrompts)
+    }
+
+    @Test(timeout = 10_000)
+    fun reauthPrompt_isShownAboveTheBootFailureDialog() {
+        bootError.value = SQLiteException("broken")
+        reauthNeeded.value = true
+        startHost()
+
+        val shown = showingDialogs()
+        assertEquals(2, shown.size)
+        assertEquals(REAUTH_MESSAGE, messageOf(shown.last()))
     }
 
     @Test(timeout = 10_000)
@@ -215,6 +303,9 @@ class BootNoticePresenterTest {
 
     private fun showingDialogs(): List<Dialog> = ShadowDialog.getShownDialogs().filter { it.isShowing }
 
+    private fun messageOf(dialog: Dialog): String =
+        dialog.findViewById<android.widget.TextView>(android.R.id.message).text.toString()
+
     /** Minimal host: what MainActivity wires, without its scene machinery. */
     class HostActivity : AppCompatActivity() {
         lateinit var presenter: BootNoticePresenter
@@ -228,8 +319,17 @@ class BootNoticePresenterTest {
                 onRetry = { retries++ },
                 onResetDatabase = { resets++ },
                 onResetNoticeSeen = { seenStamps += it },
+                showReauthPrompt = {
+                    reauthPrompts++
+                    AlertDialog.Builder(this)
+                        .setMessage(REAUTH_MESSAGE)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .setCancelable(false)
+                        .show()
+                },
                 bootError = bootError,
                 resetNotice = resetNotice,
+                reauthNeeded = reauthNeeded,
             ).also { it.install() }
         }
     }
@@ -237,6 +337,9 @@ class BootNoticePresenterTest {
     companion object {
         val bootError = MutableStateFlow<Throwable?>(null)
         val resetNotice = MutableStateFlow<Long?>(null)
+        val reauthNeeded = MutableStateFlow(false)
+        var reauthPrompts = 0
+        const val REAUTH_MESSAGE = "re-enter your API keys"
         val seenStamps = mutableListOf<Long>()
         var lockUp = false
         var retries = 0
