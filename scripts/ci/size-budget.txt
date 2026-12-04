@@ -54,12 +54,17 @@
 # rounded up by < 0.3 %: apk.file 5337119, apk.download 2552067, dex 3852564,
 # res 1370765, dex.method_refs 26139. lib (local 6296 B), assets and other
 # keep their budgets. The phase raises above are folded into these figures.
+# 2026-12-04 (owner-approved, Dependabot androidx group #210): assets +512 B
+# (14000 -> 14512). appcompat 1.8 / fragment 1.9 ship larger baseline profiles,
+# merged into assets/dexopt/baseline.prof: CI measured assets 14219 vs the
+# 14209 limit (main 14135 before the 2026-12 bumps; #210 alone +43 B). The
+# headroom covers further androidx profile growth; only assets moves.
 tolerance.percent 1.5
 apk.file        5345000
 apk.download    2556000
 dex             3860000
 lib                6400
 res             1374000
-assets            14000
+assets            14512
 other              3600
 dex.method_refs   26200
