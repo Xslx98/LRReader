@@ -9,9 +9,8 @@ import org.junit.Test
 /**
  * Tests for LRRArchive → Archive / ArchiveDetail domain model conversion.
  *
- * Note: These tests create LRRArchive instances directly and call toArchive()/toArchiveDetail().
- * ServerSession static calls return defaults (null serverUrl, 0 profileId) in test context,
- * which is acceptable — we verify the mapping logic, not the auth state.
+ * These tests create LRRArchive instances directly and map them for profile
+ * [PROFILE] with no base URL (blank thumbnail) unless a test needs one.
  */
 class LRRArchiveMapperTest {
 
@@ -44,19 +43,19 @@ class LRRArchiveMapperTest {
     @Test
     fun `toArchive preserves arcid as String`() {
         val lrr = createLRRArchive(arcid = "a1b2c3d4e5f6")
-        val archive = lrr.toArchive()
+        val archive = lrr.toArchive(PROFILE, null)
         assertEquals("a1b2c3d4e5f6", archive.arcid)
     }
 
     @Test
     fun `toArchive maps title`() {
-        val archive = createLRRArchive(title = "My Title").toArchive()
+        val archive = createLRRArchive(title = "My Title").toArchive(PROFILE, null)
         assertEquals("My Title", archive.title)
     }
 
     @Test
     fun `toArchive parses tags into namespace map`() {
-        val archive = createLRRArchive(tags = "artist:author_a, parody:series_x, misc_tag").toArchive()
+        val archive = createLRRArchive(tags = "artist:author_a, parody:series_x, misc_tag").toArchive(PROFILE, null)
         assertEquals(3, archive.tags.size)
         assertEquals(listOf("author_a"), archive.tags["artist"])
         assertEquals(listOf("series_x"), archive.tags["parody"])
@@ -65,68 +64,68 @@ class LRRArchiveMapperTest {
 
     @Test
     fun `toArchive handles empty tags`() {
-        val archive = createLRRArchive(tags = "").toArchive()
+        val archive = createLRRArchive(tags = "").toArchive(PROFILE, null)
         assertTrue(archive.tags.isEmpty())
     }
 
     @Test
     fun `toArchive maps pagecount and progress`() {
-        val archive = createLRRArchive(pagecount = 100, progress = 50).toArchive()
+        val archive = createLRRArchive(pagecount = 100, progress = 50).toArchive(PROFILE, null)
         assertEquals(100, archive.pagecount)
         assertEquals(50, archive.progress)
     }
 
     @Test
     fun `toArchive maps extension and filename`() {
-        val archive = createLRRArchive(extension = "cbz", filename = "test.cbz").toArchive()
+        val archive = createLRRArchive(extension = "cbz", filename = "test.cbz").toArchive(PROFILE, null)
         assertEquals("cbz", archive.extension)
         assertEquals("test.cbz", archive.filename)
     }
 
     @Test
     fun `toArchive extracts rating from tags`() {
-        val archive = createLRRArchive(tags = "artist:someone, rating:⭐⭐⭐⭐").toArchive()
+        val archive = createLRRArchive(tags = "artist:someone, rating:⭐⭐⭐⭐").toArchive(PROFILE, null)
         assertEquals(4.0f, archive.rating)
     }
 
     @Test
     fun `toArchive returns negative rating when no rating tag`() {
-        val archive = createLRRArchive(tags = "artist:someone").toArchive()
+        val archive = createLRRArchive(tags = "artist:someone").toArchive(PROFILE, null)
         assertEquals(-1.0f, archive.rating)
     }
 
     @Test
     fun `toArchive maps isnew`() {
-        val archiveNew = createLRRArchive(isnew = "true").toArchive()
+        val archiveNew = createLRRArchive(isnew = "true").toArchive(PROFILE, null)
         assertTrue(archiveNew.isnew)
 
-        val archiveOld = createLRRArchive(isnew = "false").toArchive()
+        val archiveOld = createLRRArchive(isnew = "false").toArchive(PROFILE, null)
         assertFalse(archiveOld.isnew)
     }
 
     @Test
     fun `toArchive maps lastreadtime and summary`() {
-        val archive = createLRRArchive(lastreadtime = 12345L, summary = "desc").toArchive()
+        val archive = createLRRArchive(lastreadtime = 12345L, summary = "desc").toArchive(PROFILE, null)
         assertEquals(12345L, archive.lastreadtime)
         assertEquals("desc", archive.summary)
     }
 
     @Test
     fun `toArchive handles null summary`() {
-        val archive = createLRRArchive(summary = null).toArchive()
+        val archive = createLRRArchive(summary = null).toArchive(PROFILE, null)
         assertNull(archive.summary)
     }
 
     @Test
     fun `toArchive thumbnailUrl is empty when no server URL`() {
         // ServerSession.getServerUrl() returns null in test context
-        val archive = createLRRArchive().toArchive()
+        val archive = createLRRArchive().toArchive(PROFILE, null)
         assertEquals("", archive.thumbnailUrl)
     }
 
     @Test
     fun `toArchiveDetail creates tagGroups from parsed tags`() {
-        val detail = createLRRArchive(tags = "artist:author_a, parody:series_x").toArchiveDetail()
+        val detail = createLRRArchive(tags = "artist:author_a, parody:series_x").toArchiveDetail(PROFILE, null)
         assertEquals(2, detail.tagGroups.size)
         assertEquals("artist", detail.tagGroups[0].namespace)
         assertEquals(listOf("author_a"), detail.tagGroups[0].tags)
@@ -136,27 +135,27 @@ class LRRArchiveMapperTest {
 
     @Test
     fun `toArchiveDetail sets language to N-A`() {
-        val detail = createLRRArchive().toArchiveDetail()
+        val detail = createLRRArchive().toArchiveDetail(PROFILE, null)
         assertEquals("N/A", detail.language)
     }
 
     @Test
     fun `toArchiveDetail sets size from extension uppercase`() {
-        val detail = createLRRArchive(extension = "cbz").toArchiveDetail()
+        val detail = createLRRArchive(extension = "cbz").toArchiveDetail(PROFILE, null)
         assertEquals("CBZ", detail.size)
     }
 
     @Test
     fun `toArchiveDetail sets size to N-A for empty extension`() {
-        val detail = createLRRArchive(extension = "").toArchiveDetail()
+        val detail = createLRRArchive(extension = "").toArchiveDetail(PROFILE, null)
         assertEquals("N/A", detail.size)
     }
 
     @Test
     fun `toArchiveDetail archive field is consistent with toArchive`() {
         val lrr = createLRRArchive()
-        val archive = lrr.toArchive()
-        val detail = lrr.toArchiveDetail()
+        val archive = lrr.toArchive(PROFILE, null)
+        val detail = lrr.toArchiveDetail(PROFILE, null)
         assertEquals(archive.arcid, detail.archive.arcid)
         assertEquals(archive.title, detail.archive.title)
         assertEquals(archive.pagecount, detail.archive.pagecount)
@@ -172,7 +171,7 @@ class LRRArchiveMapperTest {
         result.recordsFiltered = 2
         result.recordsTotal = 10
 
-        val archives = result.toArchiveList()
+        val archives = result.toArchiveList(sourceProfileId = PROFILE, sourceBaseUrl = null)
         assertEquals(2, archives.size)
         assertEquals("id1", archives[0].arcid)
         assertEquals("id2", archives[1].arcid)
@@ -182,7 +181,7 @@ class LRRArchiveMapperTest {
     fun `toArchiveList returns empty for empty results`() {
         val result = LRRSearchResult()
         result.data = emptyList()
-        assertTrue(result.toArchiveList().isEmpty())
+        assertTrue(result.toArchiveList(sourceProfileId = PROFILE, sourceBaseUrl = null).isEmpty())
     }
 
     @Test
@@ -218,5 +217,9 @@ class LRRArchiveMapperTest {
         )
         assertEquals(7L, ad.archive.serverProfileId)
         assertTrue(ad.archive.thumbnailUrl.startsWith("http://server-c.local:3000/"))
+    }
+
+    private companion object {
+        const val PROFILE = 7L
     }
 }

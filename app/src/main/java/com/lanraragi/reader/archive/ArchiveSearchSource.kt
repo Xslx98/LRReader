@@ -75,6 +75,9 @@ class ArchiveSearchSource(
             includeTanks = fold,
             tankProfileId = conn.profileId,
             tankBaseUrl = conn.baseUrl,
+            // The server this page came from, not whichever is active now.
+            sourceProfileId = conn.profileId,
+            sourceBaseUrl = conn.baseUrl,
         )
         val rawCount = result.data.size
         // rawCount > 0 guards against a malformed empty page that still claims

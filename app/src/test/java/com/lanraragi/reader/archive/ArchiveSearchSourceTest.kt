@@ -170,6 +170,21 @@ class ArchiveSearchSourceTest {
     }
 
     @Test
+    fun archiveEntries_carryTheConnectionsProfileAndServer_notTheActiveOnes() = runTest {
+        // The page may come from a server other than the active one; its
+        // archives must say so, or the badge and later refreshes go astray.
+        server.enqueue(MockResponse().setBody(searchResultJson(listOf("a1" to "Real"), total = 1)))
+
+        val page = load()
+
+        assertEquals(4L, page.items.single().serverProfileId)
+        assertTrue(
+            "thumbnail built against the connection's server, was: ${page.items.single().thumbnailUrl}",
+            page.items.single().thumbnailUrl.startsWith(conn.baseUrl + "/"),
+        )
+    }
+
+    @Test
     fun includeTanks_mapsTankPseudoEntries_andAsksTheServerToFold() = runTest {
         // Folding ON: TANK_ rows stay in the page as display-only pseudo-Archives
         // carrying the tank thumbnail route and the connection's profile.
