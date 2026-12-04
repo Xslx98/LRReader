@@ -529,6 +529,7 @@ class TagTranslationDatabase(private val name: String, source: okio.BufferedSour
         // Save new data
         val tempDataFile = File(dir, "$dataName.tmp")
         if (!save(client, dataUrl, tempDataFile, MAX_DATASET_DOWNLOAD_BYTES)) {
+            FileUtils.delete(tempSha1File)
             FileUtils.delete(tempDataFile)
             return
         }
@@ -551,13 +552,26 @@ class TagTranslationDatabase(private val name: String, source: okio.BufferedSour
         }
 
         // Replace current sha1 and current data with new sha1 and new data
-        FileUtils.delete(sha1File)
-        FileUtils.delete(dataFile)
-        tempSha1File.renameTo(sha1File)
-        tempDataFile.renameTo(dataFile)
-
         instance = newDatabase
-        throttle.recordSuccess()
+        // A failed swap is retried on the next run instead of after the throttle.
+        if (replaceFiles(tempSha1File, sha1File, tempDataFile, dataFile)) throttle.recordSuccess()
+        }
+
+        /**
+         * Moves the verified temp files over the current ones. Data first, so a
+         * sha1 file never vouches for data that did not land; on failure no
+         * sha1 is left on disk, so the next update fetches again.
+         */
+        private fun replaceFiles(tempSha1: File, sha1: File, tempData: File, data: File): Boolean {
+            // rename(2) replaces the target, so the old dataset stays on disk
+            // until the new one is in place. The sha1 goes second: if only the
+            // data moved, the stale sha1 is dropped so the next check refetches.
+            if (tempData.renameTo(data) && tempSha1.renameTo(sha1)) return true
+            Log.e(TAG, "Tag database files could not be replaced; fetching again next time")
+            if (!tempData.exists()) FileUtils.delete(sha1)
+            FileUtils.delete(tempSha1)
+            FileUtils.delete(tempData)
+            return false
         }
 
         /** Reads and validates the dataset in [file], or null when it is unreadable or malformed. */
