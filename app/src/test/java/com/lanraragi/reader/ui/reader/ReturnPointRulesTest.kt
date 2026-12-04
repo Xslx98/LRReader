@@ -14,35 +14,79 @@ class ReturnPointRulesTest {
     private fun jump(point: ReaderReturnPoint?, first: Int, target: Int, last: Int = first, fraction: Float = 0f) =
         ReturnPointRules.afterJump(point, first, last, fraction, target)
 
-    private fun shown(point: ReaderReturnPoint?, first: Int, size: Int = 100) =
-        ReturnPointRules.afterPagesShown(point, first, size)
+    private fun landed(point: ReaderReturnPoint?, first: Int, last: Int = first, size: Int = 100) =
+        ReturnPointRules.afterLanded(point, first, last, size)
+
+    private fun shown(
+        point: ReaderReturnPoint?,
+        first: Int,
+        last: Int = first,
+        size: Int = 100,
+        awaitingLanding: Boolean = false,
+    ) = ReturnPointRules.afterPagesShown(point, first, last, size, awaitingLanding)
 
     @Test
     fun `a jump offers its start page until the page after the landing`() {
         var point = jump(null, first = 11, target = 199)
         assertEquals(ReaderReturnPoint(11, 0f), point)
 
-        point = shown(point, 199, size = 540)
+        point = landed(point, 199, size = 540)
         assertEquals("the landing report keeps it", ReaderReturnPoint(11, 0f, landed = 199), point)
         point = shown(point, 199, size = 540)
-        assertEquals("a repeated report of the landing page keeps it", 199, point?.landed)
+        assertEquals("a report of the landing page keeps it", 199, point?.landed)
 
         assertNull("turning a page drops it", shown(point, 200, size = 540))
     }
 
     @Test
     fun `turning back from the landing page drops it too`() {
-        val landed = shown(jump(null, first = 50, target = 10), 10)
-        assertNull(shown(landed, 9))
+        val point = landed(jump(null, first = 50, target = 10), 10)
+        assertNull(shown(point, 9))
     }
 
     @Test
-    fun `a spread lands on its first page and keeps the point while it stays`() {
+    fun `a spread lands on its pages and keeps the point while they stay`() {
         // The slider let go on page 31, the second page of the 30-31 spread.
-        var point = jump(null, first = 4, last = 5, target = 31)
-        point = shown(point, 30)
-        assertEquals(30, point?.landed)
-        assertEquals(4, shown(point, 30)?.page0)
+        var point = landed(jump(null, first = 4, last = 5, target = 31), 30, 31)
+        assertEquals(ReaderReturnPoint(4, 0f, landed = 30, landedLast = 31), point)
+        point = shown(point, 30, 31)
+        assertEquals(4, point?.page0)
+        assertNull("the next spread is a page turn", shown(point, 32, 33))
+    }
+
+    @Test
+    fun `a page report from before the landing is not the landing`() {
+        // A page turn queued just before the slider let go reports page 12.
+        var point = jump(null, first = 11, target = 199)
+        point = shown(point, 12, size = 540, awaitingLanding = true)
+        assertEquals(ReaderReturnPoint(11, 0f), point)
+
+        point = landed(point, 199, size = 540)
+        assertEquals("the real landing still offers the way back", 199, point?.landed)
+    }
+
+    @Test
+    fun `a jump the layout clamps back to where it left offers nothing`() {
+        // Vertical mode at the end of the book: the top page stays 97.
+        assertNull(landed(jump(null, first = 97, target = 99), 97))
+    }
+
+    @Test
+    fun `the landing laid out again is no page turn`() {
+        // Landscape-only spreads: a rotation pairs page 12 with 11.
+        var point = landed(jump(null, first = 3, target = 12), 12)
+        point = shown(point, 11, 12)
+        assertEquals(ReaderReturnPoint(3, 0f, landed = 11, landedLast = 12), point)
+        // And back to single pages.
+        point = shown(point, 12)
+        assertEquals(12, point?.landed)
+        assertNull("then a turn still drops it", shown(point, 13))
+    }
+
+    @Test
+    fun `a relayout that brings the start page on screen ends the offer`() {
+        val point = landed(jump(null, first = 11, target = 12, last = 11), 12)
+        assertNull(shown(point, 11, 12))
     }
 
     @Test
@@ -55,7 +99,7 @@ class ReturnPointRulesTest {
 
     @Test
     fun `each jump replaces the point with its own start page`() {
-        val first = shown(jump(null, first = 0, target = 100), 100)
+        val first = landed(jump(null, first = 0, target = 100), 100)
         val second = jump(first, first = 100, target = 300)
         assertEquals(ReaderReturnPoint(100, 0f), second)
     }
@@ -72,16 +116,20 @@ class ReturnPointRulesTest {
         assertEquals(point, jump(point, first = -1, target = 60))
         assertEquals("a transient invalid index is no page turn", point, shown(point, -1))
         assertEquals(NOT_LANDED, shown(ReaderReturnPoint(3, 0f), -1)?.landed)
+        assertEquals(NOT_LANDED, landed(ReaderReturnPoint(3, 0f), -1)?.landed)
     }
 
     @Test
-    fun `a landing on the start page itself leaves nothing to go back to`() {
-        assertNull(shown(ReaderReturnPoint(12, 0f), 12))
+    fun `a point restored before its landing lands on the first report`() {
+        val restored = ReaderReturnPoint(11, 0f)
+        assertEquals(199, shown(restored, 199, awaitingLanding = false)?.landed)
+        assertNull("a landing on the start page itself leaves nothing", shown(restored, 11, awaitingLanding = false))
     }
 
     @Test
     fun `a start page past the end of a shrunken book is dropped`() {
         assertNull(shown(ReaderReturnPoint(90, 0f, landed = 10), 10, size = 80))
+        assertNull(landed(ReaderReturnPoint(90, 0f), 10, size = 80))
         // A size not known yet (0) says nothing.
         assertEquals(10, shown(ReaderReturnPoint(90, 0f, landed = 10), 10, size = 0)?.landed)
     }

@@ -27,6 +27,12 @@ class ReaderReturnController(
     /** Whether the button is shown or showing (a hide may still be running). */
     private var shown = false
 
+    /** The last jump's landing token; the reader reports its landing with it. */
+    private var lastToken = 0
+
+    /** The landing of [lastToken] is not reported yet. */
+    private var awaitingLanding = false
+
     init {
         button.setOnClickListener {
             val target = point ?: return@setOnClickListener
@@ -35,10 +41,27 @@ class ReaderReturnController(
         }
     }
 
-    fun onJump(first: Int, last: Int, fraction: Float, target: Int) =
+    /**
+     * A jump to [target] from [first]..[last] at [fraction]. Returns the token
+     * to pass to the reader's jump; its landing report comes back through
+     * [onJumpLanded].
+     */
+    fun onJump(first: Int, last: Int, fraction: Float, target: Int): Int {
         update(ReturnPointRules.afterJump(point, first, last, fraction, target))
+        lastToken = if (lastToken == Int.MAX_VALUE) 1 else lastToken + 1
+        awaitingLanding = true
+        return lastToken
+    }
 
-    fun onPageShown(first: Int, size: Int) = update(ReturnPointRules.afterPagesShown(point, first, size))
+    /** The jump that passed [token] landed with [first]..[last] on screen. An older jump's report is stale. */
+    fun onJumpLanded(first: Int, last: Int, token: Int, size: Int) {
+        if (token != lastToken || !awaitingLanding) return
+        awaitingLanding = false
+        update(ReturnPointRules.afterLanded(point, first, last, size))
+    }
+
+    fun onPageShown(first: Int, last: Int, size: Int) =
+        update(ReturnPointRules.afterPagesShown(point, first, last, size, awaitingLanding))
 
     fun setTracking(tracking: Boolean) {
         this.tracking = tracking
@@ -50,17 +73,17 @@ class ReaderReturnController(
         outState.putInt(KEY_PAGE, p.page0)
         outState.putFloat(KEY_FRACTION, p.fraction)
         outState.putInt(KEY_LANDED, p.landed)
+        outState.putInt(KEY_LANDED_LAST, p.landedLast)
     }
 
     fun restore(savedInstanceState: Bundle?) {
         val state = savedInstanceState ?: return
         val page0 = state.getInt(KEY_PAGE, -1)
         if (page0 < 0) return
-        point = ReaderReturnPoint(
-            page0,
-            state.getFloat(KEY_FRACTION),
-            state.getInt(KEY_LANDED, ReaderReturnPoint.NOT_LANDED),
-        )
+        val landed = state.getInt(KEY_LANDED, ReaderReturnPoint.NOT_LANDED)
+        // No landing report survives the process: a point saved before it
+        // lands on the first page report after the restore.
+        point = ReaderReturnPoint(page0, state.getFloat(KEY_FRACTION), landed, state.getInt(KEY_LANDED_LAST, landed))
         render(animate = false)
     }
 
@@ -126,6 +149,7 @@ class ReaderReturnController(
         const val KEY_PAGE = "return_page"
         const val KEY_FRACTION = "return_fraction"
         const val KEY_LANDED = "return_landed"
+        const val KEY_LANDED_LAST = "return_landed_last"
         const val HIDDEN_SCALE = 0.8f
         const val ANIMATION_DURATION = 150L
     }
