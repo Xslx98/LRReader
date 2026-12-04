@@ -1,18 +1,22 @@
 package com.lanraragi.reader
 
 import android.content.Context
+import android.util.Log
 import com.lanraragi.reader.client.api.OfflineProbe
 import com.lanraragi.reader.module.AppModule
 import com.lanraragi.reader.module.Cacheable
 import com.lanraragi.reader.module.ClientModule
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.DataModule
+import com.lanraragi.reader.module.DeletedServerProfile
 import com.lanraragi.reader.module.IAppModule
 import com.lanraragi.reader.module.IClientModule
 import com.lanraragi.reader.module.ICoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.module.INetworkModule
 import com.lanraragi.reader.module.NetworkModule
+import com.lanraragi.reader.module.ProfilePurgeListener
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Central service registry that replaces the Service Locator pattern
@@ -31,6 +35,9 @@ object ServiceRegistry {
     private var _coroutineModule: ICoroutineModule? = null
 
     private val cacheables = mutableListOf<Cacheable>()
+
+    /** Copy-on-write: a delete iterates it on a background thread. */
+    private val profilePurgeListeners = CopyOnWriteArrayList<ProfilePurgeListener>()
 
     init {
         installOfflineProbe()
@@ -78,6 +85,8 @@ object ServiceRegistry {
         val data = DataModule(context)
         _dataModule = data
         registerCacheable(data)
+        profilePurgeListeners.clear()
+        ProfilePurgeRegistrations.registerAll(context)
     }
 
     /**
@@ -98,6 +107,7 @@ object ServiceRegistry {
         app: IAppModule? = null,
     ) {
         cacheables.clear()
+        profilePurgeListeners.clear()
         if (coroutine != null) _coroutineModule = coroutine
         if (network != null) _networkModule = network
         if (client != null) _clientModule = client
@@ -125,4 +135,29 @@ object ServiceRegistry {
             cacheable.clearCache()
         }
     }
+
+    /**
+     * Register state a profile delete must clear (see [ProfilePurgeListener]).
+     * The production list is [ProfilePurgeRegistrations]; add new stores there.
+     */
+    fun registerProfilePurgeListener(listener: ProfilePurgeListener) {
+        profilePurgeListeners.add(listener)
+    }
+
+    /**
+     * Runs every [ProfilePurgeListener] in registration order. One that throws
+     * is logged and the rest still run, so one broken store cannot leave the
+     * others holding a deleted server's data. Call off the main thread.
+     */
+    fun notifyProfileDeleted(profile: DeletedServerProfile) {
+        for (listener in profilePurgeListeners) {
+            try {
+                listener.onProfileDeleted(profile)
+            } catch (e: Exception) {
+                Log.e(TAG, "Profile purge step failed", e)
+            }
+        }
+    }
+
+    private const val TAG = "ServiceRegistry"
 }

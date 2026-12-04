@@ -19,6 +19,7 @@ import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.ProfilePurgeRegistrations
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.server.ProfileLookupCache
@@ -120,6 +121,8 @@ class ServerListViewModelTest {
             app = testAppModule,
             data = testDataModule
         )
+        // The production list of what a delete clears (audit SEC-16, C22).
+        ProfilePurgeRegistrations.registerAll(ctx)
 
         eventScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     }

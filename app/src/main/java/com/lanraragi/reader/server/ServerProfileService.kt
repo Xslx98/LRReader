@@ -1,20 +1,10 @@
 package com.lanraragi.reader.server
 
 import android.util.Log
-import com.lanraragi.reader.cover.CoverCropStore
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRUrlHelper
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.appwidget.ContinueReadingWidget
-import com.lanraragi.reader.reading.ArchiveProgressOutbox
-import com.lanraragi.reader.reading.ChapterStore
-import com.lanraragi.reader.reading.LocalReadingProgress
-import com.lanraragi.reader.reading.SpreadPairingStore
-import com.lanraragi.reader.reading.TankProgress
-import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
-import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
-import com.lanraragi.reader.tankoubon.TankRecentStore
-import com.lanraragi.reader.tankoubon.TankTagOutbox
+import com.lanraragi.reader.module.DeletedServerProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -183,9 +173,12 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
     }
 
     private suspend fun purge(profile: ServerProfile) {
+        val baseUrl = profile.url.removeSuffix("/")
+        var rowDeleted = false
         try {
             val data = ServiceRegistry.dataModule
             data.profileRepository.delete(profile)
+            rowDeleted = true
             profileCache().awaitActive { it?.id != profile.id }
             // Cascade (triage decision, issue #12): a deleted profile's
             // search history must not linger.
@@ -193,15 +186,15 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
             // Likewise its reading history, local favourites and stats
             // aggregates (audit 2026-10-04 C22). Downloads stay listed.
             data.historyRepository.purgeDeletedProfile(profile.id)
-            purgeServerState(profile)
+            ServerCapabilityCache.forget(baseUrl)
             forgetPinIfUnused(profile)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete profile", e)
         }
-        // The deleted server's thumbnails and details must not linger on
-        // disk or show up under whatever is picked next (audit SEC-16).
+        // The deleted server's HTTP responses, details and thumbnails must not
+        // show up under whatever is picked next (audit SEC-16).
         try {
             ServiceRegistry.clearAllCaches()
         } catch (e: CancellationException) {
@@ -209,31 +202,11 @@ class ServerProfileService(private val scope: CoroutineScope? = null) {
         } catch (e: Exception) {
             Log.e(TAG, "Cache clear after deleting a profile failed", e)
         }
-        // A continue-reading shortcut pointing at the deleted profile is
-        // now a dead end — drop it (issue #16). The widget re-renders from
-        // the most recent surviving profile's history instead (issue #9).
-        ContinueReadingShortcut.removeIfProfileSafely(profile.id)
-        ContinueReadingWidget.refreshSafely()
-    }
-
-    /**
-     * Per-server state outside Room that a deleted profile leaves behind
-     * (audit SEC-16): capability facts, pending progress PUTs (archive and tank), pending tank
-     * tag retries, tank cover choices, long-strip cover crops, local reading positions (audit
-     * 2026-10-06 C37), kept chapters, two-page pairings. Base URLs are stored without a trailing slash.
-     */
-    private fun purgeServerState(profile: ServerProfile) {
-        val baseUrl = profile.url.removeSuffix("/")
-        ServerCapabilityCache.forget(baseUrl)
-        ArchiveProgressOutbox.dropServer(baseUrl)
-        TankTagOutbox.dropServer(baseUrl)
-        TankProgress.removeProfile(ServiceRegistry.appModule.getContext(), profile.id)
-        TankCoverChoiceStore.default.removeProfile(profile.id)
-        CoverCropStore.default.removeProfile(profile.id)
-        TankRecentStore.default.removeProfile(profile.id)
-        LocalReadingProgress.removeProfile(ServiceRegistry.appModule.getContext(), profile.id)
-        ChapterStore.of(ServiceRegistry.appModule.getContext()).removeProfile(profile.id)
-        SpreadPairingStore.of(ServiceRegistry.appModule.getContext()).removeProfile(profile.id)
+        // Per-profile state outside Room and `server` (stores, outboxes, disk
+        // caches, then the shortcut and widget): ProfilePurgeRegistrations.
+        // Whenever the profile row is gone, even if a later Room step failed;
+        // never while it still exists, or its reading state would be lost.
+        if (rowDeleted) ServiceRegistry.notifyProfileDeleted(DeletedServerProfile(profile.id, baseUrl))
     }
 
     /**

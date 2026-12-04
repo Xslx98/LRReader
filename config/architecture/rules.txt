@@ -72,3 +72,8 @@ D13 | ^com\.lanraragi\.(framework|reader\.(?!module(\.|$))) | text | OkHttpClien
 #     download and batch-result flows (GalleryListEvents.kt, DetachBuffer) and
 #     the lock screen's events, which fail closed (SecurityViewModel).
 D14 | ^com\.lanraragi\.reader\.ui(\.|$)        | text   | MutableSharedFlow< | -
+
+# D15 server (profiles, session, trust, capabilities) does not reach into features or
+#     launcher/widget shells. State a profile delete must clear registers a
+#     ProfilePurgeListener in ProfilePurgeRegistrations (composition root) instead.
+D15 | ^com\.lanraragi\.reader\.server(\.|$)   | import | ^com\.lanraragi\.reader\.(cover|reading|tankoubon|category|archive|download|appwidget|shortcuts)\. | -
