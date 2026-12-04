@@ -8,13 +8,16 @@ package com.lanraragi.reader.ui.reader
  *   [com.lanraragi.reader.domain.ReaderChapter.page0])
  * @property fraction the intra-page scroll position, as reading progress
  *   stores it: vertical mode only, else 0
- * @property landed the first page reported after the jump, or [NOT_LANDED]
- *   until that report arrives
+ * @property landed the first page on screen where the jump landed, or
+ *   [NOT_LANDED] until the reader reports the landing
+ * @property landedLast the last page on screen there (the second page of a
+ *   spread, else [landed])
  */
 data class ReaderReturnPoint(
     val page0: Int,
     val fraction: Float,
     val landed: Int = NOT_LANDED,
+    val landedLast: Int = landed,
 ) {
     companion object {
         const val NOT_LANDED = -1
@@ -23,8 +26,13 @@ data class ReaderReturnPoint(
 
 /**
  * When a jump offers its way back and when that offer ends. One value, no
- * modes: each jump replaces the point, the page report that lands the jump
- * fills in [ReaderReturnPoint.landed], and the next page change drops it.
+ * modes: each jump replaces the point, the reader's landing report for that
+ * jump fills in where it landed, and the next page turn drops it.
+ *
+ * A page turn is a report whose pages share none with the pages the point
+ * landed on. A report that still shows one of them is the same place laid out
+ * again (landscape-only spreads re-pairing on rotation, a pairing shift) and
+ * moves the landing with it.
  */
 object ReturnPointRules {
 
@@ -37,15 +45,41 @@ object ReturnPointRules {
         if (first < 0 || target in first..maxOf(first, last)) point else ReaderReturnPoint(first, fraction)
 
     /**
-     * The reader reported [first] as its current page out of [size]. The
-     * first report after a jump lands it; any later change is a page turn.
+     * The jump that made [point] landed with [first]..[last] on screen out of
+     * [size] pages. Landing where it left from (a jump the layout clamped
+     * back) offers nothing.
      */
-    fun afterPagesShown(point: ReaderReturnPoint?, first: Int, size: Int): ReaderReturnPoint? = when {
-        // A transient layout with no page on screen says nothing.
+    fun afterLanded(point: ReaderReturnPoint?, first: Int, last: Int, size: Int): ReaderReturnPoint? = when {
         point == null || first < 0 -> point
         size > 0 && point.page0 >= size -> null
-        point.landed == ReaderReturnPoint.NOT_LANDED -> if (first == point.page0) null else point.copy(landed = first)
-        first == point.landed -> point
-        else -> null
+        point.page0 in first..maxOf(first, last) -> null
+        else -> point.copy(landed = first, landedLast = maxOf(first, last))
+    }
+
+    /**
+     * The reader reported [first]..[last] on screen out of [size] pages.
+     * Before the landing, reports are ignored while [awaitingLanding] (they
+     * may predate the jump); a point restored from saved state has no landing
+     * report coming and lands on the first one.
+     */
+    fun afterPagesShown(
+        point: ReaderReturnPoint?,
+        first: Int,
+        last: Int,
+        size: Int,
+        awaitingLanding: Boolean,
+    ): ReaderReturnPoint? {
+        val shownLast = maxOf(first, last)
+        return when {
+            // A transient layout with no page on screen says nothing.
+            point == null || first < 0 -> point
+            size > 0 && point.page0 >= size -> null
+            point.landed == ReaderReturnPoint.NOT_LANDED ->
+                if (awaitingLanding) point else afterLanded(point, first, shownLast, size)
+            point.page0 in first..shownLast -> null
+            first <= point.landedLast && point.landed <= shownLast ->
+                point.copy(landed = first, landedLast = shownLast)
+            else -> null
+        }
     }
 }

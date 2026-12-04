@@ -46,6 +46,15 @@ internal class RenderCallQueue {
     }
 
     @Synchronized
+    fun post(method: Int, a: Int, b: Int) {
+        val batch = pending
+        val base = batch.add(method)
+        val args = batch.args
+        args[base] = a
+        args[base + 1] = b
+    }
+
+    @Synchronized
     fun post(method: Int, a: Int, b: Float) {
         val batch = pending
         val base = batch.add(method)

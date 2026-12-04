@@ -43,8 +43,8 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `a jump shows the way back and a tap takes it once`() {
-        controller.onJump(first = 11, last = 11, fraction = 0.25f, target = 199)
-        controller.onPageShown(first = 199, size = 540)
+        val token = controller.onJump(first = 11, last = 11, fraction = 0.25f, target = 199)
+        controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
         settle()
         assertEquals(true, buttonShown)
         assertEquals("12", button.text.toString())
@@ -61,9 +61,9 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `the page turn after the landing takes the button away`() {
-        controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
-        controller.onPageShown(first = 199, size = 540)
-        controller.onPageShown(first = 200, size = 540)
+        val token = controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
+        controller.onPageShown(first = 200, last = 200, size = 540)
         settle()
         assertEquals(false, buttonShown)
         assertEquals(-1, seekBar.markProgress)
@@ -71,8 +71,8 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `no jump, no button`() {
-        controller.onPageShown(first = 0, size = 540)
-        controller.onPageShown(first = 1, size = 540)
+        controller.onPageShown(first = 0, last = 0, size = 540)
+        controller.onPageShown(first = 1, last = 1, size = 540)
         settle()
         assertEquals(false, buttonShown)
     }
@@ -104,16 +104,58 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `the way back outlives a recreated reader`() {
-        controller.onJump(first = 11, last = 11, fraction = 0.5f, target = 199)
-        controller.onPageShown(first = 199, size = 540)
+        val token = controller.onJump(first = 11, last = 11, fraction = 0.5f, target = 199)
+        controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
         val state = Bundle().also(controller::save)
 
         val recreatedButton = newButton()
         val restored = newController(recreatedButton).apply { restore(state) }
         assertEquals(ReaderReturnPoint(11, 0.5f, landed = 199), restored.point)
         assertEquals(View.VISIBLE, recreatedButton.visibility)
-        restored.onPageShown(first = 199, size = 540)
+        restored.onPageShown(first = 199, last = 199, size = 540)
         assertEquals("the restored landing page is no page turn", 11, restored.point?.page0)
+    }
+
+    @Test
+    fun `a page report before the landing does not end the offer`() {
+        val token = controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        // Queued before the jump: page 12 after a key turn.
+        controller.onPageShown(first = 12, last = 12, size = 540)
+        controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
+        controller.onPageShown(first = 199, last = 199, size = 540)
+        settle()
+        assertEquals(true, buttonShown)
+        assertEquals(199, controller.point?.landed)
+    }
+
+    @Test
+    fun `an older jump's landing report is stale`() {
+        val old = controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        val token = controller.onJump(first = 11, last = 11, fraction = 0f, target = 300)
+        controller.onJumpLanded(first = 199, last = 199, token = old, size = 540)
+        assertEquals(ReaderReturnPoint.NOT_LANDED, controller.point?.landed)
+        controller.onJumpLanded(first = 300, last = 300, token = token, size = 540)
+        assertEquals(300, controller.point?.landed)
+    }
+
+    @Test
+    fun `a jump that did not move takes the button away`() {
+        val token = controller.onJump(first = 97, last = 97, fraction = 0f, target = 99)
+        controller.onJumpLanded(first = 97, last = 97, token = token, size = 100)
+        settle()
+        assertEquals(false, buttonShown)
+        assertNull(controller.point)
+    }
+
+    @Test
+    fun `a point saved before its landing lands on the first report after the restore`() {
+        controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        val state = Bundle().also(controller::save)
+
+        val restored = newController(newButton()).apply { restore(state) }
+        restored.onPageShown(first = 199, last = 199, size = 540)
+        assertEquals(199, restored.point?.landed)
+        assertNull("and the next turn ends it", restored.apply { onPageShown(200, 200, 540) }.point)
     }
 
     @Test

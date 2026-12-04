@@ -149,6 +149,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     // onUpdateCurrentSpread, or currentIndex while one page is shown.
     private var currentLastIndex = GalleryPageView.INVALID_INDEX
 
+    // Render-thread only: the token of a jumpToPage whose landing is not
+    // reported yet, or NO_LANDING_TOKEN. A newer jump replaces it.
+    private var pendingLandingToken = NO_LANDING_TOKEN
+
     // Render-thread only: two-page spreads in the pager modes.
     @SpreadMode
     private var spreadMode = SPREAD_OFF
@@ -508,6 +512,11 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         invalidate()
     }
 
+    private fun postMethod(method: Int, a: Int, b: Int) {
+        renderCalls.post(method, a, b)
+        invalidate()
+    }
+
     private fun postMethod(method: Int, a: Int, b: Float) {
         renderCalls.post(method, a, b)
         invalidate()
@@ -531,6 +540,17 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
     fun setCurrentPage(page: Int) {
         postMethod(METHOD_SET_CURRENT_PAGE, page)
+    }
+
+    /**
+     * A jump the user asked for: like [setCurrentPage], and once the pages
+     * are placed [Listener.onJumpLanded] reports where it landed with
+     * [landingToken] (> 0), also when the page on screen did not change (a
+     * jump to a page already shown, or one the layout clamps back).
+     */
+    fun jumpToPage(page: Int, landingToken: Int) {
+        require(landingToken > 0) { "landingToken must be positive" }
+        postMethod(METHOD_JUMP_TO_PAGE, page, landingToken)
     }
 
     /**
@@ -998,6 +1018,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     METHOD_ON_SINGLE_TAP_UP, METHOD_ON_DOUBLE_TAP, METHOD_ON_SCALE_END, METHOD_ON_POINTER_UP -> Unit
                     METHOD_SET_LAYOUT_MODE -> setLayoutModeInternal(calls.intArg(i, 0))
                     METHOD_SET_CURRENT_PAGE -> setCurrentPageInternal(calls.intArg(i, 0))
+                    METHOD_JUMP_TO_PAGE -> {
+                        setCurrentPageInternal(calls.intArg(i, 0))
+                        pendingLandingToken = calls.intArg(i, 1)
+                    }
                     METHOD_SET_CURRENT_PAGE_WITH_FRACTION ->
                         setCurrentPageWithFractionInternal(calls.intArg(i, 0), calls.floatArg(i, 1))
                     METHOD_PAGE_LEFT -> pageLeftInternal()
@@ -1054,6 +1078,14 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         val oldLastIndex = currentLastIndex
         currentLastIndex = newLastIndex
 
+        // First: a listener told of a jump treats the reports after it as page
+        // turns. Held until a layout manager places a page (a jump posted
+        // before attach lands after it).
+        val landingToken = pendingLandingToken
+        if (landingToken != NO_LANDING_TOKEN && newCurrentIndex != GalleryPageView.INVALID_INDEX) {
+            pendingLandingToken = NO_LANDING_TOKEN
+            listener?.onJumpLanded(newCurrentIndex, maxOf(newCurrentIndex, newLastIndex), landingToken)
+        }
         // Before the index, so a listener never pairs a new first page with
         // the old spread's last one.
         if (spreadChanged(oldCurrentIndex, oldLastIndex, newCurrentIndex, newLastIndex) && listener != null) {
@@ -1399,6 +1431,17 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
             // Only listeners that show the page range need it
         }
 
+        /**
+         * The [jumpToPage] that passed [token] has placed its pages:
+         * [first]..[last] are on screen. Fires once per jump, also when the
+         * page did not change, and before that frame's [onUpdateCurrentSpread]
+         * and [onUpdateCurrentIndex].
+         */
+        @RenderThread
+        fun onJumpLanded(first: Int, last: Int, token: Int) {
+            // Only listeners that follow user jumps need it
+        }
+
         @RenderThread
         fun onTapSliderArea()
 
@@ -1476,6 +1519,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         private const val METHOD_SET_SPREAD_MODE = 24
         private const val METHOD_SET_SPREAD_PAIRING = 25
         private const val METHOD_RELOAD_PAGES = 26
+        private const val METHOD_JUMP_TO_PAGE = 27
+
+        /** No jumpToPage landing is waiting to be reported. */
+        private const val NO_LANDING_TOKEN = 0
 
         /** [currentSpreadParity] while single pages are shown; [setSpreadPairing] with no stored parity. */
         const val PARITY_UNKNOWN = SpreadPlanner.PARITY_UNKNOWN

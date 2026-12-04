@@ -42,6 +42,21 @@ class RenderCallQueueTest {
     }
 
     @Test
+    fun twoIntArgumentsKeepTheirSlots() {
+        queue.post(7, 41, -3)
+        queue.post(8, Int.MAX_VALUE, Int.MIN_VALUE)
+
+        assertEquals(2, queue.beginDrain())
+        assertEquals(7, queue.method(0))
+        assertEquals(41, queue.intArg(0, 0))
+        assertEquals(-3, queue.intArg(0, 1))
+        assertEquals(8, queue.method(1))
+        assertEquals(Int.MAX_VALUE, queue.intArg(1, 0))
+        assertEquals(Int.MIN_VALUE, queue.intArg(1, 1))
+        queue.endDrain()
+    }
+
+    @Test
     fun callsPostedWhileABatchRunsWaitForTheNextDrain() {
         queue.post(5, 1f, 2f)
 
