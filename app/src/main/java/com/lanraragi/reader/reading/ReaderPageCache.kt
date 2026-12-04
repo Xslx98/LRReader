@@ -34,6 +34,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.lang.ref.WeakReference
 
 /**
  * Centralized cache management for reader page images.
@@ -91,8 +92,32 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
 
     // ---- Path management ----
 
+    /**
+     * `<cacheDir>/lrr_pages` for the application context it was resolved
+     * with. `Context.getCacheDir()` checks the directory on disk on every
+     * call, a StrictMode disk read when the reader's start() asks for a path
+     * on the main thread. Resolved once, off the main thread, by
+     * [primeCacheRoot] at boot; a different application context (a new
+     * Robolectric test application) resolves it again.
+     */
+    private class CacheRoot(val app: WeakReference<Context>, val dir: File)
+
+    @Volatile
+    private var cacheRoot: CacheRoot? = null
+
+    /** Resolves the cache root now; call it off the main thread (boot housekeeping). */
+    fun primeCacheRoot(context: Context) {
+        cacheRoot(context)
+    }
+
+    private fun cacheRoot(context: Context): File {
+        val app = context.applicationContext
+        cacheRoot?.let { if (it.app.get() === app) return it.dir }
+        return File(app.cacheDir, CACHE_PARENT).also { cacheRoot = CacheRoot(WeakReference(app), it) }
+    }
+
     fun getCacheDir(context: Context, arcId: String): File =
-        File(context.applicationContext.cacheDir, "$CACHE_PARENT/${cacheDirName(arcId)}")
+        File(cacheRoot(context), cacheDirName(arcId))
 
     private fun isIdChar(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_' || c == '-'
 
@@ -385,7 +410,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
      */
     fun cleanupOldCaches(context: Context, maxTotalBytes: Long = CacheBudget.readerPages(context)) {
         val appContext = context.applicationContext
-        val parentDir = File(appContext.cacheDir, CACHE_PARENT)
+        val parentDir = cacheRoot(appContext)
         if (!parentDir.exists() || !parentDir.isDirectory) return
 
         val archiveDirs = parentDir.listFiles() ?: return
