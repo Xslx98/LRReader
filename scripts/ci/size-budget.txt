@@ -64,9 +64,15 @@
 # snapshot held in MainActivity's ViewModel) and the Appearance deep link put
 # the local arm64 release at 3919528 vs the 3917899 limit (main measured
 # 3913324 in CI run 47513889683). Only dex moves.
+# 2026-12-05 (owner-approved: the Teal Ink theme redesign may grow the APK):
+# apk.download +8192 B (2556000 -> 2564192) for PRs 3-5. PR 3 (MaterialCardView
+# rows, ImageBoundsOutline, GroupedCardDecoration, scene status-bar hook) put
+# the local arm64 release at 2594104 vs the 2594340 limit, +3656 B over PR 2
+# (#241, CI run 47563255179: 2590448); dex grew 4316 B and keeps its headroom.
+# Only apk.download moves.
 tolerance.percent 1.5
 apk.file        5345000
-apk.download    2556000
+apk.download    2564192
 dex             3868192
 lib                6400
 res             1374000
