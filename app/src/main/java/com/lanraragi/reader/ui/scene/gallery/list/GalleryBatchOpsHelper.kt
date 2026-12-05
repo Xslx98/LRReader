@@ -8,7 +8,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
+import com.lanraragi.framework.util.attrColor
 import com.lanraragi.reader.R
 import com.lanraragi.reader.download.DownloadManager
 import com.lanraragi.reader.settings.PrivacySettings
@@ -335,7 +335,7 @@ internal class GalleryBatchOpsHelper(
         dialog.setOnShowListener {
             val positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             positiveButton.setTextColor(
-                ContextCompat.getColor(activity, R.color.destructive_action)
+                activity.attrColor(R.attr.destructiveColor)
             )
 
             if (PrivacySettings.getDeleteConfirmCountdown()) {
