@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teal Ink secondary text (light); disabled at 38%. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="@color/tk_text_secondary_light" android:state_enabled="false" />
+    <item android:color="@color/tk_text_secondary_light" />
+</selector>

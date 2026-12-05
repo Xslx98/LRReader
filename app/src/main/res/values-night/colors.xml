@@ -5,8 +5,8 @@
      theme attrs (RES-4 removed this directory for exactly that reason).
      Do not add in-app colors to this file. -->
 <resources>
-    <color name="appwidget_bg_color">#FF2A2A2A</color>
-    <color name="appwidget_text_primary">#FFFFFFFF</color>
-    <color name="appwidget_text_secondary">#B3FFFFFF</color>
-    <color name="appwidget_accent">#FF00BFA5</color><!-- teal_a700 -->
+    <color name="appwidget_bg_color">#FF1A2422</color>
+    <color name="appwidget_text_primary">#FFE4ECEA</color>
+    <color name="appwidget_text_secondary">#FFA2B3AF</color>
+    <color name="appwidget_accent">#FF5CCFC0</color><!-- Teal Ink accent, dark -->
 </resources>

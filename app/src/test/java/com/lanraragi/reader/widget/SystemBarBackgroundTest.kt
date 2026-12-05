@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.util.attrColor
@@ -24,8 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Settings and the toolbar activities paint what shows through the
  * transparent system bars: the status bar in colorPrimaryDark, the navigation
- * bar in the theme's colour (it was colorPrimary/toolbarColor everywhere,
- * a bright teal band in Dark and Black).
+ * bar in the theme's colour (both the canvas), with dark icons on Light.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
@@ -70,8 +70,9 @@ class SystemBarBackgroundTest {
             val name = activity.resources.getResourceEntryName(theme)
             assertEquals(name, activity.attrColor(androidx.appcompat.R.attr.colorPrimaryDark), bitmap.getPixel(10, 10))
             assertEquals(name, activity.attrColor(android.R.attr.navigationBarColor), bitmap.getPixel(10, 280))
-            val lightButtons = WindowCompat.getInsetsController(activity.window, root).isAppearanceLightNavigationBars
-            assertEquals(name, theme == R.style.AppTheme_Settings, lightButtons)
+            val insets = WindowCompat.getInsetsController(activity.window, root)
+            assertEquals(name, theme == R.style.AppTheme_Settings, insets.isAppearanceLightNavigationBars)
+            assertEquals(name, theme == R.style.AppTheme_Settings, insets.isAppearanceLightStatusBars)
             controller.destroy()
         }
     }
@@ -85,13 +86,15 @@ class SystemBarBackgroundTest {
         controller.destroy()
     }
 
+    /** The Settings action bar sits on the canvas: its title follows the theme and stays readable. */
     @Test
-    fun lightSettingsActionBarHasALightTitle() {
-        val settings = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), R.style.AppTheme_Settings)
-        val value = android.util.TypedValue()
-        assertTrue(settings.theme.resolveAttribute(androidx.appcompat.R.attr.actionBarTheme, value, true))
-        val actionBar = ContextThemeWrapper(settings, value.resourceId)
-        val title = actionBar.attrColor(android.R.attr.textColorPrimary)
-        assertTrue("title ${Integer.toHexString(title)} is not light", Color.luminance(title) > 0.9f)
+    fun settingsActionBarTitleIsReadableOnTheCanvas() {
+        for (theme in listOf(R.style.AppTheme_Settings, R.style.AppTheme_Settings_Dark)) {
+            val settings = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), theme)
+            val title = settings.attrColor(android.R.attr.textColorPrimary)
+            val bar = settings.attrColor(R.attr.toolbarColor)
+            val ratio = ColorUtils.calculateContrast(title, bar)
+            assertTrue("title %.2f:1 on the action bar".format(ratio), ratio >= 4.5)
+        }
     }
 }

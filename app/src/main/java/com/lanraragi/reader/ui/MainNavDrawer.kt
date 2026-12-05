@@ -222,8 +222,11 @@ class MainNavDrawer(
             val context = drawerLayout.context
             drawerLayout.setStatusBarColor(context.attrColor(androidx.appcompat.R.attr.colorPrimaryDark))
             drawerLayout.setNavigationBarColor(context.attrColor(android.R.attr.navigationBarColor))
-            WindowCompat.getInsetsController(window, drawerLayout).isAppearanceLightNavigationBars =
-                context.isLightTheme()
+            WindowCompat.getInsetsController(window, drawerLayout).apply {
+                // The bars take the canvas colour, so Light needs dark icons on both.
+                isAppearanceLightStatusBars = context.isLightTheme()
+                isAppearanceLightNavigationBars = context.isLightTheme()
+            }
         }
     }
 }

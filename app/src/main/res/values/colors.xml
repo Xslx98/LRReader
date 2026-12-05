@@ -16,62 +16,81 @@
 
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- primary_drawable_light     54% -->
-    <!-- secondary_drawable_light   26% -->
-    <!-- primary_drawable_dark     100% -->
-    <!-- secondary_drawable_dark    60% (Apple HIG secondaryLabel) -->
-    <color name="primary_drawable_light">#8a000000</color>
-    <color name="secondary_drawable_light">#42000000</color>
+    <!-- ================================================================
+      "Teal Ink" tokens (plan-theme-redesign.md): one system for Light and
+      Dark. Teal is a container; neutrals are teal-tinted. Themes map attrs
+      to these; layouts and code use the attrs, not these names.
+      ================================================================ -->
+    <color name="tk_canvas_light">#FFF2F5F4</color>
+    <color name="tk_canvas_dark">#FF0F1514</color>
+    <color name="tk_drawer_light">#FFFFFFFF</color>
+    <color name="tk_drawer_dark">#FF141B1A</color>
+    <color name="tk_card_light">#FFFFFFFF</color>
+    <color name="tk_card_dark">#FF1A2422</color>
+    <color name="tk_search_light">#FFFFFFFF</color>
+    <color name="tk_search_dark">#FF1F2927</color>
+    <color name="tk_raised_light">#FFFFFFFF</color>
+    <color name="tk_raised_dark">#FF212B29</color>
+    <color name="tk_card_stroke_light">#FFDCE5E3</color>
+    <color name="tk_card_stroke_dark">#0FFFFFFF</color>
+    <color name="tk_teal_container_light">#FFCDEBE6</color>
+    <color name="tk_teal_container_dark">#FF133A36</color>
+    <color name="tk_on_teal_container_light">#FF073B35</color>
+    <color name="tk_on_teal_container_dark">#FFCDEBE6</color>
+    <color name="tk_accent_light">#FF00796B</color>
+    <color name="tk_accent_dark">#FF5CCFC0</color>
+    <color name="tk_fab_light">#FF00796B</color>
+    <color name="tk_fab_dark">#FF0F8A7B</color>
+    <color name="tk_filled_button_light">#FF00796B</color>
+    <color name="tk_filled_button_dark">#FF0D7E70</color>
+    <!-- Selected rows; Dark is 16% accent over the card, made opaque. -->
+    <color name="tk_selected_light">#FFD5EEEA</color>
+    <color name="tk_selected_dark">#FF253F3B</color>
+    <color name="tk_selected_text_light">#FF00695C</color>
+    <color name="tk_selected_text_dark">#FF5CCFC0</color>
+    <color name="tk_tag_ns_bg_light">#FF00796B</color>
+    <color name="tk_tag_ns_bg_dark">#FF2A7A70</color>
+    <color name="tk_tag_value_bg_light">#FFE0F2F1</color>
+    <color name="tk_tag_value_bg_dark">#FF1A3431</color>
+    <color name="tk_tag_value_fg_light">#FF00695C</color>
+    <color name="tk_tag_value_fg_dark">#FFA7E3DA</color>
+    <color name="tk_text_primary_light">#FF17211F</color>
+    <color name="tk_text_primary_dark">#FFE4ECEA</color>
+    <color name="tk_text_secondary_light">#FF56625F</color>
+    <color name="tk_text_secondary_dark">#FFA2B3AF</color>
+    <color name="tk_icon_primary_light">#FF3A4644</color>
+    <color name="tk_icon_primary_dark">#FFC3D0CD</color>
+    <color name="tk_icon_secondary_light">#FF56625F</color>
+    <color name="tk_icon_secondary_dark">#FFA2B3AF</color>
+    <color name="tk_star_active_light">#FFB87A00</color>
+    <color name="tk_star_active_dark">#FFEAA83A</color>
+    <color name="tk_star_empty_light">#FFB8C7C4</color>
+    <color name="tk_star_empty_dark">#FF384846</color>
+    <color name="tk_destructive_light">#FFC62828</color>
+    <color name="tk_destructive_dark">#FFF28B82</color>
+    <color name="tk_divider_light">#17002824</color>
+    <color name="tk_divider_dark">#14FFFFFF</color>
+    <color name="tk_info_light">#FF1565C0</color>
+    <color name="tk_info_dark">#FF64B5F6</color>
+    <color name="tk_logo_tile_light">#FFFFFFFF</color>
+    <color name="tk_logo_tile_dark">#FF1A3533</color>
+    <color name="tk_logo_tile_stroke_dark">#FF294E4B</color>
+
+    <!-- Fixed white icons for dark surfaces (FABs, the reader); 60% for secondary. -->
     <color name="primary_drawable_dark">#ffffffff</color>
     <color name="secondary_drawable_dark">#99ffffff</color>
 
-    <color name="popupWindow_background_light">#ffF2F2F2</color>
-    <color name="popupWindow_background_dark">#ff2E2E2E</color>
-
-    <color name="content_light">@color/grey_100</color>
-    <color name="content_dark">@color/grey_825</color>
-
-    <color name="content_activated_light">@color/grey_300</color>
-    <!-- Selected rows in the dark themes: a dim teal that keeps white and teal text readable. -->
-    <color name="content_activated_dark">#ff25403d</color>
-
-
-    <color name="progress_light">@color/colorAccent</color>
-
-    <color name="tag_group_background_light">@color/teal_700</color>
-
-    <color name="tag_background_light">@color/teal_50</color>
-
-    <color name="gallery_detail_button_background_light">@color/grey_100</color>
-    <color name="gallery_detail_button_background_dark">@color/grey_800</color>
-
-    <color name="icon_color">@color/grey_100</color>
-    <color name="icon_color_dark">@color/grey_100</color>
-
     <color name="red_500">#fff44336</color>
-    <color name="teal_50">#ffe0f2f1</color>
-    <color name="teal_100">#ffb2dfdb</color>
     <color name="teal_500">#ff009688</color>
     <color name="teal_700">#ff00796b</color>
-    <color name="teal_800">#ff00695c</color>
-    <color name="teal_900">#ff004d40</color>
-    <color name="teal_a700">#ff00BFA5</color>
     <color name="purple_a400">#ffd500f9</color>
     <color name="purple_a700">#ffaa00ff</color>
     <color name="cyan_600">#ff00acc1</color>
     <color name="light_green_600">#ff7cb342</color>
     <color name="yellow_800">#fff9a825</color>
-    <color name="black">#ff000000</color>
-    <color name="grey_900">#ff212121</color>
-    <color name="grey_850">#ff323232</color>
     <color name="grey_825">#ff3a3a3a</color>
     <color name="grey_800">#ff424242</color>
-    <color name="grey_700">#ff616161</color>
-    <color name="grey_600">#ff757575</color>
     <color name="grey_350">#ffcfcfcf</color>
-    <color name="grey_300">#ffe0e0e0</color>
-    <color name="grey_200">#ffeeeeee</color>
-    <color name="grey_100">#fff5f5f5</color>
 
     <color name="colorPrimary" >@color/teal_500</color>
     <color name="colorPrimaryDark">@color/teal_700</color>
@@ -87,7 +106,6 @@
     <color name="loading_indicator_green">@color/light_green_600</color>
     <color name="loading_indicator_yellow">@color/yellow_800</color>
 
-
     <!--  white  -->
     <color name="white">#ffffffff</color>
 
@@ -96,10 +114,6 @@
          colour. Dark outline on the white dot, light outline on the grey one. -->
     <color name="nav_theme_dot_stroke_on_light">#73000000</color>
     <color name="nav_theme_dot_stroke_on_dark">#73ffffff</color>
-
-    <!-- divider -->
-    <color name="divider_light">#20000000</color>
-    <color name="divider_dark">#20ffffff</color>
 
     <!-- shadow -->
     <color name="shadow_light">#38000000</color>
@@ -112,34 +126,13 @@
     <color name="reader_return_content">#e6000000</color>
     <color name="reader_return_ripple">#33000000</color>
 
-
     <color name="guide_bg">#e5009688</color>
-
 
     <!--Shortcut background-->
     <color name="shortcut_bg">#F5F5F5</color>
-    <color name="light_blue_A200">#FF40C4FF</color>
 
-    <!--  socket  -->
-    <!--  未使用  -->
-
-    <!--  账号配额相关  -->
-    <color name="colorLimitCountBg">#ff009688</color>
-    <color name="shape_color_limits">@color/teal_500</color>
     <color name="home_shadow_color">@color/grey_350</color>
     <color name="home_shadow_color_dark">@color/grey_825</color>
-
-    <!-- Destructive action accent (e.g. archive delete confirm button text). -->
-    <!-- Delete actions: >= 4.5:1 on the light cards (#F5F5F5) and on the dark ones (#3A3A3A). -->
-    <color name="destructive_action_light">#C62828</color>
-    <color name="destructive_action_dark">#FF8A80</color>
-
-    <!-- Server list — active-row selection wash (Material selected state layer,
-         8-16% of the primary hue). Resolved via ?attr/serverActiveRowBg per
-         theme; inactive rows use the theme's own text colors (RES-4). -->
-    <color name="lrr_server_active_row_bg_light">#1F009688</color>
-    <color name="lrr_server_active_row_bg_dark">#2600BFA5</color>
-
 
     <!--
       Source-server badge palette for the download list row. 8 indexed
@@ -173,7 +166,7 @@
           slot  Light bg / fg                Dark bg / fg
           0  Yellow #FBF3DB / #8D5B00 5.2  |  #564328 / #F5C500 7.5
           1  Orange #FAEBDD / #B05300 4.7  |  #5C3B23 / #FFAA66 6.0
-          2  Red    #FBE4E4 / #C0392B 4.4  |  #522E2A / #FF7369 6.5
+          2  Red    #FBE4E4 / #B32E22 5.1  |  #522E2A / #FF7369 6.5
           3  Blue   #DDEBF1 / #0B6E99 5.5  |  #143A4E / #6FB6E0 7.5
           4  Green  #DDEDEA / #0F7B6C 4.7  |  #243F37 / #4FB29C 6.5
           5  Purple #EAE4F2 / #6940A5 5.7  |  #3D2D52 / #BA94EE 7.0
@@ -194,7 +187,7 @@
     <!-- Light fg: Notion text colors -->
     <color name="lrr_server_badge_0_fg_light">#8D5B00</color>
     <color name="lrr_server_badge_1_fg_light">#B05300</color>
-    <color name="lrr_server_badge_2_fg_light">#C0392B</color>
+    <color name="lrr_server_badge_2_fg_light">#B32E22</color>
     <color name="lrr_server_badge_3_fg_light">#0B6E99</color>
     <color name="lrr_server_badge_4_fg_light">#0F7B6C</color>
     <color name="lrr_server_badge_5_fg_light">#6940A5</color>
@@ -227,13 +220,8 @@
          removed the directory (in-app views follow the manual app theme via
          theme attrs instead — do not add in-app colors here). -->
     <color name="appwidget_bg_color">#FFFFFFFF</color>
-    <color name="appwidget_text_primary">#DE000000</color>
-    <color name="appwidget_text_secondary">#8A000000</color>
-    <color name="appwidget_accent">#FF00796B</color><!-- teal_700: 4.67:1 AA on white -->
-
-    <!-- Drawer header. Branded teal surface fixed across themes, so the
-         text colors are fixed white rather than theme attrs on purpose. -->
-    <color name="nav_header_title">#FFFFFFFF</color>
-    <color name="nav_header_subtitle">#CCFFFFFF</color><!-- 80% white on teal gradient -->
+    <color name="appwidget_text_primary">#FF17211F</color>
+    <color name="appwidget_text_secondary">#FF56625F</color>
+    <color name="appwidget_accent">#FF00796B</color><!-- Teal Ink accent: 5.3:1 on white -->
 
 </resources>

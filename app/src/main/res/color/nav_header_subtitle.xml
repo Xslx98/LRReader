@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawer header version line: on-teal-container at 80%. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.8" android:color="?attr/onTealContainerColor" />
+</selector>

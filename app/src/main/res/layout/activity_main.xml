@@ -35,7 +35,7 @@
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:layout_gravity="start"
-            android:background="?android:attr/windowBackground"
+            android:background="?attr/drawerColor"
             android:maxWidth="@dimen/drawer_max_width"
             android:orientation="vertical"
             app:insetForeground="@android:color/transparent">
@@ -52,7 +52,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:background="?android:navigationBarColor"
+                android:background="?attr/drawerColor"
                 android:scrollbars="vertical"
                 app:headerLayout="@layout/nav_header_main"
                 app:insetForeground="@android:color/transparent"
@@ -61,7 +61,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?android:navigationBarColor"
+                android:background="?attr/drawerColor"
                 android:orientation="vertical">
 
                 <View
@@ -167,7 +167,7 @@
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:layout_gravity="end"
-            android:background="?android:attr/windowBackground"
+            android:background="?attr/drawerColor"
             android:foreground="?attr/rightDrawerForeground"
             android:clickable="true"
             android:maxWidth="@dimen/drawer_max_width" />

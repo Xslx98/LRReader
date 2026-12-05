@@ -20,39 +20,55 @@
     <!-- ========== -->
     <style name="BaseTheme" parent="Theme.MaterialComponents.Light">
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <item name="colorPrimary">@color/colorPrimary</item>
-
-        <item name="popupWindowStyle">@color/popupWindow_background_light</item>
-        <item name="android:navigationBarColor">@color/white</item>
+        <!-- Teal Ink (light): attrs map to the tk_* tokens in colors.xml. -->
+        <item name="colorPrimary">@color/tk_accent_light</item>
+        <item name="colorPrimaryDark">@color/tk_canvas_light</item>
+        <item name="colorAccent">@color/tk_accent_light</item>
+        <item name="colorControlActivated">@color/tk_accent_light</item>
+        <item name="colorSecondary">@color/tk_accent_light</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorOnSecondary">@android:color/white</item>
+        <item name="colorSurface">@color/tk_card_light</item>
+        <item name="colorOnSurface">@color/tk_text_primary_light</item>
+        <item name="colorOnBackground">@color/tk_text_primary_light</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="android:textColorPrimary">@color/tk_text_primary_light_states</item>
+        <item name="android:textColorSecondary">@color/tk_text_secondary_light_states</item>
+        <item name="android:textColorTertiary">@color/tk_text_secondary_light_states</item>
+        <item name="android:statusBarColor">@color/tk_canvas_light</item>
+        <item name="android:navigationBarColor">@color/tk_canvas_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="actionBarStyle">@style/ActionBarStyle</item>
         <item name="buttonStyle">@style/ThemeChangeButtonStyleLight</item>
 
-        <item name="android:windowBackground">@color/white</item>
-        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
-        <item name="android:statusBarColor">@color/colorPrimaryDark</item>
-        <item name="colorAccent">@color/colorAccent</item>
-        <item name="actionBarStyle">@style/ActionBarStyle</item>
-        <item name="colorEdgeEffect">@color/colorPrimary</item>
-        <item name="dividerColor">@color/divider_light</item>
-        <item name="toolbarColor">@color/colorPrimary</item>
-        <item name="textColorThemePrimary">@color/colorAccent</item>
-        <item name="textColorThemePrimary2">@color/loading_indicator_blue</item>
-        <item name="textColorThemeAccent">@color/colorAccent</item>
-        <item name="drawableColorPrimary">@color/primary_drawable_light</item>
-        <item name="drawableColorSecondary">@color/secondary_drawable_light</item>
-        <item name="drawableColorThemePrimary">@color/colorPrimary</item>
-        <item name="contentColorPrimary">@color/content_light</item>
-        <item name="contentColorThemePrimary">@color/colorPrimary</item>
-        <item name="contentColorThemeAccent">@color/colorAccent</item>
+        <item name="android:windowBackground">@color/tk_canvas_light</item>
+        <item name="android:colorBackground">@color/tk_canvas_light</item>
+        <item name="colorBackgroundFloating">@color/tk_raised_light</item>
+        <item name="popupWindowStyle">@color/tk_raised_light</item>
+
+        <item name="colorEdgeEffect">@color/tk_accent_light</item>
+        <item name="dividerColor">@color/tk_divider_light</item>
+        <item name="toolbarColor">@color/tk_canvas_light</item>
+        <item name="textColorThemePrimary">@color/tk_accent_light</item>
+        <item name="textColorThemePrimary2">@color/tk_info_light</item>
+        <item name="textColorThemeAccent">@color/tk_accent_light</item>
+        <item name="drawableColorPrimary">@color/tk_icon_primary_light</item>
+        <item name="drawableColorSecondary">@color/tk_icon_secondary_light</item>
+        <item name="drawableColorThemePrimary">@color/tk_accent_light</item>
+        <item name="contentColorPrimary">@color/tk_card_light</item>
+        <item name="contentColorThemePrimary">@color/tk_card_light</item>
+        <item name="contentColorThemeAccent">@color/tk_card_light</item>
         <item name="contentColorReactive">@color/content_reactive_light</item>
-        <item name="widgetColorThemePrimary">@color/colorPrimary</item>
-        <item name="widgetColorThemeAccent">@color/colorAccent</item>
-        <item name="progressColor">@color/progress_light</item>
+        <item name="widgetColorThemePrimary">@color/tk_fab_light</item>
+        <item name="widgetColorThemeAccent">@color/tk_fab_light</item>
+        <item name="progressColor">@color/tk_accent_light</item>
         <item name="guideBackgroundColor">@color/guide_bg</item>
-        <item name="guideTitleColor">?android:attr/textColorPrimaryInverse</item>
-        <item name="tagGroupBackgroundColor">@color/tag_group_background_light</item>
+        <item name="guideTitleColor">@android:color/white</item>
+        <item name="tagGroupBackgroundColor">@color/tk_tag_ns_bg_light</item>
         <item name="tagGroupTextColor">@android:color/white</item>
-        <item name="tagBackgroundColor">@color/tag_background_light</item>
-        <item name="tagTextColor">@color/teal_800</item>
+        <item name="tagBackgroundColor">@color/tk_tag_value_bg_light</item>
+        <item name="tagTextColor">@color/tk_tag_value_fg_light</item>
         <item name="serverBadge0Bg">@color/lrr_server_badge_0_bg_light</item>
         <item name="serverBadge1Bg">@color/lrr_server_badge_1_bg_light</item>
         <item name="serverBadge2Bg">@color/lrr_server_badge_2_bg_light</item>
@@ -62,8 +78,6 @@
         <item name="serverBadge6Bg">@color/lrr_server_badge_6_bg_light</item>
         <item name="serverBadge7Bg">@color/lrr_server_badge_7_bg_light</item>
         <item name="serverBadge0Fg">@color/lrr_server_badge_0_fg_light</item>
-        <item name="destructiveColor">@color/destructive_action_light</item>
-        <item name="rightDrawerForeground">@null</item>
         <item name="serverBadge1Fg">@color/lrr_server_badge_1_fg_light</item>
         <item name="serverBadge2Fg">@color/lrr_server_badge_2_fg_light</item>
         <item name="serverBadge3Fg">@color/lrr_server_badge_3_fg_light</item>
@@ -71,30 +85,37 @@
         <item name="serverBadge5Fg">@color/lrr_server_badge_5_fg_light</item>
         <item name="serverBadge6Fg">@color/lrr_server_badge_6_fg_light</item>
         <item name="serverBadge7Fg">@color/lrr_server_badge_7_fg_light</item>
-        <item name="serverActiveRowBg">@color/lrr_server_active_row_bg_light</item>
-        <item name="serverActiveNameColor">@color/teal_700</item>
-        <item name="filledButtonColor">@color/teal_700</item>
-        <item name="galleryDetailHeaderTitleColor">?android:attr/textColorPrimaryInverse</item>
+        <item name="destructiveColor">@color/tk_destructive_light</item>
+        <item name="colorError">@color/tk_destructive_light</item>
+        <item name="colorOnError">@android:color/white</item>
+        <item name="rightDrawerForeground">@null</item>
+        <item name="serverActiveRowBg">@color/tk_selected_light</item>
+        <item name="serverActiveNameColor">@color/tk_selected_text_light</item>
+        <item name="filledButtonColor">@color/tk_filled_button_light</item>
+        <item name="tealContainerColor">@color/tk_teal_container_light</item>
+        <item name="onTealContainerColor">@color/tk_on_teal_container_light</item>
+        <item name="cardStrokeColor">@color/tk_card_stroke_light</item>
+        <item name="ratingActiveColor">@color/tk_star_active_light</item>
+        <item name="ratingInactiveColor">@color/tk_star_empty_light</item>
+        <item name="navHeaderLogoBackground">@drawable/nav_header_logo_bg_light</item>
+        <item name="drawerColor">@color/tk_drawer_light</item>
+        <item name="galleryDetailHeaderTitleColor">@color/tk_on_teal_container_light</item>
         <item name="loadingScrimColor">@color/translucent_bg</item>
-        <item name="galleryDetailHeaderBackgroundColor">?attr/contentColorThemePrimary</item>
-        <item name="galleryDetailButtonBackgroundColor">
-            @color/gallery_detail_button_background_light
-        </item>
+        <item name="galleryDetailHeaderBackgroundColor">@color/tk_teal_container_light</item>
+        <item name="galleryDetailButtonBackgroundColor">@color/tk_raised_light</item>
 
         <item name="preferenceHeaderBackground">@drawable/preference_header_background_light</item>
         <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Light</item>
         <item name="galleryDetailDivider">@drawable/divider_gallery_detail_light</item>
 
-        <item name="limitCountBgColor">@color/colorLimitCountBg</item>
-        <item name="limits_shape_color">@color/shape_color_limits</item>
+        <item name="limitCountBgColor">@color/tk_filled_button_light</item>
+        <item name="limits_shape_color">@color/tk_accent_light</item>
         <item name="home_shadow">@color/home_shadow_color</item>
 
-        <item name="iconColor">@color/icon_color</item>
+        <item name="iconColor">@android:color/white</item>
     </style>
 
-    <style name="AppTheme" parent="BaseTheme">
-        <item name="android:windowBackground">@color/white</item>
-    </style>
+    <style name="AppTheme" parent="BaseTheme" />
     <!--    <style name="AppTheme" parent="BaseTheme"/>-->
 
     <style name="AppTheme.NoActionBar">
@@ -111,43 +132,55 @@
     <!-- =============== -->
     <style name="BaseTheme.Dark" parent="Theme.MaterialComponents">
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <item name="colorPrimary">@color/teal_a700</item>
-        <item name="colorPrimaryDark">@color/grey_900</item>
-        <item name="android:statusBarColor">@color/grey_900</item>
-        <item name="colorAccent">@color/teal_a700</item>
-        <item name="colorControlActivated">@color/teal_a700</item>
+        <!-- Teal Ink (dark): attrs map to the tk_* tokens in colors.xml. -->
+        <item name="colorPrimary">@color/tk_accent_dark</item>
+        <item name="colorPrimaryDark">@color/tk_canvas_dark</item>
+        <item name="colorAccent">@color/tk_accent_dark</item>
+        <item name="colorControlActivated">@color/tk_accent_dark</item>
+        <item name="colorSecondary">@color/tk_accent_dark</item>
+        <item name="colorOnPrimary">@color/tk_canvas_dark</item>
+        <item name="colorOnSecondary">@color/tk_canvas_dark</item>
+        <item name="colorSurface">@color/tk_card_dark</item>
+        <item name="colorOnSurface">@color/tk_text_primary_dark</item>
+        <item name="colorOnBackground">@color/tk_text_primary_dark</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="android:textColorPrimary">@color/tk_text_primary_dark_states</item>
+        <item name="android:textColorSecondary">@color/tk_text_secondary_dark_states</item>
+        <item name="android:textColorTertiary">@color/tk_text_secondary_dark_states</item>
+        <item name="android:statusBarColor">@color/tk_canvas_dark</item>
+        <item name="android:navigationBarColor">@color/tk_canvas_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="actionBarStyle">@style/ActionBarStyle</item>
-
-        <item name="popupWindowStyle">@color/popupWindow_background_dark</item>
-        <item name="android:navigationBarColor">@color/grey_850</item>
         <item name="buttonStyle">@style/ThemeChangeButtonStyleDark</item>
 
-        <item name="android:windowBackground">@color/grey_850</item>
-        <item name="android:colorBackground">@color/grey_850</item>
-        <item name="colorBackgroundFloating">@color/grey_850</item>
+        <item name="android:windowBackground">@color/tk_canvas_dark</item>
+        <item name="android:colorBackground">@color/tk_canvas_dark</item>
+        <item name="colorBackgroundFloating">@color/tk_raised_dark</item>
+        <item name="popupWindowStyle">@color/tk_raised_dark</item>
 
-        <item name="colorEdgeEffect">@color/teal_a700</item>
-        <item name="dividerColor">@color/divider_dark</item>
-        <item name="toolbarColor">?android:attr/colorBackground</item>
-        <item name="textColorThemePrimary">@color/teal_a700</item>
-        <item name="textColorThemePrimary2">@color/light_blue_A200</item>
-        <item name="textColorThemeAccent">@color/teal_a700</item>
-        <item name="drawableColorPrimary">@color/primary_drawable_dark</item>
-        <item name="drawableColorSecondary">@color/secondary_drawable_dark</item>
-        <item name="drawableColorThemePrimary">@color/teal_a700</item>
-        <item name="contentColorPrimary">@color/content_dark</item>
-        <item name="contentColorThemePrimary">?attr/contentColorPrimary</item>
-        <item name="contentColorThemeAccent">?attr/contentColorPrimary</item>
+        <item name="colorEdgeEffect">@color/tk_accent_dark</item>
+        <item name="dividerColor">@color/tk_divider_dark</item>
+        <item name="toolbarColor">@color/tk_canvas_dark</item>
+        <item name="textColorThemePrimary">@color/tk_accent_dark</item>
+        <item name="textColorThemePrimary2">@color/tk_info_dark</item>
+        <item name="textColorThemeAccent">@color/tk_accent_dark</item>
+        <item name="drawableColorPrimary">@color/tk_icon_primary_dark</item>
+        <item name="drawableColorSecondary">@color/tk_icon_secondary_dark</item>
+        <item name="drawableColorThemePrimary">@color/tk_accent_dark</item>
+        <item name="contentColorPrimary">@color/tk_card_dark</item>
+        <item name="contentColorThemePrimary">@color/tk_card_dark</item>
+        <item name="contentColorThemeAccent">@color/tk_card_dark</item>
         <item name="contentColorReactive">@color/content_reactive_dark</item>
-        <item name="widgetColorThemePrimary">@color/teal_700</item>
-        <item name="widgetColorThemeAccent">@color/teal_700</item>
-        <item name="progressColor">@color/teal_a700</item>
-        <item name="guideBackgroundColor">#e5303030</item>
-        <item name="guideTitleColor">?android:attr/textColorPrimary</item>
-        <item name="tagGroupBackgroundColor">@color/teal_700</item>
+        <item name="widgetColorThemePrimary">@color/tk_fab_dark</item>
+        <item name="widgetColorThemeAccent">@color/tk_fab_dark</item>
+        <item name="progressColor">@color/tk_accent_dark</item>
+        <item name="guideBackgroundColor">#e5133A36</item>
+        <item name="guideTitleColor">@android:color/white</item>
+        <item name="tagGroupBackgroundColor">@color/tk_tag_ns_bg_dark</item>
         <item name="tagGroupTextColor">@android:color/white</item>
-        <item name="tagBackgroundColor">@color/teal_900</item>
-        <item name="tagTextColor">@color/teal_100</item>
+        <item name="tagBackgroundColor">@color/tk_tag_value_bg_dark</item>
+        <item name="tagTextColor">@color/tk_tag_value_fg_dark</item>
         <item name="serverBadge0Bg">@color/lrr_server_badge_0_bg_dark</item>
         <item name="serverBadge1Bg">@color/lrr_server_badge_1_bg_dark</item>
         <item name="serverBadge2Bg">@color/lrr_server_badge_2_bg_dark</item>
@@ -157,8 +190,6 @@
         <item name="serverBadge6Bg">@color/lrr_server_badge_6_bg_dark</item>
         <item name="serverBadge7Bg">@color/lrr_server_badge_7_bg_dark</item>
         <item name="serverBadge0Fg">@color/lrr_server_badge_0_fg_dark</item>
-        <item name="destructiveColor">@color/destructive_action_dark</item>
-        <item name="rightDrawerForeground">@null</item>
         <item name="serverBadge1Fg">@color/lrr_server_badge_1_fg_dark</item>
         <item name="serverBadge2Fg">@color/lrr_server_badge_2_fg_dark</item>
         <item name="serverBadge3Fg">@color/lrr_server_badge_3_fg_dark</item>
@@ -166,25 +197,34 @@
         <item name="serverBadge5Fg">@color/lrr_server_badge_5_fg_dark</item>
         <item name="serverBadge6Fg">@color/lrr_server_badge_6_fg_dark</item>
         <item name="serverBadge7Fg">@color/lrr_server_badge_7_fg_dark</item>
-        <item name="serverActiveRowBg">@color/lrr_server_active_row_bg_dark</item>
-        <item name="serverActiveNameColor">@color/teal_a700</item>
-        <item name="filledButtonColor">@color/teal_700</item>
-        <item name="galleryDetailHeaderTitleColor">?android:attr/textColorPrimary</item>
+        <item name="destructiveColor">@color/tk_destructive_dark</item>
+        <item name="colorError">@color/tk_destructive_dark</item>
+        <item name="colorOnError">@color/tk_canvas_dark</item>
+        <item name="rightDrawerForeground">@null</item>
+        <item name="serverActiveRowBg">@color/tk_selected_dark</item>
+        <item name="serverActiveNameColor">@color/tk_selected_text_dark</item>
+        <item name="filledButtonColor">@color/tk_filled_button_dark</item>
+        <item name="tealContainerColor">@color/tk_teal_container_dark</item>
+        <item name="onTealContainerColor">@color/tk_on_teal_container_dark</item>
+        <item name="cardStrokeColor">@color/tk_card_stroke_dark</item>
+        <item name="ratingActiveColor">@color/tk_star_active_dark</item>
+        <item name="ratingInactiveColor">@color/tk_star_empty_dark</item>
+        <item name="navHeaderLogoBackground">@drawable/nav_header_logo_bg_dark</item>
+        <item name="drawerColor">@color/tk_drawer_dark</item>
+        <item name="galleryDetailHeaderTitleColor">@color/tk_on_teal_container_dark</item>
         <item name="loadingScrimColor">@color/translucent_bg_dark</item>
-        <item name="galleryDetailHeaderBackgroundColor">?attr/contentColorThemePrimary</item>
-        <item name="galleryDetailButtonBackgroundColor">
-            @color/gallery_detail_button_background_dark
-        </item>
+        <item name="galleryDetailHeaderBackgroundColor">@color/tk_teal_container_dark</item>
+        <item name="galleryDetailButtonBackgroundColor">@color/tk_raised_dark</item>
 
         <item name="preferenceHeaderBackground">@drawable/preference_header_background_dark</item>
         <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
         <item name="galleryDetailDivider">@drawable/divider_gallery_detail_dark</item>
 
-        <item name="limitCountBgColor">@color/teal_a700</item>
-        <item name="limits_shape_color">@color/teal_a700</item>
+        <item name="limitCountBgColor">@color/tk_filled_button_dark</item>
+        <item name="limits_shape_color">@color/tk_accent_dark</item>
         <item name="home_shadow">@color/home_shadow_color_dark</item>
 
-        <item name="iconColor">@color/icon_color_dark</item>
+        <item name="iconColor">@android:color/white</item>
     </style>
 
     <style name="AppTheme.Dark" parent="BaseTheme.Dark"></style>
@@ -222,11 +262,8 @@
     <style name="AppTheme.Gallery.Dark" />
 
 
-    <!-- White title and up arrow on the teal action bar (Light only; the Dark
-         theme's action bar is already dark). -->
-    <style name="AppTheme.Settings" parent="AppTheme">
-        <item name="actionBarTheme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
-    </style>
+    <!-- The action bar takes the canvas colour; title and up arrow follow the theme. -->
+    <style name="AppTheme.Settings" parent="AppTheme" />
 
     <style name="AppTheme.Settings.Dark" parent="AppTheme.Dark" />
 
@@ -236,8 +273,8 @@
     <!-- ============ -->
 
     <style name="RatingBarTheme" parent="ThemeOverlay.AppCompat">
-        <item name="colorControlNormal">@color/yellow_800</item>
-        <item name="colorControlActivated">@color/yellow_800</item>
+        <item name="colorControlNormal">?attr/ratingInactiveColor</item>
+        <item name="colorControlActivated">?attr/ratingActiveColor</item>
     </style>
 
 
