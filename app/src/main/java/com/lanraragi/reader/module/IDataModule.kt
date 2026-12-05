@@ -10,6 +10,7 @@ import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.QuickSearchRepository
 import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.download.DownloadManager
+import com.lanraragi.reader.download.DownloadReadingHooks
 import com.lanraragi.reader.server.ProfileLookupCache
 import com.lanraragi.reader.domain.FavoriteState
 
@@ -25,6 +26,14 @@ interface IDataModule {
 
     /** Global download state manager and persistence gateway. */
     val downloadManager: DownloadManager
+
+    /**
+     * What the download engine asks of the reader (rule D16); production is
+     * reading.ReadingDownloadHooks. Test doubles whose code under test never
+     * reaches it can leave the default.
+     */
+    val downloadReadingHooks: DownloadReadingHooks
+        get() = throw UnsupportedOperationException("downloadReadingHooks")
 
     /** History domain repository backed by [com.lanraragi.reader.dao.BrowsingRoomDao]. */
     val historyRepository: HistoryRepository

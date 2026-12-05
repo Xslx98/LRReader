@@ -2,6 +2,7 @@ package com.lanraragi.reader
 
 import android.content.Context
 import androidx.collection.LruCache
+import com.lanraragi.reader.client.api.data.LRRTocEntry
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.FavoritesRepository
 import com.lanraragi.reader.dao.FavouriteStatusRouter
@@ -21,6 +22,7 @@ import okhttp3.OkHttpClient
 import java.io.File
 import com.lanraragi.reader.module.AppProxySelector
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.download.DownloadReadingHooks
 import com.lanraragi.reader.server.ServerSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +66,20 @@ fun stubDataModule(): IDataModule = object : IDataModule {
     override val downloadDbRepository: DownloadDbRepository get() = unsupported()
     override val archiveDetailCache: LruCache<String, ArchiveDetail> get() = unsupported()
     override fun clearArchiveDetailCache() {}
+}
+
+/**
+ * [DownloadReadingHooks] that keeps no reader state and reports no reader on
+ * screen (a progress reset still runs its server PUT), for download tests
+ * that do not look at the reader's state. Production
+ * always installs reading.ReadingDownloadHooks (DataModuleWiringTest).
+ */
+object NoOpDownloadReadingHooks : DownloadReadingHooks {
+    override val isForegroundReading = false
+    override fun storeChapters(sourceProfileId: Long, arcid: String, toc: List<LRRTocEntry>) {}
+    override fun forgetChapters(rows: Collection<Pair<Long, String>>) {}
+    override fun clearLocalProgress(arcid: String, sourceProfileId: Long) {}
+    override suspend fun sendProgressReset(baseUrl: String, arcid: String, put: suspend () -> Unit) = put()
 }
 
 /** [IAppModule] that only supplies [context]; nothing else. */

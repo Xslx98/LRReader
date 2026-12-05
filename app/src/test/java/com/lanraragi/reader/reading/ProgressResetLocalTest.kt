@@ -1,12 +1,9 @@
-package com.lanraragi.reader.download
+package com.lanraragi.reader.reading
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.reading.DirGalleryProvider
-import com.lanraragi.reader.reading.LocalReadingProgress
-import com.lanraragi.reader.reading.ReadingProgressTracker
 import com.lanraragi.reader.module.CoroutineModule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -73,7 +70,7 @@ class ProgressResetLocalTest {
     fun `reset of another server's download read while this profile is active reopens at the start`() {
         openDownload("arc-b", sourceProfileId = 2).apply { onPageRead(30); flushLocalProgress() }
 
-        DownloadManager.clearLocalProgress(ctx, "arc-b", sourceProfileId = 2)
+        ReadingDownloadHooks(ctx).clearLocalProgress("arc-b", sourceProfileId = 2)
 
         assertEquals(0, openDownload("arc-b", sourceProfileId = 2).getStartPage())
     }
@@ -104,7 +101,7 @@ class ProgressResetLocalTest {
     fun `reset after an older build saved under the active profile reopens at the start`() {
         saveFor(1, "arc-b", 30)
 
-        DownloadManager.clearLocalProgress(ctx, "arc-b", sourceProfileId = 2)
+        ReadingDownloadHooks(ctx).clearLocalProgress("arc-b", sourceProfileId = 2)
 
         assertFalse("no entry is left to fall back to", keys().any { it.contains("arc-b") })
         assertEquals(0, openDownload("arc-b", sourceProfileId = 2).getStartPage())
@@ -116,7 +113,7 @@ class ProgressResetLocalTest {
         saveFor(1, "arc-other", 7)
         saveFor(3, "arc-other", 5)
 
-        DownloadManager.clearLocalProgress(ctx, "arc-other", sourceProfileId = 2)
+        ReadingDownloadHooks(ctx).clearLocalProgress("arc-other", sourceProfileId = 2)
 
         assertEquals("an unrelated profile keeps its entry", setOf("3:arc-other", "3:arc-other_ts"), keys())
     }
@@ -124,9 +121,9 @@ class ProgressResetLocalTest {
     @Test
     fun `an active profile download and a legacy row clear the active position`() {
         saveFor(1, "arc-active", 5)
-        DownloadManager.clearLocalProgress(ctx, "arc-active", sourceProfileId = 1)
+        ReadingDownloadHooks(ctx).clearLocalProgress("arc-active", sourceProfileId = 1)
         saveFor(1, "arc-legacy", 6)
-        DownloadManager.clearLocalProgress(ctx, "arc-legacy", sourceProfileId = 0)
+        ReadingDownloadHooks(ctx).clearLocalProgress("arc-legacy", sourceProfileId = 0)
 
         assertEquals(emptySet<String>(), keys())
         assertEquals(ReadingProgressTracker.NO_LOCAL_PROGRESS, ReadingProgressTracker.progressFlow("arc-active").value)
@@ -148,7 +145,7 @@ class ProgressResetLocalTest {
         active = 1
         LocalReadingProgress.profileId = { active }
 
-        DownloadManager.clearLocalProgress(ctx, "arc-flow", sourceProfileId = 2)
+        ReadingDownloadHooks(ctx).clearLocalProgress("arc-flow", sourceProfileId = 2)
 
         active = 2
         LocalReadingProgress.profileId = { active }

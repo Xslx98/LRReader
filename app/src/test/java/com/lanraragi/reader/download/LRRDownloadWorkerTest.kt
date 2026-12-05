@@ -130,6 +130,7 @@ class LRRDownloadWorkerTest {
             override val listClient = client
             override val pageClient = client
             override fun usableBytes(dir: File) = usable
+            override fun isForegroundReading() = false
             override suspend fun storeChapters(info: DownloadInfo, serverUrl: String) {
                 chapterFetches.incrementAndGet()
                 this@LRRDownloadWorkerTest.storeChapters()
