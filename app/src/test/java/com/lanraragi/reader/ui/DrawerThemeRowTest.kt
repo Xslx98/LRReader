@@ -50,7 +50,6 @@ class DrawerThemeRowTest {
     private fun clearKeys() {
         Settings.getPreferences().edit()
             .remove(AppearanceSettings.KEY_THEME)
-            .remove(AppearanceSettings.KEY_DARK_THEME_VARIANT)
             .remove(AppearanceSettings.KEY_THEME_AUTO_SWITCH)
             .commit()
     }
@@ -78,7 +77,6 @@ class DrawerThemeRowTest {
         val cases = listOf(
             Triple(AppearanceSettings.THEME_LIGHT, R.id.theme_light, R.string.settings_eh_theme_light),
             Triple(AppearanceSettings.THEME_DARK, R.id.theme_dark, R.string.settings_eh_theme_dark),
-            Triple(AppearanceSettings.THEME_BLACK, R.id.theme_black, R.string.settings_eh_theme_black),
         )
         for ((theme, dotId, nameRes) in cases) {
             val row = bindRow(theme)
@@ -103,8 +101,8 @@ class DrawerThemeRowTest {
     @Test
     fun tappingAnotherDotReportsItsTheme() {
         val row = bindRow(AppearanceSettings.THEME_LIGHT)
-        row.dot(R.id.theme_black).performClick()
-        assertEquals(listOf(AppearanceSettings.THEME_BLACK), picks)
+        row.dot(R.id.theme_dark).performClick()
+        assertEquals(listOf(AppearanceSettings.THEME_DARK), picks)
         assertFalse((row.dot(R.id.theme_light).background as ThemeSwatchDrawable).isChecked)
     }
 
@@ -130,23 +128,23 @@ class DrawerThemeRowTest {
 
     @Test
     fun withFollowSystemOnTheCaptionSaysSo() {
-        val off = bindRow(AppearanceSettings.THEME_BLACK)
+        val off = bindRow(AppearanceSettings.THEME_DARK)
         assertEquals(
             off.context.getString(R.string.settings_eh_theme),
             off.findViewById<TextView>(R.id.theme_caption).text.toString(),
         )
 
         Settings.putBoolean(AppearanceSettings.KEY_THEME_AUTO_SWITCH, true)
-        val row = bindRow(AppearanceSettings.THEME_BLACK)
+        val row = bindRow(AppearanceSettings.THEME_DARK)
         val context = row.context
-        val black = context.getString(R.string.settings_eh_theme_black)
+        val dark = context.getString(R.string.settings_eh_theme_dark)
         assertEquals(
             context.getString(R.string.nav_theme_follows_system),
             row.findViewById<TextView>(R.id.theme_caption).text.toString(),
         )
-        assertEquals(black, row.findViewById<TextView>(R.id.theme_name).text.toString())
+        assertEquals(dark, row.findViewById<TextView>(R.id.theme_name).text.toString())
         val description = row.findViewById<View>(R.id.theme_summary).contentDescription.toString()
-        assertTrue(description, description.contains(black))
+        assertTrue(description, description.contains(dark))
         assertTrue(description, description.contains(context.getString(R.string.settings_eh_theme_auto_switch)))
     }
 
@@ -164,7 +162,7 @@ class DrawerThemeRowTest {
     fun dotsAreRadioButtonsWithFullTouchTargets() {
         val row = bindRow(AppearanceSettings.THEME_DARK)
         val density = row.resources.displayMetrics.density
-        for (id in listOf(R.id.theme_light, R.id.theme_dark, R.id.theme_black)) {
+        for (id in listOf(R.id.theme_light, R.id.theme_dark)) {
             val dot = row.dot(id)
             // Not MaterialRadioButton, which would tint its own button.
             assertEquals(RadioButton::class.java, dot.javaClass)

@@ -24,31 +24,47 @@ object AppearanceSettings {
     const val KEY_THEME = "theme"
     const val THEME_LIGHT = 0
     const val THEME_DARK = 1
-    const val THEME_BLACK = 2
+
+    // The Black theme was removed in favour of a single Dark theme; installs
+    // and backups that stored it read as Dark.
+    private const val LEGACY_THEME_BLACK = 2
+    private const val KEY_LEGACY_DARK_THEME_VARIANT = "dark_theme_variant"
     private const val DEFAULT_THEME = THEME_LIGHT
 
+    /**
+     * Rewrites a stored Black theme as Dark (so the theme preference shows
+     * Dark) and drops the old dark-variant key. Runs at startup, which also
+     * follows a backup restore.
+     */
     @JvmStatic
-    fun getTheme(): Int = Settings.getIntFromStr(KEY_THEME, DEFAULT_THEME)
+    fun migrateLegacyTheme() {
+        if (Settings.getIntFromStr(KEY_THEME, DEFAULT_THEME) == LEGACY_THEME_BLACK) putTheme(THEME_DARK)
+        val prefs = Settings.getPreferences()
+        if (prefs.contains(KEY_LEGACY_DARK_THEME_VARIANT)) prefs.edit { remove(KEY_LEGACY_DARK_THEME_VARIANT) }
+    }
+
+    @JvmStatic
+    fun getTheme(): Int = when (val theme = Settings.getIntFromStr(KEY_THEME, DEFAULT_THEME)) {
+        LEGACY_THEME_BLACK -> THEME_DARK
+        else -> theme
+    }
 
     @JvmStatic
     fun putTheme(theme: Int) = Settings.putIntToStr(KEY_THEME, theme)
 
     /**
-     * A theme picked directly (the drawer's theme row). Dark or Black also
-     * becomes the dark variant follow-system restores, so picking Black, then
-     * Light, then turning follow-system on in the dark brings Black back.
+     * A theme picked directly (the drawer's theme row).
      *
-     * With follow-system on, a pick on the system's side (Dark or Black while
-     * the system is dark, Light while it is light) keeps following. A pick on
-     * the other side turns follow-system off: following would undo it at the
-     * next system change.
+     * With follow-system on, a pick on the system's side (Dark while the
+     * system is dark, Light while it is light) keeps following. A pick on the
+     * other side turns follow-system off: following would undo it at the next
+     * system change.
      *
      * @return true when the pick turned follow-system off.
      */
     @JvmStatic
     fun pickTheme(theme: Int, isSystemDark: Boolean): Boolean {
         putTheme(theme)
-        if (theme != THEME_LIGHT) putDarkThemeVariant(theme)
         if (!isThemeAutoSwitchAvailable() || (theme != THEME_LIGHT) == isSystemDark) return false
         Settings.putBoolean(KEY_THEME_AUTO_SWITCH, false)
         return true
@@ -77,46 +93,19 @@ object AppearanceSettings {
     @JvmStatic
     fun isThemeAutoSwitchAvailable(): Boolean = Settings.getBoolean(KEY_THEME_AUTO_SWITCH, false)
 
-    // --- Dark theme variant ---
-    // Which dark theme (THEME_DARK or THEME_BLACK) auto-switch restores when
-    // the system turns dark. Without it, every dark transition hardcoded
-    // THEME_DARK and a chosen BLACK was permanently lost after one
-    // light/dark round trip.
-    const val KEY_DARK_THEME_VARIANT = "dark_theme_variant"
-
-    @JvmStatic
-    fun getDarkThemeVariant(): Int = Settings.getIntFromStr(KEY_DARK_THEME_VARIANT, THEME_DARK)
-
-    @JvmStatic
-    fun putDarkThemeVariant(theme: Int) = Settings.putIntToStr(KEY_DARK_THEME_VARIANT, theme)
-
     /**
-     * Mirror the system dark mode into the app theme, preserving the user's
-     * chosen dark variant (DARK vs BLACK) across light/dark round trips.
-     * Shared by cold start ([com.lanraragi.reader.Settings.initialize]), the
-     * runtime uiMode change (BaseActivity.onConfigurationChanged), and enabling
-     * the auto-switch preference — previously three diverging copies, each of
-     * which hardcoded THEME_DARK on the dark transition.
+     * Mirror the system dark mode into the app theme. Shared by cold start
+     * ([com.lanraragi.reader.Settings.initialize]), the runtime uiMode change
+     * (BaseActivity.onConfigurationChanged), and enabling the auto-switch
+     * preference.
      *
      * @return true when the persisted theme changed (caller should recreate).
      */
     @JvmStatic
     fun syncThemeWithSystem(isSystemDark: Boolean): Boolean {
-        val theme = getTheme()
-        val isAppDark = theme != THEME_LIGHT
-        if (isSystemDark == isAppDark) {
-            // Already on the right side. Capture a manually-chosen dark
-            // variant so the next dark transition restores it.
-            if (isAppDark) putDarkThemeVariant(theme)
-            return false
-        }
-        if (isSystemDark) {
-            putTheme(getDarkThemeVariant())
-        } else {
-            // theme is a dark variant here — remember it before going light.
-            putDarkThemeVariant(theme)
-            putTheme(THEME_LIGHT)
-        }
+        val isAppDark = getTheme() != THEME_LIGHT
+        if (isSystemDark == isAppDark) return false
+        putTheme(if (isSystemDark) THEME_DARK else THEME_LIGHT)
         return true
     }
 

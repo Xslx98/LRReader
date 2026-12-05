@@ -35,10 +35,6 @@ class ServerListThemeColorsTest {
             0x2600BFA5,
             themed(R.style.AppTheme_Dark).attrColor(R.attr.serverActiveRowBg)
         )
-        assertEquals(
-            0x2600BFA5,
-            themed(R.style.AppTheme_Black).attrColor(R.attr.serverActiveRowBg)
-        )
     }
 
     @Test
@@ -50,10 +46,6 @@ class ServerListThemeColorsTest {
         assertEquals(
             0xFF00BFA5.toInt(), // teal_a700 on dark surfaces
             themed(R.style.AppTheme_Dark).attrColor(R.attr.serverActiveNameColor)
-        )
-        assertEquals(
-            0xFF00BFA5.toInt(),
-            themed(R.style.AppTheme_Black).attrColor(R.attr.serverActiveNameColor)
         )
     }
 

@@ -55,7 +55,7 @@ class SystemBarBackgroundTest {
 
     @Test
     fun installUsesTheThemesBarColours() {
-        for (theme in listOf(R.style.AppTheme_Settings, R.style.AppTheme_Settings_Dark, R.style.AppTheme_Settings_Black)) {
+        for (theme in listOf(R.style.AppTheme_Settings, R.style.AppTheme_Settings_Dark)) {
             val controller = Robolectric.buildActivity(AppCompatActivity::class.java)
             val activity = controller.get()
             activity.setTheme(theme)

@@ -15,6 +15,6 @@ Features:
 • Upload & URL download — add archives directly from the app
 • Private by design — no analytics; crash reports stay on the device unless you share them
 • Multi-language — 10 languages including CJK, English, French, German, Spanish, Thai
-• Dark mode — follows system theme, AMOLED black
+• Dark mode — follows system theme
 
 Built upon the EhViewer reading framework.

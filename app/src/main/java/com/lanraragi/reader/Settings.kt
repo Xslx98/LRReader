@@ -37,10 +37,10 @@ object Settings {
         sContext = context.applicationContext
         sSettingsPre = PreferenceManager.getDefaultSharedPreferences(sContext)
         com.lanraragi.reader.settings.DownloadSettings.initialize(sContext)
+        AppearanceSettings.migrateLegacyTheme()
         if (AppearanceSettings.isThemeAutoSwitchAvailable()) {
-            // Mirror the current system mode in BOTH directions on cold start,
-            // restoring the user's saved dark variant (DARK vs BLACK) on the
-            // dark transition. See AppearanceSettings.syncThemeWithSystem.
+            // Mirror the current system mode in both directions on cold start.
+            // See AppearanceSettings.syncThemeWithSystem.
             AppearanceSettings.syncThemeWithSystem(AppearanceSettings.getDarkModeStatus(context))
         }
         ReadingSettings.initialize()

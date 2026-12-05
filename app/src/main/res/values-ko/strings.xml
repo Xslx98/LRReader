@@ -524,7 +524,6 @@
     <string name="settings_eh_theme">테마</string>
     <string name="settings_eh_theme_light">밝은 테마</string>
     <string name="settings_eh_theme_dark">어두운 테마</string>
-    <string name="settings_eh_theme_black">검정색 테마</string>
     <string name="settings_eh_list_mode">목록 모드</string>
     <string name="settings_eh_list_mode_detail">자세히</string>
     <string name="settings_eh_list_mode_thumb">섬네일</string>

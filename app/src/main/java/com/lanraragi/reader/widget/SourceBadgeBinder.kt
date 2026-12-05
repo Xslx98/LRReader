@@ -150,7 +150,7 @@ private fun attrPairForProfile(profileId: Long): Pair<Int, Int> {
 
 /**
  * Eight (background, foreground) attribute pairs. Each base theme
- * (Light / Dark / Black) supplies its own variant — see
+ * (Light / Dark) supplies its own variant — see
  * attrs.xml + themes.xml + colors.xml. Indexed by
  * `(profileId - 1) % size` in [attrPairForProfile].
  */

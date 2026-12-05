@@ -30,7 +30,6 @@ abstract class ToolbarActivity : BaseActivity() {
     override fun getThemeResId(theme: Int): Int {
         return when (theme) {
             AppearanceSettings.THEME_DARK -> R.style.AppTheme_Toolbar_Dark
-            AppearanceSettings.THEME_BLACK -> R.style.AppTheme_Toolbar_Black
             else -> R.style.AppTheme_Toolbar
         }
     }

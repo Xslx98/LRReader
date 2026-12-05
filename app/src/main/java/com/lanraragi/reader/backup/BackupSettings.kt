@@ -16,7 +16,7 @@ object BackupSettings {
 
     val KEYS: Set<String> = setOf(
         // Appearance and lists
-        "theme", "theme_auto_switch", "dark_theme_variant", "launch_page", "list_mode", "detail_size",
+        "theme", "theme_auto_switch", "launch_page", "list_mode", "detail_size",
         "thumb_size", "detail_page_thumb_size", "show_gallery_pages", "search_group_tanks",
         "search_hide_completed", "show_tag_translations", "default_categories", "show_gallery_comment",
         "show_gallery_rating", "app_language", "history_info_size",

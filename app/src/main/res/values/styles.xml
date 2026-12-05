@@ -32,8 +32,6 @@
         <item name="android:minHeight">48dp</item>
     </style>
 
-
-
     <style name="TextAppearance.CardTitle">
         <item name="android:textSize">@dimen/text_little_small</item>
         <item name="android:textColor">?android:attr/textColorPrimary</item>
@@ -46,12 +44,6 @@
         <item name="android:lineSpacingExtra">0sp</item>
     </style>
 
-
-
-
-
-
-
     <style name="TextAppearance.CardMessage">
         <item name="android:textSize">@dimen/text_small</item>
         <item name="android:textColor">?android:attr/textColorSecondary</item>
@@ -63,7 +55,6 @@
         <item name="android:singleLine">true</item>
         <item name="android:maxLines">1</item>
     </style>
-
 
     <style name="TextAppearance.ReadProgress">
         <item name="android:textSize">@dimen/text_small</item>
@@ -110,9 +101,6 @@
         <item name="android:paddingTop">4dp</item>
         <item name="android:paddingBottom">4dp</item>
     </style>
-
-
-
 
     <style name="Indicating">
         <item name="indicatorHeight">1dp</item>
@@ -194,19 +182,10 @@
         <item name="backgroundColor">@color/grey_850</item>
     </style>
 
-    <style name="ThemeChangeButtonStyleBlack" parent="@style/Widget.AppCompat.Button.Borderless.Colored">
-        <item name="textColor">@color/colorPrimary</item>
-        <item name="backgroundColor">@color/black</item>
-
-    </style>
-
     <!--  组件动画  -->
     <style name="PopupWindow">
         <item name="android:windowEnterAnimation">@anim/pop_enter</item>
         <item name="android:windowExitAnimation">@anim/pop_exit</item>
     </style>
-
-
-
 
 </resources>
