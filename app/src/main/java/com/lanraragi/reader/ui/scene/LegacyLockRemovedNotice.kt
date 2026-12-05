@@ -5,9 +5,15 @@ import android.content.Intent
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.activity.ComponentActivity
 import com.lanraragi.reader.R
 import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.ui.SetSecurityActivity
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * One-time notice that an app lock saved as the pre-PBKDF2 SHA-256 hash was
@@ -22,9 +28,20 @@ import com.lanraragi.reader.ui.SetSecurityActivity
  */
 internal object LegacyLockRemovedNotice {
 
-    /** Shows the notice if init dropped such a lock and the user has not answered it yet. */
-    fun showIfPending(activity: Activity) {
-        if (!AppLockCredentials.isLegacyLockRemovedNoticePending()) return
+    /**
+     * Shows the notice if init dropped such a lock and the user has not
+     * answered it yet. The check waits for the secure store to open, so it
+     * runs on [io], not on the launch's main thread (architecture plan
+     * 2026-12-04 F6).
+     */
+    fun showIfPending(activity: ComponentActivity, io: CoroutineDispatcher = Dispatchers.IO) {
+        activity.lifecycleScope.launch {
+            val pending = withContext(io) { AppLockCredentials.isLegacyLockRemovedNoticePending() }
+            if (pending && !activity.isFinishing) show(activity)
+        }
+    }
+
+    private fun show(activity: Activity) {
         val dialog = AlertDialog.Builder(activity)
             .setTitle(R.string.security_legacy_lock_removed_title)
             .setMessage(R.string.security_legacy_lock_removed_message)

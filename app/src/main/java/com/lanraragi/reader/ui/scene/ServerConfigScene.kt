@@ -54,7 +54,7 @@ class ServerConfigScene : SolidScene(), View.OnClickListener {
 
     override fun needShowLeftDrawer(): Boolean {
         // Show drawer when server is already configured (allows back navigation)
-        return ServerSession.isConfigured()
+        return ServerSession.isConfiguredIfKnown() == true
     }
 
     override fun onCreateView2(

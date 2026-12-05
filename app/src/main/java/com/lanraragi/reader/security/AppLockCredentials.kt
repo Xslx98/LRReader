@@ -363,23 +363,32 @@ object AppLockCredentials {
      * pattern is keystore-bound is read from its plain flag, without waiting.
      */
     @JvmStatic
-    fun lockState(): LockState {
+    fun lockState(): LockState = lockStateWithoutWaiting() ?: run {
+        store.awaitInit()
+        lockStateOf(lockEnabledHint())
+    }
+
+    /**
+     * [lockState] when it can be told without waiting for the secure store,
+     * else null: the same answer [lockState] gives whenever this is not
+     * null, so unlike [lockStateWithoutKeystore] it may gate. The launch
+     * path uses it to route on the main thread and waits off it otherwise.
+     */
+    @JvmStatic
+    fun lockStateWithoutWaiting(): LockState? {
         // The oldest versions' plaintext pattern locks until the boot step
         // hashes it; checked first so no mirror is ever written as "unlocked" for it.
         if (hasLegacyPlaintextPattern()) return LockState.Pattern(keystoreBound = false)
-        val hint = lockEnabledHint()
-        val locked: Boolean? = hint ?: patternEvidenceWithoutKeystore()?.also { rememberLockState(it) }
-            ?: run {
-                store.awaitInit()
-                lockEnabledHint()
-            }
-        return when (locked) {
-            false -> LockState.None
-            true -> LockState.Pattern(
-                keystoreBound = store.fastPlainPrefs()?.getBoolean(KEY_PATTERN_KEYSTORE_BOUND, false) == true
-            )
-            null -> LockState.Unknown
-        }
+        val locked = lockEnabledHint() ?: patternEvidenceWithoutKeystore()?.also { rememberLockState(it) }
+        return locked?.let(::lockStateOf)
+    }
+
+    private fun lockStateOf(locked: Boolean?): LockState = when (locked) {
+        false -> LockState.None
+        true -> LockState.Pattern(
+            keystoreBound = store.fastPlainPrefs()?.getBoolean(KEY_PATTERN_KEYSTORE_BOUND, false) == true
+        )
+        null -> LockState.Unknown
     }
 
     /** Settings key of the oldest versions' plaintext pattern (only migrated and removed now). */

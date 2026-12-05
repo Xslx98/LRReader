@@ -18,9 +18,13 @@ package com.lanraragi.reader.ui.scene
 
 import android.os.Bundle
 import android.util.Log
+import androidx.lifecycle.lifecycleScope
 import com.lanraragi.reader.server.ServerSession
+import com.lanraragi.reader.ui.LaunchStates
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import com.lanraragi.framework.scene.Announcer
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Scene for safety, can't be covered.
@@ -55,17 +59,31 @@ open class SolidScene : BaseScene() {
             CHECK_STEP_ANALYTICS -> {
                 // LANraragi: skip Warning and Analytics, go straight to server config check
                 // If LANraragi server is not configured, show ServerConfigScene
-                if (!ServerSession.isConfigured()) {
-                    startScene(Announcer(ServerConfigScene::class.java).setArgs(args))
-                    return
+                val configured = ServerSession.isConfiguredIfKnown()
+                if (configured != null) {
+                    afterSecurityCheck(configured, args)
+                } else {
+                    // Unlocked before the profiles loaded: wait (bounded) off
+                    // the main thread instead of blocking it (rule D17).
+                    lifecycleScope.launch {
+                        withTimeoutOrNull(LaunchStates.PROFILE_WAIT_MS) { ServerSession.awaitProfilesLoaded() }
+                        afterSecurityCheck(ServerSession.isConfiguredIfKnown() ?: true, args)
+                    }
                 }
-                // Fall through to target scene
-                navigateToTarget(args)
             }
             CHECK_STEP_SIGN_IN,
             CHECK_STEP_SELECT_SITE -> {
                 navigateToTarget(args)
             }
+        }
+    }
+
+    /** Onboarding when no server is set up, else the target scene (the main list when it has none). */
+    private fun afterSecurityCheck(configured: Boolean, args: Bundle?) {
+        if (!configured) {
+            startScene(Announcer(ServerConfigScene::class.java).setArgs(args))
+        } else {
+            navigateToTarget(args)
         }
     }
 

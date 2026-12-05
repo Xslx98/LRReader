@@ -147,6 +147,44 @@ class AppLockUpgradeFailClosedTest {
         assertFalse(SecuritySettings.isLockEnabled())
     }
 
+    @Test(timeout = 10_000)
+    fun withoutWaiting_isUnknownExactlyWhereLockStateWouldWait() {
+        writeLegacyStoreFile()
+        SecureCredentialStore.scheduleInitialize(ctx, scope) // not advanced: init still running
+
+        assertNull("legacy store pending, no mirror: only the store can tell", AppLockCredentials.lockStateWithoutWaiting())
+    }
+
+    @Test(timeout = 10_000)
+    fun withoutWaiting_seesAStoredPatternWhileTheStoreIsStillOpening() {
+        securePrefs().edit(commit = true) { putString("pattern_hash_v2", "ciphertext") }
+        SecureCredentialStore.scheduleInitialize(ctx, scope) // not advanced: init still running
+
+        assertEquals(true, AppLockCredentials.lockStateWithoutWaiting()?.isLocked)
+    }
+
+    @Test(timeout = 10_000)
+    fun withoutWaiting_theOldestPlaintextPatternLocksWhateverTheMirrorSays() {
+        plainPrefs().edit(commit = true) { putBoolean("app_lock_enabled", false) }
+        Settings.putString(AppLockCredentials.KEY_LEGACY_PLAINTEXT_PATTERN, "0,1,2,5")
+        SecureCredentialStore.scheduleInitialize(ctx, scope) // not advanced: the boot step has not hashed it
+        try {
+            assertEquals(LockState.Pattern(keystoreBound = false), AppLockCredentials.lockStateWithoutWaiting())
+        } finally {
+            Settings.putString(AppLockCredentials.KEY_LEGACY_PLAINTEXT_PATTERN, "")
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun withoutWaiting_answersLikeLockStateOnceTheMirrorIsWritten() {
+        SecureCredentialStore.secureStoreCipher = { InMemoryValueCipher() }
+        SecureCredentialStore.scheduleInitialize(ctx, scope)
+        scheduler.advanceUntilIdle()
+
+        assertEquals(LockState.None, AppLockCredentials.lockStateWithoutWaiting())
+        assertEquals(AppLockCredentials.lockState(), AppLockCredentials.lockStateWithoutWaiting())
+    }
+
     private fun failedLaunch() {
         SecureCredentialStore.resetInitGateForTesting()
         SecureCredentialStore.scheduleInitialize(ctx, scope)

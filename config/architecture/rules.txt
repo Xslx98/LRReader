@@ -84,3 +84,9 @@ D15 | ^com\.lanraragi\.reader\.server(\.|$)   | import | ^com\.lanraragi\.reader
 #     download.DownloadReadingHooks, implemented by reading.ReadingDownloadHooks and
 #     installed by module.DataModule.
 D16 | ^com\.lanraragi\.reader\.download(\.|$) | import | ^com\.lanraragi\.reader\.reading\. | -
+
+# D17 The UI never waits for the server profiles on the main thread: the launch
+#     decides its route through ui.LaunchCoordinator (off the main thread when
+#     the profiles are still loading), and screens read ServerSession.isConfiguredIfKnown
+#     or suspend (architecture plan 2026-12-04 F6).
+D17 | ^com\.lanraragi\.reader\.ui(\.|$)        | text   | activeServerBlocking\(|awaitLoadedBlocking\(|ServerSession\.isConfigured\( | -
