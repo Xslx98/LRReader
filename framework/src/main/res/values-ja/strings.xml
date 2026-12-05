@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="error_cant_find_activity">アクティビティが見つかりません</string>
+    <string name="lock_pattern_dot">ドット</string>
+    <string name="lock_pattern_dot_n">ドット %d</string>
+    <string name="lock_pattern_started">パターンの入力を開始しました</string>
+    <string name="lock_pattern_dot_added">ドットを追加しました</string>
+    <string name="lock_pattern_dot_n_added">ドット %d を追加しました</string>
+    <string name="lock_pattern_completed">パターンの入力が完了しました</string>
+    <string name="lock_pattern_cleared">パターンを消去しました</string>
+    <string name="lock_pattern_wrong">パターンが違います</string>
 </resources>

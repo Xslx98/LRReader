@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="error_cant_find_activity">Can\'t find the application</string>
+    <!-- LockPatternView for TalkBack: dot numbers are spoken only with headphones on. -->
+    <string name="lock_pattern_dot">Dot</string>
+    <string name="lock_pattern_dot_n">Dot %d</string>
+    <string name="lock_pattern_started">Pattern started</string>
+    <string name="lock_pattern_dot_added">Dot added</string>
+    <string name="lock_pattern_dot_n_added">Dot %d added</string>
+    <string name="lock_pattern_completed">Pattern completed</string>
+    <string name="lock_pattern_cleared">Pattern cleared</string>
+    <string name="lock_pattern_wrong">Wrong pattern</string>
 </resources>

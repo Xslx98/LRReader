@@ -34,6 +34,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.Interpolator
+import androidx.core.view.ViewCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import com.lanraragi.framework.R
@@ -108,6 +109,16 @@ class LockPatternView : View {
     private val errorColor: Int
     private val successColor: Int
 
+    /** The nine dots as virtual views, for TalkBack's explore by touch. */
+    private val speech = LockPatternSpeech(this)
+    // Which dots are drawn gives the pattern away: never reported in stealth mode.
+    private val exploreHelper = PatternExploreHelper(this, speech) { row, column ->
+        patternDrawLookup[row][column] && !isInStealthMode
+    }
+
+    /** True while a hover from explore-by-touch is being replayed as a touch. */
+    private var drawingByHover = false
+
     private val fastOutSlowInInterpolator: Interpolator
     private val linearOutSlowInInterpolator: Interpolator
 
@@ -125,6 +136,10 @@ class LockPatternView : View {
         }
 
         override fun toString(): String = "(row=$row,clmn=$column)"
+
+        /** 1..9, row by row: the dot's number and its virtual view id. */
+        val number: Int
+            get() = row * 3 + column + 1
 
         companion object {
             // keep # objects limited to 9
@@ -253,6 +268,8 @@ class LockPatternView : View {
 
         fastOutSlowInInterpolator = FastOutSlowInInterpolator()
         linearOutSlowInInterpolator = LinearOutSlowInInterpolator()
+
+        ViewCompat.setAccessibilityDelegate(this, exploreHelper)
     }
 
     val cellSize: Int
@@ -274,6 +291,7 @@ class LockPatternView : View {
         for (cell in pattern) {
             patternDrawLookup[cell.row][cell.column] = true
         }
+        exploreHelper.invalidateRoot()
 
         applyDisplayMode(displayMode)
     }
@@ -291,6 +309,9 @@ class LockPatternView : View {
 
     private fun applyDisplayMode(displayMode: DisplayMode) {
         patternDisplayMode = displayMode
+        if (displayMode == DisplayMode.Wrong) {
+            speech.wrong()
+        }
         if (displayMode == DisplayMode.Animate) {
             check(pattern.isNotEmpty()) {
                 "you must have a pattern to animate if you want to set the display mode to animate"
@@ -306,6 +327,12 @@ class LockPatternView : View {
 
     private fun notifyCellAdded() {
         onPatternListener?.onPatternCellAdded(pattern)
+        val number = pattern.last().number
+        // The first dot starts the pattern; say so before the dot itself.
+        if (pattern.size == 1) speech.started()
+        // Drawn by explore-by-touch, the helper already speaks the dot the finger enters.
+        if (!drawingByHover) speech.dotAdded(number)
+        exploreHelper.invalidateVirtualView(number)
     }
 
     private fun notifyPatternStarted() {
@@ -314,10 +341,12 @@ class LockPatternView : View {
 
     private fun notifyPatternDetected() {
         onPatternListener?.onPatternDetected(pattern)
+        speech.completed()
     }
 
     private fun notifyPatternCleared() {
         onPatternListener?.onPatternCleared()
+        speech.cleared()
     }
 
     /**
@@ -335,6 +364,7 @@ class LockPatternView : View {
         clearPatternDrawLookup()
         patternDisplayMode = DisplayMode.Correct
         invalidate()
+        exploreHelper.invalidateRoot()
     }
 
     /**
@@ -563,6 +593,12 @@ class LockPatternView : View {
         return -1
     }
 
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+        // onHoverEvent first, so the pattern is up to date when the helper reports the dot.
+        val handled = super.dispatchHoverEvent(event)
+        return exploreHelper.dispatchHoverEvent(event) || handled
+    }
+
     override fun onHoverEvent(event: MotionEvent): Boolean {
         val accessibilityManager =
             context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
@@ -573,7 +609,9 @@ class LockPatternView : View {
                 MotionEvent.ACTION_HOVER_MOVE -> event.action = MotionEvent.ACTION_MOVE
                 MotionEvent.ACTION_HOVER_EXIT -> event.action = MotionEvent.ACTION_UP
             }
+            drawingByHover = true
             onTouchEvent(event)
+            drawingByHover = false
             event.action = action
         }
         return super.onHoverEvent(event)
@@ -923,7 +961,7 @@ class LockPatternView : View {
     }
 
     /**
-     * The parecelable for saving and restoring a lock pattern view.
+     * The parcelable for saving and restoring a lock pattern view.
      */
     private class SavedState : BaseSavedState {
 

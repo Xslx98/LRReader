@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="error_cant_find_activity">앱을 찾을 수 없음</string>
+    <string name="lock_pattern_dot">점</string>
+    <string name="lock_pattern_dot_n">점 %d</string>
+    <string name="lock_pattern_started">패턴 시작됨</string>
+    <string name="lock_pattern_dot_added">점 추가됨</string>
+    <string name="lock_pattern_dot_n_added">점 %d 추가됨</string>
+    <string name="lock_pattern_completed">패턴 완료됨</string>
+    <string name="lock_pattern_cleared">패턴 지워짐</string>
+    <string name="lock_pattern_wrong">잘못된 패턴</string>
 </resources>
