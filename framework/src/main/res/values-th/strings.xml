@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="error_cant_find_activity">หาแอปพลิเคชั่นไม่เจอ</string>
+    <string name="lock_pattern_dot">จุด</string>
+    <string name="lock_pattern_dot_n">จุด %d</string>
+    <string name="lock_pattern_started">เริ่มรูปแบบ</string>
+    <string name="lock_pattern_dot_added">เพิ่มจุดแล้ว</string>
+    <string name="lock_pattern_dot_n_added">เพิ่มจุด %d แล้ว</string>
+    <string name="lock_pattern_completed">ป้อนรูปแบบเสร็จแล้ว</string>
+    <string name="lock_pattern_cleared">ล้างรูปแบบแล้ว</string>
+    <string name="lock_pattern_wrong">รูปแบบไม่ถูกต้อง</string>
 </resources>

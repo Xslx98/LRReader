@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="error_cant_find_activity">No se encuentra la aplicación</string>
+    <string name="lock_pattern_dot">Punto</string>
+    <string name="lock_pattern_dot_n">Punto %d</string>
+    <string name="lock_pattern_started">Patrón iniciado</string>
+    <string name="lock_pattern_dot_added">Punto añadido</string>
+    <string name="lock_pattern_dot_n_added">Punto %d añadido</string>
+    <string name="lock_pattern_completed">Patrón completado</string>
+    <string name="lock_pattern_cleared">Patrón borrado</string>
+    <string name="lock_pattern_wrong">Patrón incorrecto</string>
 </resources>

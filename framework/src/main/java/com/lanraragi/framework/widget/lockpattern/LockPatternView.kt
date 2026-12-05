@@ -25,6 +25,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Bundle
 import android.os.Parcel
 import android.os.Parcelable
 import android.os.SystemClock
@@ -32,8 +35,12 @@ import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.Interpolator
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import com.lanraragi.framework.R
@@ -108,6 +115,9 @@ class LockPatternView : View {
     private val errorColor: Int
     private val successColor: Int
 
+    /** The nine dots as virtual views, for TalkBack's explore by touch. */
+    private val exploreHelper = PatternExploreHelper()
+
     private val fastOutSlowInInterpolator: Interpolator
     private val linearOutSlowInInterpolator: Interpolator
 
@@ -125,6 +135,10 @@ class LockPatternView : View {
         }
 
         override fun toString(): String = "(row=$row,clmn=$column)"
+
+        /** 1..9, row by row: the dot's number and its virtual view id. */
+        val number: Int
+            get() = row * 3 + column + 1
 
         companion object {
             // keep # objects limited to 9
@@ -253,6 +267,8 @@ class LockPatternView : View {
 
         fastOutSlowInInterpolator = FastOutSlowInInterpolator()
         linearOutSlowInInterpolator = LinearOutSlowInInterpolator()
+
+        ViewCompat.setAccessibilityDelegate(this, exploreHelper)
     }
 
     val cellSize: Int
@@ -291,6 +307,9 @@ class LockPatternView : View {
 
     private fun applyDisplayMode(displayMode: DisplayMode) {
         patternDisplayMode = displayMode
+        if (displayMode == DisplayMode.Wrong) {
+            announce(context.getString(R.string.lock_pattern_wrong))
+        }
         if (displayMode == DisplayMode.Animate) {
             check(pattern.isNotEmpty()) {
                 "you must have a pattern to animate if you want to set the display mode to animate"
@@ -306,19 +325,53 @@ class LockPatternView : View {
 
     private fun notifyCellAdded() {
         onPatternListener?.onPatternCellAdded(pattern)
+        val number = pattern.last().number
+        announce(
+            if (speakDotNumbers()) {
+                context.getString(R.string.lock_pattern_dot_n_added, number)
+            } else {
+                context.getString(R.string.lock_pattern_dot_added)
+            }
+        )
+        exploreHelper.invalidateVirtualView(number)
     }
 
     private fun notifyPatternStarted() {
         onPatternListener?.onPatternStart()
+        announce(context.getString(R.string.lock_pattern_started))
     }
 
     private fun notifyPatternDetected() {
         onPatternListener?.onPatternDetected(pattern)
+        announce(context.getString(R.string.lock_pattern_completed))
     }
 
     private fun notifyPatternCleared() {
         onPatternListener?.onPatternCleared()
+        announce(context.getString(R.string.lock_pattern_cleared))
     }
+
+    /** Spoken by TalkBack; a no-op while no accessibility service is on. */
+    @Suppress("DEPRECATION") // The one-off spoken update this view needs; AOSP's lock screen does the same.
+    private fun announce(text: CharSequence) {
+        announceForAccessibility(text)
+    }
+
+    /**
+     * Dot numbers spell out the pattern, so they are spoken only into
+     * headphones, as on the system lock screen; otherwise just "Dot".
+     */
+    private fun speakDotNumbers(): Boolean {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return false
+        return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in PRIVATE_OUTPUTS }
+    }
+
+    private fun dotDescription(number: Int): String =
+        if (speakDotNumbers()) {
+            context.getString(R.string.lock_pattern_dot_n, number)
+        } else {
+            context.getString(R.string.lock_pattern_dot)
+        }
 
     /**
      * Clear the pattern.
@@ -335,6 +388,7 @@ class LockPatternView : View {
         clearPatternDrawLookup()
         patternDisplayMode = DisplayMode.Correct
         invalidate()
+        exploreHelper.invalidateRoot()
     }
 
     /**
@@ -561,6 +615,12 @@ class LockPatternView : View {
             }
         }
         return -1
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+        // onHoverEvent first, so the pattern is up to date when the helper reports the dot.
+        val handled = super.dispatchHoverEvent(event)
+        return exploreHelper.dispatchHoverEvent(event) || handled
     }
 
     override fun onHoverEvent(event: MotionEvent): Boolean {
@@ -925,6 +985,46 @@ class LockPatternView : View {
     /**
      * The parecelable for saving and restoring a lock pattern view.
      */
+    /**
+     * The dots as virtual views 1..9 for TalkBack. Drawing still happens
+     * through onHoverEvent, which turns explore-by-touch hovers into touches;
+     * this gives each dot a node to land on and say.
+     */
+    private inner class PatternExploreHelper : ExploreByTouchHelper(this@LockPatternView) {
+        private val bounds = Rect()
+
+        override fun getVirtualViewAt(x: Float, y: Float): Int {
+            val row = getRowHit(y)
+            val column = getColumnHit(x)
+            return if (row < 0 || column < 0) INVALID_ID else Cell.of(row, column).number
+        }
+
+        override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
+            for (number in 1..9) virtualViewIds.add(number)
+        }
+
+        override fun onPopulateEventForVirtualView(virtualViewId: Int, event: AccessibilityEvent) {
+            event.contentDescription = dotDescription(virtualViewId)
+        }
+
+        override fun onPopulateNodeForVirtualView(virtualViewId: Int, node: AccessibilityNodeInfoCompat) {
+            val row = (virtualViewId - 1) / 3
+            val column = (virtualViewId - 1) % 3
+            node.contentDescription = dotDescription(virtualViewId)
+            node.isSelected = patternDrawLookup[row][column]
+            val left = (paddingLeft + column * squareWidth).toInt()
+            val top = (paddingTop + row * squareHeight).toInt()
+            bounds.set(left, top, (left + squareWidth).toInt(), (top + squareHeight).toInt())
+            // Before the first layout the cells have no size; the helper refuses empty bounds.
+            if (bounds.isEmpty) bounds.set(0, 0, 1, 1)
+            @Suppress("DEPRECATION") // ExploreByTouchHelper still requires the parent bounds.
+            node.setBoundsInParent(bounds)
+        }
+
+        override fun onPerformActionForVirtualView(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean =
+            false
+    }
+
     private class SavedState : BaseSavedState {
 
         val serializedPattern: String
@@ -998,5 +1098,15 @@ class LockPatternView : View {
          * It didn't seem to have much impact on the devices tested, so currently set to 0.
          */
         private const val DRAG_THRESHHOLD = 0.0f
+
+        /** Outputs only the user hears: dot numbers may be spoken into them. */
+        @SuppressLint("InlinedApi") // TYPE_BLE_HEADSET (API 31) is just never reported before it.
+        private val PRIVATE_OUTPUTS = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+        )
     }
 }
