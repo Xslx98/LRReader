@@ -23,6 +23,7 @@ import androidx.annotation.DrawableRes
 import androidx.appcompat.widget.Toolbar
 import com.lanraragi.reader.R
 import com.lanraragi.reader.settings.AppearanceSettings
+import com.lanraragi.reader.widget.SystemBarBackground
 
 abstract class ToolbarActivity : BaseActivity() {
 
@@ -35,20 +36,21 @@ abstract class ToolbarActivity : BaseActivity() {
     }
 
     override fun setContentView(layoutResID: Int) {
-        super.setContentView(R.layout.activity_toolbar)
-        layoutInflater.inflate(layoutResID, findViewById<ViewGroup>(R.id.content_panel), true)
-        setSupportActionBar(findViewById<Toolbar>(R.id.toolbar))
+        setFrame { layoutInflater.inflate(layoutResID, it, true) }
     }
 
     override fun setContentView(view: View?) {
-        super.setContentView(R.layout.activity_toolbar)
-        (findViewById<ViewGroup>(R.id.content_panel)).addView(view)
-        setSupportActionBar(findViewById<Toolbar>(R.id.toolbar))
+        setFrame { it.addView(view) }
     }
 
     override fun setContentView(view: View?, params: ViewGroup.LayoutParams?) {
+        setFrame { it.addView(view, params) }
+    }
+
+    private fun setFrame(addContent: (ViewGroup) -> Unit) {
         super.setContentView(R.layout.activity_toolbar)
-        (findViewById<ViewGroup>(R.id.content_panel)).addView(view, params)
+        SystemBarBackground.install(window, findViewById(R.id.toolbar_root))
+        addContent(findViewById(R.id.content_panel))
         setSupportActionBar(findViewById<Toolbar>(R.id.toolbar))
     }
 

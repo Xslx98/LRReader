@@ -303,7 +303,11 @@
         <item name="gallerySliderBackgroundColor">@color/gallery_slider_background_black</item>
     </style>
 
-    <style name="AppTheme.Settings" parent="AppTheme" />
+    <!-- White title and up arrow on the teal action bar (Light only; the dark
+         themes' action bars are already dark). -->
+    <style name="AppTheme.Settings" parent="AppTheme">
+        <item name="actionBarTheme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
+    </style>
 
     <style name="AppTheme.Settings.Dark" parent="AppTheme.Dark" />
 

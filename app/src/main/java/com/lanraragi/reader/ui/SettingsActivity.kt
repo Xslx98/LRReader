@@ -22,6 +22,7 @@ import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.ui.fragment.AdvancedFragment
 import com.lanraragi.reader.ui.fragment.AppearanceFragment
 import com.lanraragi.reader.ui.fragment.SettingsHeaders
+import com.lanraragi.reader.widget.SystemBarBackground
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 
@@ -63,6 +64,7 @@ class SettingsActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        SystemBarBackground.install(window, findViewById(R.id.settings_root))
         setActionBarUpIndicator()
         if (savedInstanceState == null) {
             supportFragmentManager

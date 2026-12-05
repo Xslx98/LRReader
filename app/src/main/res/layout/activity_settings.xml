@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Root background tints the status-bar inset under fitsSystemWindows;
-     deleting it would expose the theme window background through the inset. -->
+<!-- The root pads itself out of the system bars (fitsSystemWindows); its
+     background, set in code (SystemBarBackground), paints the status bar in
+     colorPrimaryDark and the navigation bar in the theme's colour. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:id="@+id/settings_root"
     android:orientation="vertical"
-    android:background="?attr/colorPrimary"
     android:fitsSystemWindows="true"
     tools:ignore="Overdraw">
 
