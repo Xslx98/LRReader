@@ -2,6 +2,8 @@ package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
 import android.view.View
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -36,11 +38,17 @@ object GalleryListChrome {
         scene.leftDrawable = DrawerArrowDrawable(context, context.attrColor(R.attr.drawableColorPrimary))
         scene.rightDrawable = AddDeleteDrawable(context, context.attrColor(R.attr.drawableColorPrimary))
         searchBar.setLeftDrawable(scene.leftDrawable)
-        searchBar.setRightDrawable(scene.rightDrawable)
+        val normalIcon = normalRightIcon(scene.isTankMode)
+        scene.normalRightDrawable = ContextCompat.getDrawable(context, normalIcon.drawable)?.mutate()?.also {
+            it.setTint(context.attrColor(R.attr.drawableColorPrimary))
+        }
+        scene.normalRightDescription = normalIcon.description
+        searchBar.setRightDrawable(scene.normalRightDrawable ?: scene.rightDrawable)
+        searchBar.setRightIconContentDescription(normalIcon.description)
         searchBar.setHelper(searchBarHelper)
         searchBar.setOnStateChangeListener(searchBarHelper)
         if (scene.isTankMode) {
-            bindTankModeSearchBar(scene, context)
+            bindTankModeSearchBar(scene)
         } else {
             GallerySearchHelper.setSearchBarHint(context, searchBar)
             val historyStore = ProfileSearchHistoryStore(
@@ -91,20 +99,25 @@ object GalleryListChrome {
         )
     }
 
+    /** The search bar's right icon in the normal state, as resources. */
+    data class RightIcon(@DrawableRes val drawable: Int, @StringRes val description: Int)
+
+    /**
+     * Search, which opens the search panel (it was a "+" that read as "add"
+     * next to the quick-search drawer's own "+"), or sort in tank mode.
+     */
+    fun normalRightIcon(tankMode: Boolean): RightIcon =
+        if (tankMode) {
+            RightIcon(R.drawable.ic_sort_filter, R.string.tank_sort)
+        } else {
+            RightIcon(R.drawable.v_magnify_x24, R.string.search)
+        }
+
     /**
      * Tank mode searches the loaded tanks locally: its own hint, no search
      * history and no server tag suggestions; the right icon sorts.
      */
-    private fun bindTankModeSearchBar(scene: GalleryListScene, context: Context) {
-        val searchBar = scene.searchBar
-        searchBar.setEditTextHint(R.string.tank_picker_search_hint)
-        val sortIcon = ContextCompat.getDrawable(context, R.drawable.ic_sort_filter)?.mutate()?.also {
-            it.setTint(context.attrColor(R.attr.drawableColorPrimary))
-        }
-        scene.tankSortDrawable = sortIcon
-        if (sortIcon != null) {
-            searchBar.setRightDrawable(sortIcon)
-            searchBar.setRightIconContentDescription(R.string.tank_sort)
-        }
+    private fun bindTankModeSearchBar(scene: GalleryListScene) {
+        scene.searchBar.setEditTextHint(R.string.tank_picker_search_hint)
     }
 }

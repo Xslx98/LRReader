@@ -69,9 +69,9 @@ internal object GalleryListHelperFactory {
             override fun setDrawerLockMode(mode: Int, gravity: Int) =
                 scene.setDrawerLockMode(mode, gravity)
             override fun onRightIconNormal(normal: Boolean) {
-                val sortIcon = scene.tankSortDrawable ?: return
-                scene.searchBar.setRightDrawable(if (normal) sortIcon else scene.rightDrawable)
-                if (normal) scene.searchBar.setRightIconContentDescription(R.string.tank_sort)
+                val normalIcon = scene.normalRightDrawable ?: return
+                scene.searchBar.setRightDrawable(if (normal) normalIcon else scene.rightDrawable)
+                if (normal) scene.searchBar.setRightIconContentDescription(scene.normalRightDescription)
             }
         })
 

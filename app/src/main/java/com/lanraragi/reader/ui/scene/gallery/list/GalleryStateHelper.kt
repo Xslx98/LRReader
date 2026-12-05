@@ -35,7 +35,8 @@ class GalleryStateHelper(private val callback: Callback) {
 
         /**
          * The search bar's right icon now belongs to the normal state ([normal])
-         * or to a search state (clear text). Tank mode swaps its sort icon in.
+         * or to a search state (clear text); the normal state has its own icon
+         * (search, or sort in tank mode).
          */
         fun onRightIconNormal(normal: Boolean) {}
     }
