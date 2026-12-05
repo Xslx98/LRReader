@@ -12,6 +12,7 @@ package com.lanraragi.reader.reading
 import android.content.Context
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.reader.storage.StorageFile
+import com.lanraragi.reader.util.ImageMagic
 import com.lanraragi.reader.util.NaturalComparator
 import java.io.File
 import java.io.FileInputStream
@@ -30,7 +31,7 @@ internal object DirImageFiles {
 
     /** Filter for files whose extensions match any supported image format. */
     val imageFilter: (String) -> Boolean = { name ->
-        GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS.any { name.lowercase().endsWith(it) }
+        ImageMagic.SUPPORTED_IMAGE_EXTENSIONS.any { name.lowercase().endsWith(it) }
     }
 
     /** Natural-order comparator (1.png < 2.png < 10.png) by filename. */

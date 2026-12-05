@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import com.lanraragi.framework.lib.image.DecodeResult
+import com.lanraragi.reader.util.ImageFormat
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -97,7 +98,7 @@ class PageLoadLoopTest {
         val file = File(cacheDir, "page_0")
         val result = loop(file, PageFixtures.avif, sdkInt = 30) { failed }.run()
 
-        assertEquals(PageLoadResult.Failed(PageFailure.Unsupported(PageImageFormat.AVIF)), result)
+        assertEquals(PageLoadResult.Failed(PageFailure.Unsupported(ImageFormat.AVIF)), result)
         assertEquals(1, fetches)
         assertEquals(1, decodes)
         assertEquals(0, retries)
@@ -109,7 +110,7 @@ class PageLoadLoopTest {
         val file = File(cacheDir, "page_0")
         val result = loop(file, PageFixtures.jxl, sdkInt = 35) { failed }.run()
 
-        assertEquals(PageLoadResult.Failed(PageFailure.Unsupported(PageImageFormat.JXL)), result)
+        assertEquals(PageLoadResult.Failed(PageFailure.Unsupported(ImageFormat.JXL)), result)
         assertEquals(1, fetches)
         assertTrue(file.exists())
     }
@@ -211,7 +212,7 @@ class PageLoadLoopTest {
         val file = File(downloadDir, "0001.avif")
         val result = loop(file, PageFixtures.avif, sdkInt = 29) { failed }.run()
 
-        assertEquals(PageLoadResult.Failed(PageFailure.Unsupported(PageImageFormat.AVIF)), result)
+        assertEquals(PageLoadResult.Failed(PageFailure.Unsupported(ImageFormat.AVIF)), result)
         assertTrue(file.exists())
         assertEquals("a valid page is never handed over for a re-download", 0, handOvers)
     }
@@ -247,17 +248,11 @@ class PageLoadLoopTest {
     }
 
     @Test
-    fun formatDetection_namesAvifHeifAndJxl() {
-        fun detect(bytes: ByteArray) = File(tmp.root, "probe").apply { writeBytes(bytes) }
-            .let(ReaderPageCache::detectImageFormat)
-        assertEquals(PageImageFormat.AVIF, detect(PageFixtures.avif))
-        assertEquals(PageImageFormat.JXL, detect(PageFixtures.jxl))
-        assertEquals(PageImageFormat.PNG, detect(PageFixtures.damagedPng))
-        val heic = byteArrayOf(0, 0, 0, 0x18) + "ftypheic".toByteArray() + ByteArray(32)
-        assertEquals(PageImageFormat.HEIF, detect(heic))
-        assertFalse(PageImageFormat.AVIF.decodableOn(30))
-        assertTrue(PageImageFormat.AVIF.decodableOn(31))
-        assertTrue(PageImageFormat.HEIF.decodableOn(28))
-        assertFalse(PageImageFormat.JXL.decodableOn(Int.MAX_VALUE - 1))
+    fun decodability_avifFromApi31_jxlNever_restFromMinSdk() {
+        assertFalse(ImageFormat.AVIF.decodableOn(30))
+        assertTrue(ImageFormat.AVIF.decodableOn(31))
+        assertTrue(ImageFormat.HEIF.decodableOn(28))
+        assertTrue(ImageFormat.JPEG.decodableOn(28))
+        assertFalse(ImageFormat.JXL.decodableOn(Int.MAX_VALUE - 1))
     }
 }

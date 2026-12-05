@@ -363,28 +363,6 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         internal fun pagesAhead(single: Int, spreadParity: Int): Int =
             if (spreadParity == GalleryView.PARITY_UNKNOWN) single else single * 2
 
-        // Single source of truth for "is this a local page file", shared by
-        // routing (DownloadDirResolver.hasImageFiles) and the reader's dir
-        // lister (DirImageFiles). Keep it a subset
-        // of what the download worker writes AND what the system decoder reads
-        // (Image.kt: ImageDecoder/BitmapFactory). Extensions include the dot.
-        //
-        // .jxl is intentionally absent: the platform ships no JPEG XL decoder
-        // at any API level (minSdk 28), so listing it would surface
-        // undecodable pages instead of a clean fallback.
-        @JvmField
-        val SUPPORT_IMAGE_EXTENSIONS = arrayOf(
-            ".jpg",  // Joint Photographic Experts Group
-            ".jpeg",
-            ".png",  // Portable Network Graphics
-            ".gif",  // Graphics Interchange Format
-            ".webp",
-            ".bmp",  // Bitmap — decoded on every API level
-            ".avif", // AV1 Image File Format — system decoder on API 31+
-            ".heif", // High Efficiency Image Format — API 28+ (= minSdk)
-            ".heic"  // HEVC-coded HEIF — API 28+ (= minSdk)
-        )
-
         /** SharedPreferences name for local reading progress storage. */
         internal const val SP_READING_PROGRESS = LocalReadingProgress.PREFS
 

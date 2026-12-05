@@ -6,6 +6,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadPageRepair
 import com.lanraragi.reader.download.DownloadDirs
+import com.lanraragi.reader.util.ImageMagic
 import com.lanraragi.reader.util.suspendRunCatching
 import java.io.File
 
@@ -91,7 +92,7 @@ interface DownloadDirResolver {
 
         /**
          * Whether [dir] contains at least one image file, matching against
-         * the shared [GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS] whitelist so
+         * the shared [ImageMagic.SUPPORTED_IMAGE_EXTENSIONS] whitelist so
          * this routing check recognises exactly what the reader's dir lister
          * ([DirImageFiles]) will enumerate.
          */
@@ -107,7 +108,7 @@ interface DownloadDirResolver {
         }
 
         private fun isImageFile(f: File): Boolean =
-            f.isFile && GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS.any { f.name.lowercase().endsWith(it) }
+            f.isFile && ImageMagic.SUPPORTED_IMAGE_EXTENSIONS.any { f.name.lowercase().endsWith(it) }
 
         /** The directory [storage] names, or null when it does not exist. */
         private fun existingDir(storage: StorageFile?): File? = storage?.file?.takeIf { it.isDirectory }

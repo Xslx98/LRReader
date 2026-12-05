@@ -28,10 +28,8 @@
     <ID>CyclomaticComplexMethod:LRRApiUtils.kt$@JvmName("friendlyError") fun friendlyError(context: Context, e: Exception): String</ID>
     <ID>CyclomaticComplexMethod:LRRDownloadWorker.kt$LRRDownloadWorker$@Throws(IOException::class) private fun downloadPage( client: OkHttpClient, pagePath: String, outFile: File, index: Int, total: Int )</ID>
     <ID>CyclomaticComplexMethod:LRRDownloadWorker.kt$LRRDownloadWorker$private suspend fun doDownload()</ID>
-    <ID>CyclomaticComplexMethod:LRRDownloadWorker.kt$LRRDownloadWorker.Companion$@JvmStatic fun validateImageHeader(header: ByteArray, read: Int): Boolean</ID>
     <ID>CyclomaticComplexMethod:LegacyDb.kt$LegacyDb$suspend fun mergeOldDB(context: Context)</ID>
     <ID>CyclomaticComplexMethod:ReaderPageCache.kt$ReaderPageCache$@Throws(IOException::class) fun downloadToFile( client: OkHttpClient, url: String, cacheFile: File, pageIndex: Int = 0, progressCallback: ProgressCallback? = null, onCallCreated: ((Call) -&gt; Unit)? = null )</ID>
-    <ID>CyclomaticComplexMethod:ReaderPageCache.kt$ReaderPageCache$fun validateImageFile(file: File): Boolean</ID>
     <ID>CyclomaticComplexMethod:SearchBar.kt$SearchBar$private fun updateSuggestions(scrollToTop: Boolean = true)</ID>
     <ID>EmptyFunctionBlock:AppProxySelector.kt$AppProxySelector.NullProxySelector${}</ID>
     <ID>EmptyFunctionBlock:BookmarksDraw.kt$BookmarksDraw.ScrollListener${}</ID>
@@ -166,7 +164,6 @@
     <ID>ReturnCount:LRRUtils.kt$LRRUtils$@JvmStatic fun getCategoryColor(category: Int): Int</ID>
     <ID>ReturnCount:NaturalComparator.kt$NaturalComparator$override fun compare(o1: String?, o2: String?): Int</ID>
     <ID>ReturnCount:PageThumbnailsViewModel.kt$PageThumbnailsViewModel$fun requestPage(page: Int)</ID>
-    <ID>ReturnCount:ReaderPageCache.kt$ReaderPageCache$fun validateImageFile(file: File): Boolean</ID>
     <ID>ReturnCount:StampOverlayView.kt$StampOverlayView$@SuppressLint("ClickableViewAccessibility") // performClick IS called on the tap path (onTouchUp) override fun onTouchEvent(event: MotionEvent): Boolean</ID>
     <ID>SafeCast:BaseScene.kt$BaseScene$if (activity is MainActivity) activity else null</ID>
     <ID>SpreadOperator:DownloadListInfosExecutor.kt$DownloadListInfosExecutor$(*arr)</ID>

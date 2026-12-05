@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.download.DownloadPageRepair
 import com.lanraragi.reader.download.DurablePageWrite
+import com.lanraragi.reader.util.ImageFormat
+import com.lanraragi.reader.util.ImageMagic
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.random.Random
@@ -50,7 +52,7 @@ class LrrTankMemberSourceTest {
     private lateinit var server: MockWebServer
     private lateinit var client: OkHttpClient
 
-    /** Real PNG bytes with enough entropy to clear MIN_IMAGE_SIZE (1KB). */
+    /** Real PNG bytes with enough entropy to clear MIN_IMAGE_SIZE. */
     private val pngBytes: ByteArray by lazy {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val rnd = Random(42)
@@ -182,7 +184,7 @@ class LrrTankMemberSourceTest {
         source.obtainImage(0)?.recycle()
 
         assertEquals(1, pageRequests.get())
-        assertTrue(java.io.File(downloadDir, "0001.png").length() > ReaderPageCache.MIN_IMAGE_SIZE)
+        assertTrue(java.io.File(downloadDir, "0001.png").length() > ImageMagic.MIN_IMAGE_SIZE)
         assertTrue(java.io.File(downloadDir, ".nomedia").isFile)
         assertFalse(java.io.File(ReaderPageCache.ensureCacheDir(ctx, ARCID), "page_0").exists())
         downloadDir.deleteRecursively()
@@ -214,7 +216,7 @@ class LrrTankMemberSourceTest {
         source.obtainImage(2)?.recycle()
 
         assertEquals(0, pageRequests.get())
-        assertTrue(java.io.File(downloadDir, "0003.png").length() > ReaderPageCache.MIN_IMAGE_SIZE)
+        assertTrue(java.io.File(downloadDir, "0003.png").length() > ImageMagic.MIN_IMAGE_SIZE)
         assertFalse("warm copy is moved, not duplicated", warm.exists())
         downloadDir.deleteRecursively()
     }
@@ -257,11 +259,11 @@ class LrrTankMemberSourceTest {
         val cached = java.io.File(ReaderPageCache.ensureCacheDir(ctx, ARCID), "page_0")
 
         val failure = decodeFailure(source, 0)
-        assertEquals(PageFailure.Unsupported(PageImageFormat.AVIF), failure)
+        assertEquals(PageFailure.Unsupported(ImageFormat.AVIF), failure)
         assertEquals("This image format (AVIF) isn't supported on this device", failure.message(ctx))
         assertTrue("valid page must stay cached", cached.exists())
 
-        assertEquals(PageFailure.Unsupported(PageImageFormat.AVIF), decodeFailure(source, 0))
+        assertEquals(PageFailure.Unsupported(ImageFormat.AVIF), decodeFailure(source, 0))
         assertEquals("no re-download of a valid page", 1, pageRequests.get())
     }
 

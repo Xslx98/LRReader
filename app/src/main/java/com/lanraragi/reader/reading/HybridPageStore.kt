@@ -5,6 +5,7 @@ import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.download.DownloadPageNaming
 import com.lanraragi.reader.download.DownloadPageRepair
 import com.lanraragi.reader.download.DurablePageWrite
+import com.lanraragi.reader.util.ImageMagic
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -121,7 +122,7 @@ internal class HybridPageStore(
     fun adoptWarmCachedPage(index: Int, target: File): Boolean {
         val warm = File(warmDir, "page_$index")
         if (target.parentFile != downloadDir || !LocalPage.probe(warm)) return false
-        if (!ReaderPageCache.validateImageFile(warm)) return false
+        if (!ImageMagic.isImage(warm)) return false
         val parent = target.parentFile ?: return false
         val policy = durableWriteFor(target)
         if (policy != null && (!policy.hasRoom(parent) || warm.length() > policy.maxPageBytes)) return false

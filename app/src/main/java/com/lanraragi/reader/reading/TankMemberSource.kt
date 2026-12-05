@@ -9,6 +9,7 @@ import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LrrFileListCache
 import com.lanraragi.reader.client.api.resolvePageUrl
+import com.lanraragi.reader.util.ImageMagic
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -158,7 +159,7 @@ internal class LrrTankMemberSource(
         // damaged one is handed to it for a re-download and this session
         // reads a fresh copy from the reader cache instead (audit 2026-10-06e
         // P4-d). The hand-over happens once per page, so this recurses once.
-        val failure = PageFailure.ofDecode(decoded, ReaderPageCache.detectImageFormat(file), Build.VERSION.SDK_INT)
+        val failure = PageFailure.ofDecode(decoded, ImageMagic.detect(file), Build.VERSION.SDK_INT)
         if (failure is PageFailure.Corrupt) {
             if (store?.handOverDamagedPage(page0, file) == true) return obtainImage(page0, onPercent)
             if (file.parentFile != store?.downloadDir) file.delete()

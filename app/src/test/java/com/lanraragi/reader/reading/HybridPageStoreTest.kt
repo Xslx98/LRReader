@@ -2,6 +2,7 @@ package com.lanraragi.reader.reading
 
 import com.lanraragi.reader.download.DownloadPageRepair
 import com.lanraragi.reader.download.DurablePageWrite
+import com.lanraragi.reader.util.ImageMagic
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -139,7 +140,7 @@ class HybridPageStoreTest {
     @Test
     fun localPageProbe_requiresAFileLongerThanAStub() {
         setUp()
-        val min = ReaderPageCache.MIN_IMAGE_SIZE.toInt()
+        val min = ImageMagic.MIN_IMAGE_SIZE.toInt()
         val small = File(downloadDir, "0001.jpg").apply { writeBytes(ByteArray(min)) }
         // A tiny blank page is still a page (was rejected by the old 1 KB floor).
         val big = File(downloadDir, "0002.jpg").apply { writeBytes(ByteArray(min + 1)) }
