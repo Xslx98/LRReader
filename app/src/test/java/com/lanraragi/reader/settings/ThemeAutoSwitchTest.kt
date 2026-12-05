@@ -10,6 +10,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -106,6 +107,18 @@ class ThemeAutoSwitchTest {
         AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK, isSystemDark = false)
         AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT, isSystemDark = false)
         assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getDarkThemeVariant())
+    }
+
+    @Test
+    fun theSystemsDarkModeIsReadFromTheSystemNotAFrozenContext() {
+        val app = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // A configuration context (what the app's locale override makes) copies
+        // uiMode once, here while the system is light.
+        val frozen = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration))
+        assertFalse(AppearanceSettings.isSystemInDarkMode())
+        RuntimeEnvironment.setQualifiers("+night")
+        assertTrue(AppearanceSettings.isSystemInDarkMode())
+        assertFalse("the copy still says light", AppearanceSettings.getDarkModeStatus(frozen))
     }
 
     @Test

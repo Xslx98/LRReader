@@ -52,9 +52,8 @@ class AppearanceFragment : BasePreferenceFragmentCompat(),
         } else if (AppearanceSettings.KEY_THEME_AUTO_SWITCH == key && java.lang.Boolean.TRUE == newValue) {
             // Preserves a currently-selected BLACK (the old code stomped it
             // with DARK whenever the system was dark at enable time).
-            AppearanceSettings.syncThemeWithSystem(
-                AppearanceSettings.getDarkModeStatus(requireContext())
-            )
+            // The system's mode, not this context's: see isSystemInDarkMode.
+            AppearanceSettings.syncThemeWithSystem(AppearanceSettings.isSystemInDarkMode())
             (requireActivity().application as LRReaderApplication).recreate()
             return true
         } else if (AppearanceSettings.KEY_SHOW_TAG_TRANSLATIONS == key && java.lang.Boolean.TRUE == newValue) {

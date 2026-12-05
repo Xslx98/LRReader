@@ -54,6 +54,17 @@ object AppearanceSettings {
         return true
     }
 
+    /**
+     * Whether the system is in dark mode now. Reads the system configuration:
+     * app and activity contexts here carry a locale override made with
+     * createConfigurationContext, whose copied uiMode keeps the value it had
+     * when the context was made, so [getDarkModeStatus] on one of them can
+     * still say light after the system turned dark.
+     */
+    @JvmStatic
+    fun isSystemInDarkMode(): Boolean =
+        Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
     @JvmStatic
     fun getDarkModeStatus(context: Context): Boolean {
         val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
