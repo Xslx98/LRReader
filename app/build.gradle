@@ -432,8 +432,6 @@ dependencies {
     // kotlinx-serialization (LRR data classes)
     implementation libs.serialization.json
 
-    implementation libs.spinkit
-
     implementation libs.advrecyclerview
 
     implementation libs.okhttp

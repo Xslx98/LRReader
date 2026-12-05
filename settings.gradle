@@ -11,13 +11,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven {
-            url "https://jitpack.io"
-            // Only SpinKit comes from JitPack; every other module must never be
-            // looked up there (dependency confusion). A new JitPack module is
-            // listed here explicitly.
-            content { includeModule "com.github.ybq", "Android-SpinKit" }
-        }
     }
 }
 rootProject.name = "LRReader"

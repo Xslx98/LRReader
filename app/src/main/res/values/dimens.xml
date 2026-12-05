@@ -102,6 +102,7 @@
 
     <!-- Slider -->
 
+    <dimen name="toolbar_logo_gap">12dp</dimen>
     <dimen name="corner_fab_margin">16dp</dimen>
     <dimen name="corner_fab_margin_download_bottom">70dp</dimen>
     <dimen name="corner_fab_margin_download_right">3dp</dimen>

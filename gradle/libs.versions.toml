@@ -63,9 +63,6 @@ junit = "4.13.2"
 
 # --- Maven Central, no longer maintained upstream ---
 advrecyclerview = "1.0.0"
-# --- JitPack (the only module settings.gradle lets JitPack serve) ---
-# Pinned by tag, no release since 1.4.0. Dependabot may not see JitPack tags; track by hand.
-spinkit = "1.4.0"
 
 [libraries]
 # --- AndroidX ---
@@ -104,7 +101,6 @@ coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 okhttp-tls = { module = "com.squareup.okhttp3:okhttp-tls", version.ref = "okhttp" }
 advrecyclerview = { module = "com.h6ah4i.android.widget.advrecyclerview:advrecyclerview", version.ref = "advrecyclerview" }
-spinkit = { module = "com.github.ybq:Android-SpinKit", version.ref = "spinkit" }
 
 # --- Test ---
 junit = { module = "junit:junit", version.ref = "junit" }

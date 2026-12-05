@@ -2,6 +2,8 @@ package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -10,6 +12,7 @@ import android.widget.AbsListView
 import android.widget.ArrayAdapter
 import android.widget.ListView
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.ViewModelProvider
 import com.lanraragi.reader.R
@@ -45,7 +48,7 @@ class BookmarksDraw(
         listView.setOnScrollListener(ScrollListener())
 
         tip.setText(R.string.quick_search_tip)
-        toolbar.setLogo(R.drawable.ic_baseline_bookmarks_24)
+        toolbar.logo = logoWithGap(context)
         toolbar.setTitle(R.string.quick_search)
         toolbar.inflateMenu(R.menu.drawer_gallery_list)
 
@@ -120,5 +123,18 @@ class BookmarksDraw(
         }
 
         override fun onScroll(view: AbsListView, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) {}
+    }
+
+    private companion object {
+        /**
+         * The bookmark logo with room after it: Toolbar puts the title right
+         * against a logo and ignores titleMarginStart there.
+         */
+        fun logoWithGap(context: Context): Drawable {
+            val logo = requireNotNull(AppCompatResources.getDrawable(context, R.drawable.ic_baseline_bookmarks_24))
+            val gap = context.resources.getDimensionPixelSize(R.dimen.toolbar_logo_gap)
+            val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            return InsetDrawable(logo, if (rtl) gap else 0, 0, if (rtl) 0 else gap, 0)
+        }
     }
 }
