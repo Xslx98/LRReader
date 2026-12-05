@@ -40,6 +40,18 @@ class AppNavigationView @JvmOverloads constructor(
         }
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        // With a wrap_content width, LinearLayout measures match_parent children
+        // at the whole panel width, then remeasures them at the final width but
+        // keeps their first height. Text that only wraps at the final width (the
+        // theme row's caption, large fonts) would be clipped: measure again at
+        // the final width so every child gets the height that width needs.
+        if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.EXACTLY) {
+            super.onMeasure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), heightMeasureSpec)
+        }
+    }
+
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
 

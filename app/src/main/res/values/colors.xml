@@ -103,6 +103,12 @@
     <!--  white  -->
     <color name="white">#ffffffff</color>
 
+    <!-- Outline of the drawer theme dots (ThemeSwatchDrawable): fixed per dot,
+         not per theme, so each dot keeps >= 3:1 against a background of its own
+         colour. Dark outline on the white dot, light outline on the grey and black. -->
+    <color name="nav_theme_dot_stroke_on_light">#73000000</color>
+    <color name="nav_theme_dot_stroke_on_dark">#73ffffff</color>
+
     <!-- divider -->
     <color name="divider_light">#20000000</color>
     <color name="divider_dark">#20ffffff</color>

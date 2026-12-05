@@ -20,8 +20,10 @@ import android.view.MenuItem
 import com.lanraragi.reader.R
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.ui.fragment.AdvancedFragment
+import com.lanraragi.reader.ui.fragment.AppearanceFragment
 import com.lanraragi.reader.ui.fragment.SettingsHeaders
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
 
 class SettingsActivity : BaseActivity() {
 
@@ -29,6 +31,14 @@ class SettingsActivity : BaseActivity() {
         /** Optional extra naming a settings screen to open directly on launch. */
         const val KEY_INITIAL_SCREEN = "initial_screen"
         const val SCREEN_ADVANCED = "advanced"
+        const val SCREEN_APPEARANCE = "appearance"
+
+        /** The fragment and title of the screen [name]d by [KEY_INITIAL_SCREEN], or null. */
+        internal fun initialScreen(name: String?): Pair<Fragment, Int>? = when (name) {
+            SCREEN_ADVANCED -> AdvancedFragment() to R.string.settings_advanced
+            SCREEN_APPEARANCE -> AppearanceFragment() to R.string.settings_eh
+            else -> null
+        }
     }
 
     override fun getThemeResId(theme: Int): Int = when (theme) {
@@ -61,13 +71,14 @@ class SettingsActivity : BaseActivity() {
                 .commit()
             // Deep-open a sub-screen on top of the headers so back still
             // returns to the headers list, mirroring normal navigation.
-            if (intent.getStringExtra(KEY_INITIAL_SCREEN) == SCREEN_ADVANCED) {
+            val initial = initialScreen(intent.getStringExtra(KEY_INITIAL_SCREEN))
+            if (initial != null) {
                 supportFragmentManager
                     .beginTransaction()
-                    .replace(R.id.settings, AdvancedFragment())
+                    .replace(R.id.settings, initial.first)
                     .addToBackStack(null)
                     .commit()
-                setSettingsTitle(R.string.settings_advanced)
+                setSettingsTitle(initial.second)
             }
         }
     }

@@ -21,6 +21,13 @@
     <dimen name="reader_chapter_indent">20dp</dimen>
     <dimen name="progress_padding">18dp</dimen>
     <dimen name="drawer_max_width">280dp</dimen>
+    <!-- Drawer theme row (activity_main.xml, ThemeSwatchDrawable). -->
+    <dimen name="nav_theme_row_min_height">56dp</dimen>
+    <dimen name="nav_theme_dot_touch_size">48dp</dimen>
+    <dimen name="nav_theme_dot_radius">12dp</dimen>
+    <dimen name="nav_theme_dot_stroke">1dp</dimen>
+    <dimen name="nav_theme_dot_ring_gap">2dp</dimen>
+    <dimen name="nav_theme_dot_ring_width">2dp</dimen>
 
     <!--  Padding  -->
     <dimen name="dialog_padding_top_material">18dp</dimen>

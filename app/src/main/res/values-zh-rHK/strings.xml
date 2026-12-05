@@ -703,6 +703,8 @@
     <string name="have_new_version">點擊查看新畫廊版本</string>
     <string name="archiver_downloading">歸檔下載中 %s</string>
     <string name="settings_eh_theme_auto_switch">跟隨系統深色模式</string>
+    <string name="nav_theme_follows_system">跟隨系統</string>
+    <string name="nav_theme_follow_system_off">已關閉跟隨系統深色模式</string>
 
     <!-- S-Pen Actions(Samsung only) -->
     <string name="spen_previous_page">上一頁</string>

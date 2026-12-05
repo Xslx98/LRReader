@@ -59,10 +59,15 @@
 # merged into assets/dexopt/baseline.prof: CI measured assets 14219 vs the
 # 14209 limit (main 14135 before the 2026-12 bumps; #210 alone +43 B). The
 # headroom covers further androidx profile growth; only assets moves.
+# 2026-12-05 (owner-approved, drawer theme row): dex +8192 B (3860000 ->
+# 3868192). The theme dots, the reveal from the tapped dot (PixelCopy
+# snapshot held in MainActivity's ViewModel) and the Appearance deep link put
+# the local arm64 release at 3919528 vs the 3917899 limit (main measured
+# 3913324 in CI run 47513889683). Only dex moves.
 tolerance.percent 1.5
 apk.file        5345000
 apk.download    2556000
-dex             3860000
+dex             3868192
 lib                6400
 res             1374000
 assets            14512

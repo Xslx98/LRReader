@@ -684,6 +684,8 @@
     <string name="have_new_version">새 갤러리 버전 보기</string>
     <string name="archiver_downloading">아카이브 다운로드 중 %s</string>
     <string name="settings_eh_theme_auto_switch">시스템 다크 모드 따르기</string>
+    <string name="nav_theme_follows_system">시스템 따름</string>
+    <string name="nav_theme_follow_system_off">시스템 다크 모드 따르기를 껐습니다</string>
 
     <!-- S-Pen Actions(Samsung only) -->
     <string name="spen_previous_page">이전 페이지</string>

@@ -16,6 +16,7 @@
 
 <com.lanraragi.framework.widget.SafeCoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -68,34 +69,100 @@
                     android:layout_height="1dp"
                     android:background="?attr/dividerColor" />
 
-                <!-- Theme switch: one segment per theme, the current one
-                     highlighted (MainNavDrawer.bindThemeSwitch); a tap
-                     applies that theme directly. -->
+                <!-- Theme row (MainNavDrawer.bindThemeSwitch): the current
+                     theme on the left, one swatch dot per theme on the right.
+                     The icon and text line up with the menu items above. -->
                 <LinearLayout
                     android:id="@+id/theme_switch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="@dimen/nav_theme_row_min_height"
                     android:orientation="horizontal"
-                    android:paddingStart="12dp"
-                    android:paddingTop="4dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="4dp">
+                    android:paddingStart="0dp"
+                    android:paddingEnd="8dp">
 
-                    <TextView
-                        android:id="@+id/theme_light"
-                        style="@style/NavThemeSegment"
-                        android:text="@string/settings_eh_theme_light" />
+                    <LinearLayout
+                        android:id="@+id/theme_summary"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/nav_theme_row_min_height"
+                        android:orientation="horizontal"
+                        android:paddingStart="24dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="4dp"
+                        android:paddingBottom="4dp">
 
-                    <TextView
-                        android:id="@+id/theme_dark"
-                        style="@style/NavThemeSegment"
-                        android:text="@string/settings_eh_theme_dark" />
+                        <ImageView
+                            android:id="@+id/theme_icon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:importantForAccessibility="no"
+                            app:tint="?android:attr/textColorPrimary" />
 
-                    <TextView
-                        android:id="@+id/theme_black"
-                        style="@style/NavThemeSegment"
-                        android:text="@string/settings_eh_theme_black" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:importantForAccessibility="no"
+                            android:orientation="vertical">
 
+                            <TextView
+                                android:id="@+id/theme_caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:importantForAccessibility="no"
+                                android:lineBreakWordStyle="phrase"
+                                android:maxLines="2"
+                                tools:targetApi="tiramisu"
+                                android:text="@string/settings_eh_theme"
+                                android:textAppearance="?attr/textAppearanceCaption"
+                                android:textColor="?android:attr/textColorSecondary" />
+
+                            <TextView
+                                android:id="@+id/theme_name"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:importantForAccessibility="no"
+                                android:lineBreakWordStyle="phrase"
+                                android:maxLines="2"
+                                tools:targetApi="tiramisu"
+                                android:textAppearance="?attr/textAppearanceSubtitle2"
+                                android:textColor="?android:attr/textColorPrimary" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Fully qualified: a bare RadioButton is inflated as
+                         MaterialRadioButton, which tints its own button. -->
+                    <RadioGroup
+                        android:id="@+id/theme_dots"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/settings_eh_theme"
+                        android:orientation="horizontal">
+
+                        <android.widget.RadioButton
+                            android:id="@+id/theme_light"
+                            style="@style/NavThemeDot"
+                            android:contentDescription="@string/settings_eh_theme_light" />
+
+                        <android.widget.RadioButton
+                            android:id="@+id/theme_dark"
+                            style="@style/NavThemeDot"
+                            android:contentDescription="@string/settings_eh_theme_dark" />
+
+                        <android.widget.RadioButton
+                            android:id="@+id/theme_black"
+                            style="@style/NavThemeDot"
+                            android:contentDescription="@string/settings_eh_theme_black" />
+                    </RadioGroup>
                 </LinearLayout>
             </LinearLayout>
         </com.lanraragi.reader.widget.AppNavigationView>

@@ -3,11 +3,11 @@ package com.lanraragi.reader.ui
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
-import android.graphics.Typeface
 import android.view.MenuItem
 import android.view.View
 import android.view.Window
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -49,7 +49,8 @@ import kotlinx.coroutines.withContext
  */
 class MainNavDrawer(
     private val activity: MainActivity,
-    private val openSettings: () -> Unit,
+    /** Opens Settings, on the [SettingsActivity] screen named, if any. */
+    private val openSettings: (screen: String?) -> Unit,
     private val closeDrawers: () -> Unit,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -135,33 +136,28 @@ class MainNavDrawer(
     }
 
     /**
-     * Light / Dark / Black segments; the current theme is highlighted with the
-     * active-server row tint (theme attrs, so no per-theme branching here) and
-     * marked selected for TalkBack. Tapping another segment applies it.
+     * The theme row under the menu ([DrawerThemeRow]). Picking a theme stores
+     * it ([AppearanceSettings.pickTheme]) and recreates every activity; the new
+     * MainActivity reveals it from the tapped dot ([ThemeSwitchTransition]).
+     * A pick that ends follow-system says so in a toast, which outlives the
+     * recreate. The summary on the left opens Settings > Appearance.
      */
     fun bindThemeSwitch(container: View) {
-        val current = AppearanceSettings.getTheme()
-        val segments = listOf(
-            R.id.theme_light to AppearanceSettings.THEME_LIGHT,
-            R.id.theme_dark to AppearanceSettings.THEME_DARK,
-            R.id.theme_black to AppearanceSettings.THEME_BLACK,
-        )
-        for ((id, theme) in segments) {
-            val segment = container.findViewById<TextView>(id) ?: continue
-            val selected = theme == current
-            segment.isSelected = selected
-            if (selected) {
-                segment.setBackgroundResource(R.drawable.nav_theme_segment_selected_bg)
-                segment.setTextColor(activity.attrColor(R.attr.serverActiveNameColor))
-                segment.setTypeface(segment.typeface, Typeface.BOLD)
-            }
-            segment.setOnClickListener {
-                if (AppearanceSettings.getTheme() != theme) {
-                    AppearanceSettings.putTheme(theme)
-                    (activity.application as LRReaderApplication).recreate()
+        DrawerThemeRow(
+            container,
+            onSummaryClicked = {
+                openSettings(SettingsActivity.SCREEN_APPEARANCE)
+                closeDrawers()
+            },
+        ) { theme, dot ->
+            activity.themeTransition.start(activity, dot) {
+                val app = activity.application as LRReaderApplication
+                if (AppearanceSettings.pickTheme(theme, AppearanceSettings.isSystemInDarkMode())) {
+                    Toast.makeText(app, R.string.nav_theme_follow_system_off, Toast.LENGTH_SHORT).show()
                 }
+                app.recreate()
             }
-        }
+        }.bind()
     }
 
     @SuppressLint("NonConstantResourceId")
@@ -186,7 +182,7 @@ class MainNavDrawer(
             R.id.nav_history -> activity.startScene(Announcer(HistoryScene::class.java))
             R.id.nav_downloads -> activity.startScene(Announcer(DownloadsScene::class.java))
             R.id.nav_stats -> activity.startScene(Announcer(ReadingStatsScene::class.java))
-            R.id.nav_settings -> openSettings()
+            R.id.nav_settings -> openSettings(null)
             R.id.nav_server_config -> {
                 // Show server list if profiles exist, otherwise direct to config
                 activity.lifecycleScope.launch {
