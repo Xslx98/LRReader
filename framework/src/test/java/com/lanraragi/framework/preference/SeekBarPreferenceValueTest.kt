@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** A [SeekBarPreference] with a value formatter shows its value and follows the drag. */
 @RunWith(RobolectricTestRunner::class)
@@ -67,8 +68,31 @@ class SeekBarPreferenceValueTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Real text widths, so the title is wider than the row.
+    fun aLongTitleStopsBeforeTheValue() {
+        val preference = preference { "$it s" }.apply {
+            title = "Automatische Seitenwechsel-Verzögerung beim Lesen im Lesemodus"
+        }
+        val view = bind(preference)
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        view.layout(0, 0, WIDTH, view.measuredHeight)
+
+        val title = view.findViewById<TextView>(android.R.id.title)
+        val value = view.findViewById<TextView>(R.id.seekbar_value)
+        assertTrue("title ${title.width} px wide", title.width > 0)
+        assertTrue("title ends at ${title.right}, value starts at ${value.left}", title.right <= value.left)
+    }
+
+    @Test
     fun withoutAFormatterNoValueIsShown() {
         val view = bind(preference(null))
         assertEquals(View.GONE, view.findViewById<TextView>(R.id.seekbar_value).visibility)
+    }
+
+    private companion object {
+        const val WIDTH = 480
     }
 }
