@@ -120,6 +120,18 @@
 
         <attr name="limitCountBgColor" format="color"/>
         <attr name="iconColor" format="color"/>
+        <!-- Teal Ink: the teal container (detail and drawer header) and its text. -->
+        <attr name="tealContainerColor" format="color" />
+        <attr name="onTealContainerColor" format="color" />
+        <!-- Hairline around cards (Light: a soft line; Dark: 6% white). -->
+        <attr name="cardStrokeColor" format="color" />
+        <!-- Rating stars: filled and empty. -->
+        <attr name="ratingActiveColor" format="color" />
+        <attr name="ratingInactiveColor" format="color" />
+        <!-- The drawer sheets (left menu, right panel). -->
+        <attr name="drawerColor" format="color" />
+        <!-- The launcher-icon tile in the drawer header. -->
+        <attr name="navHeaderLogoBackground" format="reference" />
 
         <attr name="limits_shape_color" format="color"/>
         <attr name="home_shadow" format="color"/>

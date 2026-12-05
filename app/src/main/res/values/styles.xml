@@ -173,13 +173,13 @@
     </style>
 
     <style name="ThemeChangeButtonStyleLight" parent="@style/Widget.AppCompat.Button.Borderless.Colored">
-        <item name="textColor">@color/colorAccent</item>
-        <item name="backgroundColor">@color/white</item>
+        <item name="textColor">@color/tk_accent_light</item>
+        <item name="backgroundColor">@color/tk_card_light</item>
     </style>
 
     <style name="ThemeChangeButtonStyleDark" parent="@style/Widget.AppCompat.Button.Borderless.Colored">
-        <item name="textColor">@color/colorPrimary</item>
-        <item name="backgroundColor">@color/grey_850</item>
+        <item name="textColor">@color/tk_accent_dark</item>
+        <item name="backgroundColor">@color/tk_card_dark</item>
     </style>
 
     <!--  组件动画  -->

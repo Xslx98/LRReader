@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- White rounded tile behind the launcher icon in the drawer header. -->
+<!-- Drawer header icon tile, Light: white on the teal container. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <corners android:radius="13dp" />
-    <solid android:color="#F5FFFFFF" />
+    <solid android:color="@color/tk_logo_tile_light" />
 </shape>

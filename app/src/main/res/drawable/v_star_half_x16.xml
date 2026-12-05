@@ -23,7 +23,7 @@
     android:viewportHeight="24">
 
     <path
-        android:fillColor="@color/yellow_800"
+        android:fillColor="?attr/ratingActiveColor"
         android:pathData="@string/pd_star_half"/>
 
 </vector>

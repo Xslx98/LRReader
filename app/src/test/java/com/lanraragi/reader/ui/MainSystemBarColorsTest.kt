@@ -16,8 +16,9 @@ import org.robolectric.annotation.Config
 /**
  * The strip MainActivity's drawer layout paints under the navigation bar
  * was DrawerLayout's default black in every theme (audit 2026-11-30 P1-14):
- * it takes the theme's navigation bar colour, with dark buttons on a light
- * theme so they stay readable when the system is in night mode.
+ * it takes the theme's navigation bar colour (the canvas), with dark status
+ * and navigation icons on a light theme so they stay readable when the
+ * system is in night mode.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
@@ -32,17 +33,16 @@ class MainSystemBarColorsTest {
         MainNavDrawer.applySystemBarColors(activity.window, drawerLayout)
 
         assertEquals(activity.getColor(strip), drawerLayout.getNavigationBarColor())
-        assertEquals(
-            lightButtons,
-            WindowCompat.getInsetsController(activity.window, drawerLayout).isAppearanceLightNavigationBars,
-        )
+        val insets = WindowCompat.getInsetsController(activity.window, drawerLayout)
+        assertEquals(lightButtons, insets.isAppearanceLightNavigationBars)
+        assertEquals(lightButtons, insets.isAppearanceLightStatusBars)
     }
 
     @Test
-    fun theLightThemeGetsAWhiteStripWithDarkButtons() =
-        applyIn(R.style.AppTheme_Main, R.color.white, lightButtons = true)
+    fun theLightThemeGetsTheCanvasWithDarkIcons() =
+        applyIn(R.style.AppTheme_Main, R.color.tk_canvas_light, lightButtons = true)
 
     @Test
-    fun theDarkThemeGetsAGreyStripWithLightButtons() =
-        applyIn(R.style.AppTheme_Main_Dark, R.color.grey_850, lightButtons = false)
+    fun theDarkThemeGetsTheCanvasWithLightIcons() =
+        applyIn(R.style.AppTheme_Main_Dark, R.color.tk_canvas_dark, lightButtons = false)
 }

@@ -2,7 +2,6 @@ package com.lanraragi.reader.widget
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.util.SparseArray
 import android.view.View
 import android.widget.TextView
@@ -55,7 +54,7 @@ fun bindSourceServerBadge(badge: TextView, serverProfileId: Long): String? {
     if (profile == null) {
         badge.text = context.getString(R.string.lrr_download_source_deleted)
         bgColor = context.attrColor(androidx.appcompat.R.attr.colorError)
-        fgColor = Color.WHITE
+        fgColor = context.attrColor(com.google.android.material.R.attr.colorOnError)
         resolvedName = null
     } else {
         badge.text = profile.name
