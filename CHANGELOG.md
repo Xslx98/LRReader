@@ -7,6 +7,23 @@ This file is generated from `fastlane/metadata/android/en-US/changelogs/` by
 `scripts/changelog.py`; edit those files, not this one. Releases before 1.12.1
 have no entry.
 
+## 2.7.0
+
+Way back after a jump, drag-select, sharper strips.
+
+New:
+
+- After a jump in the reader, a button takes you back.
+- Drag to select more items while in multi-select.
+
+Fixed:
+
+- Tall strips stay sharp in fit mode and after a fit change.
+- Decimal episodes (12.5) sort by value; re-sort old tankoubons.
+- Slow starts no longer open the server setup.
+- Deleting a server also clears its cached images.
+- A backup restore survives leaving the screen.
+
 ## 2.6.0
 
 App language, tankoubon progress, reader fixes.
