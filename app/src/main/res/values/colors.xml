@@ -91,6 +91,7 @@
     <color name="colorAccent">@color/teal_700</color>
 
     <color name="translucent_bg">#80ffffff</color>
+    <color name="translucent_bg_dark">#80000000</color>
 
     <color name="loading_indicator_red">#ffe53935</color>
     <color name="loading_indicator_purple">@color/purple_a700</color>
