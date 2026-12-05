@@ -18,7 +18,8 @@ package com.lanraragi.reader.ui.scene
 
 import android.os.Bundle
 import android.util.Log
-import com.lanraragi.reader.server.ServerSession
+import androidx.lifecycle.lifecycleScope
+import com.lanraragi.reader.ui.LaunchStates
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import com.lanraragi.framework.scene.Announcer
 
@@ -48,24 +49,40 @@ open class SolidScene : BaseScene() {
         val KEY_TARGET_ARGS = "target_args"
     }
 
-    fun startSceneForCheckStep(checkStep: Int, args: Bundle?) {
+    /**
+     * Starts the scene after [checkStep], then runs [then] (the caller's own
+     * `finish()`). [then] may run later: after an unlock that came before the
+     * server profiles loaded, the next scene waits for them, and finishing
+     * the gate first would close the activity (it is the last scene).
+     */
+    fun startSceneForCheckStep(checkStep: Int, args: Bundle?, then: () -> Unit) {
         when (checkStep) {
             CHECK_STEP_SECURITY,
             CHECK_STEP_WARNING,
             CHECK_STEP_ANALYTICS -> {
                 // LANraragi: skip Warning and Analytics, go straight to server config check
                 // If LANraragi server is not configured, show ServerConfigScene
-                if (!ServerSession.isConfigured()) {
-                    startScene(Announcer(ServerConfigScene::class.java).setArgs(args))
-                    return
+                // Unlocked before the profiles loaded: wait (bounded) without
+                // blocking the main thread (rule D17); this gate stays until then.
+                LaunchStates.whenConfiguredKnown(lifecycleScope) { configured ->
+                    afterSecurityCheck(configured, args)
+                    then()
                 }
-                // Fall through to target scene
-                navigateToTarget(args)
             }
             CHECK_STEP_SIGN_IN,
             CHECK_STEP_SELECT_SITE -> {
                 navigateToTarget(args)
+                then()
             }
+        }
+    }
+
+    /** Onboarding when no server is set up, else the target scene (the main list when it has none). */
+    private fun afterSecurityCheck(configured: Boolean, args: Bundle?) {
+        if (!configured) {
+            startScene(Announcer(ServerConfigScene::class.java).setArgs(args))
+        } else {
+            navigateToTarget(args)
         }
     }
 

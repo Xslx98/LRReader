@@ -11780,6 +11780,7 @@ HSPLcom/lanraragi/reader/security/AppLockCredentials;->isLegacyLockRemovedNotice
 HSPLcom/lanraragi/reader/security/AppLockCredentials;->legacyPlaintextPattern$app_appReleaseRelease()Ljava/lang/String;
 HSPLcom/lanraragi/reader/security/AppLockCredentials;->lockEnabledHint()Ljava/lang/Boolean;
 HSPLcom/lanraragi/reader/security/AppLockCredentials;->lockState()Lcom/lanraragi/reader/security/LockState;
+HSPLcom/lanraragi/reader/security/AppLockCredentials;->lockStateWithoutWaiting()Lcom/lanraragi/reader/security/LockState;
 Lcom/lanraragi/reader/security/LockState;
 Lcom/lanraragi/reader/security/LockState$None;
 HSPLcom/lanraragi/reader/security/LockState$None;-><clinit>()V
@@ -12034,6 +12035,7 @@ HSPLcom/lanraragi/reader/server/ServerSession;->getServerConfigVersion()J
 HSPLcom/lanraragi/reader/server/ServerSession;->getServerUrl()Ljava/lang/String;
 HSPLcom/lanraragi/reader/server/ServerSession;->getStore()Lcom/lanraragi/reader/server/SecureCredentialStore;
 HSPLcom/lanraragi/reader/server/ServerSession;->isConfigured()Z
+HSPLcom/lanraragi/reader/server/ServerSession;->isConfiguredIfKnown()Ljava/lang/Boolean;
 HSPLcom/lanraragi/reader/server/ServerSession;->isNeedsReauthentication()Z
 HSPLcom/lanraragi/reader/server/ServerSession;->markReauthIfProfilesUnprotected(Ljava/util/List;)V
 HSPLcom/lanraragi/reader/server/ServerSession;->setApiKeyForProfile(JLjava/lang/String;)V
@@ -12680,7 +12682,7 @@ HSPLcom/lanraragi/reader/ui/MainActivityNotices$onStart$1$1$1;-><init>(Lkotlin/c
 HSPLcom/lanraragi/reader/ui/MainActivityNotices$onStart$1$1$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 HSPLcom/lanraragi/reader/ui/MainActivityNotices$onStart$1$1$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lcom/lanraragi/reader/ui/MainIntentRouter;
-HSPLcom/lanraragi/reader/ui/MainIntentRouter;-><init>(Lcom/lanraragi/reader/ui/MainActivity;)V
+HSPLcom/lanraragi/reader/ui/MainIntentRouter;-><init>(Landroidx/appcompat/app/AppCompatActivity;Lcom/lanraragi/reader/ui/MainIntentRouter$Stage;)V
 HSPLcom/lanraragi/reader/ui/MainIntentRouter;->isGateSceneShowing()Z
 HSPLcom/lanraragi/reader/ui/MainIntentRouter;->maybeReplayPendingGateRequest()V
 Lcom/lanraragi/reader/ui/MainNavDrawer;
@@ -13042,7 +13044,7 @@ Lcom/lanraragi/reader/ui/scene/LRRCategoriesScene;
 Lcom/lanraragi/reader/ui/scene/LegacyLockRemovedNotice;
 HSPLcom/lanraragi/reader/ui/scene/LegacyLockRemovedNotice;-><clinit>()V
 HSPLcom/lanraragi/reader/ui/scene/LegacyLockRemovedNotice;-><init>()V
-HSPLcom/lanraragi/reader/ui/scene/LegacyLockRemovedNotice;->showIfPending(Landroid/app/Activity;)V
+HSPLcom/lanraragi/reader/ui/scene/LegacyLockRemovedNotice;->showIfPending(Landroidx/activity/ComponentActivity;Lkotlinx/coroutines/CoroutineDispatcher;)V
 Lcom/lanraragi/reader/ui/scene/ListMultiSelectHelper;
 HSPLcom/lanraragi/reader/ui/scene/ListMultiSelectHelper;->$r8$lambda$ZEoTTNcs825p-1o-QHSgJYoMh4c(Lcom/lanraragi/reader/ui/scene/ListMultiSelectHelper;I)Z
 PLcom/lanraragi/reader/ui/scene/ListMultiSelectHelper;->$r8$lambda$ZEoTTNcs825p-1o-QHSgJYoMh4c(Lcom/lanraragi/reader/ui/scene/ListMultiSelectHelper;I)Z

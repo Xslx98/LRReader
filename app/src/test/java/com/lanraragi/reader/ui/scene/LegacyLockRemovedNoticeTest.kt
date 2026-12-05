@@ -15,6 +15,7 @@ import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.settings.SecuritySettings
 import com.lanraragi.reader.ui.SetSecurityActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -88,7 +89,7 @@ class LegacyLockRemovedNoticeTest {
         assertFalse("the old hash cannot be checked: unlocked", SecuritySettings.isLockEnabled())
         assertFalse("dropped from the store", securePrefs().contains("pattern_hash"))
 
-        LegacyLockRemovedNotice.showIfPending(activity)
+        LegacyLockRemovedNotice.showIfPending(activity, Dispatchers.Unconfined)
         ShadowLooper.idleMainLooper()
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
         assertEquals(
@@ -105,7 +106,7 @@ class LegacyLockRemovedNoticeTest {
         // The next launch does not repeat it.
         ShadowDialog.reset()
         launch()
-        LegacyLockRemovedNotice.showIfPending(activity)
+        LegacyLockRemovedNotice.showIfPending(activity, Dispatchers.Unconfined)
         ShadowLooper.idleMainLooper()
         assertNull(ShadowDialog.getLatestDialog())
     }
@@ -116,7 +117,7 @@ class LegacyLockRemovedNoticeTest {
         storeWith("pattern_hash" to "c2hhMjU2")
         launch()
 
-        LegacyLockRemovedNotice.showIfPending(activity)
+        LegacyLockRemovedNotice.showIfPending(activity, Dispatchers.Unconfined)
         ShadowLooper.idleMainLooper()
         val first = ShadowDialog.getLatestDialog() as AlertDialog
         assertTrue(first.isShowing)
@@ -128,7 +129,7 @@ class LegacyLockRemovedNoticeTest {
         ShadowLooper.idleMainLooper()
         assertFalse("closed with the old activity", first.isShowing)
         assertTrue("not answered yet", AppLockCredentials.isLegacyLockRemovedNoticePending())
-        LegacyLockRemovedNotice.showIfPending(activity)
+        LegacyLockRemovedNotice.showIfPending(activity, Dispatchers.Unconfined)
         ShadowLooper.idleMainLooper()
         val second = ShadowDialog.getLatestDialog() as AlertDialog
         assertTrue(second.isShowing)
@@ -143,7 +144,7 @@ class LegacyLockRemovedNoticeTest {
         storeWith("pattern_hash" to "c2hhMjU2")
         launch()
 
-        LegacyLockRemovedNotice.showIfPending(activity)
+        LegacyLockRemovedNotice.showIfPending(activity, Dispatchers.Unconfined)
         ShadowLooper.idleMainLooper()
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
         assertFalse(shadowOf(dialog).isCancelableOnTouchOutside)

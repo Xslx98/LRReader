@@ -42,12 +42,10 @@ import com.lanraragi.reader.LRReaderApplication
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.settings.AppLockGate
-import com.lanraragi.reader.settings.SecuritySettings
 import com.lanraragi.reader.settings.NetworkSettings
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
 import com.lanraragi.reader.dao.DatabaseResetNotice
-import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.ui.scene.BaseScene
 import com.lanraragi.reader.ui.scene.CredentialResetDialog
@@ -69,7 +67,7 @@ import kotlinx.coroutines.launch
 import com.lanraragi.framework.util.ViewUtils
 import java.io.File
 
-class MainActivity : StageActivity(), AppUnlockHost,
+class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
     NavigationView.OnNavigationItemSelectedListener, DrawerLayout.DrawerListener {
 
     private val policies = ActivityPolicies(this)
@@ -105,6 +103,7 @@ class MainActivity : StageActivity(), AppUnlockHost,
 
         private const val TAG = "MainActivity"
         private const val KEY_NAV_CHECKED_ITEM = "nav_checked_item"
+        private const val KEY_LAUNCH_PENDING = "launch_pending"
 
         /**
          * Set on the relaunch intent after [LRReaderApplication.restart] so the new
@@ -126,7 +125,11 @@ class MainActivity : StageActivity(), AppUnlockHost,
     private var mNavView: NavigationView? = null
     private var mRightDrawer: FrameLayout? = null
 
-    private val mRouter = MainIntentRouter(this)
+    private val mRouter = MainIntentRouter(this, this)
+
+    private val mLaunch by lazy {
+        LaunchCoordinator(lifecycleScope, LaunchStates::now, { LaunchStates.await() }, ::onDeferredLaunchReady)
+    }
 
     private val mNotices = MainActivityNotices(this, host = { mDrawerLayout })
 
@@ -161,10 +164,27 @@ class MainActivity : StageActivity(), AppUnlockHost,
 
     override val containerViewId: Int get() = R.id.fragment_container
 
-    override fun getLaunchAnnouncer(): Announcer {
-        return if (SecuritySettings.isLockEnabled()) {
+    override fun getLaunchAnnouncer(): Announcer? = mLaunch.state?.let(::launchAnnouncerFor)
+
+    override fun isLaunchDeferred(): Boolean = mLaunch.isPending
+
+    /** The launch route, or null when it is being decided and a request must wait for it (MainIntentRouter). */
+    override fun launchStateOrDefer(): LaunchState? = mLaunch.stateOrDefer()
+
+    /**
+     * The deferred launch is decided: start what arrived meanwhile, or the
+     * launch scene. Nothing happens when a scene got on the stack meanwhile
+     * (the lock screen pushed over a restored stage).
+     */
+    private fun onDeferredLaunchReady(state: LaunchState) {
+        if (isFinishing || isDestroyed || sceneCount != 0) return
+        if (!mRouter.replayAfterLaunch()) startScene(launchAnnouncerFor(state))
+    }
+
+    private fun launchAnnouncerFor(state: LaunchState): Announcer {
+        return if (state.locked) {
             Announcer(SecurityScene::class.java)
-        } else if (!ServerSession.isConfigured()) {
+        } else if (!state.configured) {
             // LANraragi: show server config if not yet configured
             val announcer = Announcer(ServerConfigScene::class.java)
             // Benchmark builds only (PerfSeam): auto-fill and submit the form.
@@ -210,6 +230,11 @@ class MainActivity : StageActivity(), AppUnlockHost,
         } else {
             savedInstanceState
         }
+        // The launch route, decided before StageActivity asks for it right
+        // after this method; a stage recreated while it was still being
+        // decided has no scene yet and decides it again.
+        val launchWasPending = savedInstanceState?.getBoolean(KEY_LAUNCH_PENDING) == true
+        if (savedInstanceState == null || launchWasPending) mLaunch.begin(restoredPending = launchWasPending)
         setContentView(R.layout.activity_main)
 
         val drawerLayout = ViewUtils.requireView(this, R.id.draw_view) as AppDrawerLayout
@@ -386,6 +411,7 @@ class MainActivity : StageActivity(), AppUnlockHost,
         // for persistableMode activities (which MainActivity is not), so the nav item was
         // never actually saved.
         outState.putInt(KEY_NAV_CHECKED_ITEM, mNavCheckedItem)
+        outState.putBoolean(KEY_LAUNCH_PENDING, mLaunch.isPending)
     }
 
     override fun onDestroy() {

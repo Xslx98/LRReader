@@ -42,9 +42,24 @@ object ServerSession {
     @JvmStatic
     fun getApiKey(): String? = activeServer()?.let { getApiKeyForProfile(it.id) }
 
-    /** True when a server profile is active. */
+    /** True when a server profile is active. Waits (bounded) on a cold start: not for the UI (rule D17). */
     @JvmStatic
     fun isConfigured(): Boolean = activeServer() != null
+
+    /**
+     * Whether a server profile is active, without waiting: null while the
+     * profile list has not loaded yet (or the app is still booting).
+     */
+    @JvmStatic
+    fun isConfiguredIfKnown(): Boolean? {
+        val cache = cache() ?: return null
+        return if (cache.isLoaded) cache.activeServer.value != null else null
+    }
+
+    /** Suspends until the profile list has loaded once; unbounded, so callers bound it. */
+    suspend fun awaitProfilesLoaded() {
+        cache()?.awaitInitialized()
+    }
 
     /** ID of the active server profile, 0 if none. */
     @JvmStatic

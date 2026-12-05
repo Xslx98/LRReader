@@ -176,6 +176,14 @@ abstract class StageActivity : AppCompatActivity() {
     protected abstract fun getLaunchAnnouncer(): Announcer?
 
     /**
+     * True while the subclass decides its launch scene later (it waits for
+     * state that is not ready on the main thread) and starts it itself. A
+     * MAIN launch with no announcer is then not an unrecognized intent.
+     * Asked once, in `onCreate`, right after [getLaunchAnnouncer].
+     */
+    protected open fun isLaunchDeferred(): Boolean = false
+
+    /**
      * Can't recognize intent in first time `onCreate` and `onNewIntent`,
      * null included.
      */
@@ -246,7 +254,8 @@ abstract class StageActivity : AppCompatActivity() {
     }
 
     /**
-     * @return `true` when the intent that created the stage started a scene
+     * @return `true` when the intent that created the stage started a scene,
+     * or is a MAIN launch the subclass deferred ([isLaunchDeferred])
      */
     private fun startSceneFromLaunchIntent(intent: Intent?): Boolean {
         if (intent == null) {
@@ -254,7 +263,7 @@ abstract class StageActivity : AppCompatActivity() {
         }
         val action = intent.action
         if (Intent.ACTION_MAIN == action) {
-            val announcer = getLaunchAnnouncer() ?: return false
+            val announcer = getLaunchAnnouncer() ?: return isLaunchDeferred()
             startScene(announcer)
             return true
         }
