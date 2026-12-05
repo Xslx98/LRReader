@@ -14,10 +14,10 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/toolbarColor"
         android:elevation="4dp"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+        android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
         app:popupTheme="?attr/toolbarPopupTheme"
-        app:titleTextColor="@android:color/white"
-        app:navigationIconTint="@android:color/white" />
+        app:titleTextColor="?android:attr/textColorPrimary"
+        app:navigationIconTint="?attr/drawableColorPrimary" />
 
     <!-- One slot per screen state (StateListLayout.render) -->
     <com.lanraragi.reader.widget.StateListLayout

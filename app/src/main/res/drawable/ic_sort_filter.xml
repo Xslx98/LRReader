@@ -4,6 +4,6 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="@color/primary_drawable_dark"
+        android:fillColor="?attr/drawableColorPrimary"
         android:pathData="@string/sort_path" />
 </vector>

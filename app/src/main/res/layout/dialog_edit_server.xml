@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:hint="@string/lrr_edit_server_name"
-        app:boxStrokeColor="@color/colorPrimary"
+        app:boxStrokeColor="?attr/colorAccent"
         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -29,7 +29,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:hint="@string/lrr_server_url_hint"
-        app:boxStrokeColor="@color/colorPrimary"
+        app:boxStrokeColor="?attr/colorAccent"
         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -47,7 +47,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:hint="@string/lrr_api_key_hint"
-        app:boxStrokeColor="@color/colorPrimary"
+        app:boxStrokeColor="?attr/colorAccent"
         app:endIconMode="password_toggle"
         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
 

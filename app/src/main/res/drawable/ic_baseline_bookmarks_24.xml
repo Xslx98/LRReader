@@ -5,6 +5,6 @@
     android:viewportHeight="24"
     android:tint="?attr/colorControlNormal">
   <path
-      android:fillColor="@color/primary_drawable_dark"
+      android:fillColor="?attr/drawableColorPrimary"
       android:pathData="@string/ic_bookmarks"/>
 </vector>

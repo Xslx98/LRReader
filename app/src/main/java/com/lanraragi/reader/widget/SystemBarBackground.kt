@@ -56,7 +56,7 @@ class SystemBarBackground(
     companion object {
         /**
          * Gives [root] the theme's status-bar colour (`colorPrimaryDark`) and
-         * navigation-bar colour, and dark navigation buttons on a light theme,
+         * navigation-bar colour, and dark status and navigation icons on a light theme,
          * matching MainNavDrawer.applySystemBarColors.
          */
         fun install(window: Window, root: View) {
@@ -66,7 +66,10 @@ class SystemBarBackground(
                 context.attrColor(androidx.appcompat.R.attr.colorPrimaryDark),
                 context.attrColor(android.R.attr.navigationBarColor),
             )
-            WindowCompat.getInsetsController(window, root).isAppearanceLightNavigationBars = context.isLightTheme()
+            WindowCompat.getInsetsController(window, root).apply {
+                isAppearanceLightStatusBars = context.isLightTheme()
+                isAppearanceLightNavigationBars = context.isLightTheme()
+            }
         }
     }
 }

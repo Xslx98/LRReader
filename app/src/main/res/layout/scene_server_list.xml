@@ -11,12 +11,12 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/toolbarColor"
         android:elevation="4dp"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+        android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
         app:popupTheme="?attr/toolbarPopupTheme"
         app:title="@string/nav_server_config"
-        app:titleTextColor="@android:color/white"
+        app:titleTextColor="?android:attr/textColorPrimary"
         app:navigationIcon="?attr/homeAsUpIndicator"
-        app:navigationIconTint="@android:color/white" />
+        app:navigationIconTint="?attr/drawableColorPrimary" />
 
     <!-- One slot per screen state (StateListLayout.render); the FAB is not a slot. -->
     <com.lanraragi.reader.widget.StateListLayout
@@ -55,6 +55,8 @@
             android:layout_gravity="bottom|end"
             android:layout_margin="16dp"
             android:src="@drawable/v_add_white_x24"
+            app:backgroundTint="?attr/widgetColorThemePrimary"
+            app:tint="?attr/iconColor"
             android:contentDescription="@string/lrr_add_server" />
 
     </com.lanraragi.reader.widget.StateListLayout>

@@ -72,6 +72,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:srcCompat="@drawable/v_dots_vertical_secondary_dark_x24"
+        app:tint="?attr/galleryDetailHeaderTitleColor"
         android:contentDescription="@string/cd_more_options" />
 
     <TextView

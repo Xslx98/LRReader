@@ -51,8 +51,9 @@ class ThemeAttrsTest {
 
     @Test
     fun attrDrawable_wrapsAPlainColour() {
-        val drawable = themed(R.style.AppTheme).attrDrawable(R.attr.serverActiveRowBg)
-        assertEquals(0x1F009688, (drawable as ColorDrawable).color)
+        val context = themed(R.style.AppTheme)
+        val drawable = context.attrDrawable(R.attr.serverActiveRowBg)
+        assertEquals(context.getColor(R.color.tk_selected_light), (drawable as ColorDrawable).color)
     }
 
     @Test(expected = Resources.NotFoundException::class)

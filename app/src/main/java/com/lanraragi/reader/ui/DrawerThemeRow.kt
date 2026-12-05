@@ -94,7 +94,7 @@ class DrawerThemeRow(
                 R.color.nav_theme_dot_stroke_on_light, R.string.settings_eh_theme_light, R.drawable.v_theme_light_x24,
             ),
             Dot(
-                R.id.theme_dark, AppearanceSettings.THEME_DARK, R.color.grey_850,
+                R.id.theme_dark, AppearanceSettings.THEME_DARK, R.color.tk_canvas_dark,
                 R.color.nav_theme_dot_stroke_on_dark, R.string.settings_eh_theme_dark, R.drawable.v_theme_dark_x24,
             ),
         )
