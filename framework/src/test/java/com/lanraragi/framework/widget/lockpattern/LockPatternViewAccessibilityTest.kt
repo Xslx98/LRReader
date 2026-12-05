@@ -6,6 +6,7 @@ import android.graphics.Rect
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -63,6 +64,14 @@ class LockPatternViewAccessibilityTest {
         event.recycle()
     }
 
+    private fun hover(action: Int, x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        val event = MotionEvent.obtain(now, now, action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        view.dispatchGenericMotionEvent(event)
+        event.recycle()
+    }
+
     /** Draws dot 1 then dot 2 (the top row's first two). */
     private fun drawTwoDots() {
         touch(MotionEvent.ACTION_DOWN, CELL / 2f, CELL / 2f)
@@ -82,7 +91,7 @@ class LockPatternViewAccessibilityTest {
         drawTwoDots()
 
         val spoken = announcements()
-        assertEquals(listOf("Dot added", "Pattern started", "Dot added", "Pattern completed"), spoken)
+        assertEquals(listOf("Pattern started", "Dot added", "Dot added", "Pattern completed"), spoken)
     }
 
     @Test
@@ -90,7 +99,7 @@ class LockPatternViewAccessibilityTest {
         headphonesOn()
         drawTwoDots()
 
-        assertEquals(listOf("Dot 1 added", "Pattern started", "Dot 2 added", "Pattern completed"), announcements())
+        assertEquals(listOf("Pattern started", "Dot 1 added", "Dot 2 added", "Pattern completed"), announcements())
         assertEquals("Dot 5", dot(5).contentDescription.toString())
     }
 
@@ -102,9 +111,40 @@ class LockPatternViewAccessibilityTest {
     }
 
     @Test
+    fun drawnByExploreByTouch_theDotIsSpokenOnce() {
+        shadowOf(activity.getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        hover(MotionEvent.ACTION_HOVER_ENTER, CELL / 2f, CELL / 2f)
+        hover(MotionEvent.ACTION_HOVER_MOVE, CELL * 1.5f, CELL / 2f)
+        hover(MotionEvent.ACTION_HOVER_EXIT, CELL * 1.5f, CELL / 2f)
+
+        assertEquals(listOf("Pattern started", "Pattern completed"), announcements())
+        val entered = shadowOf(activity.getSystemService(AccessibilityManager::class.java)).sentAccessibilityEvents
+            .filter { it.eventType == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER }
+            .mapNotNull { it.contentDescription?.toString() } // The grid itself is entered too, unnamed.
+        assertEquals(listOf("Dot", "Dot"), entered)
+    }
+
+    @Test
+    fun drawnDotsAreNotSelected_onTheSpeaker() {
+        drawTwoDots()
+
+        assertFalse(dot(1).isSelected)
+    }
+
+    @Test
+    fun drawnDotsAreNotSelected_inStealthMode() {
+        headphonesOn()
+        view.isInStealthMode = true
+        drawTwoDots()
+
+        assertFalse(dot(1).isSelected)
+    }
+
+    @Test
     fun eachDotIsANodeOverItsCell_selectedOnceDrawn() {
+        headphonesOn()
         val centre = dot(5)
-        assertEquals("Dot", centre.contentDescription.toString())
+        assertEquals("Dot 5", centre.contentDescription.toString())
         val bounds = Rect()
         @Suppress("DEPRECATION")
         centre.getBoundsInParent(bounds)
