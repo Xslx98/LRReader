@@ -30,12 +30,14 @@ class SystemBarBackground(
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        fill(canvas, statusColor, b.left, b.top, b.right, b.top + view.paddingTop)
-        fill(canvas, navigationColor, b.left, b.bottom - view.paddingBottom, b.right, b.bottom)
-        val top = b.top + view.paddingTop
-        val bottom = b.bottom - view.paddingBottom
-        fill(canvas, navigationColor, b.left, top, b.left + view.paddingLeft, bottom)
-        fill(canvas, navigationColor, b.right - view.paddingRight, top, b.right, bottom)
+        // A side navigation bar (landscape) runs the full height, status bar
+        // corner included; the status band spans what is left between.
+        val left = b.left + view.paddingLeft
+        val right = b.right - view.paddingRight
+        fill(canvas, navigationColor, b.left, b.top, left, b.bottom)
+        fill(canvas, navigationColor, right, b.top, b.right, b.bottom)
+        fill(canvas, statusColor, left, b.top, right, b.top + view.paddingTop)
+        fill(canvas, navigationColor, left, b.bottom - view.paddingBottom, right, b.bottom)
     }
 
     private fun fill(canvas: Canvas, color: Int, left: Int, top: Int, right: Int, bottom: Int) {

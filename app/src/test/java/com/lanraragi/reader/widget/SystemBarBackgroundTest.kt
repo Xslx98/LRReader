@@ -10,6 +10,8 @@ import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.util.attrColor
 import com.lanraragi.reader.R
+import com.lanraragi.reader.Settings
+import com.lanraragi.reader.ui.LicenseActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +50,7 @@ class SystemBarBackgroundTest {
         assertEquals("content left to the content", Color.TRANSPARENT, bitmap.getPixel(10, 150))
         assertEquals("navigation bar at the bottom", Color.BLUE, bitmap.getPixel(10, 280))
         assertEquals("navigation bar on the side", Color.BLUE, bitmap.getPixel(90, 150))
+        assertEquals("side navigation bar's top corner", Color.BLUE, bitmap.getPixel(90, 10))
     }
 
     @Test
@@ -71,6 +74,15 @@ class SystemBarBackgroundTest {
             assertEquals(name, theme == R.style.AppTheme_Settings, lightButtons)
             controller.destroy()
         }
+    }
+
+    @Test
+    fun toolbarScreensInstallIt() {
+        Settings.initialize(ApplicationProvider.getApplicationContext())
+        val controller = Robolectric.buildActivity(LicenseActivity::class.java).setup()
+        val root = controller.get().findViewById<android.view.View>(R.id.toolbar_root)
+        assertTrue(root.background is SystemBarBackground)
+        controller.destroy()
     }
 
     @Test
