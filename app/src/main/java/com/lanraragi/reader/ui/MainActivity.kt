@@ -137,7 +137,13 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
 
     private val mNavDrawer = MainNavDrawer(
         this,
-        openSettings = { settingsLauncher.launch(Intent(this, SettingsActivity::class.java)) },
+        openSettings = { screen ->
+            settingsLauncher.launch(
+                Intent(this, SettingsActivity::class.java).apply {
+                    if (screen != null) putExtra(SettingsActivity.KEY_INITIAL_SCREEN, screen)
+                }
+            )
+        },
         closeDrawers = { mDrawerLayout?.closeDrawers() },
     )
 

@@ -1,5 +1,7 @@
 package com.lanraragi.reader.ui
 
+import android.os.Parcelable
+import android.util.SparseArray
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
@@ -34,6 +36,7 @@ import org.robolectric.annotation.Config
 class DrawerThemeRowTest {
 
     private val picks = mutableListOf<Int>()
+    private var summaryClicks = 0
 
     @Before
     fun setUp() {
@@ -48,6 +51,7 @@ class DrawerThemeRowTest {
         Settings.getPreferences().edit()
             .remove(AppearanceSettings.KEY_THEME)
             .remove(AppearanceSettings.KEY_DARK_THEME_VARIANT)
+            .remove(AppearanceSettings.KEY_THEME_AUTO_SWITCH)
             .commit()
     }
 
@@ -61,7 +65,7 @@ class DrawerThemeRowTest {
         controller.create()
         activity.setContentView(R.layout.activity_main)
         val row = activity.findViewById<View>(R.id.theme_switch)
-        DrawerThemeRow(row) { picked, _ -> picks += picked }.bind()
+        DrawerThemeRow(row, onSummaryClicked = { summaryClicks++ }) { picked, _ -> picks += picked }.bind()
         return row
     }
 
@@ -108,6 +112,51 @@ class DrawerThemeRowTest {
     fun tappingTheCurrentDotDoesNothing() {
         val row = bindRow(AppearanceSettings.THEME_DARK)
         row.dot(R.id.theme_dark).performClick()
+        assertTrue(picks.isEmpty())
+    }
+
+    @Test
+    fun aRecreateAfterAThemeChangeElsewhereIsNoPick() {
+        // Dark is on and its dot checked when the activity saves its views...
+        val old = bindRow(AppearanceSettings.THEME_DARK)
+        val saved = SparseArray<Parcelable>()
+        old.rootView.saveHierarchyState(saved)
+        // ...then Settings switches to Light and every activity is recreated.
+        val row = bindRow(AppearanceSettings.THEME_LIGHT)
+        row.rootView.restoreHierarchyState(saved)
+        assertTrue("restoring the old dot is not a pick", picks.isEmpty())
+        assertEquals(R.id.theme_light, row.checkedId())
+    }
+
+    @Test
+    fun withFollowSystemOnTheCaptionSaysSo() {
+        val off = bindRow(AppearanceSettings.THEME_BLACK)
+        assertEquals(
+            off.context.getString(R.string.settings_eh_theme),
+            off.findViewById<TextView>(R.id.theme_caption).text.toString(),
+        )
+
+        Settings.putBoolean(AppearanceSettings.KEY_THEME_AUTO_SWITCH, true)
+        val row = bindRow(AppearanceSettings.THEME_BLACK)
+        val context = row.context
+        val black = context.getString(R.string.settings_eh_theme_black)
+        assertEquals(
+            context.getString(R.string.nav_theme_follows_system),
+            row.findViewById<TextView>(R.id.theme_caption).text.toString(),
+        )
+        assertEquals(black, row.findViewById<TextView>(R.id.theme_name).text.toString())
+        val description = row.findViewById<View>(R.id.theme_summary).contentDescription.toString()
+        assertTrue(description, description.contains(black))
+        assertTrue(description, description.contains(context.getString(R.string.settings_eh_theme_auto_switch)))
+    }
+
+    @Test
+    fun theSummaryOpensSettingsAndIsNoPick() {
+        val row = bindRow(AppearanceSettings.THEME_LIGHT)
+        val summary = row.findViewById<View>(R.id.theme_summary)
+        assertTrue(summary.isClickable)
+        summary.performClick()
+        assertEquals(1, summaryClicks)
         assertTrue(picks.isEmpty())
     }
 

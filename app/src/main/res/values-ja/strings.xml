@@ -620,6 +620,8 @@
     <string name="have_new_version">タップで新しいギャラリーのバージョンを表示</string>
     <string name="archiver_downloading">アーカイブをダウンロード中 %s</string>
     <string name="settings_eh_theme_auto_switch">システムのダークモードに従う</string>
+    <string name="nav_theme_follows_system">システムに従う</string>
+    <string name="nav_theme_follow_system_off">システムのダークモードに従うのをオフにしました</string>
     <!-- S-Pen Actions(Samsung only) -->
     <string name="spen_previous_page">前のページ</string>
     <string name="spen_next_page">次のページ</string>

@@ -37,11 +37,21 @@ object AppearanceSettings {
      * A theme picked directly (the drawer's theme row). Dark or Black also
      * becomes the dark variant follow-system restores, so picking Black, then
      * Light, then turning follow-system on in the dark brings Black back.
+     *
+     * With follow-system on, a pick on the system's side (Dark or Black while
+     * the system is dark, Light while it is light) keeps following. A pick on
+     * the other side turns follow-system off: following would undo it at the
+     * next system change.
+     *
+     * @return true when the pick turned follow-system off.
      */
     @JvmStatic
-    fun pickTheme(theme: Int) {
+    fun pickTheme(theme: Int, isSystemDark: Boolean): Boolean {
         putTheme(theme)
         if (theme != THEME_LIGHT) putDarkThemeVariant(theme)
+        if (!isThemeAutoSwitchAvailable() || (theme != THEME_LIGHT) == isSystemDark) return false
+        Settings.putBoolean(KEY_THEME_AUTO_SWITCH, false)
+        return true
     }
 
     @JvmStatic

@@ -37,6 +37,7 @@ class ThemeAutoSwitchTest {
         Settings.getPreferences().edit()
             .remove(AppearanceSettings.KEY_THEME)
             .remove(AppearanceSettings.KEY_DARK_THEME_VARIANT)
+            .remove(AppearanceSettings.KEY_THEME_AUTO_SWITCH)
             .apply()
     }
 
@@ -91,8 +92,8 @@ class ThemeAutoSwitchTest {
     @Test
     fun aPickedBlackComesBackAfterAPickedLight() {
         // Follow-system off: Black, then Light, picked from the drawer.
-        AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK)
-        AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT)
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK, isSystemDark = false)
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT, isSystemDark = false)
         assertEquals(AppearanceSettings.THEME_LIGHT, AppearanceSettings.getTheme())
 
         // Follow-system turned on while the system is dark: Black, not Dark.
@@ -102,8 +103,46 @@ class ThemeAutoSwitchTest {
 
     @Test
     fun pickingLightKeepsTheDarkVariant() {
-        AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK)
-        AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT)
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK, isSystemDark = false)
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT, isSystemDark = false)
         assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getDarkThemeVariant())
+    }
+
+    @Test
+    fun aPickOnTheSystemsSideKeepsFollowing() {
+        Settings.putBoolean(AppearanceSettings.KEY_THEME_AUTO_SWITCH, true)
+        AppearanceSettings.putTheme(AppearanceSettings.THEME_DARK)
+        assertFalse(AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK, isSystemDark = true))
+        assertTrue(AppearanceSettings.isThemeAutoSwitchAvailable())
+        assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getTheme())
+        // The next light/dark round trip brings Black back.
+        assertTrue(AppearanceSettings.syncThemeWithSystem(isSystemDark = false))
+        assertTrue(AppearanceSettings.syncThemeWithSystem(isSystemDark = true))
+        assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getTheme())
+
+        AppearanceSettings.putTheme(AppearanceSettings.THEME_LIGHT)
+        assertFalse(AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT, isSystemDark = false))
+        assertTrue(AppearanceSettings.isThemeAutoSwitchAvailable())
+    }
+
+    @Test
+    fun aPickAgainstTheSystemEndsFollowing() {
+        Settings.putBoolean(AppearanceSettings.KEY_THEME_AUTO_SWITCH, true)
+        AppearanceSettings.putTheme(AppearanceSettings.THEME_DARK)
+        assertTrue(AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT, isSystemDark = true))
+        assertFalse(AppearanceSettings.isThemeAutoSwitchAvailable())
+        assertEquals(AppearanceSettings.THEME_LIGHT, AppearanceSettings.getTheme())
+
+        Settings.putBoolean(AppearanceSettings.KEY_THEME_AUTO_SWITCH, true)
+        assertTrue(AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK, isSystemDark = false))
+        assertFalse(AppearanceSettings.isThemeAutoSwitchAvailable())
+        assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getTheme())
+    }
+
+    @Test
+    fun withFollowSystemOffAPickEndsNothing() {
+        assertFalse(AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT, isSystemDark = true))
+        assertFalse(AppearanceSettings.isThemeAutoSwitchAvailable())
+        assertEquals(AppearanceSettings.THEME_LIGHT, AppearanceSettings.getTheme())
     }
 }

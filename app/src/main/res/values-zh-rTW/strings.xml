@@ -521,6 +521,8 @@
     <string name="settings_eh_theme_dark">暗色</string>
     <string name="settings_eh_theme_black">黑色</string>
     <string name="settings_eh_theme_auto_switch">跟隨系統暗色模式</string>
+    <string name="nav_theme_follows_system">跟隨系統</string>
+    <string name="nav_theme_follow_system_off">已關閉跟隨系統暗色模式</string>
     <string name="settings_eh_list_mode">列表模式</string>
     <string name="settings_eh_list_mode_detail">詳細資料</string>
     <string name="settings_eh_list_mode_thumb">縮圖</string>

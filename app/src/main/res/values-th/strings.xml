@@ -521,6 +521,8 @@
     <string name="settings_eh_theme_dark">มืด</string>
     <string name="settings_eh_theme_black">ดำ</string>
     <string name="settings_eh_theme_auto_switch">ติดตามโหมดมืดของระบบ</string>
+    <string name="nav_theme_follows_system">ตามระบบ</string>
+    <string name="nav_theme_follow_system_off">ปิดการติดตามโหมดมืดของระบบแล้ว</string>
     <string name="settings_eh_list_mode">มุมองแบบรายการ</string>
     <string name="settings_eh_list_mode_detail">แสดงรายละเอียด</string>
     <string name="settings_eh_list_mode_thumb">ภาพตัวอย่าง</string>

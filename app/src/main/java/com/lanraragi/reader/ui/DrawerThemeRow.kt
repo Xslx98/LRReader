@@ -20,11 +20,15 @@ import com.lanraragi.reader.widget.ThemeSwatchDrawable
  * right. The dots are a RadioGroup of platform RadioButtons, so TalkBack reads
  * them as a single-choice group ("Dark, radio button, not checked, 2 of 3").
  *
+ * With follow-system on, the caption above the name says so.
+ *
  * [onThemePicked] gets the picked theme and the dot that was tapped; it is
  * not called while binding, and a tap on the checked dot changes nothing.
+ * [onSummaryClicked] runs on a tap on the left part.
  */
 class DrawerThemeRow(
     private val row: View,
+    private val onSummaryClicked: () -> Unit,
     private val onThemePicked: (theme: Int, dot: View) -> Unit,
 ) {
 
@@ -42,10 +46,21 @@ class DrawerThemeRow(
         val current = AppearanceSettings.getTheme()
         val currentDot = dotFor(current)
         val name = context.getString(currentDot.name)
+        val followSystem = AppearanceSettings.isThemeAutoSwitchAvailable()
         row.findViewById<ImageView>(R.id.theme_icon)?.setImageResource(currentDot.icon)
+        row.findViewById<TextView>(R.id.theme_caption)?.setText(
+            if (followSystem) R.string.nav_theme_follows_system else R.string.settings_eh_theme
+        )
         row.findViewById<TextView>(R.id.theme_name)?.text = name
-        row.findViewById<View>(R.id.theme_summary)?.contentDescription =
-            "${context.getString(R.string.settings_eh_theme)}: $name"
+        row.findViewById<View>(R.id.theme_summary)?.apply {
+            val theme = "${context.getString(R.string.settings_eh_theme)}: $name"
+            contentDescription = if (followSystem) {
+                "$theme, ${context.getString(R.string.settings_eh_theme_auto_switch)}"
+            } else {
+                theme
+            }
+            setOnClickListener { onSummaryClicked() }
+        }
 
         val group = row.findViewById<RadioGroup>(R.id.theme_dots) ?: return
         val res = context.resources

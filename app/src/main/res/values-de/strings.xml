@@ -615,6 +615,8 @@
     <string name="settings_eh_theme_dark">Dunkel</string>
     <string name="settings_eh_theme_black">Schwarz</string>
     <string name="settings_eh_theme_auto_switch">System-Dunkelmodus folgen</string>
+    <string name="nav_theme_follows_system">Wie System</string>
+    <string name="nav_theme_follow_system_off">Folgt dem System-Dunkelmodus nicht mehr</string>
 
     <!-- ExcludedLanguagesScene -->
 

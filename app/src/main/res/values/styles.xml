@@ -175,6 +175,9 @@
         <item name="android:layout_height">@dimen/nav_theme_dot_touch_size</item>
         <item name="android:button">@null</item>
         <item name="android:foreground">?attr/selectableItemBackgroundBorderless</item>
+        <!-- The stored theme is the truth: a restored checked state from before a
+             theme change elsewhere would fire the listener as a pick. -->
+        <item name="android:saveEnabled">false</item>
     </style>
 
     <style name="CustomChipChoice" parent="@style/Widget.MaterialComponents.Chip.Action">
