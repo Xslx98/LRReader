@@ -105,6 +105,8 @@
         <attr name="filledButtonColor" format="color" />
 
         <attr name="galleryDetailHeaderTitleColor" format="color" />
+        <!-- Half-transparent cover over a screen that is busy (server connect). -->
+        <attr name="loadingScrimColor" format="color" />
         <attr name="galleryDetailHeaderBackgroundColor" format="color" />
         <attr name="galleryDetailButtonBackgroundColor" format="color" />
 

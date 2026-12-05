@@ -38,7 +38,6 @@
     <dimen name="search_history_icon_padding">8dp</dimen>
     <dimen name="text_small">14sp</dimen>
     <dimen name="text_super_small">12sp</dimen>
-    <dimen name="text_more_super_small">6sp</dimen>
 
     <!-- RatingView -->
     <dimen name="rating_size">16dp</dimen>
@@ -102,9 +101,11 @@
 
     <!-- Slider -->
 
+    <dimen name="toolbar_logo_gap">12dp</dimen>
     <dimen name="corner_fab_margin">16dp</dimen>
     <dimen name="corner_fab_margin_download_bottom">70dp</dimen>
-    <dimen name="corner_fab_margin_download_right">3dp</dimen>
+    <!-- Room under the last download for the FAB: its bottom margin + its size + a gap. -->
+    <dimen name="download_list_padding_bottom_fab">142dp</dimen>
 
     <dimen name="gallery_detail_thumb_width">128dp</dimen>
     <dimen name="gallery_detail_thumb_height">192dp</dimen>
