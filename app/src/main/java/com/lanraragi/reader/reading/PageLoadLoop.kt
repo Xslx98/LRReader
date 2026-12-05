@@ -5,26 +5,19 @@ import android.os.Build
 import androidx.annotation.StringRes
 import com.lanraragi.framework.lib.image.DecodeResult
 import com.lanraragi.reader.R
+import com.lanraragi.reader.util.ImageFormat
+import com.lanraragi.reader.util.ImageMagic
 import java.io.File
 
 /**
- * Page image formats recognised by their magic bytes
- * ([ReaderPageCache.detectImageFormat]). A recognised format is a valid page
- * file, but not every format decodes on every device: AVIF needs API 31
+ * Whether this device can decode a page of this format. Every format
+ * [ImageMagic.detect] names is a valid page file, but AVIF needs API 31
  * (minSdk is 28) and the platform has no JPEG XL decoder at all.
  */
-internal enum class PageImageFormat(val displayName: String, private val minSdk: Int) {
-    JPEG("JPEG", 0),
-    PNG("PNG", 0),
-    GIF("GIF", 0),
-    WEBP("WebP", 0),
-    BMP("BMP", 0),
-    HEIF("HEIF", 0),
-    AVIF("AVIF", Build.VERSION_CODES.S),
-    JXL("JPEG XL", Int.MAX_VALUE),
-    ;
-
-    fun decodableOn(sdkInt: Int): Boolean = sdkInt >= minSdk
+internal fun ImageFormat.decodableOn(sdkInt: Int): Boolean = sdkInt >= when (this) {
+    ImageFormat.AVIF -> Build.VERSION_CODES.S
+    ImageFormat.JXL -> Int.MAX_VALUE
+    else -> 0
 }
 
 /** Why a reader page could not be shown; [message] is the page error. */
@@ -39,7 +32,7 @@ internal sealed class PageFailure(@param:StringRes private val messageRes: Int) 
     data object NotImage : PageFailure(R.string.lrr_download_failed_not_image)
 
     /** A valid file in a format this device cannot decode; deleting or re-fetching it cannot help. */
-    data class Unsupported(val format: PageImageFormat) : PageFailure(R.string.lrr_decode_unsupported_format) {
+    data class Unsupported(val format: ImageFormat) : PageFailure(R.string.lrr_decode_unsupported_format) {
         override fun message(context: Context): String =
             context.getString(R.string.lrr_decode_unsupported_format, format.displayName)
     }
@@ -55,7 +48,7 @@ internal sealed class PageFailure(@param:StringRes private val messageRes: Int) 
          * Classify a failed decode of a file of [format] (audit 2026-10-06d
          * PERF-01). Only [Corrupt] means the file itself is bad.
          */
-        fun ofDecode(result: DecodeResult<*>, format: PageImageFormat?, sdkInt: Int): PageFailure = when {
+        fun ofDecode(result: DecodeResult<*>, format: ImageFormat?, sdkInt: Int): PageFailure = when {
             result is DecodeResult.OutOfMemory -> TooLarge
             format != null && !format.decodableOn(sdkInt) -> Unsupported(format)
             else -> Corrupt
@@ -129,7 +122,7 @@ internal class PageLoadLoop<T>(
         if (!LocalPage.probe(file)) {
             return failOrRetry(isLast, PageFailure.DownloadInvalid)
         }
-        val format = ReaderPageCache.detectImageFormat(file)
+        val format = ImageMagic.detect(file)
         if (format == null) {
             file.delete()
             return failOrRetry(isLast, PageFailure.NotImage)

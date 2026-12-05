@@ -12,6 +12,7 @@ import com.lanraragi.reader.client.api.LrrFileListCache
 import com.lanraragi.reader.client.api.resolvePageUrl
 import com.lanraragi.reader.download.DurablePageWrite
 import com.lanraragi.reader.util.CacheBudget
+import com.lanraragi.reader.util.ImageMagic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -55,32 +56,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     private const val CACHE_PARENT = "lrr_pages"
     private const val BUFFER_SIZE = 65536 // 64KB for LAN transfers
     private const val SP_CACHE_ACCESS = "lrr_cache_access"
-    /**
-     * Floor below which a page file cannot be a real image. Deliberately
-     * tiny: blank separator pages stored as 1-bit PNGs or small GIFs are a
-     * few dozen to a few hundred bytes, and a 1 KB floor made such archives
-     * impossible to download or read. Real corruption is caught by the
-     * magic-byte check and the Content-Length match at write time, and
-     * files only appear under their final name via an atomic rename.
-     */
-    const val MIN_IMAGE_SIZE = 16L
     private const val DETAIL_PRELOAD_RADIUS = 1 // Pages before and after the progress page
-
-    /**
-     * Major brands of ISO-BMFF image containers the platform decoder can read:
-     * AVIF (API 31+) plus HEIF/HEIC (API 28+ = minSdk). All share the "ftyp"
-     * box at bytes 4-7 with a 4-char brand at bytes 8-11. Kept in sync with
-     * [GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS] (.avif/.heif/.heic) and the
-     * download worker's copy in [com.lanraragi.reader.download.LRRDownloadWorker].
-     */
-    private val ISO_BMFF_IMAGE_BRANDS = setOf(
-        "avif", "avis", // AV1 Image File Format (still / sequence), see AVIF_BRANDS
-        "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", // HEVC-coded
-        "mif1", "msf1", // generic HEIF (image / sequence)
-    )
-
-    /** The AV1 brands of [ISO_BMFF_IMAGE_BRANDS]; decodable on API 31+ only. */
-    private val AVIF_BRANDS = setOf("avif", "avis")
 
     /**
      * TTL for the decoded-page slot. Long enough to bridge a typical
@@ -161,80 +137,6 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
             }
 
         return dir
-    }
-
-    // ---- Image validation ----
-
-    /**
-     * Validate that a file starts with a known image format magic bytes.
-     * Supports JPEG, PNG, GIF, WebP, BMP, HEIF, AVIF, JPEG XL.
-     */
-    fun validateImageFile(file: File): Boolean = detectImageFormat(file) != null
-
-    /**
-     * The page format named by [file]'s magic bytes, or null when the file is
-     * missing, unreadable or not a known image. A known format is not
-     * necessarily decodable on this device; see [PageImageFormat.decodableOn].
-     */
-    internal fun detectImageFormat(file: File): PageImageFormat? {
-        if (!file.exists() || file.length() < 4) return null
-        return try {
-            FileInputStream(file).use { fis ->
-                val header = ByteArray(16)
-                val read = fis.read(header)
-                val format = if (read < 4) null else imageFormatOf(header, read)
-                if (format == null && read >= 4) {
-                    Log.w(
-                        TAG,
-                        String.format(
-                            "Unknown image format: %02X %02X %02X %02X",
-                            header[0], header[1], header[2], header[3]
-                        )
-                    )
-                }
-                format
-            }
-        } catch (e: IOException) {
-            Log.d(TAG, "Validate image file", e)
-            null
-        }
-    }
-
-    @Suppress("CyclomaticComplexMethod")
-    private fun imageFormatOf(header: ByteArray, read: Int): PageImageFormat? {
-        fun at(i: Int, v: Int) = header[i] == v.toByte()
-        fun ascii(i: Int, s: String) = s.indices.all { header[i + it] == s[it].code.toByte() }
-        return when {
-            // JPEG: FF D8 FF
-            at(0, 0xFF) && at(1, 0xD8) && at(2, 0xFF) -> PageImageFormat.JPEG
-            // PNG: 89 50 4E 47
-            at(0, 0x89) && at(1, 0x50) && at(2, 0x4E) && at(3, 0x47) -> PageImageFormat.PNG
-            // GIF: 47 49 46 38
-            at(0, 0x47) && at(1, 0x49) && at(2, 0x46) && at(3, 0x38) -> PageImageFormat.GIF
-            // WebP: RIFF....WEBP
-            read >= 12 && ascii(0, "RIFF") && ascii(8, "WEBP") -> PageImageFormat.WEBP
-            // BMP: 42 4D
-            at(0, 0x42) && at(1, 0x4D) -> PageImageFormat.BMP
-            // ISO-BMFF (AVIF / HEIF / HEIC): "ftyp" at bytes 4-7, 4-char
-            // major brand at bytes 8-11. Accept any brand the platform
-            // decoder can read so HEIC/HEIF pages — listed as supported
-            // page files — are not rejected as "not an image".
-            read >= 12 && ascii(4, "ftyp") -> {
-                val brand = String(header, 8, 4, Charsets.US_ASCII)
-                when (brand) {
-                    in AVIF_BRANDS -> PageImageFormat.AVIF
-                    in ISO_BMFF_IMAGE_BRANDS -> PageImageFormat.HEIF
-                    else -> null
-                }
-            }
-            // JXL naked codestream: FF 0A
-            at(0, 0xFF) && at(1, 0x0A) -> PageImageFormat.JXL
-            // JXL ISOBMFF container: 00 00 00 0C 4A 58 4C 20 0D 0A 87 0A
-            read >= 12 && at(0, 0x00) && at(1, 0x00) && at(2, 0x00) && at(3, 0x0C) &&
-                ascii(4, "JXL ") && at(8, 0x0D) && at(9, 0x0A) && at(10, 0x87) && at(11, 0x0A) ->
-                PageImageFormat.JXL
-            else -> null
-        }
     }
 
     // ---- Atomic download with validation ----
@@ -385,8 +287,8 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     private fun pageProblem(tmpFile: File, contentLength: Long, totalRead: Long): String? = when {
         contentLength > 0 && totalRead != contentLength ->
             "Incomplete download: expected $contentLength bytes, got $totalRead"
-        totalRead <= MIN_IMAGE_SIZE -> "Downloaded file too small ($totalRead bytes), likely corrupt"
-        !validateImageFile(tmpFile) -> "Downloaded file is not a valid image (bad magic bytes)"
+        totalRead <= ImageMagic.MIN_IMAGE_SIZE -> "Downloaded file too small ($totalRead bytes), likely corrupt"
+        !ImageMagic.isImage(tmpFile) -> "Downloaded file is not a valid image (bad magic bytes)"
         else -> null
     }
 

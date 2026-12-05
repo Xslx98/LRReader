@@ -1,5 +1,6 @@
 package com.lanraragi.reader.reading
 
+import com.lanraragi.reader.util.ImageMagic
 import java.io.File
 
 /**
@@ -14,8 +15,8 @@ internal object LocalPage {
 
     /**
      * True when [file] is a regular file longer than a truncated stub
-     * ([ReaderPageCache.MIN_IMAGE_SIZE]). Call it once per attempt and act on
+     * ([ImageMagic.MIN_IMAGE_SIZE]). Call it once per attempt and act on
      * that answer: a second look can see a concurrent writer's rename.
      */
-    fun probe(file: File): Boolean = file.isFile && file.length() > ReaderPageCache.MIN_IMAGE_SIZE
+    fun probe(file: File): Boolean = file.isFile && file.length() > ImageMagic.MIN_IMAGE_SIZE
 }

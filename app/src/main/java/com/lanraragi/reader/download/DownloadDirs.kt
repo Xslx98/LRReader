@@ -19,10 +19,10 @@ package com.lanraragi.reader.download
 import androidx.core.net.toUri
 import android.util.Log
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.diagnostics.Redactor
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.storage.StorageFile
+import com.lanraragi.reader.util.ImageMagic
 import java.util.Locale
 
 /**
@@ -90,7 +90,7 @@ object DownloadDirs {
 
     @JvmStatic
     fun findImageFile(dir: StorageFile, index: Int): StorageFile? {
-        for (extension in GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS) {
+        for (extension in ImageMagic.SUPPORTED_IMAGE_EXTENSIONS) {
             val filename = generateImageFilename(index, extension)
             val file = dir.findFile(filename)
             if (file != null) return file

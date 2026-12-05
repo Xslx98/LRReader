@@ -1,5 +1,6 @@
 package com.lanraragi.reader.download
 
+import com.lanraragi.reader.util.ImageMagic
 import java.io.File
 
 /**
@@ -26,8 +27,8 @@ object LocalArchiveVerifier {
     fun isComplete(
         dir: File?,
         pagecount: Int,
-        minSizeBytes: Long = LRRDownloadWorker.MIN_IMAGE_SIZE,
-        validate: (File) -> Boolean = { LRRDownloadWorker.validateImageFile(it) },
+        minSizeBytes: Long = ImageMagic.MIN_IMAGE_SIZE,
+        validate: (File) -> Boolean = ImageMagic::isImage,
     ): Boolean {
         if (dir == null || pagecount <= 0 || !dir.isDirectory) return false
         val files = dir.listFiles() ?: return false

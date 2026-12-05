@@ -1,5 +1,6 @@
 package com.lanraragi.reader.download
 
+import com.lanraragi.reader.util.ImageMagic
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -82,7 +83,7 @@ class LocalArchiveVerifierTest {
     @Test
     fun `undersized file fails even when validator accepts`() {
         val dir = tmp.newFolder()
-        page(dir, "0001.jpg", jpegBytes(size = LRRDownloadWorker.MIN_IMAGE_SIZE.toInt() - 1))
+        page(dir, "0001.jpg", jpegBytes(size = ImageMagic.MIN_IMAGE_SIZE.toInt() - 1))
         assertFalse(LocalArchiveVerifier.isComplete(dir, pagecount = 1, validate = { true }))
     }
 

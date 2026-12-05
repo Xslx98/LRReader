@@ -11563,9 +11563,9 @@ PLcom/lanraragi/reader/reading/PageAspectProbe;->probeAround(IILkotlin/jvm/funct
 PLcom/lanraragi/reader/reading/PageAspectProbe;->probeBehind(ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 PLcom/lanraragi/reader/reading/PageAspectProbe$Companion;-><init>()V
 PLcom/lanraragi/reader/reading/PageAspectProbe$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-PLcom/lanraragi/reader/reading/PageImageFormat;->$values()[Lcom/lanraragi/reader/reading/PageImageFormat;
-PLcom/lanraragi/reader/reading/PageImageFormat;-><clinit>()V
-PLcom/lanraragi/reader/reading/PageImageFormat;-><init>(Ljava/lang/String;ILjava/lang/String;I)V
+PLcom/lanraragi/reader/util/ImageFormat;->$values()[Lcom/lanraragi/reader/util/ImageFormat;
+PLcom/lanraragi/reader/util/ImageFormat;-><clinit>()V
+PLcom/lanraragi/reader/util/ImageFormat;-><init>(Ljava/lang/String;ILjava/lang/String;)V
 PLcom/lanraragi/reader/reading/PageJobs;->$r8$lambda$Z1qGCAUONFGmHZGfNzvPcpmjXuc(Ljava/lang/Integer;)Lkotlinx/coroutines/sync/Mutex;
 PLcom/lanraragi/reader/reading/PageJobs;->$r8$lambda$i_2aOZYMV9OPdCUemZ5emtnuKnY(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)Lkotlinx/coroutines/sync/Mutex;
 PLcom/lanraragi/reader/reading/PageJobs;-><init>(Ljava/util/concurrent/ConcurrentMap;)V
@@ -11615,7 +11615,7 @@ PLcom/lanraragi/reader/reading/ReaderPageCache;->cleanupOldCaches(Landroid/conte
 PLcom/lanraragi/reader/reading/ReaderPageCache;->commitTemp(Ljava/io/File;Ljava/io/File;)V
 PLcom/lanraragi/reader/reading/ReaderPageCache;->consumeDecodedPage(Ljava/lang/String;IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 PLcom/lanraragi/reader/reading/ReaderPageCache;->copyPage(Ljava/io/InputStream;Ljava/io/FileOutputStream;JILcom/lanraragi/reader/reading/ReaderPageCache$ProgressCallback;Lcom/lanraragi/reader/download/DurablePageWrite;)J
-PLcom/lanraragi/reader/reading/ReaderPageCache;->detectImageFormat$app_appReleaseRelease(Ljava/io/File;)Lcom/lanraragi/reader/reading/PageImageFormat;
+PLcom/lanraragi/reader/util/ImageMagic;->detect(Ljava/io/File;)Lcom/lanraragi/reader/util/ImageFormat;
 PLcom/lanraragi/reader/reading/ReaderPageCache;->downloadCancellable$app_appReleaseRelease(Lkotlinx/coroutines/CoroutineScope;Lokhttp3/OkHttpClient;Ljava/lang/String;Ljava/io/File;I)V
 PLcom/lanraragi/reader/reading/ReaderPageCache;->downloadCancellable$lambda$0(Ljava/util/concurrent/atomic/AtomicReference;Lkotlinx/coroutines/Job;Lokhttp3/Call;)Lkotlin/Unit;
 PLcom/lanraragi/reader/reading/ReaderPageCache;->downloadToFile$default(Lcom/lanraragi/reader/reading/ReaderPageCache;Lokhttp3/OkHttpClient;Ljava/lang/String;Ljava/io/File;ILcom/lanraragi/reader/reading/ReaderPageCache$ProgressCallback;Lkotlin/jvm/functions/Function1;Lcom/lanraragi/reader/download/DurablePageWrite;ILjava/lang/Object;)V
@@ -11626,8 +11626,9 @@ PLcom/lanraragi/reader/reading/ReaderPageCache;->getCacheDir(Landroid/content/Co
 PLcom/lanraragi/reader/reading/ReaderPageCache;->getCacheFile(Landroid/content/Context;Ljava/lang/String;I)Ljava/io/File;
 PLcom/lanraragi/reader/reading/ReaderPageCache;->getDirSize(Ljava/io/File;)J
 PLcom/lanraragi/reader/reading/ReaderPageCache;->hasWarmSlot(Ljava/lang/String;I)Z
-PLcom/lanraragi/reader/reading/ReaderPageCache;->imageFormatOf$at([BII)Z
-PLcom/lanraragi/reader/reading/ReaderPageCache;->imageFormatOf([BI)Lcom/lanraragi/reader/reading/PageImageFormat;
+PLcom/lanraragi/reader/util/ImageMagic;->formatOf$at([BII)Z
+PLcom/lanraragi/reader/util/ImageMagic;->formatOf([BI)Lcom/lanraragi/reader/util/ImageFormat;
+PLcom/lanraragi/reader/util/ImageMagic;->detect([BI)Lcom/lanraragi/reader/util/ImageFormat;
 PLcom/lanraragi/reader/reading/ReaderPageCache;->isIdChar(C)Z
 PLcom/lanraragi/reader/reading/ReaderPageCache;->joinOwned(Lkotlinx/coroutines/Job;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 PLcom/lanraragi/reader/reading/ReaderPageCache;->pageProblem(Ljava/io/File;JJ)Ljava/lang/String;
@@ -11635,7 +11636,7 @@ PLcom/lanraragi/reader/reading/ReaderPageCache;->preloadForDetail(Landroid/conte
 PLcom/lanraragi/reader/reading/ReaderPageCache;->registerActiveWarmup$lambda$0(Ljava/lang/String;Lkotlinx/coroutines/Job;Ljava/lang/Throwable;)Lkotlin/Unit;
 PLcom/lanraragi/reader/reading/ReaderPageCache;->registerActiveWarmup(Ljava/lang/String;Lkotlinx/coroutines/Job;)V
 PLcom/lanraragi/reader/reading/ReaderPageCache;->storeDecodedSlot(Ljava/lang/String;ILcom/lanraragi/framework/lib/image/Image;)V
-PLcom/lanraragi/reader/reading/ReaderPageCache;->validateImageFile(Ljava/io/File;)Z
+PLcom/lanraragi/reader/util/ImageMagic;->isImage(Ljava/io/File;)Z
 PLcom/lanraragi/reader/reading/ReaderPageCache$$ExternalSyntheticLambda0;-><init>(Ljava/util/concurrent/atomic/AtomicReference;Lkotlinx/coroutines/Job;)V
 PLcom/lanraragi/reader/reading/ReaderPageCache$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 PLcom/lanraragi/reader/reading/ReaderPageCache$$ExternalSyntheticLambda4;-><init>(Ljava/lang/String;Lkotlinx/coroutines/Job;)V

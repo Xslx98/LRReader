@@ -15,7 +15,7 @@ import java.io.File
  *
  * The download worker saves pages with their source extension and the system
  * decoder reads more than JPEG/PNG/GIF/WebP, so recognition must follow the
- * shared [GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS] whitelist: otherwise a
+ * shared [com.lanraragi.reader.util.ImageMagic.SUPPORTED_IMAGE_EXTENSIONS] whitelist: otherwise a
  * fully downloaded archive (e.g. AVIF pages) is not seen as local and every
  * page is streamed again. An incomplete copy must stream the rest.
  */

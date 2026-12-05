@@ -16,7 +16,6 @@ import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.reading.ChapterStore
 import com.lanraragi.reader.reading.ForegroundReading
 import com.lanraragi.reader.reading.LocalReadingProgress
-import com.lanraragi.reader.reading.ReaderPageCache
 import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -35,7 +34,6 @@ import okio.EOFException
 import okio.buffer
 import okio.sink
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
@@ -44,6 +42,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import com.lanraragi.reader.dao.DownloadFailureReason
+import com.lanraragi.reader.util.ImageMagic
 
 /**
  * Downloads all pages of a LANraragi archive to the download directory.
@@ -406,7 +405,7 @@ class LRRDownloadWorker(
 
     /** On disk with a valid header and size, and not marked for a re-download. */
     private fun isOnDiskAndValid(pageFile: File): Boolean =
-        pageFile.exists() && pageFile.length() > MIN_IMAGE_SIZE && validateImageFile(pageFile) &&
+        pageFile.exists() && pageFile.length() > ImageMagic.MIN_IMAGE_SIZE && ImageMagic.isImage(pageFile) &&
             !DownloadPageRepair.isMarked(pageFile)
 
     /**
@@ -517,7 +516,7 @@ class LRRDownloadWorker(
     ): Exception? =
         try {
             downloadPage(pageClient, pagePath, pageFile, i, total)
-            if (!pageFile.exists() || pageFile.length() < MIN_IMAGE_SIZE) {
+            if (!pageFile.exists() || pageFile.length() < ImageMagic.MIN_IMAGE_SIZE) {
                 if (pageFile.exists()) pageFile.delete()
                 throw CorruptPageException("Downloaded file too small or missing")
             }
@@ -667,7 +666,7 @@ class LRRDownloadWorker(
                 // responses before a tmp file is even flushed.
                 val source = body.source()
                 val header = peekHeader(source)
-                if (!validateImageHeader(header, header.size)) {
+                if (!ImageMagic.isImage(header, header.size)) {
                     throw CorruptPageException("Downloaded data is not a valid image")
                 }
 
@@ -739,7 +738,7 @@ class LRRDownloadWorker(
             // Atomic rename
             if (!tmpFile.renameTo(outFile)) {
                 tmpFile.delete()
-                if (!outFile.exists() || outFile.length() < MIN_IMAGE_SIZE) {
+                if (!outFile.exists() || outFile.length() < ImageMagic.MIN_IMAGE_SIZE) {
                     throw IOException("Failed to rename temp file")
                 }
             }
@@ -753,13 +752,13 @@ class LRRDownloadWorker(
     }
 
     /**
-     * The first [HEADER_PEEK_BYTES] of the response, without consuming them.
+     * The first [ImageMagic.HEADER_BYTES] of the response, without consuming them.
      * A helper rather than an inline `try { } catch { throw }`, which makes
      * detektMain flag every following statement as UnreachableCode.
      */
     private fun peekHeader(source: BufferedSource): ByteArray =
         try {
-            source.peek().readByteArray(HEADER_PEEK_BYTES.toLong())
+            source.peek().readByteArray(ImageMagic.HEADER_BYTES.toLong())
         } catch (e: EOFException) {
             throw CorruptPageException("Response too small to validate as image", e)
         }
@@ -787,9 +786,6 @@ class LRRDownloadWorker(
         }
 
         private const val BUFFER_SIZE = 262144         // 256KB — reduces syscall overhead on LAN
-        // Same floor as the reader (see ReaderPageCache.MIN_IMAGE_SIZE);
-        // internal so LocalArchiveVerifier applies it like the resume skip.
-        internal const val MIN_IMAGE_SIZE = ReaderPageCache.MIN_IMAGE_SIZE
         /**
          * Below this much free space no further page is downloaded (audit C21).
          * Shared with the reader's hybrid writes through [DurablePageWrite].
@@ -817,99 +813,5 @@ class LRRDownloadWorker(
         private const val PARALLEL_PAGES = 8
         // While a reader is on screen (audit PERF-13): its page goes first.
         private const val PARALLEL_PAGES_WHILE_READING = 2
-        /** Bytes peeked from an image response / file to verify magic. */
-        private const val HEADER_PEEK_BYTES = 16
-
-        /**
-         * Major brands of ISO-BMFF image containers the platform decoder can
-         * read: AVIF (API 31+) plus HEIF/HEIC (API 28+ = minSdk). All share the
-         * "ftyp" box at bytes 4-7 with a 4-char brand at bytes 8-11. Kept in sync
-         * with [com.lanraragi.reader.reading.GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS]
-         * (.avif/.heif/.heic) and the reader's copy in
-         * [com.lanraragi.reader.reading.ReaderPageCache].
-         */
-        private val ISO_BMFF_IMAGE_BRANDS = setOf(
-            "avif", "avis", // AV1 Image File Format (still / sequence)
-            "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", // HEVC-coded
-            "mif1", "msf1", // generic HEIF (image / sequence)
-        )
-
-        /**
-         * Pure header-byte image format check. Used both by
-         * [validateImageFile] (on-disk, for resume) and by [downloadPage]
-         * (in-stream, after peeking the HTTP response).
-         *
-         * Supports JPEG, PNG, GIF, WebP, BMP, AVIF, JPEG XL.
-         *
-         * @param header bytes read from the start of the image
-         * @param read number of valid bytes in [header] (may be < header.size)
-         */
-        @JvmStatic
-        fun validateImageHeader(header: ByteArray, read: Int): Boolean {
-            if (read < 4) return false
-            return when {
-                // JPEG: FF D8 FF
-                header[0] == 0xFF.toByte() && header[1] == 0xD8.toByte()
-                    && header[2] == 0xFF.toByte() -> true
-                // PNG: 89 50 4E 47
-                header[0] == 0x89.toByte() && header[1] == 0x50.toByte()
-                    && header[2] == 0x4E.toByte() && header[3] == 0x47.toByte() -> true
-                // GIF: 47 49 46 38
-                header[0] == 0x47.toByte() && header[1] == 0x49.toByte()
-                    && header[2] == 0x46.toByte() && header[3] == 0x38.toByte() -> true
-                // WebP: RIFF....WEBP
-                read >= 12 && header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte()
-                    && header[2] == 'F'.code.toByte() && header[3] == 'F'.code.toByte()
-                    && header[8] == 'W'.code.toByte() && header[9] == 'E'.code.toByte()
-                    && header[10] == 'B'.code.toByte() && header[11] == 'P'.code.toByte() -> true
-                // BMP: 42 4D
-                header[0] == 0x42.toByte() && header[1] == 0x4D.toByte() -> true
-                // ISO-BMFF (AVIF / HEIF / HEIC): "ftyp" at bytes 4-7, 4-char
-                // major brand at bytes 8-11. Accept any brand the platform
-                // decoder can read so HEIC/HEIF pages download successfully.
-                read >= 12 && header[4] == 'f'.code.toByte() && header[5] == 't'.code.toByte()
-                    && header[6] == 'y'.code.toByte() && header[7] == 'p'.code.toByte()
-                    && String(header, 8, 4, Charsets.US_ASCII) in ISO_BMFF_IMAGE_BRANDS -> true
-                // JXL naked codestream: FF 0A
-                header[0] == 0xFF.toByte() && header[1] == 0x0A.toByte() -> true
-                // JXL ISOBMFF container: 00 00 00 0C 4A 58 4C 20 0D 0A 87 0A
-                read >= 12 && header[0] == 0x00.toByte() && header[1] == 0x00.toByte()
-                    && header[2] == 0x00.toByte() && header[3] == 0x0C.toByte()
-                    && header[4] == 0x4A.toByte() && header[5] == 0x58.toByte()
-                    && header[6] == 0x4C.toByte() && header[7] == 0x20.toByte()
-                    && header[8] == 0x0D.toByte() && header[9] == 0x0A.toByte()
-                    && header[10] == 0x87.toByte() && header[11] == 0x0A.toByte() -> true
-                else -> {
-                    Log.w(
-                        TAG,
-                        "Unknown image format: %02X %02X %02X %02X".format(
-                            header[0], header[1], header[2], header[3]
-                        )
-                    )
-                    false
-                }
-            }
-        }
-
-        /**
-         * Validate that an on-disk file starts with a known image format
-         * magic. Used by the resume path (skip already-downloaded pages).
-         * Live downloads validate in-stream via [validateImageHeader] so
-         * this path is exercised only for pre-existing files.
-         */
-        @JvmStatic
-        fun validateImageFile(file: File): Boolean {
-            if (!file.exists() || file.length() < 4) return false
-            return try {
-                FileInputStream(file).use { fis ->
-                    val header = ByteArray(HEADER_PEEK_BYTES)
-                    val read = fis.read(header)
-                    validateImageHeader(header, read)
-                }
-            } catch (e: IOException) {
-                Log.w(TAG, "Failed to validate image file", e)
-                false
-            }
-        }
     }
 }
