@@ -69,23 +69,27 @@ class SecurityScene : SolidScene(),
     private val isRelockMode: Boolean
         get() = arguments?.getBoolean(KEY_RELOCK_MODE, false) == true
 
+    /** Set once the unlock is handled: the next scene may still be waiting for the profiles. */
+    private var unlockHandled = false
+
     private fun dismissAfterUnlock() {
-        if (ehContext == null || !isAdded) return
+        if (ehContext == null || !isAdded || unlockHandled) return
+        unlockHandled = true
         AppLockGate.markUnlocked()
         (activity as? com.lanraragi.reader.ui.AppUnlockHost)?.onAppUnlocked()
         // Capture context + resume intent BEFORE finishing — finish()
         // detaches this fragment so ehContext may turn null right after.
         val ctx = ehContext
         val resumeIntent = AppLockGate.consumeResumeIntent()
-        if (!isRelockMode) {
-            startSceneForCheckStep(CHECK_STEP_SECURITY, arguments)
+        val leave = {
+            finish()
+            // An Activity redirected here while locked (reader restored after
+            // process death, continue-reading widget) is reopened.
+            if (ctx != null && resumeIntent != null) {
+                ctx.startActivity(resumeIntent)
+            }
         }
-        finish()
-        // An Activity redirected here while locked (reader restored after
-        // process death, continue-reading widget) is reopened.
-        if (ctx != null && resumeIntent != null) {
-            ctx.startActivity(resumeIntent)
-        }
+        if (isRelockMode) leave() else startSceneForCheckStep(CHECK_STEP_SECURITY, arguments, leave)
     }
 
     private lateinit var viewModel: SecurityViewModel

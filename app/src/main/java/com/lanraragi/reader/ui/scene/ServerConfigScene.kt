@@ -308,8 +308,7 @@ class ServerConfigScene : SolidScene(), View.OnClickListener {
         val args = Bundle().apply {
             putString(GalleryListScene.KEY_ACTION, GalleryListScene.ACTION_HOMEPAGE)
         }
-        startSceneForCheckStep(CHECK_STEP_SIGN_IN, args)
-        finish()
+        startSceneForCheckStep(CHECK_STEP_SIGN_IN, args) { finish() }
     }
 
     private fun showProgress(animation: Boolean) {

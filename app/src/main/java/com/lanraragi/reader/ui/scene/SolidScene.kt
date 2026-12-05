@@ -19,12 +19,9 @@ package com.lanraragi.reader.ui.scene
 import android.os.Bundle
 import android.util.Log
 import androidx.lifecycle.lifecycleScope
-import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.ui.LaunchStates
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import com.lanraragi.framework.scene.Announcer
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Scene for safety, can't be covered.
@@ -52,28 +49,30 @@ open class SolidScene : BaseScene() {
         val KEY_TARGET_ARGS = "target_args"
     }
 
-    fun startSceneForCheckStep(checkStep: Int, args: Bundle?) {
+    /**
+     * Starts the scene after [checkStep], then runs [then] (the caller's own
+     * `finish()`). [then] may run later: after an unlock that came before the
+     * server profiles loaded, the next scene waits for them, and finishing
+     * the gate first would close the activity (it is the last scene).
+     */
+    fun startSceneForCheckStep(checkStep: Int, args: Bundle?, then: () -> Unit) {
         when (checkStep) {
             CHECK_STEP_SECURITY,
             CHECK_STEP_WARNING,
             CHECK_STEP_ANALYTICS -> {
                 // LANraragi: skip Warning and Analytics, go straight to server config check
                 // If LANraragi server is not configured, show ServerConfigScene
-                val configured = ServerSession.isConfiguredIfKnown()
-                if (configured != null) {
+                // Unlocked before the profiles loaded: wait (bounded) without
+                // blocking the main thread (rule D17); this gate stays until then.
+                LaunchStates.whenConfiguredKnown(lifecycleScope) { configured ->
                     afterSecurityCheck(configured, args)
-                } else {
-                    // Unlocked before the profiles loaded: wait (bounded) off
-                    // the main thread instead of blocking it (rule D17).
-                    lifecycleScope.launch {
-                        withTimeoutOrNull(LaunchStates.PROFILE_WAIT_MS) { ServerSession.awaitProfilesLoaded() }
-                        afterSecurityCheck(ServerSession.isConfiguredIfKnown() ?: true, args)
-                    }
+                    then()
                 }
             }
             CHECK_STEP_SIGN_IN,
             CHECK_STEP_SELECT_SITE -> {
                 navigateToTarget(args)
+                then()
             }
         }
     }

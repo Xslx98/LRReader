@@ -98,6 +98,23 @@ internal object LaunchStates {
         }
     }
 
+    /**
+     * Runs [block] with whether a server is set up: at once when the profile
+     * list is known, else in [scope] once it loads (bounded; the main list,
+     * not onboarding, when it does not).
+     */
+    fun whenConfiguredKnown(scope: CoroutineScope, block: (configured: Boolean) -> Unit) {
+        val configured = ServerSession.isConfiguredIfKnown()
+        if (configured != null) {
+            block(configured)
+            return
+        }
+        scope.launch {
+            withTimeoutOrNull(PROFILE_WAIT_MS) { ServerSession.awaitProfilesLoaded() }
+            block(ServerSession.isConfiguredIfKnown() ?: true)
+        }
+    }
+
     /** Waits off the main thread: the lock state (bounded, fails closed) and the profiles (bounded). */
     suspend fun await(io: CoroutineDispatcher = Dispatchers.IO): LaunchState = withContext(io) {
         val locked = AppLockCredentials.lockState().isLocked

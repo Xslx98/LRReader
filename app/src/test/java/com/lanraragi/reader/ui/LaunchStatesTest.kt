@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -73,6 +75,43 @@ class LaunchStatesTest {
 
         assertEquals(LaunchState(locked = false, configured = true), state)
         assertEquals(state, LaunchStates.now())
+    }
+
+    @Test
+    fun `an unlock before the profiles load continues once they do, exactly once`() {
+        val scheduler = TestCoroutineScheduler()
+        val seen = ArrayList<Boolean>()
+
+        LaunchStates.whenConfiguredKnown(CoroutineScope(StandardTestDispatcher(scheduler))) { seen += it }
+        scheduler.runCurrent()
+        assertEquals("the gate stays until the profiles are known", emptyList<Boolean>(), seen)
+
+        rows.value = emptyList()
+        scheduler.advanceUntilIdle()
+        assertEquals(listOf(false), seen)
+    }
+
+    @Test
+    fun `profiles that never load continue to the main list after the bound`() {
+        val scheduler = TestCoroutineScheduler()
+        val seen = ArrayList<Boolean>()
+
+        LaunchStates.whenConfiguredKnown(CoroutineScope(StandardTestDispatcher(scheduler))) { seen += it }
+        scheduler.advanceTimeBy(LaunchStates.PROFILE_WAIT_MS - 1)
+        assertEquals(emptyList<Boolean>(), seen)
+        scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(true), seen)
+    }
+
+    @Test
+    fun `known profiles continue at once`() {
+        rows.value = listOf(ServerProfile(1L, "Home", "http://192.168.0.2:3000", true, true))
+        val seen = ArrayList<Boolean>()
+
+        LaunchStates.whenConfiguredKnown(CoroutineScope(StandardTestDispatcher(TestCoroutineScheduler()))) { seen += it }
+
+        assertEquals(listOf(true), seen)
     }
 
     @Test
