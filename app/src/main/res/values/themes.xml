@@ -63,7 +63,7 @@
         <item name="serverBadge7Bg">@color/lrr_server_badge_7_bg_light</item>
         <item name="serverBadge0Fg">@color/lrr_server_badge_0_fg_light</item>
         <item name="destructiveColor">@color/destructive_action_light</item>
-        <item name="rightDrawerBackground">?android:attr/windowBackground</item>
+        <item name="rightDrawerForeground">@null</item>
         <item name="serverBadge1Fg">@color/lrr_server_badge_1_fg_light</item>
         <item name="serverBadge2Fg">@color/lrr_server_badge_2_fg_light</item>
         <item name="serverBadge3Fg">@color/lrr_server_badge_3_fg_light</item>
@@ -158,7 +158,7 @@
         <item name="serverBadge7Bg">@color/lrr_server_badge_7_bg_dark</item>
         <item name="serverBadge0Fg">@color/lrr_server_badge_0_fg_dark</item>
         <item name="destructiveColor">@color/destructive_action_dark</item>
-        <item name="rightDrawerBackground">?android:attr/windowBackground</item>
+        <item name="rightDrawerForeground">@null</item>
         <item name="serverBadge1Fg">@color/lrr_server_badge_1_fg_dark</item>
         <item name="serverBadge2Fg">@color/lrr_server_badge_2_fg_dark</item>
         <item name="serverBadge3Fg">@color/lrr_server_badge_3_fg_dark</item>
@@ -248,7 +248,7 @@
         <item name="serverBadge7Bg">@color/lrr_server_badge_7_bg_dark</item>
         <item name="serverBadge0Fg">@color/lrr_server_badge_0_fg_dark</item>
         <item name="destructiveColor">@color/destructive_action_dark</item>
-        <item name="rightDrawerBackground">@drawable/right_drawer_bg_black</item>
+        <item name="rightDrawerForeground">@drawable/right_drawer_edge_black</item>
         <item name="serverBadge1Fg">@color/lrr_server_badge_1_fg_dark</item>
         <item name="serverBadge2Fg">@color/lrr_server_badge_2_fg_dark</item>
         <item name="serverBadge3Fg">@color/lrr_server_badge_3_fg_dark</item>
