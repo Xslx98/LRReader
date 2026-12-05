@@ -1,10 +1,10 @@
-package com.lanraragi.reader.client.api
+package com.lanraragi.reader.server
 
+import com.lanraragi.reader.client.api.LRRCleartextRefusedException
+import com.lanraragi.reader.client.api.LRRUrlHelper
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
-import com.lanraragi.reader.server.ProfileLookupCache
-import com.lanraragi.reader.server.ProfileUrlCandidate
 
 /**
  * Authoritative cleartext gate for LANraragi Reader.
@@ -94,7 +94,7 @@ class LRRCleartextRejectionInterceptor(
 
     /**
      * `allowCleartext` records only the user's consent (audit C27, ruling
-     * R11); LAN hosts need none, exactly as in [LRRUrlHelper.connectWithFallback].
+     * R11); LAN hosts need none, exactly as in [ServerConnector.connectWithFallback].
      */
     private fun cleartextPermitted(consented: Boolean, url: HttpUrl): Boolean =
         consented || LRRUrlHelper.isLanAddress(url.toString())

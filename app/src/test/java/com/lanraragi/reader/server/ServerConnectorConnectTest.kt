@@ -7,8 +7,9 @@
  *
  *      http://www.apache.org/licenses/LICENSE-2.0
  */
-package com.lanraragi.reader.client.api
+package com.lanraragi.reader.server
 
+import com.lanraragi.reader.client.api.LRRCleartextRefusedException
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.awaitRequest
@@ -33,9 +34,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
-import com.lanraragi.reader.server.ServerIdentity
-import com.lanraragi.reader.server.ServerSession
-import com.lanraragi.reader.server.SecureCredentialStore
 
 /**
  * NET-7: connectWithFallback must never touch the global active server URL —
@@ -43,7 +41,7 @@ import com.lanraragi.reader.server.SecureCredentialStore
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
-class LRRUrlHelperConnectTest {
+class ServerConnectorConnectTest {
 
     private lateinit var server: MockWebServer
     private val client = OkHttpClient.Builder()
@@ -79,17 +77,17 @@ class LRRUrlHelperConnectTest {
 
     private fun baseUrl() = server.url("").toString().removeSuffix("/")
 
-    private fun LRRUrlHelper.ConnectResult.asSuccess() =
-        this as LRRUrlHelper.ConnectResult.Success
-    private fun LRRUrlHelper.ConnectResult.errorOrNull() =
-        (this as? LRRUrlHelper.ConnectResult.Failure)?.error
+    private fun ServerConnector.ConnectResult.asSuccess() =
+        this as ServerConnector.ConnectResult.Success
+    private fun ServerConnector.ConnectResult.errorOrNull() =
+        (this as? ServerConnector.ConnectResult.Failure)?.error
 
     @Test
     fun explicitUrl_withKey_sendsBearerAndLeavesGlobalUrlUntouched() = runBlocking {
         installActiveServer("http://prior.example.com:3000")
         server.enqueue(MockResponse().setResponseCode(200).setBody(infoJson))
 
-        val result = LRRUrlHelper.connectWithFallback(client, baseUrl(), "candidate-key")
+        val result = ServerConnector.connectWithFallback(client, baseUrl(), "candidate-key")
 
         assertEquals(baseUrl(), result.asSuccess().resolvedUrl)
         val expected = "Bearer " + Base64.encodeToString(
@@ -103,7 +101,7 @@ class LRRUrlHelperConnectTest {
     @Test
     fun explicitUrl_withoutKey_sendsNoAuthHeader() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(200).setBody(infoJson))
-        val result = LRRUrlHelper.connectWithFallback(client, baseUrl(), null)
+        val result = ServerConnector.connectWithFallback(client, baseUrl(), null)
         assertEquals(baseUrl(), result.asSuccess().resolvedUrl)
         assertNull(server.awaitRequest().getHeader("Authorization"))
     }
@@ -116,7 +114,7 @@ class LRRUrlHelperConnectTest {
             )
         )
 
-        val result = LRRUrlHelper.connectWithFallback(client, baseUrl(), null).asSuccess()
+        val result = ServerConnector.connectWithFallback(client, baseUrl(), null).asSuccess()
 
         assertEquals(ServerIdentity("Shelf", "0.9.8", "Ainsi", 50), result.info)
     }
@@ -142,7 +140,7 @@ class LRRUrlHelperConnectTest {
         }
 
         val hostPort = baseUrl().removePrefix("http://")
-        val result = LRRUrlHelper.connectWithFallback(client, hostPort, "k").asSuccess()
+        val result = ServerConnector.connectWithFallback(client, hostPort, "k").asSuccess()
 
         assertEquals("http://$hostPort", result.resolvedUrl)
         assertTrue(result.usedHttpFallback)
@@ -157,7 +155,7 @@ class LRRUrlHelperConnectTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody(infoJson))
         val httpsUrl = "https://" + baseUrl().removePrefix("http://")
 
-        val result = LRRUrlHelper.connectWithFallback(client, httpsUrl, "secret", allowCleartext = true)
+        val result = ServerConnector.connectWithFallback(client, httpsUrl, "secret", allowCleartext = true)
 
         val error = result.errorOrNull()
         assertTrue("explicit https must fail, got $result", error != null && error !is LRRCleartextRefusedException)
@@ -176,7 +174,7 @@ class LRRUrlHelperConnectTest {
         // request goes out — otherwise the Bearer key travels in cleartext.
         // isLanAddress is false for 198.51.100.x (TEST-NET-2), so the gate
         // fires and no socket is opened.
-        val result = LRRUrlHelper.connectWithFallback(client, "http://198.51.100.7:3000", "secret")
+        val result = ServerConnector.connectWithFallback(client, "http://198.51.100.7:3000", "secret")
 
         assertTrue(
             "explicit WAN http must be refused",
@@ -188,7 +186,7 @@ class LRRUrlHelperConnectTest {
     fun explicitHttp_toLanHost_stillAllowed() = runBlocking {
         // The gate must not block legitimate LAN cleartext testing.
         server.enqueue(MockResponse().setResponseCode(200).setBody(infoJson))
-        val result = LRRUrlHelper.connectWithFallback(client, baseUrl(), "k")
+        val result = ServerConnector.connectWithFallback(client, baseUrl(), "k")
 
         assertEquals(baseUrl(), result.asSuccess().resolvedUrl)
     }
@@ -201,7 +199,7 @@ class LRRUrlHelperConnectTest {
         // does for the saved profile. Against a TEST-NET address with no
         // server it then fails with a real network error, not a cleartext
         // refusal.
-        val result = LRRUrlHelper.connectWithFallback(
+        val result = ServerConnector.connectWithFallback(
             client, "http://198.51.100.7:3000", "secret", allowCleartext = true
         )
 
@@ -219,7 +217,7 @@ class LRRUrlHelperConnectTest {
         // allowCleartext=false profiles regardless of key, so admitting a
         // keyless WAN probe would only produce a profile whose traffic is
         // then blocked. Refuse unless opted in.
-        val result = LRRUrlHelper.connectWithFallback(client, "http://198.51.100.7:3000", null)
+        val result = ServerConnector.connectWithFallback(client, "http://198.51.100.7:3000", null)
 
         assertTrue(result.errorOrNull() is LRRCleartextRefusedException)
     }

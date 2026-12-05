@@ -7,7 +7,7 @@
  *
  *      http://www.apache.org/licenses/LICENSE-2.0
  */
-package com.lanraragi.reader.client.api
+package com.lanraragi.reader.server
 
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
-class LRRUrlHelperTestClientTest {
+class ServerConnectorTestClientTest {
 
     @Test
     fun buildTestClient_stripsAuthAndCleartextInterceptors() {
@@ -33,7 +33,7 @@ class LRRUrlHelperTestClientTest {
             .addNetworkInterceptor(LRRAuthInterceptor { null })
             .build()
 
-        val test = LRRUrlHelper.buildTestClient(base)
+        val test = ServerConnector.buildTestClient(base)
 
         assertTrue(
             "test client must carry neither global-state interceptor",

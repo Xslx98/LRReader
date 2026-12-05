@@ -1,12 +1,10 @@
-package com.lanraragi.reader.client.api
+package com.lanraragi.reader.server
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitRequest
+import com.lanraragi.reader.client.api.LRRPlaintextRefusedException
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.server.ProfileLookupCache
-import com.lanraragi.reader.server.SecureCredentialStore
-import com.lanraragi.reader.server.ServerSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
