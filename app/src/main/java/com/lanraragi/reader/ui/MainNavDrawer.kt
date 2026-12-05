@@ -135,12 +135,15 @@ class MainNavDrawer(
 
     /**
      * The theme row under the menu ([DrawerThemeRow]). Picking a theme stores
-     * it ([AppearanceSettings.pickTheme]) and recreates every activity.
+     * it ([AppearanceSettings.pickTheme]) and recreates every activity; the new
+     * MainActivity reveals it from the tapped dot ([ThemeSwitchTransition]).
      */
     fun bindThemeSwitch(container: View) {
-        DrawerThemeRow(container) { theme, _ ->
-            AppearanceSettings.pickTheme(theme)
-            (activity.application as LRReaderApplication).recreate()
+        DrawerThemeRow(container) { theme, dot ->
+            ThemeSwitchTransition.start(activity, dot) {
+                AppearanceSettings.pickTheme(theme)
+                (activity.application as LRReaderApplication).recreate()
+            }
         }.bind()
     }
 

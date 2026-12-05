@@ -267,6 +267,11 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
             // before the lock: push the lock screen over it right away.
             onForegroundLockCheck()
         }
+        // Recreated for a theme picked in the drawer: reveal the new theme
+        // from the tapped dot. Never over the lock screen.
+        ThemeSwitchTransition.take(taskId)?.let { snapshot ->
+            if (isLockScreenUp()) snapshot.bitmap.recycle() else ThemeRevealOverlay.show(this, snapshot)
+        }
         TagTranslationDatabase.update(this)
 
         // An old SHA-256 app lock was dropped on upgrade: say so once (SEC-08).
