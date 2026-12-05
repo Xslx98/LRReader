@@ -89,7 +89,6 @@
     <color name="light_green_600">#ff7cb342</color>
     <color name="yellow_800">#fff9a825</color>
     <color name="grey_825">#ff3a3a3a</color>
-    <color name="grey_800">#ff424242</color>
     <color name="grey_350">#ffcfcfcf</color>
 
     <color name="colorPrimary" >@color/teal_500</color>
@@ -119,11 +118,12 @@
     <color name="shadow_light">#38000000</color>
 
     <!-- Gallery Activity -->
-    <color name="gallery_slider_background_dark">@color/grey_800</color>
-    <!-- The reader top bar sits over the page: translucent in every reader theme. -->
-    <color name="gallery_top_bar_background">#cc000000</color>
-    <!-- The return button: dark content on the reader's accent pill. -->
-    <color name="reader_return_content">#e6000000</color>
+    <!-- Reader chrome follows the Dark tokens in both themes (the page is black). -->
+    <color name="gallery_slider_background_dark">#FF141B1A</color>
+    <!-- The reader top bar and page bubble sit over the page: the Dark canvas at 88%. -->
+    <color name="gallery_top_bar_background">#E00F1514</color>
+    <!-- The return button: deep teal content on the reader's accent pill. -->
+    <color name="reader_return_content">#FF00332D</color>
     <color name="reader_return_ripple">#33000000</color>
 
     <color name="guide_bg">#e5009688</color>
