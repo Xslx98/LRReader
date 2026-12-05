@@ -19,7 +19,6 @@ import android.os.Bundle
 import android.view.MenuItem
 import com.lanraragi.reader.R
 import com.lanraragi.reader.settings.AppearanceSettings
-import com.lanraragi.reader.ui.fragment.AdvancedFragment
 import com.lanraragi.reader.ui.fragment.AppearanceFragment
 import com.lanraragi.reader.ui.fragment.SettingsHeaders
 import com.lanraragi.reader.widget.SystemBarBackground
@@ -31,12 +30,10 @@ class SettingsActivity : BaseActivity() {
     companion object {
         /** Optional extra naming a settings screen to open directly on launch. */
         const val KEY_INITIAL_SCREEN = "initial_screen"
-        const val SCREEN_ADVANCED = "advanced"
         const val SCREEN_APPEARANCE = "appearance"
 
         /** The fragment and title of the screen [name]d by [KEY_INITIAL_SCREEN], or null. */
         internal fun initialScreen(name: String?): Pair<Fragment, Int>? = when (name) {
-            SCREEN_ADVANCED -> AdvancedFragment() to R.string.settings_advanced
             SCREEN_APPEARANCE -> AppearanceFragment() to R.string.settings_eh
             else -> null
         }

@@ -18,7 +18,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <com.lanraragi.reader.ui.fragment.BasePreference
-        android:icon="@drawable/v_sad_panda_primary_x24"
+        android:icon="@drawable/v_palette_primary_x24"
         android:title="@string/settings_eh"
 
         app:fragment="com.lanraragi.reader.ui.fragment.AppearanceFragment" />

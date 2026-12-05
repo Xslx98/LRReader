@@ -55,15 +55,6 @@
         app:entries="@array/read_cache_size_entries"
         app:entryValues="@array/read_cache_size_entry_values" />
 
-    <com.lanraragi.framework.preference.ListPreference
-        android:defaultValue="system"
-        android:key="app_language"
-        android:summary="%s"
-        android:title="@string/settings_advanced_app_language_title"
-        app:allowDividerAbove="true"
-        app:entries="@array/app_language_entries"
-        app:entryValues="@array/app_language_entry_values" />
-
     <!--    <com.lanraragi.framework.preference.SwitchPreference-->
     <!--        android:defaultValue="false"-->
     <!--        android:key="url_replace"-->

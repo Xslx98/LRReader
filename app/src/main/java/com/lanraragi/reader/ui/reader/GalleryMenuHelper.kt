@@ -102,6 +102,8 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
     private val mReadingFullscreen: SwitchCompat
     private val mCustomScreenLightness: SwitchCompat
     private val mScreenLightness: SeekBar
+    private val mStartTransferTimeValue: TextView
+    private val mScreenLightnessValue: TextView
 
     private var initialized = false
 
@@ -133,6 +135,8 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         mReadingFullscreen = view.findViewById(R.id.reading_fullscreen)
         mCustomScreenLightness = view.findViewById(R.id.custom_screen_lightness)
         mScreenLightness = view.findViewById(R.id.screen_lightness)
+        mStartTransferTimeValue = view.findViewById(R.id.start_transfer_time_value)
+        mScreenLightnessValue = view.findViewById(R.id.screen_lightness_value)
 
         // Load current values
         mScreenRotation.setSelection(ReadingSettings.getScreenRotation())
@@ -156,6 +160,9 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         mCustomScreenLightness.isChecked = ReadingSettings.getCustomScreenLightness()
         mScreenLightness.progress = ReadingSettings.getScreenLightness()
         mScreenLightness.isEnabled = ReadingSettings.getCustomScreenLightness()
+        mStartTransferTimeValue.text = ReaderSliderValues.transferTime(context, mStartTransferTime.progress)
+        mScreenLightnessValue.text = ReaderSliderValues.lightness(context, mScreenLightness.progress)
+        mScreenLightnessValue.isEnabled = mScreenLightness.isEnabled
 
         mReverseVolumePage.visibility = if (ReadingSettings.getVolumePage()) View.VISIBLE else View.GONE
 
@@ -175,6 +182,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
 
         mStartTransferTime.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                mStartTransferTimeValue.text = ReaderSliderValues.transferTime(seekBar.context, progress)
                 if (fromUser && initialized) applyCurrentSettings()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -188,6 +196,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
 
         mCustomScreenLightness.setOnCheckedChangeListener { _, isChecked ->
             mScreenLightness.isEnabled = isChecked
+            mScreenLightnessValue.isEnabled = isChecked
             if (initialized) applyCurrentSettings()
         }
 
@@ -209,6 +218,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         // Brightness: live preview + immediate apply
         mScreenLightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                mScreenLightnessValue.text = ReaderSliderValues.lightness(seekBar.context, progress)
                 if (fromUser) {
                     lightnessPreviewListener?.onProgressChanged(seekBar, progress, fromUser)
                     if (initialized) applyCurrentSettings()

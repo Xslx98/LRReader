@@ -16,7 +16,13 @@
 package com.lanraragi.reader.ui.fragment
 
 import android.os.Bundle
+import android.widget.Toast
+import androidx.preference.Preference
+import com.lanraragi.framework.preference.SeekBarPreference
 import com.lanraragi.reader.R
+import com.lanraragi.reader.settings.GuideSettings
+import com.lanraragi.reader.settings.ReadingSettings
+import com.lanraragi.reader.ui.reader.ReaderSliderValues
 
 class ReadFragment : BasePreferenceFragmentCompat() {
 
@@ -26,5 +32,20 @@ class ReadFragment : BasePreferenceFragmentCompat() {
      */
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.read_settings)
+
+        val context = requireContext()
+        findPreference<SeekBarPreference>(ReadingSettings.KEY_START_TRANSFER_TIME)?.valueFormatter =
+            { ReaderSliderValues.transferTime(context, it) }
+        findPreference<SeekBarPreference>(ReadingSettings.KEY_SCREEN_LIGHTNESS)?.valueFormatter =
+            { ReaderSliderValues.lightness(context, it) }
+        findPreference<Preference>(KEY_SHOW_GESTURE_GUIDE)?.setOnPreferenceClickListener {
+            GuideSettings.putGuideGallery(true)
+            Toast.makeText(context, R.string.settings_read_show_guide_done, Toast.LENGTH_SHORT).show()
+            true
+        }
+    }
+
+    companion object {
+        const val KEY_SHOW_GESTURE_GUIDE = "show_gesture_guide"
     }
 }

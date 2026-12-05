@@ -44,6 +44,18 @@
             android:textAppearance="?android:attr/textAppearanceListItem"
             android:ellipsize="marquee" />
 
+        <!-- The value, when the preference has a valueFormatter. -->
+        <TextView
+            android:id="@+id/seekbar_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignBaseline="@android:id/title"
+            android:layout_alignParentEnd="true"
+            android:layout_marginStart="16dp"
+            android:textAppearance="?android:attr/textAppearanceListItemSecondary"
+            android:textColor="?android:attr/textColorSecondary"
+            android:visibility="gone" />
+
         <TextView
             android:id="@android:id/summary"
             android:layout_width="wrap_content"

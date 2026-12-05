@@ -586,6 +586,10 @@
     <string name="settings_read_reading_fullscreen">全螢幕</string>
     <string name="settings_read_custom_screen_lightness">自訂義螢幕亮度</string>
     <string name="settings_read_screen_lightness">螢幕亮度</string>
+    <string name="settings_read_auto_transfer_time_value">%d 秒</string>
+    <string name="settings_read_show_guide">重新顯示手勢引導</string>
+    <string name="settings_read_show_guide_summary">下次開啟閱讀器時顯示</string>
+    <string name="settings_read_show_guide_done">下次閱讀時會顯示手勢引導</string>
 
     <string name="settings_download">下載</string>
     <string name="settings_download_download_location">下載路徑</string>

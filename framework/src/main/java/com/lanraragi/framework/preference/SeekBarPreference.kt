@@ -21,7 +21,9 @@ import android.content.res.TypedArray
 import android.os.Parcel
 import android.os.Parcelable
 import android.util.AttributeSet
+import android.view.View
 import android.widget.SeekBar
+import android.widget.TextView
 import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import com.lanraragi.framework.R
@@ -31,6 +33,14 @@ class SeekBarPreference : Preference, SeekBar.OnSeekBarChangeListener {
     private var progressValue = 0
     private var maxValue = 0
     private var trackingTouch = false
+    private var valueView: TextView? = null
+
+    /** Shows the value next to the title, updated while dragging; null shows none. */
+    var valueFormatter: ((Int) -> CharSequence)? = null
+        set(value) {
+            field = value
+            notifyChanged()
+        }
 
     /** The upper bound of [progress]. */
     var max: Int
@@ -76,10 +86,26 @@ class SeekBarPreference : Preference, SeekBar.OnSeekBarChangeListener {
         seekBar.max = maxValue
         seekBar.progress = progressValue
         seekBar.isEnabled = isEnabled
+        valueView = (holder.findViewById(R.id.seekbar_value) as TextView).also { showValue(it, progressValue) }
+    }
+
+    private fun showValue(view: TextView?, value: Int) {
+        val formatter = valueFormatter
+        view ?: return
+        view.visibility = if (formatter == null) View.GONE else View.VISIBLE
+        view.text = formatter?.invoke(value)
+        // The secondary text colour has no disabled state here; dim it like the title.
+        view.alpha = if (isEnabled) 1f else disabledAlpha(view)
+    }
+
+    private fun disabledAlpha(view: View): Float {
+        val a = view.context.obtainStyledAttributes(intArrayOf(android.R.attr.disabledAlpha))
+        return a.getFloat(0, DEFAULT_DISABLED_ALPHA).also { a.recycle() }
     }
 
     override fun onSetInitialValue(defaultValue: Any?) {
-        progress = getPersistedInt(progressValue)
+        // Nothing stored yet: start at the XML default, which the app's own getter also falls back to.
+        progress = getPersistedInt(defaultValue as? Int ?: progressValue)
     }
 
     override fun onGetDefaultValue(a: TypedArray, index: Int): Any = a.getInt(index, 0)
@@ -106,11 +132,13 @@ class SeekBarPreference : Preference, SeekBar.OnSeekBarChangeListener {
                 updateProgress(value, notifyChanged = false)
             } else {
                 seekBar.progress = progressValue
+                showValue(valueView, progressValue)
             }
         }
     }
 
     override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+        if (fromUser) showValue(valueView, progress)
         if (fromUser && !trackingTouch) {
             syncProgress(seekBar)
         }
@@ -154,6 +182,10 @@ class SeekBarPreference : Preference, SeekBar.OnSeekBarChangeListener {
         progressValue = state.progress
         maxValue = state.max
         notifyChanged()
+    }
+
+    private companion object {
+        const val DEFAULT_DISABLED_ALPHA = 0.5f
     }
 
     /** Stores the progress and max of a preference that does not persist them. */

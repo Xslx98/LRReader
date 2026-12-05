@@ -532,6 +532,10 @@
     <string name="settings_read_reading_fullscreen">フルスクリーン</string>
     <string name="settings_read_custom_screen_lightness">画面の明るさを設定する</string>
     <string name="settings_read_screen_lightness">画面の明るさ</string>
+    <string name="settings_read_auto_transfer_time_value">%d 秒</string>
+    <string name="settings_read_show_guide">ジェスチャーガイドを再表示</string>
+    <string name="settings_read_show_guide_summary">次にリーダーを開いたときに表示されます</string>
+    <string name="settings_read_show_guide_done">次に読むときにジェスチャーガイドが表示されます</string>
     <string name="settings_download">ダウンロード</string>
     <string name="settings_download_download_location">ダウンロードパス</string>
     <string name="settings_download_invalid_download_location">無効なダウンロードパス</string>

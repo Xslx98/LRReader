@@ -609,6 +609,10 @@
     <string name="settings_read_reading_fullscreen">Plein d\'écran</string>
     <string name="settings_read_custom_screen_lightness">Personaliser la luminosité d\'écran</string>
     <string name="settings_read_screen_lightness">Luminosité d\'écran</string>
+    <string name="settings_read_auto_transfer_time_value">%d s</string>
+    <string name="settings_read_show_guide">Réafficher le guide des gestes</string>
+    <string name="settings_read_show_guide_summary">Affiché à la prochaine ouverture du lecteur</string>
+    <string name="settings_read_show_guide_done">Le guide des gestes s\'affichera à la prochaine lecture</string>
 
     <!-- My Tags Activity -->
 

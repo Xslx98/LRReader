@@ -311,7 +311,7 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
         purgeLegacyHeaderCustomization()
 
         // After a language-switch process restart, take the user back to the
-        // screen the switch was made on (Advanced settings) instead of
+        // screen the switch was made on (Display settings) instead of
         // stranding them on the home scene. One-shot flag written just before
         // the restart, so ordinary launches never enter this branch.
         // NO_ANIMATION: the user is mid-"seamless" language switch — the home
@@ -323,7 +323,7 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
                     .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
                     .putExtra(
                         SettingsActivity.KEY_INITIAL_SCREEN,
-                        SettingsActivity.SCREEN_ADVANCED
+                        SettingsActivity.SCREEN_APPEARANCE
                     )
             )
         }

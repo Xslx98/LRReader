@@ -24,7 +24,7 @@ import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
-import androidx.preference.SwitchPreference
+import com.lanraragi.framework.preference.SwitchPreference
 import com.lanraragi.reader.R
 import com.lanraragi.reader.module.AppModule
 import com.lanraragi.reader.settings.UpdateSettings

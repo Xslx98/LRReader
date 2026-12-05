@@ -34,36 +34,55 @@ class AppearanceFragment : BasePreferenceFragmentCompat(),
         val themeAutoSwitch = findPreference<Preference>(AppearanceSettings.KEY_THEME_AUTO_SWITCH)
         val listMode = findPreference<Preference>(AppearanceSettings.KEY_LIST_MODE)
         val tagTranslations = findPreference<Preference>(AppearanceSettings.KEY_SHOW_TAG_TRANSLATIONS)
+        val appLanguage = findPreference<Preference>(AppearanceSettings.KEY_APP_LANGUAGE)
 
         theme?.onPreferenceChangeListener = this
         themeAutoSwitch?.onPreferenceChangeListener = this
         listMode?.onPreferenceChangeListener = this
         tagTranslations?.onPreferenceChangeListener = this
+        appLanguage?.onPreferenceChangeListener = this
     }
 
     override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-        val key = preference.key
-        if (AppearanceSettings.KEY_THEME == key) {
-            (requireActivity().application as LRReaderApplication).recreate()
-            return true
-        } else if (AppearanceSettings.KEY_LIST_MODE == key) {
-            requireActivity().setResult(Activity.RESULT_OK)
-            return true
-        } else if (AppearanceSettings.KEY_THEME_AUTO_SWITCH == key && java.lang.Boolean.TRUE == newValue) {
-            // Preserves a currently-selected BLACK (the old code stomped it
-            // with DARK whenever the system was dark at enable time).
-            // The system's mode, not this context's: see isSystemInDarkMode.
-            AppearanceSettings.syncThemeWithSystem(AppearanceSettings.isSystemInDarkMode())
-            (requireActivity().application as LRReaderApplication).recreate()
-            return true
-        } else if (AppearanceSettings.KEY_SHOW_TAG_TRANSLATIONS == key && java.lang.Boolean.TRUE == newValue) {
-            // The dataset is only fetched while translations are on (audit
-            // C26): fetch it now rather than on the next launch. Posted so the
-            // new value is persisted before update() reads it.
-            val appContext = requireContext().applicationContext
-            listView.post { TagTranslationDatabase.update(appContext) }
-            return true
+        when (preference.key) {
+            AppearanceSettings.KEY_THEME -> (requireActivity().application as LRReaderApplication).recreate()
+            AppearanceSettings.KEY_LIST_MODE -> requireActivity().setResult(Activity.RESULT_OK)
+            AppearanceSettings.KEY_THEME_AUTO_SWITCH -> if (java.lang.Boolean.TRUE == newValue) {
+                // Preserves a currently-selected BLACK (the old code stomped it
+                // with DARK whenever the system was dark at enable time).
+                // The system's mode, not this context's: see isSystemInDarkMode.
+                AppearanceSettings.syncThemeWithSystem(AppearanceSettings.isSystemInDarkMode())
+                (requireActivity().application as LRReaderApplication).recreate()
+            }
+            AppearanceSettings.KEY_APP_LANGUAGE -> {
+                (newValue as? String)?.let(::restartForLanguage)
+                // Persisted by restartForLanguage, not by the preference.
+                return false
+            }
+            AppearanceSettings.KEY_SHOW_TAG_TRANSLATIONS -> if (java.lang.Boolean.TRUE == newValue) {
+                // The dataset is only fetched while translations are on (audit
+                // C26): fetch it now rather than on the next launch. Posted so the
+                // new value is persisted before update() reads it.
+                val appContext = requireContext().applicationContext
+                listView.post { TagTranslationDatabase.update(appContext) }
+            }
         }
         return true
+    }
+
+    /**
+     * A language change must refresh the application-context strings behind
+     * GetText / notifications / services, which only re-resolve their locale
+     * when attachBaseContext runs on a fresh process. An activity recreate()
+     * cannot do that, so restart the whole process. Persist the new value
+     * first (synchronously, batched with the route mark that brings the
+     * fresh process back to this screen) so the fresh process reads it
+     * in attachBaseContext. On API 33+ the system's per-app language
+     * gets the new value before the restart as well.
+     */
+    private fun restartForLanguage(language: String) {
+        AppearanceSettings.putAppLanguageForRestart(language)
+        AppearanceSettings.mirrorAppLanguageToSystem(requireContext(), language)
+        (requireActivity().application as LRReaderApplication).restart()
     }
 }

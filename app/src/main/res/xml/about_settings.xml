@@ -31,7 +31,7 @@
         android:summary="@string/settings_about_check_for_updates_summary"
         app:allowDividerAbove="true" />
 
-    <SwitchPreference
+    <com.lanraragi.framework.preference.SwitchPreference
         android:key="auto_check_for_updates"
         android:title="@string/settings_about_auto_check_for_updates"
         android:summary="@string/settings_about_auto_check_for_updates_summary" />

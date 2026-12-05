@@ -90,6 +90,22 @@
 
     <com.lanraragi.framework.preference.SwitchPreference
         android:defaultValue="true"
+        android:key="reader_continuation"
+        android:title="@string/settings_read_continuation"
+        app:allowDividerAbove="true" />
+
+    <com.lanraragi.framework.preference.SwitchPreference
+        android:defaultValue="false"
+        android:key="reader_continuation_swipe"
+        android:title="@string/settings_read_continuation_swipe" />
+
+    <com.lanraragi.framework.preference.SwitchPreference
+        android:defaultValue="false"
+        android:key="reader_stamps"
+        android:title="@string/settings_read_stamps" />
+
+    <com.lanraragi.framework.preference.SwitchPreference
+        android:defaultValue="true"
         android:key="gallery_show_clock"
         android:title="@string/settings_read_show_clock" />
 
@@ -134,5 +150,12 @@
         android:key="screen_lightness"
         android:title="@string/settings_read_screen_lightness"
         app:max="200" />
+
+    <Preference
+        android:key="show_gesture_guide"
+        android:persistent="false"
+        android:summary="@string/settings_read_show_guide_summary"
+        android:title="@string/settings_read_show_guide"
+        app:allowDividerAbove="true" />
 
 </PreferenceScreen>
