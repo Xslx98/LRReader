@@ -26,7 +26,6 @@ class ThemeAttrsTest {
     fun isLightTheme_followsTheAppThemes() {
         assertTrue(themed(R.style.AppTheme).isLightTheme())
         assertFalse(themed(R.style.AppTheme_Dark).isLightTheme())
-        assertFalse(themed(R.style.AppTheme_Black).isLightTheme())
     }
 
     @Test

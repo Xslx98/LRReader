@@ -20,31 +20,20 @@
     <!-- secondary_drawable_light   26% -->
     <!-- primary_drawable_dark     100% -->
     <!-- secondary_drawable_dark    60% (Apple HIG secondaryLabel) -->
-    <!-- primary_drawable_black     80% -->
-    <!-- secondary_drawable_black   60% (Apple HIG secondaryLabel) -->
     <color name="primary_drawable_light">#8a000000</color>
     <color name="secondary_drawable_light">#42000000</color>
     <color name="primary_drawable_dark">#ffffffff</color>
     <color name="secondary_drawable_dark">#99ffffff</color>
-    <color name="primary_drawable_black">#ccffffff</color>
-    <color name="secondary_drawable_black">#99ffffff</color>
 
     <color name="popupWindow_background_light">#ffF2F2F2</color>
     <color name="popupWindow_background_dark">#ff2E2E2E</color>
-    <color name="popupWindow_background_black">#ff151515</color>
-
-    <color name="primary_text_default_material_black">#d9ffffff</color>
-    <color name="primary_text_disabled_material_black">#4dffffff</color>
-
 
     <color name="content_light">@color/grey_100</color>
     <color name="content_dark">@color/grey_825</color>
-    <color name="content_black">@color/grey_925</color>
 
     <color name="content_activated_light">@color/grey_300</color>
     <!-- Selected rows in the dark themes: a dim teal that keeps white and teal text readable. -->
     <color name="content_activated_dark">#ff25403d</color>
-    <color name="content_activated_black">#ff1a2f2d</color>
 
 
     <color name="progress_light">@color/colorAccent</color>
@@ -55,11 +44,9 @@
 
     <color name="gallery_detail_button_background_light">@color/grey_100</color>
     <color name="gallery_detail_button_background_dark">@color/grey_800</color>
-    <color name="gallery_detail_button_background_black">@color/grey_900</color>
 
     <color name="icon_color">@color/grey_100</color>
     <color name="icon_color_dark">@color/grey_100</color>
-    <color name="icon_color_black">@color/grey_100</color>
 
     <color name="red_500">#fff44336</color>
     <color name="teal_50">#ffe0f2f1</color>
@@ -75,9 +62,6 @@
     <color name="light_green_600">#ff7cb342</color>
     <color name="yellow_800">#fff9a825</color>
     <color name="black">#ff000000</color>
-    <color name="grey_925">#ff191919</color>
-    <!-- Black theme's floating surfaces (dialogs, menus): one step above the pure-black window. -->
-    <color name="black_floating">#ff121212</color>
     <color name="grey_900">#ff212121</color>
     <color name="grey_850">#ff323232</color>
     <color name="grey_825">#ff3a3a3a</color>
@@ -109,7 +93,7 @@
 
     <!-- Outline of the drawer theme dots (ThemeSwatchDrawable): fixed per dot,
          not per theme, so each dot keeps >= 3:1 against a background of its own
-         colour. Dark outline on the white dot, light outline on the grey and black. -->
+         colour. Dark outline on the white dot, light outline on the grey one. -->
     <color name="nav_theme_dot_stroke_on_light">#73000000</color>
     <color name="nav_theme_dot_stroke_on_dark">#73ffffff</color>
 
@@ -122,7 +106,6 @@
 
     <!-- Gallery Activity -->
     <color name="gallery_slider_background_dark">@color/grey_800</color>
-    <color name="gallery_slider_background_black">@color/grey_900</color>
     <!-- The reader top bar sits over the page: translucent in every reader theme. -->
     <color name="gallery_top_bar_background">#cc000000</color>
     <!-- The return button: dark content on the reader's accent pill. -->
@@ -145,7 +128,6 @@
     <color name="shape_color_limits">@color/teal_500</color>
     <color name="home_shadow_color">@color/grey_350</color>
     <color name="home_shadow_color_dark">@color/grey_825</color>
-    <color name="home_shadow_color_black">@color/grey_825</color>
 
     <!-- Destructive action accent (e.g. archive delete confirm button text). -->
     <!-- Delete actions: >= 4.5:1 on the light cards (#F5F5F5) and on the dark ones (#3A3A3A). -->

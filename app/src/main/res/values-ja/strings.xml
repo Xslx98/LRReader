@@ -477,7 +477,6 @@
     <string name="settings_eh_theme">テーマ</string>
     <string name="settings_eh_theme_light">ライト</string>
     <string name="settings_eh_theme_dark">ダーク</string>
-    <string name="settings_eh_theme_black">ブラック</string>
     <string name="settings_eh_list_mode">リスト表示モード</string>
     <string name="settings_eh_list_mode_detail">詳細情報</string>
     <string name="settings_eh_list_mode_thumb">サムネイル</string>

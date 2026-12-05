@@ -145,7 +145,6 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     override fun getThemeResId(theme: Int): Int = when (theme) {
         AppearanceSettings.THEME_DARK -> R.style.AppTheme_Gallery_Dark
-        AppearanceSettings.THEME_BLACK -> R.style.AppTheme_Gallery_Black
         else -> R.style.AppTheme_Gallery
     }
 

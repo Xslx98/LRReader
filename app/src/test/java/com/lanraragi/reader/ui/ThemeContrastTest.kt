@@ -7,7 +7,6 @@ import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.util.attrColor
 import com.lanraragi.reader.R
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +29,6 @@ class ThemeContrastTest {
     private val themes = mapOf(
         "Light" to R.style.AppTheme,
         "Dark" to R.style.AppTheme_Dark,
-        "Black" to R.style.AppTheme_Black,
     )
 
     private fun themed(theme: Int): Context =
@@ -71,7 +69,6 @@ class ThemeContrastTest {
     fun textOnASelectedDarkRowIsReadable() {
         val selected = mapOf(
             "Dark" to (R.style.AppTheme_Dark to R.color.content_reactive_dark),
-            "Black" to (R.style.AppTheme_Black to R.color.content_reactive_black),
         )
         for ((name, pair) in selected) {
             val c = themed(pair.first)
@@ -80,11 +77,5 @@ class ThemeContrastTest {
             assertReadable("$name text on a selected row", c.attrColor(AndroidR.attr.textColorPrimary), row)
             assertReadable("$name teal text on a selected row", c.attrColor(R.attr.textColorThemePrimary), row)
         }
-    }
-
-    @Test
-    fun blackDialogsStandOffThePureBlackWindow() {
-        val c = themed(R.style.AppTheme_Black)
-        assertNotEquals(c.attrColor(AndroidR.attr.windowBackground), c.attrColor(dialogSurface))
     }
 }

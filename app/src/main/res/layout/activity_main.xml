@@ -157,11 +157,6 @@
                             android:id="@+id/theme_dark"
                             style="@style/NavThemeDot"
                             android:contentDescription="@string/settings_eh_theme_dark" />
-
-                        <android.widget.RadioButton
-                            android:id="@+id/theme_black"
-                            style="@style/NavThemeDot"
-                            android:contentDescription="@string/settings_eh_theme_black" />
                     </RadioGroup>
                 </LinearLayout>
             </LinearLayout>

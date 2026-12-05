@@ -45,8 +45,4 @@ class MainSystemBarColorsTest {
     @Test
     fun theDarkThemeGetsAGreyStripWithLightButtons() =
         applyIn(R.style.AppTheme_Main_Dark, R.color.grey_850, lightButtons = false)
-
-    @Test
-    fun theBlackThemeGetsABlackStripWithLightButtons() =
-        applyIn(R.style.AppTheme_Main_Black, android.R.color.black, lightButtons = false)
 }

@@ -33,15 +33,12 @@
 
         <!-- For light theme, it's primary dark color -->
         <!-- For dark theme, it's primary light color -->
-        <!-- For black theme, it's primary light color -->
         <attr name="drawableColorPrimary" format="color" />
         <!-- For light theme, it's secondary dark color -->
         <!-- For dark theme, it's secondary light color -->
-        <!-- For black theme, it's secondary light color -->
         <attr name="drawableColorSecondary" format="color" />
         <!-- For light theme, it's primary color -->
         <!-- For dark theme, it's primary light color -->
-        <!-- For black theme, it's primary light color -->
         <attr name="drawableColorThemePrimary" format="color" />
 
         <!-- Color of card background -->
@@ -76,7 +73,7 @@
           Each theme overrides both channels in themes.xml. Project's
           manual theme switcher uses Activity.setTheme rather than uiMode,
           so values-night/ alone wouldn't adapt for users who pick
-          Dark/Black on a light-mode system — attr indirection is required.
+          Dark on a light-mode system — attr indirection is required.
         -->
         <attr name="serverBadge0Bg" format="color" />
         <attr name="serverBadge1Bg" format="color" />
@@ -89,7 +86,7 @@
         <attr name="serverBadge0Fg" format="color" />
         <!-- Text and icon colour of delete actions, readable on the theme's cards and dialogs. -->
         <attr name="destructiveColor" format="color" />
-        <!-- Drawn over the right (quick search) drawer and its rows: Black's line on the inner edge. -->
+        <!-- Drawn over the right (quick search) drawer and its rows, e.g. a line on the inner edge; @null for none. -->
         <attr name="rightDrawerForeground" format="reference" />
         <attr name="serverBadge1Fg" format="color" />
         <attr name="serverBadge2Fg" format="color" />

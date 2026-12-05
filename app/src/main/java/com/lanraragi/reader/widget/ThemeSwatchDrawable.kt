@@ -10,7 +10,7 @@ import androidx.annotation.ColorInt
 /**
  * One swatch dot of the drawer's theme row: a disc in the theme's own window
  * colour with a thin outline, so a dot stays visible on a background of the
- * same colour (white on Light, grey on Dark, black on Black). When the owning
+ * same colour (white on Light, grey on Dark). When the owning
  * view is checked, an accent ring is drawn around the disc with a gap.
  *
  * Sizes are in pixels; the disc and ring are centred in the bounds, which are

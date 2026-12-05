@@ -18,7 +18,7 @@ import com.lanraragi.reader.widget.ThemeSwatchDrawable
  * The theme row at the bottom of MainActivity's left drawer: the current
  * theme (icon, caption, name) on the left and one swatch dot per theme on the
  * right. The dots are a RadioGroup of platform RadioButtons, so TalkBack reads
- * them as a single-choice group ("Dark, radio button, not checked, 2 of 3").
+ * them as a single-choice group ("Dark, radio button, not checked, 2 of 2").
  *
  * With follow-system on, the caption above the name says so.
  *
@@ -96,10 +96,6 @@ class DrawerThemeRow(
             Dot(
                 R.id.theme_dark, AppearanceSettings.THEME_DARK, R.color.grey_850,
                 R.color.nav_theme_dot_stroke_on_dark, R.string.settings_eh_theme_dark, R.drawable.v_theme_dark_x24,
-            ),
-            Dot(
-                R.id.theme_black, AppearanceSettings.THEME_BLACK, R.color.black,
-                R.color.nav_theme_dot_stroke_on_dark, R.string.settings_eh_theme_black, R.drawable.v_theme_black_x24,
             ),
         )
 

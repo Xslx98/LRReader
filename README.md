@@ -109,7 +109,7 @@ Tap **Test connection**; seeing the server name and version means you are in —
 | 🗑️ **远程删除 / Remote Delete** | 服务器档案删除，带可选 3 秒确认倒计时 / Server-side deletion with optional 3-second confirmation cooldown |
 | 🚀 **应用内更新 / In-App Update** | 自动检查 GitHub Releases，下载后校验大小、SHA-256 和签名证书再安装 / Auto-check GitHub Releases; the download is checked for size, SHA-256 and signing certificate before it is installed |
 | 🌐 **10 种语言 / 10 Languages** | 中文简繁/粤语、日/韩/英/法/德/西/泰 / CJK + EN/FR/DE/ES/TH |
-| 🌙 **深色模式 / Dark Mode** | 跟随系统主题，支持纯黑模式；侧边抽屉底部三个色点一点即换浅色/深色/纯黑，新主题从点击处圆形展开，点左侧进入「显示」设置 / System theme + AMOLED black; switch Light / Dark / Black from the three dots at the bottom of the drawer, with the new theme spreading out from the tap; tap the left side for Display settings |
+| 🌙 **深色模式 / Dark Mode** | 跟随系统主题；侧边抽屉底部两个色点一点即换浅色/深色，新主题从点击处圆形展开，点左侧进入「显示」设置 / Follows the system theme; switch Light / Dark from the two dots at the bottom of the drawer, with the new theme spreading out from the tap; tap the left side for Display settings |
 
 > 兼容所有较新的 LANraragi 版本；页面标注、合订本、隐藏已读完等 0.9.8 新能力在旧版服务器上自动降级。
 >

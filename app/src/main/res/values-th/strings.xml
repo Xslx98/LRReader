@@ -519,7 +519,6 @@
     <string name="settings_eh_theme">ธีม</string>
     <string name="settings_eh_theme_light">สว่าง</string>
     <string name="settings_eh_theme_dark">มืด</string>
-    <string name="settings_eh_theme_black">ดำ</string>
     <string name="settings_eh_theme_auto_switch">ติดตามโหมดมืดของระบบ</string>
     <string name="nav_theme_follows_system">ตามระบบ</string>
     <string name="nav_theme_follow_system_off">ปิดการติดตามโหมดมืดของระบบแล้ว</string>

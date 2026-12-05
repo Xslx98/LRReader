@@ -196,95 +196,6 @@
 
     <style name="AppTheme.Dark.NoActionBar.Translucent" />
 
-    <!-- =============== -->
-    <!-- Base Black Theme -->
-    <!-- =============== -->
-    <style name="BaseTheme.Black" parent="Theme.MaterialComponents">
-        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <item name="colorPrimary">@color/teal_a700</item>
-        <item name="colorPrimaryDark">@android:color/black</item>
-        <item name="android:statusBarColor">@android:color/black</item>
-        <item name="colorAccent">@color/teal_a700</item>
-        <item name="colorControlActivated">@color/teal_a700</item>
-        <item name="actionBarStyle">@style/ActionBarStyle</item>
-
-        <item name="popupWindowStyle">@color/popupWindow_background_black</item>
-        <item name="android:navigationBarColor">@android:color/black</item>
-        <item name="buttonStyle">@style/ThemeChangeButtonStyleBlack</item>
-
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:colorBackground">@android:color/black</item>
-        <item name="colorBackgroundFloating">@color/black_floating</item>
-        <item name="android:textColorPrimary">@color/primary_text_material_black</item>
-        <item name="colorEdgeEffect">@color/teal_a700</item>
-        <item name="dividerColor">@color/divider_dark</item>
-        <item name="toolbarColor">@android:color/black</item>
-        <item name="textColorThemePrimary">@color/teal_a700</item>
-        <item name="textColorThemePrimary2">@color/light_blue_A200</item>
-        <item name="textColorThemeAccent">@color/teal_a700</item>
-        <item name="drawableColorPrimary">@color/primary_drawable_black</item>
-        <item name="drawableColorSecondary">@color/secondary_drawable_black</item>
-        <item name="drawableColorThemePrimary">@color/teal_a700</item>
-        <item name="contentColorPrimary">@color/content_black</item>
-        <item name="contentColorThemePrimary">?attr/contentColorPrimary</item>
-        <item name="contentColorThemeAccent">?attr/contentColorPrimary</item>
-        <item name="contentColorReactive">@color/content_reactive_black</item>
-        <item name="widgetColorThemePrimary">@color/teal_700</item>
-        <item name="widgetColorThemeAccent">@color/teal_700</item>
-        <item name="progressColor">@color/teal_a700</item>
-        <item name="guideBackgroundColor">#e5000000</item>
-        <item name="guideTitleColor">?android:attr/textColorPrimary</item>
-        <item name="tagGroupBackgroundColor">@color/teal_800</item>
-        <item name="tagGroupTextColor">@android:color/white</item>
-        <item name="tagBackgroundColor">@color/teal_900</item>
-        <item name="tagTextColor">@color/teal_100</item>
-        <item name="serverBadge0Bg">@color/lrr_server_badge_0_bg_dark</item>
-        <item name="serverBadge1Bg">@color/lrr_server_badge_1_bg_dark</item>
-        <item name="serverBadge2Bg">@color/lrr_server_badge_2_bg_dark</item>
-        <item name="serverBadge3Bg">@color/lrr_server_badge_3_bg_dark</item>
-        <item name="serverBadge4Bg">@color/lrr_server_badge_4_bg_dark</item>
-        <item name="serverBadge5Bg">@color/lrr_server_badge_5_bg_dark</item>
-        <item name="serverBadge6Bg">@color/lrr_server_badge_6_bg_dark</item>
-        <item name="serverBadge7Bg">@color/lrr_server_badge_7_bg_dark</item>
-        <item name="serverBadge0Fg">@color/lrr_server_badge_0_fg_dark</item>
-        <item name="destructiveColor">@color/destructive_action_dark</item>
-        <item name="rightDrawerForeground">@drawable/right_drawer_edge_black</item>
-        <item name="serverBadge1Fg">@color/lrr_server_badge_1_fg_dark</item>
-        <item name="serverBadge2Fg">@color/lrr_server_badge_2_fg_dark</item>
-        <item name="serverBadge3Fg">@color/lrr_server_badge_3_fg_dark</item>
-        <item name="serverBadge4Fg">@color/lrr_server_badge_4_fg_dark</item>
-        <item name="serverBadge5Fg">@color/lrr_server_badge_5_fg_dark</item>
-        <item name="serverBadge6Fg">@color/lrr_server_badge_6_fg_dark</item>
-        <item name="serverBadge7Fg">@color/lrr_server_badge_7_fg_dark</item>
-        <item name="serverActiveRowBg">@color/lrr_server_active_row_bg_dark</item>
-        <item name="serverActiveNameColor">@color/teal_a700</item>
-        <item name="filledButtonColor">@color/teal_700</item>
-        <item name="galleryDetailHeaderTitleColor">?android:attr/textColorPrimary</item>
-        <item name="loadingScrimColor">@color/translucent_bg_dark</item>
-        <item name="galleryDetailHeaderBackgroundColor">@android:color/black</item>
-        <item name="galleryDetailButtonBackgroundColor">
-            @color/gallery_detail_button_background_black
-        </item>
-        <item name="preferenceHeaderBackground">@drawable/preference_header_background_black</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="galleryDetailDivider">@drawable/divider_gallery_detail_dark</item>
-
-        <item name="limitCountBgColor">@color/teal_a700</item>
-        <item name="limits_shape_color">@color/teal_a700</item>
-        <item name="home_shadow">@color/home_shadow_color_black</item>
-
-        <item name="iconColor">@color/icon_color_black</item>
-    </style>
-
-    <style name="AppTheme.Black" parent="BaseTheme.Black"></style>
-
-    <style name="AppTheme.Black.NoActionBar">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-    </style>
-
-    <style name="AppTheme.Black.NoActionBar.Translucent" />
-
     <!-- ========= -->
     <!-- App Theme -->
     <!-- ========= -->
@@ -292,15 +203,17 @@
 
     <style name="AppTheme.Main.Dark" parent="AppTheme.Dark.NoActionBar.Translucent" />
 
-    <style name="AppTheme.Main.Black" parent="AppTheme.Black.NoActionBar.Translucent" />
 
     <style name="AppTheme.Toolbar" parent="AppTheme.NoActionBar" />
 
     <style name="AppTheme.Toolbar.Dark" parent="AppTheme.Dark.NoActionBar" />
 
-    <style name="AppTheme.Toolbar.Black" parent="AppTheme.Black.NoActionBar" />
 
+    <!-- The reader page is pure black in every theme (it was the Black theme's
+         page; ReaderGalleryViews paints the GL view with colorBackground). -->
     <style name="AppTheme.Gallery" parent="AppTheme.Dark">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
         <item name="gallerySliderBackgroundColor">@color/gallery_slider_background_dark</item>
         <item name="windowNoTitle">true</item>
 <!--        <item name="android:windowFullscreen">true</item>-->
@@ -308,19 +221,15 @@
 
     <style name="AppTheme.Gallery.Dark" />
 
-    <style name="AppTheme.Gallery.Black" parent="AppTheme.Black.NoActionBar">
-        <item name="gallerySliderBackgroundColor">@color/gallery_slider_background_black</item>
-    </style>
 
-    <!-- White title and up arrow on the teal action bar (Light only; the dark
-         themes' action bars are already dark). -->
+    <!-- White title and up arrow on the teal action bar (Light only; the Dark
+         theme's action bar is already dark). -->
     <style name="AppTheme.Settings" parent="AppTheme">
         <item name="actionBarTheme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
     </style>
 
     <style name="AppTheme.Settings.Dark" parent="AppTheme.Dark" />
 
-    <style name="AppTheme.Settings.Black" parent="AppTheme.Black" />
 
     <!-- ============ -->
     <!-- Widget Theme -->

@@ -41,7 +41,6 @@ class SettingsActivity : BaseActivity() {
 
     override fun getThemeResId(theme: Int): Int = when (theme) {
         AppearanceSettings.THEME_DARK -> R.style.AppTheme_Settings_Dark
-        AppearanceSettings.THEME_BLACK -> R.style.AppTheme_Settings_Black
         else -> R.style.AppTheme_Settings
     }
 

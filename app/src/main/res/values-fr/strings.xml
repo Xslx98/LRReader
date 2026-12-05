@@ -718,7 +718,6 @@
     <string name="settings_eh_theme">Thème</string>
     <string name="settings_eh_theme_light">Blanc</string>
     <string name="settings_eh_theme_dark">Gris</string>
-    <string name="settings_eh_theme_black">Noir</string>
     <string name="settings_eh_theme_auto_switch">Suivre le mode sombre du système</string>
     <string name="nav_theme_follows_system">Selon le système</string>
     <string name="nav_theme_follow_system_off">Le mode sombre du système n\'est plus suivi</string>
