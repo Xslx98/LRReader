@@ -17,6 +17,7 @@ import androidx.core.content.edit
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRHttpException
+import com.lanraragi.reader.server.ServerCapabilityCache
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -160,7 +161,9 @@ object ArchiveProgressOutbox {
             fetch = { baseUrl, arcid ->
                 ServerProgress(LRRArchiveApi.getArchiveMetadata(client, baseUrl, arcid).lastreadtime)
             },
-            put = { baseUrl, arcid, page1 -> LRRArchiveApi.updateProgress(client, baseUrl, arcid, page1) },
+            put = { baseUrl, arcid, page1 ->
+                LRRArchiveApi.updateProgress(client, baseUrl, arcid, page1, ServerCapabilityCache.tracksProgress(baseUrl))
+            },
         )
     }
 

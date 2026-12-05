@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import com.lanraragi.reader.server.ServerCapabilityCache
 
 /**
  * API class for LANraragi server info operations.
@@ -18,7 +17,8 @@ object LRRServerApi {
     /**
      * GET /api/info — Test connection and get server info. Auth (when the
      * server protects /api/info) comes from LRRAuthInterceptor on the caller's
-     * client.
+     * client. Pure transport: callers in `server` record what the server
+     * reports (server.ServerCapabilityCache.recordServerInfo).
      */
     @JvmStatic
     suspend fun getServerInfo(client: OkHttpClient, baseUrl: String): LRRServerInfo =
@@ -57,11 +57,7 @@ object LRRServerApi {
                     ensureSuccess(response)
                     val body = response.body?.string()
                         ?: throw LRREmptyBodyException()
-                    val info = lrrJson.decodeFromString<LRRServerInfo>(body)
-                    // Record per-server facts (progress capability, excluded namespaces)
-                    // so later calls can honor the spec's "check /api/info first" guidance.
-                    ServerCapabilityCache.recordServerInfo(baseUrl, info)
-                    info
+                    lrrJson.decodeFromString<LRRServerInfo>(body)
                 }
             }
         }

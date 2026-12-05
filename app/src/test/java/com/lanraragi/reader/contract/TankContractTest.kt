@@ -79,7 +79,7 @@ class TankContractTest {
                 LRRTankoubonApi.getTankoubons(client, url).result.map { it.id }.toSet(),
             )
 
-            LRRTankoubonApi.updateTankProgress(client, url, tankId, seed.big.pages + 2)
+            LRRTankoubonApi.updateTankProgress(client, url, tankId, seed.big.pages + 2, serverTracksProgress = true)
             assertEquals(seed.big.pages + 2, full(tankId).progress)
 
             LRRTankoubonApi.removeFromTankoubon(client, url, tankId, second)

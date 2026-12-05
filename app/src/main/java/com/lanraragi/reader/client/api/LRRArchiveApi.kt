@@ -22,7 +22,6 @@ import okio.buffer
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
-import com.lanraragi.reader.server.ServerCapabilityCache
 
 /**
  * API class for LANraragi archive operations.
@@ -472,17 +471,21 @@ object LRRArchiveApi {
 
     /**
      * PUT /api/archives/:id/progress/:page — Update reading progress.
+     *
+     * @param serverTracksProgress what the server's /api/info said about
+     *   progress tracking (null when not known). Spec: check /api/info before
+     *   calling; on clientside-progress servers this endpoint 400s, so `false`
+     *   skips the doomed call. Required so a caller cannot forget the check.
      */
     @JvmStatic
     suspend fun updateProgress(
         client: OkHttpClient,
         baseUrl: String,
         arcid: String,
-        page: Int
+        page: Int,
+        serverTracksProgress: Boolean?,
     ) = withContext(Dispatchers.IO) {
-        // Spec: check /api/info before calling — on clientside-progress servers
-        // this endpoint 400s. Skip the doomed call when a prior /api/info said so.
-        if (ServerCapabilityCache.tracksProgress(baseUrl) == false) return@withContext
+        if (serverTracksProgress == false) return@withContext
         val url = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegments("api/archives")
             .addPathSegment(requireValidArcid(arcid))

@@ -120,6 +120,25 @@ class ServerConnectorConnectTest {
     }
 
     @Test
+    fun success_recordsWhatTheServerReportedForLaterCalls() = runBlocking {
+        // Progress PUTs and the stats page read these instead of asking again
+        // (spec: "check /api/info first"). getServerInfo itself is transport
+        // and records nothing, so the probe here must.
+        ServerCapabilityCache.clear()
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"name":"T","version":"0.9.81","server_tracks_progress":false,"excluded_namespaces":["Date_Added"," source ",""]}"""
+            )
+        )
+
+        ServerConnector.connectWithFallback(client, baseUrl(), null).asSuccess()
+
+        assertEquals(false, ServerCapabilityCache.tracksProgress(baseUrl()))
+        assertEquals(setOf("date_added", "source"), ServerCapabilityCache.excludedNamespaces(baseUrl()))
+        ServerCapabilityCache.clear()
+    }
+
+    @Test
     fun schemelessLadder_httpsFailsHttpSucceeds_globalUrlStillUntouched() = runBlocking {
         installActiveServer("http://prior.example.com:3000")
         // Schemeless 127.0.0.1:port → HTTPS attempt against the plaintext

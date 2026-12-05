@@ -384,10 +384,9 @@ class LRRTankoubonApiTest {
 
     @Test
     fun updateTankProgress_putsGlobalPagePath() = runTest {
-        ServerCapabilityCache.setTracksProgress(baseUrl, true)
         server.enqueue(MockResponse().setBody("""{"operation":"update_tank_progress","page":26,"success":1}"""))
 
-        LRRTankoubonApi.updateTankProgress(client, baseUrl, tankId, globalPage1 = 26)
+        LRRTankoubonApi.updateTankProgress(client, baseUrl, tankId, globalPage1 = 26, serverTracksProgress = true)
 
         val req = server.awaitRequest()
         assertEquals("PUT", req.method)
@@ -396,9 +395,7 @@ class LRRTankoubonApiTest {
 
     @Test
     fun updateTankProgress_skippedOnClientsideProgressServers() = runTest {
-        ServerCapabilityCache.setTracksProgress(baseUrl, false)
-
-        LRRTankoubonApi.updateTankProgress(client, baseUrl, tankId, globalPage1 = 5)
+        LRRTankoubonApi.updateTankProgress(client, baseUrl, tankId, globalPage1 = 5, serverTracksProgress = false)
 
         assertEquals(0, server.requestCount)
     }

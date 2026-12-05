@@ -2,8 +2,14 @@ package com.lanraragi.reader.reading
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRHttpException
+import com.lanraragi.reader.server.ServerCapabilityCache
+import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /**
  * Audit 2026-10-04 C20: a single-archive progress PUT that fails is kept and
@@ -177,5 +184,30 @@ class ArchiveProgressOutboxTest {
         ArchiveProgressOutbox.dropServer(base)
 
         assertEquals(listOf("http://other"), ArchiveProgressOutbox.entries().map { it.baseUrl })
+    }
+
+    /** The capability check moved out of the API: the production flush must still skip the PUT. */
+    @Test
+    fun `flushing to a clientside-progress server sends no put`() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val url = server.url("").toString().removeSuffix("/")
+            val arcid = "a".repeat(40)
+            val client = OkHttpClient.Builder().readTimeout(2, TimeUnit.SECONDS).build()
+            ServiceRegistry.initializeForTest(network = stubNetworkModule(client))
+            ServerCapabilityCache.setTracksProgress(url, false)
+            runCatching { ArchiveProgressOutbox.tracked(url, arcid, 41) { throw IOException("offline") } }
+            server.enqueue(MockResponse().setBody("""{"arcid":"$arcid","title":"t","lastreadtime":0}"""))
+
+            ArchiveProgressOutbox.flushToServers()
+
+            assertEquals(1, server.requestCount)
+            assertEquals("GET", server.takeRequest(2, TimeUnit.SECONDS)!!.method)
+        } finally {
+            ServerCapabilityCache.clear()
+            ServiceRegistry.initializeForTest(coroutine = null)
+            server.shutdown()
+        }
     }
 }

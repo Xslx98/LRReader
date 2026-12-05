@@ -17,7 +17,7 @@ suspend fun excludedNamespaces(conn: ServerConnection): Set<String> {
     if (baseUrl.isEmpty()) return emptySet()
     ServerCapabilityCache.excludedNamespaces(baseUrl)?.let { return it }
     return try {
-        LRRServerApi.getServerInfo(conn.client, baseUrl)
+        ServerCapabilityCache.recordServerInfo(baseUrl, LRRServerApi.getServerInfo(conn.client, baseUrl))
         ServerCapabilityCache.excludedNamespaces(baseUrl) ?: emptySet()
     } catch (e: CancellationException) {
         throw e
