@@ -13,9 +13,6 @@ import com.lanraragi.reader.server.OrphanProfileException
 import com.lanraragi.reader.client.api.resolvePageUrl
 import com.lanraragi.reader.server.resolveSourceBaseUrl
 import com.lanraragi.reader.dao.DownloadInfo
-import com.lanraragi.reader.reading.ChapterStore
-import com.lanraragi.reader.reading.ForegroundReading
-import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -74,6 +71,9 @@ class LRRDownloadWorker(
         /** Keeps the archive's chapters for offline reading; see [storeChaptersInBackground]. */
         suspend fun storeChapters(info: DownloadInfo, serverUrl: String)
 
+        /** A reader is on screen: fewer pages in flight leave it the server (audit PERF-13). */
+        fun isForegroundReading(): Boolean
+
         object Production : Env {
             override suspend fun serverUrl(info: DownloadInfo): String =
                 resolveSourceBaseUrl(info.serverProfileId, ServiceRegistry.dataModule.profileLookupCache)
@@ -103,9 +103,11 @@ class LRRDownloadWorker(
                     .callTimeout(CHAPTERS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                     .build()
                 val toc = LRRArchiveApi.getArchiveMetadata(client, serverUrl, info.arcid).toc
-                ChapterStore.of(ServiceRegistry.appModule.getContext())
-                    .update(LocalReadingProgress.sourceProfile(info.serverProfileId), info.arcid, toc)
+                ServiceRegistry.dataModule.downloadReadingHooks.storeChapters(info.serverProfileId, info.arcid, toc)
             }
+
+            override fun isForegroundReading(): Boolean =
+                ServiceRegistry.dataModule.downloadReadingHooks.isForegroundReading
         }
     }
 
@@ -361,7 +363,7 @@ class LRRDownloadWorker(
         try {
             OrderedPageWindow.run(
                 scope, total, PARALLEL_PAGES, { cancelled || aborted },
-                activeLimit = { if (ForegroundReading.isActive) PARALLEL_PAGES_WHILE_READING else PARALLEL_PAGES },
+                activeLimit = { if (env.isForegroundReading()) PARALLEL_PAGES_WHILE_READING else PARALLEL_PAGES },
             ) { i ->
                 val pagePath = resolvedPagePaths[i]
                 val pageFile = DownloadPageNaming.pageFile(downloadDir, i, pagePath)

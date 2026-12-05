@@ -25,8 +25,6 @@ import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadLabel
 import com.lanraragi.reader.dao.toDownloadInfoView
 import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.reading.ChapterStore
-import com.lanraragi.reader.reading.LocalReadingProgress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -578,8 +576,8 @@ class DownloadRepository(
 
     /** Removed rows give up their kept chapters; an online read brings them back. */
     private fun forgetChapters(removed: List<DownloadInfo>) {
-        ChapterStore.of(context).remove(
-            removed.map { LocalReadingProgress.sourceProfile(it.serverProfileId) to it.arcid }
+        ServiceRegistry.dataModule.downloadReadingHooks.forgetChapters(
+            removed.map { it.serverProfileId to it.arcid }
         )
     }
 

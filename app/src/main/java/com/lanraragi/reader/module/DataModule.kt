@@ -13,6 +13,8 @@ import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.QuickSearchRepository
 import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.download.DownloadManager
+import com.lanraragi.reader.download.DownloadReadingHooks
+import com.lanraragi.reader.reading.ReadingDownloadHooks
 import com.lanraragi.reader.server.ProfileLookupCache
 import com.lanraragi.reader.server.SecureCredentialStore
 import kotlinx.coroutines.flow.emitAll
@@ -29,6 +31,8 @@ class DataModule(private val context: Context) : IDataModule, Cacheable {
     override val favouriteStatusRouter: FavouriteStatusRouter by lazy { FavouriteStatusRouter() }
 
     override val downloadManager: DownloadManager by lazy { DownloadManager(context) }
+
+    override val downloadReadingHooks: DownloadReadingHooks by lazy { ReadingDownloadHooks(context) }
 
     override val historyRepository: HistoryRepository by lazy {
         val db = AppDatabase.getInstance(context)

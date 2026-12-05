@@ -78,3 +78,9 @@ D14 | ^com\.lanraragi\.reader\.ui(\.|$)        | text   | MutableSharedFlow< | -
 #     launcher/widget shells. State a profile delete must clear registers a
 #     ProfilePurgeListener in ProfilePurgeRegistrations (composition root) instead.
 D15 | ^com\.lanraragi\.reader\.server(\.|$)   | import | ^com\.lanraragi\.reader\.(cover|reading|tankoubon|category|archive|download|appwidget|shortcuts)\. | -
+
+# D16 The download engine does not reach into the reader: what it needs from it
+#     (foreground reading, chapters, progress resets) goes through
+#     download.DownloadReadingHooks, implemented by reading.ReadingDownloadHooks and
+#     installed by module.DataModule.
+D16 | ^com\.lanraragi\.reader\.download(\.|$) | import | ^com\.lanraragi\.reader\.reading\. | -

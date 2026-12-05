@@ -26,9 +26,6 @@ import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadLabel
 import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.event.TankTagSyncFailedEvent
-import com.lanraragi.reader.reading.ArchiveProgressOutbox
-import com.lanraragi.reader.reading.GalleryProvider2
-import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.dao.toDownloadInfoView
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.server.ServerCapabilityCache
@@ -695,10 +692,10 @@ class DownloadManager(
         val list = ArrayList(repo.allInfoList)
         scope.launch {
             try {
-                val ctx = ServiceRegistry.appModule.getContext()
                 val historyRepo = ServiceRegistry.dataModule.historyRepository
                 val lookupCache = ServiceRegistry.dataModule.profileLookupCache
                 val client = ServiceRegistry.networkModule.okHttpClient
+                val readingHooks = ServiceRegistry.dataModule.downloadReadingHooks
                 for (di in list) {
                     // The reader's actual resume position is reconciled from
                     // the reading_progress SP and the Room archive_json
@@ -708,7 +705,7 @@ class DownloadManager(
 
                     // 1. Local SP save + in-memory tracker, for the
                     // download's own source profile.
-                    clearLocalProgress(ctx, di.arcid, di.serverProfileId)
+                    readingHooks.clearLocalProgress(di.arcid, di.serverProfileId)
 
                     // 2. Room snapshot for this download's source profile.
                     try {
@@ -723,7 +720,7 @@ class DownloadManager(
                     // outranks any stale pair on other devices too.
                     try {
                         val baseUrl = resolveSourceBaseUrl(di.serverProfileId, lookupCache)
-                        pushProgressReset(baseUrl, di.arcid) {
+                        readingHooks.sendProgressReset(baseUrl, di.arcid) {
                             LRRArchiveApi.updateProgress(client, baseUrl, di.arcid, 1, ServerCapabilityCache.tracksProgress(baseUrl))
                         }
                     } catch (e: CancellationException) {
@@ -785,32 +782,5 @@ class DownloadManager(
         /** States a range start re-queues. */
         private val RESTARTABLE_STATES = setOf(DownloadState.NONE, DownloadState.FAILED, DownloadState.FINISH)
         const val DOWNLOAD_INFO_HEADER = "gid,token,title,title_jpn,thumb,category,posted,uploader,rating,rated,simple_lang,simple_tags,thumb_width,thumb_height,span_size,span_index,span_group_index,favorite_slot,favorite_name,pages"
-
-        /**
-         * Step 1 of a progress reset: the local save is keyed per profile, so
-         * clear the one of the download's source [sourceProfileId] (audit
-         * 2026-10-06 C37). 0 = legacy row of the active profile, as in
-         * [resolveSourceBaseUrl]. The active profile's entry goes too: builds
-         * before the 2026-10-06b fix saved a download of another server under
-         * the active profile, and the reader falls back to that entry while
-         * the source key is empty ([LocalReadingProgress.load]), so leaving it
-         * would bring the old page back.
-         */
-        internal fun clearLocalProgress(ctx: Context, arcid: String, sourceProfileId: Long) {
-            val source = LocalReadingProgress.sourceProfile(sourceProfileId)
-            GalleryProvider2.clearReadingProgress(ctx, arcid, source)
-            val active = LocalReadingProgress.profileId()
-            if (active != source) GalleryProvider2.clearReadingProgress(ctx, arcid, active)
-        }
-
-        /**
-         * The server step of a progress reset, sent through
-         * [ArchiveProgressOutbox] (audit 2026-10-06 C20): a success drops a
-         * page left pending from before the reset, which the next flush would
-         * otherwise push and so undo the reset; a failure queues the reset
-         * itself (page 1) for the next flush.
-         */
-        internal suspend fun pushProgressReset(baseUrl: String, arcid: String, put: suspend () -> Unit) =
-            ArchiveProgressOutbox.tracked(baseUrl, arcid, 0, put)
     }
 }

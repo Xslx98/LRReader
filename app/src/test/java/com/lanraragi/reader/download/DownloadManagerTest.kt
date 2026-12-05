@@ -108,6 +108,7 @@ class DownloadManagerTest {
                         kotlinx.coroutines.Dispatchers.Unconfined
                     )
                 override val downloadManager get() = throw UnsupportedOperationException("set after init")
+                override val downloadReadingHooks = com.lanraragi.reader.reading.ReadingDownloadHooks(context)
                 override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
                 override val historyRepository get() = com.lanraragi.reader.dao.HistoryRepository(db.archiveLocalStateDao(), db)
                 override val profileRepository get() = throw UnsupportedOperationException("not needed")
@@ -1037,6 +1038,36 @@ class DownloadManagerTest {
         assertFalse(com.lanraragi.reader.settings.DownloadSettings.getRemoveImageFiles())
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         assertTrue(deleted.isEmpty())
+    }
+
+    @Test
+    fun resetAllReadingProgress_clearsEachDownloadsLocalPositionUnderItsSourceProfile() {
+        val cleared = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>()
+        val sent = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val current = ServiceRegistry.dataModule
+        ServiceRegistry.overrideForTest(
+            network = stubNetworkModule(client = okhttp3.OkHttpClient()),
+            data = object : com.lanraragi.reader.module.IDataModule by current {
+                override val downloadReadingHooks = object :
+                    DownloadReadingHooks by com.lanraragi.reader.NoOpDownloadReadingHooks {
+                    override fun clearLocalProgress(arcid: String, sourceProfileId: Long) {
+                        cleared += arcid to sourceProfileId
+                    }
+
+                    // Records the server step instead of sending it.
+                    override suspend fun sendProgressReset(baseUrl: String, arcid: String, put: suspend () -> Unit) {
+                        sent += arcid
+                    }
+                }
+            },
+        )
+        manager.addDownload(listOf(finishedRow("rp_a", 100L), finishedRow("rp_b", 101L).apply { serverProfileId = 2L }))
+
+        manager.resetAllReadingProgress()
+
+        com.lanraragi.reader.awaitUntil { cleared.size == 2 && sent.isNotEmpty() }
+        assertEquals(setOf("rp_a" to 1L, "rp_b" to 2L), cleared.toSet())
+        assertTrue("the active server's download is reset there too", "rp_a" in sent)
     }
 
     @Test

@@ -94,6 +94,7 @@ class DownloadRepositoryTest {
 
         ServiceRegistry.overrideForTest(
             data = object : com.lanraragi.reader.module.IDataModule {
+                override val downloadReadingHooks = com.lanraragi.reader.NoOpDownloadReadingHooks
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("not needed")
                 override val downloadDbRepository: DownloadDbRepository get() {
                     holdAtRepoGate()
