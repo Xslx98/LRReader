@@ -16,6 +16,7 @@
 
 <com.lanraragi.framework.widget.SafeCoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -78,6 +79,7 @@
                     android:gravity="center_vertical"
                     android:minHeight="@dimen/nav_theme_row_min_height"
                     android:orientation="horizontal"
+                    android:paddingStart="0dp"
                     android:paddingEnd="8dp">
 
                     <LinearLayout
@@ -116,7 +118,9 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:importantForAccessibility="no"
+                                android:lineBreakWordStyle="phrase"
                                 android:maxLines="2"
+                                tools:targetApi="tiramisu"
                                 android:text="@string/settings_eh_theme"
                                 android:textAppearance="?attr/textAppearanceCaption"
                                 android:textColor="?android:attr/textColorSecondary" />
@@ -127,7 +131,9 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:importantForAccessibility="no"
+                                android:lineBreakWordStyle="phrase"
                                 android:maxLines="2"
+                                tools:targetApi="tiramisu"
                                 android:textAppearance="?attr/textAppearanceSubtitle2"
                                 android:textColor="?android:attr/textColorPrimary" />
                         </LinearLayout>

@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import androidx.annotation.VisibleForTesting
+import androidx.core.graphics.withSave
 import androidx.core.view.doOnPreDraw
 import kotlin.math.hypot
 import kotlin.math.max
@@ -43,10 +44,10 @@ class ThemeRevealOverlay private constructor(
         if (bitmap.isRecycled) return
         hole.rewind()
         hole.addCircle(snapshot.centerX, snapshot.centerY, radius, Path.Direction.CW)
-        canvas.save()
-        canvas.clipOutPath(hole)
-        canvas.drawBitmap(bitmap, 0f, 0f, null)
-        canvas.restore()
+        canvas.withSave {
+            clipOutPath(hole)
+            drawBitmap(bitmap, 0f, 0f, null)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
