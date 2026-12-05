@@ -6,9 +6,9 @@
         <color android:color="@android:color/black" />
     </item>
     <item
-        android:bottom="-1dp"
-        android:end="-1dp"
-        android:top="-1dp">
+        android:bottom="-2dp"
+        android:end="-2dp"
+        android:top="-2dp">
         <shape android:shape="rectangle">
             <stroke
                 android:width="1dp"
