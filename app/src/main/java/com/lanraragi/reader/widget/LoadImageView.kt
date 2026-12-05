@@ -17,7 +17,10 @@
 package com.lanraragi.reader.widget
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
@@ -68,8 +71,35 @@ open class LoadImageView : FixedAspectImageView, CoverLoader.Callback,
     private fun init(context: Context, attrs: AttributeSet?, defStyleAttr: Int) {
         context.withStyledAttributes(attrs, R.styleable.LoadImageView, defStyleAttr, 0) {
             setRetryType(getInt(R.styleable.LoadImageView_retryType, 0))
+            val radius = getDimension(R.styleable.LoadImageView_image_radius, 0f)
+            if (radius > 0f) {
+                outlineProvider = ImageBoundsOutline(radius)
+                clipToOutline = true
+            }
         }
         isFocusable = false
+    }
+
+    /** What the rounded-image outline was last built from (see [onDraw]). */
+    private val outlineMatrix = Matrix()
+    private val outlineBounds = Rect()
+    private val noBounds = Rect()
+
+    /**
+     * Rebuilds a rounded-image outline when the drawn image moved: a new
+     * drawable, a layout, or a transition (ChangeBounds, ChangeImageTransform)
+     * that changes the matrix without a layout pass.
+     */
+    override fun onDraw(canvas: Canvas) {
+        if (outlineProvider is ImageBoundsOutline) {
+            val bounds = drawable?.bounds ?: noBounds
+            if (imageMatrix != outlineMatrix || bounds != outlineBounds) {
+                outlineMatrix.set(imageMatrix)
+                outlineBounds.set(bounds)
+                invalidateOutline()
+            }
+        }
+        super.onDraw(canvas)
     }
 
     private fun isLoading(): Boolean {

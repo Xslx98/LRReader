@@ -32,6 +32,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.ColorInt
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
@@ -527,6 +528,9 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
         super.onSceneViewCreated(scene, savedInstanceState)
         // Breadcrumb for crash reports and the diagnostics bundle (audit C06).
         com.lanraragi.reader.diagnostics.DiagLog.i("Scene", scene.javaClass.simpleName)
+        if (scene is BaseScene) {
+            setSceneStatusBarColor(scene.ehContext?.let { scene.sceneStatusBarColor(it) })
+        }
 
         val rightDrawer = mRightDrawer ?: return
         val drawerLayout = mDrawerLayout ?: return
@@ -595,6 +599,11 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
 
     val isDrawersVisible: Boolean
         get() = mDrawerLayout?.isDrawersVisible ?: false
+
+    /** Sets the status bar behind the top scene; null restores the theme's canvas. */
+    fun setSceneStatusBarColor(@ColorInt color: Int?) {
+        MainNavDrawer.applySceneStatusBarColor(mDrawerLayout ?: return, color)
+    }
 
     fun setNavCheckedItem(@IdRes resId: Int) {
         mNavCheckedItem = resId

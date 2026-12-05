@@ -31,6 +31,7 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Checkable
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
 import kotlin.math.hypot
 
 /**
@@ -504,9 +505,14 @@ open class EasyRecyclerView @JvmOverloads constructor(
         /** An invalid adapter position. */
         const val INVALID_POSITION = -1
 
-        /** Shows [view] checked: Checkable views are checked, others activated. */
+        /**
+         * Shows [view] checked: Checkable views are checked, others activated.
+         * A MaterialCardView is Checkable but ignores [Checkable.setChecked]
+         * unless made checkable, so a plain card row is activated.
+         */
         private fun setViewChecked(view: View, checked: Boolean) {
-            if (view is Checkable) view.isChecked = checked else view.isActivated = checked
+            val checkable = view is Checkable && (view !is MaterialCardView || view.isCheckable)
+            if (checkable) (view as Checkable).isChecked = checked else view.isActivated = checked
         }
     }
 }

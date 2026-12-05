@@ -5,7 +5,7 @@
   count / select-all header, then two rows of icon+label actions. In the
   "pick target" state the header shows the prompt and both rows are hidden.
 -->
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/member_action_card"
     style="@style/CardView.Normal"
@@ -128,4 +128,4 @@
                 android:textColor="?attr/destructiveColor" />
         </LinearLayout>
     </LinearLayout>
-</androidx.cardview.widget.CardView>
+</com.google.android.material.card.MaterialCardView>

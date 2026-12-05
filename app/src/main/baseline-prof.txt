@@ -14397,16 +14397,12 @@ HSPLcom/lanraragi/reader/widget/AppDrawerView;->getAdditionalBottomMargin()I
 HSPLcom/lanraragi/reader/widget/AppDrawerView;->getAdditionalTopMargin()I
 HSPLcom/lanraragi/reader/widget/AppDrawerView;->onGetWindowPadding(II)V
 Lcom/lanraragi/reader/widget/AppNavigationView;
-HSPLcom/lanraragi/reader/widget/AppNavigationView;-><clinit>()V
 HSPLcom/lanraragi/reader/widget/AppNavigationView;-><init>(Landroid/content/Context;Landroid/util/AttributeSet;)V
 HSPLcom/lanraragi/reader/widget/AppNavigationView;-><init>(Landroid/content/Context;Landroid/util/AttributeSet;I)V
 HSPLcom/lanraragi/reader/widget/AppNavigationView;-><init>(Landroid/content/Context;Landroid/util/AttributeSet;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 HSPLcom/lanraragi/reader/widget/AppNavigationView;->getAdditionalBottomMargin()I
 HSPLcom/lanraragi/reader/widget/AppNavigationView;->getAdditionalTopMargin()I
 HSPLcom/lanraragi/reader/widget/AppNavigationView;->onGetWindowPadding(II)V
-Lcom/lanraragi/reader/widget/AppNavigationView$Companion;
-HSPLcom/lanraragi/reader/widget/AppNavigationView$Companion;-><init>()V
-HSPLcom/lanraragi/reader/widget/AppNavigationView$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 Lcom/lanraragi/reader/widget/AppStageLayout;
 HSPLcom/lanraragi/reader/widget/AppStageLayout;-><init>(Landroid/content/Context;Landroid/util/AttributeSet;)V
 HSPLcom/lanraragi/reader/widget/AppStageLayout;-><init>(Landroid/content/Context;Landroid/util/AttributeSet;I)V

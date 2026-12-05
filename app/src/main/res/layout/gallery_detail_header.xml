@@ -40,7 +40,7 @@
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginBottom="24dp"
-        android:background="?attr/galleryDetailHeaderBackgroundColor"
+        android:background="@drawable/detail_header_bg"
         app:layout_constraintBottom_toBottomOf="@id/action_card"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -55,6 +55,7 @@
         android:layout_marginBottom="@dimen/keyline_margin"
         android:importantForAccessibility="no"
         android:scaleType="fitCenter"
+        app:image_radius="@dimen/cover_corner"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -199,11 +200,11 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="?selectableItemBackgroundBorderless"
+                android:background="@drawable/detail_read_button_bg"
                 android:clickable="true"
                 android:focusable="true"
                 android:text="@string/read"
-                android:textColor="?attr/textColorThemeAccent" />
+                android:textColor="@android:color/white" />
 
         </LinearLayout>
 

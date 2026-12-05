@@ -53,7 +53,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.annotation.StringRes
-import androidx.cardview.widget.CardView
+import com.google.android.material.card.MaterialCardView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase.Companion.NAMESPACE_TO_PREFIX
@@ -65,7 +65,7 @@ import com.lanraragi.framework.util.MathUtils
 import android.animation.AnimatorListenerAdapter
 import com.lanraragi.framework.util.ViewUtils
 
-class SearchBar : CardView,
+class SearchBar : MaterialCardView,
     View.OnClickListener,
     TextView.OnEditorActionListener,
     TextWatcher,
@@ -94,9 +94,9 @@ class SearchBar : CardView,
         // setProgress by reflection, which only worked because R8 happens to keep
         // View setters (audit 2026-10-06e STAB-02).
         private val PROGRESS = object : FloatProperty<SearchBar>("progress") {
-            override fun setValue(bar: SearchBar, value: Float) = bar.setProgress(value)
+            override fun setValue(bar: SearchBar, value: Float) = bar.setBarProgress(value)
 
-            override fun get(bar: SearchBar): Float = bar.getProgress()
+            override fun get(bar: SearchBar): Float = bar.getBarProgress()
         }
     }
 
@@ -549,7 +549,7 @@ class SearchBar : CardView,
             oa.start()
         } else {
             mListContainer.visibility = VISIBLE
-            setProgress(1f)
+            setBarProgress(1f)
         }
     }
 
@@ -575,7 +575,7 @@ class SearchBar : CardView,
             oa.setAutoCancel(true)
             oa.start()
         } else {
-            setProgress(0f)
+            setBarProgress(0f)
             mListContainer.visibility = GONE
         }
     }
@@ -588,12 +588,12 @@ class SearchBar : CardView,
         }
     }
 
-    fun setProgress(progress: Float) {
+    fun setBarProgress(progress: Float) {
         mProgress = progress
         invalidate()
     }
 
-    fun getProgress(): Float = mProgress
+    fun getBarProgress(): Float = mProgress
 
     override fun draw(canvas: Canvas) {
         if (mInAnimation) {

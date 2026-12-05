@@ -27,6 +27,8 @@
     <color name="tk_drawer_dark">#FF141B1A</color>
     <color name="tk_card_light">#FFFFFFFF</color>
     <color name="tk_card_dark">#FF1A2422</color>
+    <color name="tk_search_light">#FFFFFFFF</color>
+    <color name="tk_search_dark">#FF1F2927</color>
     <color name="tk_raised_light">#FFFFFFFF</color>
     <color name="tk_raised_dark">#FF212B29</color>
     <color name="tk_card_stroke_light">#FFDCE5E3</color>

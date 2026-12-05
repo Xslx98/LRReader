@@ -20,6 +20,8 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lanraragi.framework.util.isLightTheme
+import com.lanraragi.framework.util.attrColor
+import android.content.Context
 import com.lanraragi.reader.widget.Ripples
 import com.lanraragi.framework.util.ViewUtils
 import com.lanraragi.framework.scene.Announcer
@@ -78,6 +80,9 @@ import kotlinx.coroutines.flow.map
  * two stacked detail pages must not share state.
  */
 class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListener {
+
+    /** The status bar continues the header's teal band. */
+    override fun sceneStatusBarColor(context: Context): Int = context.attrColor(R.attr.tealContainerColor)
 
     private lateinit var viewModel: TankDetailViewModel
 

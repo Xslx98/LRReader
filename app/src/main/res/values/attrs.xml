@@ -125,9 +125,16 @@
         <attr name="onTealContainerColor" format="color" />
         <!-- Hairline around cards (Light: a soft line; Dark: 6% white). -->
         <attr name="cardStrokeColor" format="color" />
+        <!-- Resting elevation of cards: Light 1dp, Dark 0 (tonal steps instead of shadows). -->
+        <attr name="cardRestElevation" format="dimension" />
+        <!-- The search-bar pill. -->
+        <attr name="searchBarColor" format="color" />
         <!-- Rating stars: filled and empty. -->
         <attr name="ratingActiveColor" format="color" />
         <attr name="ratingInactiveColor" format="color" />
+        <!-- A selected row (drawer item, settings header): its fill and its text/icon. -->
+        <attr name="selectedContainerColor" format="color" />
+        <attr name="onSelectedContainerColor" format="color" />
         <!-- The drawer sheets (left menu, right panel). -->
         <attr name="drawerColor" format="color" />
         <!-- The launcher-icon tile in the drawer header. -->

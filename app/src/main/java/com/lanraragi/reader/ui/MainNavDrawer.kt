@@ -8,6 +8,7 @@ import android.view.View
 import android.view.Window
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.ColorInt
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -218,9 +219,20 @@ class MainNavDrawer(
          * (not DrawerLayout's default black), and asks for dark buttons on a
          * light theme. A launcher-drawn three-button bar may ignore that ask.
          */
+        /**
+         * The status strip behind the top scene: [color], or `colorPrimaryDark`
+         * (the canvas) for null. Both are as light or dark as the canvas, so
+         * the icon appearance [applySystemBarColors] chose still holds.
+         */
+        internal fun applySceneStatusBarColor(drawerLayout: DrawerLayout, @ColorInt color: Int?) {
+            drawerLayout.setStatusBarColor(
+                color ?: drawerLayout.context.attrColor(androidx.appcompat.R.attr.colorPrimaryDark),
+            )
+        }
+
         internal fun applySystemBarColors(window: Window, drawerLayout: DrawerLayout) {
             val context = drawerLayout.context
-            drawerLayout.setStatusBarColor(context.attrColor(androidx.appcompat.R.attr.colorPrimaryDark))
+            applySceneStatusBarColor(drawerLayout, null)
             drawerLayout.setNavigationBarColor(context.attrColor(android.R.attr.navigationBarColor))
             WindowCompat.getInsetsController(window, drawerLayout).apply {
                 // The bars take the canvas colour, so Light needs dark icons on both.

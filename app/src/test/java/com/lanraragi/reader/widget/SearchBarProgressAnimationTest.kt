@@ -28,11 +28,11 @@ class SearchBarProgressAnimationTest {
 
         bar.setState(SearchBar.STATE_SEARCH_LIST, true)
         ShadowLooper.idleMainLooper(ADVANCE_MS, TimeUnit.MILLISECONDS)
-        assertEquals(1f, bar.getProgress(), 0f)
+        assertEquals(1f, bar.getBarProgress(), 0f)
 
         bar.setState(SearchBar.STATE_SEARCH, true)
         ShadowLooper.idleMainLooper(ADVANCE_MS, TimeUnit.MILLISECONDS)
-        assertEquals(0f, bar.getProgress(), 0f)
+        assertEquals(0f, bar.getBarProgress(), 0f)
     }
 
     private companion object {
