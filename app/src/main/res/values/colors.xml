@@ -129,9 +129,6 @@
 
     <color name="guide_bg">#e5009688</color>
 
-    <!-- Lock pattern view -->
-    <!-- Overrides :framework's default so colorPrimary keeps one owner; lint cannot see the library read it. -->
-    <color name="lock_pattern_view_success_color" tools:ignore="UnusedResources">@color/colorPrimary</color>
 
     <!--Shortcut background-->
     <color name="shortcut_bg">#F5F5F5</color>

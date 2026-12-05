@@ -37,6 +37,7 @@ import android.view.animation.Interpolator
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import com.lanraragi.framework.R
+import com.lanraragi.framework.util.attrColor
 import com.lanraragi.framework.util.isLightTheme
 
 /**
@@ -225,7 +226,8 @@ class LockPatternView : View {
             null,
         )
         errorColor = resources.getColor(R.color.lock_pattern_view_error_color, null)
-        successColor = resources.getColor(R.color.lock_pattern_view_success_color, null)
+        // The theme's accent: Light's darker teal, the dark themes' bright one.
+        successColor = context.attrColor(androidx.appcompat.R.attr.colorAccent)
 
         val pathColor = regularColor
         pathPaint.color = pathColor
