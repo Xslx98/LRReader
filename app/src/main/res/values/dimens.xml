@@ -105,7 +105,8 @@
     <dimen name="toolbar_logo_gap">12dp</dimen>
     <dimen name="corner_fab_margin">16dp</dimen>
     <dimen name="corner_fab_margin_download_bottom">70dp</dimen>
-    <dimen name="corner_fab_margin_download_right">3dp</dimen>
+    <!-- Room under the last download for the FAB: its bottom margin + its size + a gap. -->
+    <dimen name="download_list_padding_bottom_fab">142dp</dimen>
 
     <dimen name="gallery_detail_thumb_width">128dp</dimen>
     <dimen name="gallery_detail_thumb_height">192dp</dimen>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.lanraragi.framework.util.attrColor
 import com.lanraragi.framework.util.isLightTheme
@@ -55,6 +56,11 @@ internal object DownloadListViews {
         val decoration = MarginItemDecoration(interval, paddingH, paddingV, paddingH, paddingV)
         recyclerView.addItemDecoration(decoration)
         decoration.applyPaddings(recyclerView)
+        // The last row can scroll clear of the FAB.
+        recyclerView.updatePadding(
+            bottom = recyclerView.paddingBottom +
+                resources.getDimensionPixelOffset(R.dimen.download_list_padding_bottom_fab)
+        )
 
         // Attach drag-drop manager to RecyclerView
         dragDropHelper?.attachToRecyclerView(recyclerView)

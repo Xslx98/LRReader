@@ -33,7 +33,7 @@
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="36dp">
+            android:layout_height="48dp">
 
             <TextView
                 android:id="@+id/batch_count"
