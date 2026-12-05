@@ -34,7 +34,6 @@ class SettingsActivity : BaseActivity() {
         const val SCREEN_APPEARANCE = "appearance"
 
         /** The fragment and title of the screen [name]d by [KEY_INITIAL_SCREEN], or null. */
-        @JvmStatic
         internal fun initialScreen(name: String?): Pair<Fragment, Int>? = when (name) {
             SCREEN_ADVANCED -> AdvancedFragment() to R.string.settings_advanced
             SCREEN_APPEARANCE -> AppearanceFragment() to R.string.settings_eh

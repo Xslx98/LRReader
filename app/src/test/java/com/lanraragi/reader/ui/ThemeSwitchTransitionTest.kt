@@ -20,84 +20,90 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import java.time.Duration
 
 /**
- * The picture carried across a theme recreate: taken at most once, only by
- * the same task and only while fresh, freed on every other path, and the
- * overlay that shows it removes itself and frees it.
+ * The picture carried across a theme recreate: taken at most once and only
+ * while fresh, freed on every other path (also when the activity is gone for
+ * good), and the overlay that shows it removes itself and frees it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class ThemeSwitchTransitionTest {
 
-    private val taken = mutableListOf<Bitmap>()
+    private val store = ViewModelStore()
+    private val transition = ViewModelProvider(
+        object : ViewModelStoreOwner {
+            override val viewModelStore = store
+        },
+    )[ThemeSwitchTransition::class.java]
 
     @After
-    fun tearDown() {
-        ThemeSwitchTransition.take(taskId = -1)
-    }
+    fun tearDown() = store.clear()
 
-    private fun snapshot(takenAt: Long = 1_000L, taskId: Int = 7): ThemeSwitchTransition.Snapshot {
-        val bitmap = Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888).also { taken += it }
-        return ThemeSwitchTransition.Snapshot(bitmap, centerX = 5f, centerY = 15f, takenAt = takenAt, taskId = taskId)
+    private fun snapshot(takenAt: Long = 1_000L): ThemeSwitchTransition.Snapshot {
+        val bitmap = Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888)
+        return ThemeSwitchTransition.Snapshot(bitmap, centerX = 5f, centerY = 15f, takenAt = takenAt)
     }
 
     @Test
-    fun theSameTaskTakesItOnce() {
+    fun theRecreatedActivityTakesItOnce() {
         val s = snapshot()
-        ThemeSwitchTransition.store(s)
-        assertSame(s, ThemeSwitchTransition.take(taskId = 7, now = 1_200L))
-        assertNull(ThemeSwitchTransition.take(taskId = 7, now = 1_200L))
+        transition.store(s)
+        assertSame(s, transition.take(now = 1_200L))
+        assertNull(transition.take(now = 1_200L))
         assertFalse(s.bitmap.isRecycled)
     }
 
     @Test
-    fun anotherTaskGetsNothingAndThePictureIsFreed() {
+    fun anActivityGoneForGoodFreesThePicture() {
         val s = snapshot()
-        ThemeSwitchTransition.store(s)
-        assertNull(ThemeSwitchTransition.take(taskId = 8, now = 1_200L))
+        transition.store(s)
+        store.clear()
         assertTrue(s.bitmap.isRecycled)
-        assertFalse(ThemeSwitchTransition.hasPending)
+        assertFalse(transition.hasPending)
     }
 
     @Test
     fun aStalePictureIsFreed() {
         val s = snapshot(takenAt = 1_000L)
-        ThemeSwitchTransition.store(s)
+        transition.store(s)
         assertNotNull(
             "still fresh at the limit",
-            ThemeSwitchTransition.take(taskId = 7, now = 1_000L + ThemeSwitchTransition.MAX_AGE_MS),
+            transition.take(now = 1_000L + ThemeSwitchTransition.MAX_AGE_MS),
         )
         val late = snapshot(takenAt = 1_000L)
-        ThemeSwitchTransition.store(late)
-        assertNull(ThemeSwitchTransition.take(taskId = 7, now = 1_001L + ThemeSwitchTransition.MAX_AGE_MS))
+        transition.store(late)
+        assertNull(transition.take(now = 1_001L + ThemeSwitchTransition.MAX_AGE_MS))
         assertTrue(late.bitmap.isRecycled)
     }
 
     @Test
     fun anUntakenPictureIsDroppedAfterTheMaxAge() {
         val s = snapshot()
-        ThemeSwitchTransition.store(s)
+        transition.store(s)
         shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(ThemeSwitchTransition.MAX_AGE_MS))
-        assertFalse(ThemeSwitchTransition.hasPending)
+        assertFalse(transition.hasPending)
         assertTrue(s.bitmap.isRecycled)
     }
 
     @Test
     fun memoryPressureDropsIt() {
         val s = snapshot()
-        ThemeSwitchTransition.store(s)
+        transition.store(s)
         MemoryTrim.dispatch(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
-        assertFalse(ThemeSwitchTransition.hasPending)
+        assertFalse(transition.hasPending)
         assertTrue(s.bitmap.isRecycled)
     }
 
     @Test
     fun aNewerPictureReplacesAndFreesTheOlder() {
         val old = snapshot()
-        ThemeSwitchTransition.store(old)
-        ThemeSwitchTransition.store(snapshot())
+        transition.store(old)
+        transition.store(snapshot())
         assertTrue(old.bitmap.isRecycled)
     }
 
@@ -107,9 +113,9 @@ class ThemeSwitchTransitionTest {
         val dot = View(activity)
         activity.setContentView(FrameLayout(activity).apply { addView(dot, 10, 10) })
         var applied = 0
-        ThemeSwitchTransition.start(activity, dot, apply = { applied++ }, animatorsEnabled = false)
+        transition.start(activity, dot, apply = { applied++ }, animatorsEnabled = false)
         assertEquals(1, applied)
-        assertFalse(ThemeSwitchTransition.hasPending)
+        assertFalse(transition.hasPending)
     }
 
     @Test
@@ -124,10 +130,10 @@ class ThemeSwitchTransitionTest {
         )
         decor.layout(0, 0, 100, 200)
         var applied = 0
-        ThemeSwitchTransition.start(activity, dot, apply = { applied++ }, animatorsEnabled = true)
+        transition.start(activity, dot, apply = { applied++ }, animatorsEnabled = true)
         assertEquals("waits for the frame showing the pick", 0, applied)
         // A second tap while waiting is ignored.
-        ThemeSwitchTransition.start(activity, dot, apply = { applied += 10 }, animatorsEnabled = true)
+        transition.start(activity, dot, apply = { applied += 10 }, animatorsEnabled = true)
         shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
         assertEquals(1, applied)
     }

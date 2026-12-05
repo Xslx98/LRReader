@@ -13,6 +13,7 @@ import android.view.View
 import androidx.annotation.MainThread
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.createBitmap
+import androidx.lifecycle.ViewModel
 import com.lanraragi.framework.util.MemoryTrim
 import com.lanraragi.framework.util.MemoryTrimmable
 
@@ -21,21 +22,17 @@ import com.lanraragi.framework.util.MemoryTrimmable
  * switch, so the new theme can be revealed from the tapped dot
  * ([ThemeRevealOverlay]) instead of the whole screen flashing over.
  *
- * [start] copies the window with [PixelCopy] (covers are HARDWARE bitmaps,
- * which a software canvas cannot draw, the same reason as TankMergeAnimator),
- * then applies the theme. The new MainActivity takes the picture back with
- * [take]. One slot, main thread only; a picture nobody takes is dropped after
- * [MAX_AGE_MS] or on memory pressure. Any failure just means a plain
- * recreate.
+ * MainActivity's ViewModel: Activity.recreate keeps it, so the recreated
+ * activity finds the picture its predecessor took, and no other activity
+ * can. [start] copies the window with [PixelCopy] (covers are HARDWARE
+ * bitmaps, which a software canvas cannot draw, the same reason as
+ * TankMergeAnimator), then applies the theme; the new MainActivity takes the
+ * picture back with [take]. One slot, main thread only; a picture nobody
+ * takes is dropped after [MAX_AGE_MS], on memory pressure or when the
+ * activity is gone for good. Any failure just means a plain recreate.
  */
 @MainThread
-object ThemeSwitchTransition : MemoryTrimmable {
-
-    /** Long enough for a recreate on a slow device; a later picture is stale. */
-    const val MAX_AGE_MS = 1500L
-
-    /** A window that draws no frame for this long gets the theme without a picture. */
-    private const val FRAME_TIMEOUT_MS = 250L
+class ThemeSwitchTransition : ViewModel(), MemoryTrimmable {
 
     class Snapshot(
         val bitmap: Bitmap,
@@ -43,7 +40,6 @@ object ThemeSwitchTransition : MemoryTrimmable {
         val centerX: Float,
         val centerY: Float,
         val takenAt: Long,
-        val taskId: Int,
     )
 
     private val handler = Handler(Looper.getMainLooper())
@@ -89,28 +85,30 @@ object ThemeSwitchTransition : MemoryTrimmable {
 
     private fun copy(activity: Activity, bitmap: Bitmap, centerX: Float, centerY: Float, apply: () -> Unit) {
         if (activity.isFinishing || activity.isDestroyed) {
-            inFlight = false
-            bitmap.recycle()
-            apply()
+            withoutPicture(bitmap, apply)
             return
         }
         val onCopied = PixelCopy.OnPixelCopyFinishedListener { result ->
-            inFlight = false
             if (result == PixelCopy.SUCCESS && !activity.isFinishing && !activity.isDestroyed) {
-                store(Snapshot(bitmap, centerX, centerY, SystemClock.uptimeMillis(), activity.taskId))
+                inFlight = false
+                store(Snapshot(bitmap, centerX, centerY, SystemClock.uptimeMillis()))
+                apply()
             } else {
-                bitmap.recycle()
+                withoutPicture(bitmap, apply)
             }
-            apply()
         }
         try {
             PixelCopy.request(activity.window, bitmap, onCopied, handler)
         } catch (_: IllegalArgumentException) {
             // No surface to copy from (window not hardware accelerated or gone).
-            inFlight = false
-            bitmap.recycle()
-            apply()
+            withoutPicture(bitmap, apply)
         }
+    }
+
+    private fun withoutPicture(bitmap: Bitmap, apply: () -> Unit) {
+        inFlight = false
+        bitmap.recycle()
+        apply()
     }
 
     /**
@@ -140,15 +138,15 @@ object ThemeSwitchTransition : MemoryTrimmable {
     }
 
     /**
-     * The picture taken for [taskId], at most once, if it is not older than
-     * [MAX_AGE_MS]; otherwise null. The slot is empty afterwards either way.
+     * The picture, at most once, if it is not older than [MAX_AGE_MS];
+     * otherwise null. The slot is empty afterwards either way.
      */
-    fun take(taskId: Int, now: Long = SystemClock.uptimeMillis()): Snapshot? {
+    fun take(now: Long = SystemClock.uptimeMillis()): Snapshot? {
         val snapshot = pending ?: return null
         pending = null
         handler.removeCallbacks(dropExpired)
         MemoryTrim.unregister(this)
-        if (snapshot.taskId != taskId || now - snapshot.takenAt > MAX_AGE_MS) {
+        if (now - snapshot.takenAt > MAX_AGE_MS) {
             snapshot.bitmap.recycle()
             return null
         }
@@ -168,10 +166,21 @@ object ThemeSwitchTransition : MemoryTrimmable {
 
     override fun onTrimMemory(action: MemoryTrim.Action) = drop()
 
+    /** The activity is gone for good (not recreated): nobody will take it. */
+    override fun onCleared() = drop()
+
     private fun drop() {
         handler.removeCallbacks(dropExpired)
         MemoryTrim.unregister(this)
         pending?.bitmap?.recycle()
         pending = null
+    }
+
+    companion object {
+        /** Long enough for a recreate on a slow device; a later picture is stale. */
+        const val MAX_AGE_MS = 1500L
+
+        /** A window that draws no frame for this long gets the theme without a picture. */
+        private const val FRAME_TIMEOUT_MS = 250L
     }
 }

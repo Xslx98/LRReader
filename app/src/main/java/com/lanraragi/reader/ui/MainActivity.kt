@@ -61,6 +61,7 @@ import com.lanraragi.framework.scene.Announcer
 import com.lanraragi.framework.scene.SceneFactory
 import com.lanraragi.framework.scene.SceneFragment
 import com.lanraragi.framework.scene.StageActivity
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,6 +135,11 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
     private val mNotices = MainActivityNotices(this, host = { mDrawerLayout })
 
     private val mDatabaseReset = DatabaseResetFlow(this, restart = { triggerRebirth() })
+
+    /** Kept across the recreate of a drawer theme pick; see [ThemeSwitchTransition]. */
+    internal val themeTransition: ThemeSwitchTransition by lazy {
+        ViewModelProvider(this)[ThemeSwitchTransition::class.java]
+    }
 
     private val mNavDrawer = MainNavDrawer(
         this,
@@ -275,7 +281,7 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
         }
         // Recreated for a theme picked in the drawer: reveal the new theme
         // from the tapped dot. Never over the lock screen.
-        ThemeSwitchTransition.take(taskId)?.let { snapshot ->
+        themeTransition.take()?.let { snapshot ->
             if (isLockScreenUp()) snapshot.bitmap.recycle() else ThemeRevealOverlay.show(this, snapshot)
         }
         TagTranslationDatabase.update(this)

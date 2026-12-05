@@ -150,7 +150,7 @@ class MainNavDrawer(
                 closeDrawers()
             },
         ) { theme, dot ->
-            ThemeSwitchTransition.start(activity, dot) {
+            activity.themeTransition.start(activity, dot) {
                 val app = activity.application as LRReaderApplication
                 if (AppearanceSettings.pickTheme(theme, AppearanceSettings.isSystemInDarkMode())) {
                     Toast.makeText(app, R.string.nav_theme_follow_system_off, Toast.LENGTH_SHORT).show()
