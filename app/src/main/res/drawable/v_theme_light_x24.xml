@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light theme: a sun. Drawn with strokes; tinted by the caller. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,8a4,4 0 1,0 0,8a4,4 0 1,0 0,-8z" />
+    <path
+        android:pathData="M12,2v2M12,20v2M2,12h2M20,12h2M4.93,4.93l1.41,1.41M17.66,17.66l1.41,1.41M4.93,19.07l1.41,-1.41M17.66,6.34l1.41,-1.41"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+</vector>

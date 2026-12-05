@@ -87,4 +87,23 @@ class ThemeAutoSwitchTest {
         AppearanceSettings.syncThemeWithSystem(isSystemDark = true)
         assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getDarkThemeVariant())
     }
+
+    @Test
+    fun aPickedBlackComesBackAfterAPickedLight() {
+        // Follow-system off: Black, then Light, picked from the drawer.
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK)
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT)
+        assertEquals(AppearanceSettings.THEME_LIGHT, AppearanceSettings.getTheme())
+
+        // Follow-system turned on while the system is dark: Black, not Dark.
+        assertTrue(AppearanceSettings.syncThemeWithSystem(isSystemDark = true))
+        assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getTheme())
+    }
+
+    @Test
+    fun pickingLightKeepsTheDarkVariant() {
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_BLACK)
+        AppearanceSettings.pickTheme(AppearanceSettings.THEME_LIGHT)
+        assertEquals(AppearanceSettings.THEME_BLACK, AppearanceSettings.getDarkThemeVariant())
+    }
 }

@@ -3,7 +3,6 @@ package com.lanraragi.reader.ui
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
-import android.graphics.Typeface
 import android.view.MenuItem
 import android.view.View
 import android.view.Window
@@ -135,33 +134,14 @@ class MainNavDrawer(
     }
 
     /**
-     * Light / Dark / Black segments; the current theme is highlighted with the
-     * active-server row tint (theme attrs, so no per-theme branching here) and
-     * marked selected for TalkBack. Tapping another segment applies it.
+     * The theme row under the menu ([DrawerThemeRow]). Picking a theme stores
+     * it ([AppearanceSettings.pickTheme]) and recreates every activity.
      */
     fun bindThemeSwitch(container: View) {
-        val current = AppearanceSettings.getTheme()
-        val segments = listOf(
-            R.id.theme_light to AppearanceSettings.THEME_LIGHT,
-            R.id.theme_dark to AppearanceSettings.THEME_DARK,
-            R.id.theme_black to AppearanceSettings.THEME_BLACK,
-        )
-        for ((id, theme) in segments) {
-            val segment = container.findViewById<TextView>(id) ?: continue
-            val selected = theme == current
-            segment.isSelected = selected
-            if (selected) {
-                segment.setBackgroundResource(R.drawable.nav_theme_segment_selected_bg)
-                segment.setTextColor(activity.attrColor(R.attr.serverActiveNameColor))
-                segment.setTypeface(segment.typeface, Typeface.BOLD)
-            }
-            segment.setOnClickListener {
-                if (AppearanceSettings.getTheme() != theme) {
-                    AppearanceSettings.putTheme(theme)
-                    (activity.application as LRReaderApplication).recreate()
-                }
-            }
-        }
+        DrawerThemeRow(container) { theme, _ ->
+            AppearanceSettings.pickTheme(theme)
+            (activity.application as LRReaderApplication).recreate()
+        }.bind()
     }
 
     @SuppressLint("NonConstantResourceId")

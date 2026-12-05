@@ -33,6 +33,17 @@ object AppearanceSettings {
     @JvmStatic
     fun putTheme(theme: Int) = Settings.putIntToStr(KEY_THEME, theme)
 
+    /**
+     * A theme picked directly (the drawer's theme row). Dark or Black also
+     * becomes the dark variant follow-system restores, so picking Black, then
+     * Light, then turning follow-system on in the dark brings Black back.
+     */
+    @JvmStatic
+    fun pickTheme(theme: Int) {
+        putTheme(theme)
+        if (theme != THEME_LIGHT) putDarkThemeVariant(theme)
+    }
+
     @JvmStatic
     fun getDarkModeStatus(context: Context): Boolean {
         val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
