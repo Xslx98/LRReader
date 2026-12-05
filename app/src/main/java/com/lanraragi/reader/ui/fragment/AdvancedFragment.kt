@@ -27,11 +27,10 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.backup.BackupController
 import com.lanraragi.reader.diagnostics.DiagnosticsCollector
-import com.lanraragi.reader.settings.AppearanceSettings
 import kotlinx.coroutines.launch
 
 class AdvancedFragment : BasePreferenceFragmentCompat(),
-    Preference.OnPreferenceClickListener, Preference.OnPreferenceChangeListener {
+    Preference.OnPreferenceClickListener {
 
     private lateinit var backupController: BackupController
 
@@ -43,12 +42,9 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
         findPreference<Preference>(KEY_RESTORE_DATA)?.onPreferenceClickListener = this
         val shareDiagnostics = findPreference<Preference>(KEY_SHARE_DIAGNOSTICS)
         val clearMemoryCache = findPreference<Preference>(KEY_CLEAR_MEMORY_CACHE)
-        val appLanguage = findPreference<Preference>(KEY_APP_LANGUAGE)
 
         shareDiagnostics?.onPreferenceClickListener = this
         clearMemoryCache?.onPreferenceClickListener = this
-
-        appLanguage?.onPreferenceChangeListener = this
     }
 
     override fun onResume() {
@@ -101,32 +97,11 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
         return true
     }
 
-    override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-        val key = preference.key
-        if (KEY_APP_LANGUAGE == key) {
-            val language = newValue as? String ?: return false
-            // A language change must refresh the application-context strings behind
-            // GetText / notifications / services, which only re-resolve their locale
-            // when attachBaseContext runs on a fresh process. An activity recreate()
-            // cannot do that, so restart the whole process. Persist the new value
-            // first (synchronously, batched with the route mark that brings the
-            // fresh process back to this screen) so the fresh process reads it
-            // in attachBaseContext. On API 33+ the system's per-app language
-            // gets the new value before the restart as well.
-            AppearanceSettings.putAppLanguageForRestart(language)
-            AppearanceSettings.mirrorAppLanguageToSystem(requireContext(), language)
-            (requireActivity().application as LRReaderApplication).restart()
-            return false
-        }
-        return false
-    }
-
     companion object {
         private const val TAG = "AdvancedFragment"
         private const val KEY_SHARE_DIAGNOSTICS = "share_diagnostics"
         private const val KEY_CLEAR_MEMORY_CACHE = "clear_memory_cache"
         private const val KEY_BACKUP_DATA = "backup_data"
         private const val KEY_RESTORE_DATA = "restore_data"
-        private const val KEY_APP_LANGUAGE = "app_language"
     }
 }

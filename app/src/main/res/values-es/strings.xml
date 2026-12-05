@@ -615,6 +615,10 @@
     <string name="settings_read_reading_fullscreen">Pantalla completa</string>
     <string name="settings_read_custom_screen_lightness">Personalizar brillo de la pantalla</string>
     <string name="settings_read_screen_lightness">Brillo de la pantalla</string>
+    <string name="settings_read_auto_transfer_time_value">%d s</string>
+    <string name="settings_read_show_guide">Volver a mostrar la guía de gestos</string>
+    <string name="settings_read_show_guide_summary">Se muestra la próxima vez que abras el lector</string>
+    <string name="settings_read_show_guide_done">La guía de gestos aparecerá la próxima vez que leas</string>
 
     <string name="settings_download">Descargas</string>
     <string name="settings_download_download_location">Ruta de descargas</string>

@@ -22,6 +22,15 @@
         android:title="@string/settings_eh_theme_auto_switch" />
 
     <com.lanraragi.framework.preference.ListPreference
+        android:defaultValue="system"
+        android:key="app_language"
+        android:summary="%s"
+        android:title="@string/settings_advanced_app_language_title"
+        app:allowDividerAbove="true"
+        app:entries="@array/app_language_entries"
+        app:entryValues="@array/app_language_entry_values" />
+
+    <com.lanraragi.framework.preference.ListPreference
         android:defaultValue="0"
         android:key="list_mode"
         android:summary="%s"

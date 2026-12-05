@@ -35,7 +35,8 @@ class GalleryStateHelper(private val callback: Callback) {
 
         /**
          * The search bar's right icon now belongs to the normal state ([normal])
-         * or to a search state (clear text). Tank mode swaps its sort icon in.
+         * or to a search state (clear text); the normal state has its own icon
+         * (search, or sort in tank mode).
          */
         fun onRightIconNormal(normal: Boolean) {}
     }
@@ -188,7 +189,9 @@ class GalleryStateHelper(private val callback: Callback) {
         when (oldState) {
             SearchBar.STATE_NORMAL -> {
                 leftDrawable.setArrow(if (animation) ANIMATE_TIME else 0)
-                rightDrawable.setDelete(if (animation) ANIMATE_TIME else 0)
+                // Straight to clear: the normal state shows its own icon, so a "+" turning into
+                // the cross would only flash a "+" that was never on screen.
+                rightDrawable.setDelete(0)
                 callback.getSearchBar()?.setLeftIconContentDescription(R.string.cd_back)
                 callback.getSearchBar()?.setRightIconContentDescription(R.string.cd_clear_search)
                 callback.onRightIconNormal(false)
@@ -196,7 +199,7 @@ class GalleryStateHelper(private val callback: Callback) {
             SearchBar.STATE_SEARCH -> {
                 if (newState == SearchBar.STATE_NORMAL) {
                     leftDrawable.setMenu(if (animation) ANIMATE_TIME else 0)
-                    rightDrawable.setAdd(if (animation) ANIMATE_TIME else 0)
+                    rightDrawable.setAdd(0)
                     callback.getSearchBar()?.setLeftIconContentDescription(R.string.cd_menu)
                     callback.getSearchBar()?.setRightIconContentDescription(R.string.search)
                     callback.onRightIconNormal(true)
@@ -205,7 +208,7 @@ class GalleryStateHelper(private val callback: Callback) {
             SearchBar.STATE_SEARCH_LIST -> {
                 if (newState == SearchBar.STATE_NORMAL) {
                     leftDrawable.setMenu(if (animation) ANIMATE_TIME else 0)
-                    rightDrawable.setAdd(if (animation) ANIMATE_TIME else 0)
+                    rightDrawable.setAdd(0)
                     callback.getSearchBar()?.setLeftIconContentDescription(R.string.cd_menu)
                     callback.getSearchBar()?.setRightIconContentDescription(R.string.search)
                     callback.onRightIconNormal(true)

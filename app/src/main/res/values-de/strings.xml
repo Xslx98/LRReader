@@ -540,6 +540,10 @@
     <string name="settings_read_reading_fullscreen">Vollbild</string>
     <string name="settings_read_custom_screen_lightness">Helligkeit manuell festlegen</string>
     <string name="settings_read_screen_lightness">Helligkeit</string>
+    <string name="settings_read_auto_transfer_time_value">%d s</string>
+    <string name="settings_read_show_guide">Gestenhilfe erneut anzeigen</string>
+    <string name="settings_read_show_guide_summary">Erscheint beim nächsten Öffnen des Readers</string>
+    <string name="settings_read_show_guide_done">Die Gestenhilfe erscheint beim nächsten Lesen</string>
     <string name="settings_download">Download</string>
     <string name="settings_download_download_location">Downloadziel</string>
     <string name="settings_download_invalid_download_location">Ungültiges Downloadziel</string>

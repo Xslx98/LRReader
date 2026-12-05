@@ -36,10 +36,25 @@
         android:paddingTop="16dp"
         android:paddingBottom="16dp">
 
+        <!-- The value, when the preference has a valueFormatter. Declared before the
+             title, which ends at its start. -->
+        <TextView
+            android:id="@+id/seekbar_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignBaseline="@android:id/title"
+            android:layout_alignParentEnd="true"
+            android:layout_marginStart="16dp"
+            android:textAppearance="?android:attr/textAppearanceListItemSecondary"
+            android:textColor="?android:attr/textColorSecondary"
+            android:visibility="gone" />
+
         <TextView
             android:id="@android:id/title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_toStartOf="@id/seekbar_value"
             android:singleLine="true"
             android:textAppearance="?android:attr/textAppearanceListItem"
             android:ellipsize="marquee" />

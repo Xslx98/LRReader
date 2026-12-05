@@ -1,8 +1,8 @@
 package com.lanraragi.reader.ui.fragment
 
 import androidx.appcompat.app.AppCompatActivity
-import androidx.preference.SwitchPreference
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.framework.preference.SwitchPreference
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.settings.UpdateSettings

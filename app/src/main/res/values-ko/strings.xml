@@ -580,6 +580,10 @@
     <string name="settings_read_reading_fullscreen">전체 화면</string>
     <string name="settings_read_custom_screen_lightness">화면 밝기 사용자 지정</string>
     <string name="settings_read_screen_lightness">화면 밝기</string>
+    <string name="settings_read_auto_transfer_time_value">%d초</string>
+    <string name="settings_read_show_guide">제스처 안내 다시 보기</string>
+    <string name="settings_read_show_guide_summary">다음에 리더를 열 때 표시됩니다</string>
+    <string name="settings_read_show_guide_done">다음에 읽을 때 제스처 안내가 표시됩니다</string>
 
     <string name="settings_download">다운로드</string>
     <string name="settings_download_download_location">다운로드 위치</string>

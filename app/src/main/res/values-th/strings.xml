@@ -575,6 +575,10 @@
     <string name="settings_read_reading_fullscreen">อ่านเต็มจอ</string>
     <string name="settings_read_custom_screen_lightness">ปรับความสว่างของหน้าจอ</string>
     <string name="settings_read_screen_lightness">แสงหน้าจอ</string>
+    <string name="settings_read_auto_transfer_time_value">%d วินาที</string>
+    <string name="settings_read_show_guide">แสดงคำแนะนำท่าทางอีกครั้ง</string>
+    <string name="settings_read_show_guide_summary">จะแสดงเมื่อเปิดหน้าอ่านครั้งถัดไป</string>
+    <string name="settings_read_show_guide_done">คำแนะนำท่าทางจะแสดงเมื่ออ่านครั้งถัดไป</string>
 
     <string name="settings_download">การดาวน์โหลด</string>
     <string name="settings_download_download_location">ตำแหน่งแหล่งดาวน์โหลด</string>

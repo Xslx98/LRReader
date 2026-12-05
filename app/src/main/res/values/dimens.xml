@@ -19,6 +19,8 @@
     <dimen name="keyline_margin">16dp</dimen>
     <dimen name="reader_chapter_padding">20dp</dimen>
     <dimen name="reader_chapter_indent">20dp</dimen>
+    <!-- The reader settings dialog's slider values ("15 s", "100%"). -->
+    <dimen name="reader_slider_value_width">48dp</dimen>
     <dimen name="progress_padding">18dp</dimen>
     <dimen name="drawer_max_width">280dp</dimen>
     <!-- Drawer theme row (activity_main.xml, ThemeSwatchDrawable). -->

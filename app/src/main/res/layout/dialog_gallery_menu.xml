@@ -176,6 +176,15 @@
                 android:layout_weight="2"
                 android:defaultValue="2"
                 android:max="15" />
+
+            <TextView
+                android:id="@+id/start_transfer_time_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:minWidth="@dimen/reader_slider_value_width"
+                android:gravity="end"
+                android:textColor="?android:attr/textColorSecondary" />
         </LinearLayout>
 
 
@@ -282,11 +291,28 @@
             android:text="@string/settings_read_custom_screen_lightness"
             android:textColor="?android:attr/textColorPrimary" />
 
-        <SeekBar
-            android:id="@+id/screen_lightness"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="200" />
+            android:orientation="horizontal">
+
+            <SeekBar
+                android:id="@+id/screen_lightness"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="1"
+                android:max="200" />
+
+            <TextView
+                android:id="@+id/screen_lightness_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:minWidth="@dimen/reader_slider_value_width"
+                android:gravity="end"
+                android:textColor="?android:attr/textColorSecondary" />
+        </LinearLayout>
 
     </LinearLayout>
 </com.lanraragi.framework.widget.IndicatingScrollView>

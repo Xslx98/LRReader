@@ -676,6 +676,10 @@
     <string name="settings_read_reading_fullscreen">Fullscreen</string>
     <string name="settings_read_custom_screen_lightness">Custom screen lightness</string>
     <string name="settings_read_screen_lightness">Screen lightness</string>
+    <string name="settings_read_auto_transfer_time_value">%d s</string>
+    <string name="settings_read_show_guide">Show the gesture guide again</string>
+    <string name="settings_read_show_guide_summary">Shown the next time you open the reader</string>
+    <string name="settings_read_show_guide_done">The gesture guide will show the next time you read</string>
 
     <string name="settings_download">Download</string>
     <string name="settings_download_download_location">Download location</string>

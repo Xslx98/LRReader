@@ -1,7 +1,6 @@
 package com.lanraragi.reader.ui
 
 import com.lanraragi.reader.R
-import com.lanraragi.reader.ui.fragment.AdvancedFragment
 import com.lanraragi.reader.ui.fragment.AppearanceFragment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,13 +15,6 @@ class SettingsInitialScreenTest {
         val (fragment, title) = SettingsActivity.initialScreen(SettingsActivity.SCREEN_APPEARANCE)!!
         assertTrue(fragment is AppearanceFragment)
         assertEquals(R.string.settings_eh, title)
-    }
-
-    @Test
-    fun advancedOpensTheAdvancedScreen() {
-        val (fragment, title) = SettingsActivity.initialScreen(SettingsActivity.SCREEN_ADVANCED)!!
-        assertTrue(fragment is AdvancedFragment)
-        assertEquals(R.string.settings_advanced, title)
     }
 
     @Test

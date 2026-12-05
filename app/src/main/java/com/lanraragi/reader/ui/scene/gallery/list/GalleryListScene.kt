@@ -114,8 +114,13 @@ open class GalleryListScene : BaseScene(),
     internal var searchBarMover: SearchBarMover? = null
     internal var actionFabDrawable: AddDeleteDrawable? = null
 
-    /** Tank mode's normal-state right icon (sort); null outside tank mode. */
-    internal var tankSortDrawable: Drawable? = null
+    /**
+     * The search bar's right icon in the normal state: search (opens the
+     * search panel), or sort in tank mode. [rightDrawable] (clear) takes its
+     * place while searching.
+     */
+    internal var normalRightDrawable: Drawable? = null
+    internal var normalRightDescription: Int = R.string.search
 
     private var mHideActionFabSlop = 0
 
@@ -577,7 +582,7 @@ open class GalleryListScene : BaseScene(),
         leftDrawable = null
         rightDrawable = null
         actionFabDrawable = null
-        tankSortDrawable = null
+        normalRightDrawable = null
         multiSelectHelper?.detach()
         multiSelectHelper = null
         batchOpsHelper = null
