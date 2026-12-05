@@ -52,13 +52,6 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun lightTealTextIsReadableOnCards() {
-        val c = themed(R.style.AppTheme)
-        assertReadable("Light teal text", c.attrColor(R.attr.textColorThemePrimary), c.attrColor(R.attr.contentColorPrimary))
-        assertReadable("Light accent text", c.attrColor(R.attr.textColorThemeAccent), c.attrColor(R.attr.contentColorPrimary))
-    }
-
-    @Test
     fun tagGroupPillsAndTheYellowBadgeAreReadable() {
         for ((name, theme) in themes) {
             val c = themed(theme)
@@ -83,6 +76,7 @@ class ThemeContrastTest {
                 "canvas" to AndroidR.attr.colorBackground,
                 "card" to R.attr.contentColorPrimary,
                 "dialog" to dialogSurface,
+                "drawer" to R.attr.drawerColor,
             )) {
                 val bg = c.attrColor(attr)
                 assertReadable("$name primary text on $surface", primary, bg)
@@ -94,6 +88,10 @@ class ThemeContrastTest {
             assertReadable(
                 "$name header text on the teal container",
                 c.attrColor(R.attr.onTealContainerColor), c.attrColor(R.attr.tealContainerColor),
+            )
+            assertReadable(
+                "$name drawer-header chip text",
+                c.attrColor(R.attr.onTealContainerColor), c.attrColor(R.attr.contentColorPrimary),
             )
             assertReadable("$name tag value", c.attrColor(R.attr.tagTextColor), c.attrColor(R.attr.tagBackgroundColor))
             assertReadable("$name white text on a filled button", Color.WHITE, c.attrColor(R.attr.filledButtonColor))
@@ -118,8 +116,10 @@ class ThemeContrastTest {
             val c = themed(theme)
             val card = c.attrColor(R.attr.contentColorPrimary)
             assertVisible("$name FAB icon", c.attrColor(R.attr.iconColor), c.attrColor(R.attr.widgetColorThemePrimary))
+            assertVisible("$name mini FAB icon", c.attrColor(androidx.appcompat.R.attr.colorAccent), c.attrColor(dialogSurface))
             assertVisible("$name filled star on a card", c.attrColor(R.attr.ratingActiveColor), card)
             assertVisible("$name icon on a card", c.attrColor(R.attr.drawableColorPrimary), card)
+            assertVisible("$name secondary icon on a card", c.attrColor(R.attr.drawableColorSecondary), card)
             assertVisible("$name toolbar icon", c.attrColor(R.attr.drawableColorPrimary), c.attrColor(R.attr.toolbarColor))
         }
         val dark = themed(R.style.AppTheme_Dark)

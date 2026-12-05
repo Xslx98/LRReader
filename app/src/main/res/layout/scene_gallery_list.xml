@@ -113,8 +113,8 @@
             android:id="@+id/tag_filter"
             android:contentDescription="@string/cd_tag_filter"
             app:srcCompat="@drawable/ic_baseline_filter_none_24"
-            app:backgroundTint="?attr/widgetColorThemeAccent"
-            app:tint="?attr/iconColor"
+            app:backgroundTint="?attr/colorBackgroundFloating"
+            app:tint="?attr/colorAccent"
             style="@style/Widget.Design.FloatingActionButton.Mini"/>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -122,8 +122,8 @@
             android:layout_height="wrap_content"
             android:contentDescription="@string/refresh"
             app:srcCompat="@drawable/v_refresh_dark_x24"
-            app:backgroundTint="?attr/widgetColorThemeAccent"
-            app:tint="?attr/iconColor"
+            app:backgroundTint="?attr/colorBackgroundFloating"
+            app:tint="?attr/colorAccent"
             style="@style/Widget.Design.FloatingActionButton.Mini"/>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -132,8 +132,8 @@
             android:scaleX="-1"
             android:contentDescription="@string/cd_random"
             app:srcCompat="@drawable/v_random_dark_x24"
-            app:backgroundTint="?attr/widgetColorThemeAccent"
-            app:tint="?attr/iconColor"
+            app:backgroundTint="?attr/colorBackgroundFloating"
+            app:tint="?attr/colorAccent"
             style="@style/Widget.Design.FloatingActionButton.Mini"/>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -142,8 +142,8 @@
             android:layout_height="wrap_content"
             android:contentDescription="@string/cd_upload_archive"
             app:srcCompat="@drawable/v_upload_dark_x24"
-            app:backgroundTint="?attr/widgetColorThemeAccent"
-            app:tint="?attr/iconColor"
+            app:backgroundTint="?attr/colorBackgroundFloating"
+            app:tint="?attr/colorAccent"
             style="@style/Widget.Design.FloatingActionButton.Mini"/>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -152,8 +152,8 @@
             android:layout_height="wrap_content"
             android:contentDescription="@string/lrr_url_download_title"
             app:srcCompat="@drawable/v_link_dark_x24"
-            app:backgroundTint="?attr/widgetColorThemeAccent"
-            app:tint="?attr/iconColor"
+            app:backgroundTint="?attr/colorBackgroundFloating"
+            app:tint="?attr/colorAccent"
             style="@style/Widget.Design.FloatingActionButton.Mini"/>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton

@@ -27,8 +27,6 @@
     <color name="tk_drawer_dark">#FF141B1A</color>
     <color name="tk_card_light">#FFFFFFFF</color>
     <color name="tk_card_dark">#FF1A2422</color>
-    <color name="tk_search_light">#FFFFFFFF</color>
-    <color name="tk_search_dark">#FF1F2927</color>
     <color name="tk_raised_light">#FFFFFFFF</color>
     <color name="tk_raised_dark">#FF212B29</color>
     <color name="tk_card_stroke_light">#FFDCE5E3</color>
@@ -127,6 +125,8 @@
     <color name="reader_return_ripple">#33000000</color>
 
     <color name="guide_bg">#e5009688</color>
+    <!-- Guide overlay in Dark: the teal container at 90%. -->
+    <color name="guide_bg_dark">#e5133A36</color>
 
     <!--Shortcut background-->
     <color name="shortcut_bg">#F5F5F5</color>

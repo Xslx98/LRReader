@@ -94,8 +94,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/cd_select_all"
-                app:backgroundTint="?attr/widgetColorThemeAccent"
-                app:tint="?attr/iconColor"
+                app:backgroundTint="?attr/colorBackgroundFloating"
+                app:tint="?attr/colorAccent"
                 app:srcCompat="@drawable/v_check_all_dark_x24" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -103,8 +103,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/download_start_selected"
-                app:backgroundTint="?attr/widgetColorThemeAccent"
-                app:tint="?attr/iconColor"
+                app:backgroundTint="?attr/colorBackgroundFloating"
+                app:tint="?attr/colorAccent"
                 app:srcCompat="@drawable/v_play_dark_x24" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -112,8 +112,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/download_stop_selected"
-                app:backgroundTint="?attr/widgetColorThemeAccent"
-                app:tint="?attr/iconColor"
+                app:backgroundTint="?attr/colorBackgroundFloating"
+                app:tint="?attr/colorAccent"
                 app:srcCompat="@drawable/v_pause_dark_x24" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -121,8 +121,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/cd_delete"
-                app:backgroundTint="?attr/widgetColorThemeAccent"
-                app:tint="?attr/iconColor"
+                app:backgroundTint="?attr/colorBackgroundFloating"
+                app:tint="?attr/colorAccent"
                 app:srcCompat="@drawable/v_delete_dark_x24" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -130,8 +130,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/download_move_dialog_title"
-                app:backgroundTint="?attr/widgetColorThemeAccent"
-                app:tint="?attr/iconColor"
+                app:backgroundTint="?attr/colorBackgroundFloating"
+                app:tint="?attr/colorAccent"
                 app:srcCompat="@drawable/v_folder_move_dark_x24" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -140,8 +140,8 @@
                 android:scaleX="-1"
                 android:contentDescription="@string/cd_random"
                 app:srcCompat="@drawable/v_random_dark_x24"
-                app:backgroundTint="?attr/widgetColorThemeAccent"
-                app:tint="?attr/iconColor"
+                app:backgroundTint="?attr/colorBackgroundFloating"
+                app:tint="?attr/colorAccent"
                 style="@style/Widget.Design.FloatingActionButton.Mini"/>
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -149,8 +149,8 @@
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/cd_toggle_drag_sort"
                 app:srcCompat="@drawable/v_mobile_hand_left_off_x24"
-                app:backgroundTint="?attr/widgetColorThemeAccent"
-                app:tint="?attr/iconColor"
+                app:backgroundTint="?attr/colorBackgroundFloating"
+                app:tint="?attr/colorAccent"
                 style="@style/Widget.Design.FloatingActionButton.Mini"/>
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton

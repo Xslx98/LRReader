@@ -91,7 +91,16 @@ class SystemBarBackgroundTest {
     fun settingsActionBarTitleIsReadableOnTheCanvas() {
         for (theme in listOf(R.style.AppTheme_Settings, R.style.AppTheme_Settings_Dark)) {
             val settings = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), theme)
-            val title = settings.attrColor(android.R.attr.textColorPrimary)
+            // Read the title through the action bar's own overlay, if the theme sets one.
+            val overlay = android.util.TypedValue()
+            val actionBar = if (settings.theme.resolveAttribute(androidx.appcompat.R.attr.actionBarTheme, overlay, true) &&
+                overlay.resourceId != 0
+            ) {
+                ContextThemeWrapper(settings, overlay.resourceId)
+            } else {
+                settings
+            }
+            val title = actionBar.attrColor(android.R.attr.textColorPrimary)
             val bar = settings.attrColor(R.attr.toolbarColor)
             val ratio = ColorUtils.calculateContrast(title, bar)
             assertTrue("title %.2f:1 on the action bar".format(ratio), ratio >= 4.5)

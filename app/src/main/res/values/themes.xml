@@ -175,7 +175,7 @@
         <item name="widgetColorThemePrimary">@color/tk_fab_dark</item>
         <item name="widgetColorThemeAccent">@color/tk_fab_dark</item>
         <item name="progressColor">@color/tk_accent_dark</item>
-        <item name="guideBackgroundColor">#e5133A36</item>
+        <item name="guideBackgroundColor">@color/guide_bg_dark</item>
         <item name="guideTitleColor">@android:color/white</item>
         <item name="tagGroupBackgroundColor">@color/tk_tag_ns_bg_dark</item>
         <item name="tagGroupTextColor">@android:color/white</item>
