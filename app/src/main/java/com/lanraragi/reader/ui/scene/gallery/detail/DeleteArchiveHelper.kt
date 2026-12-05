@@ -5,7 +5,7 @@ import android.os.CountDownTimer
 import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
+import com.lanraragi.framework.util.attrColor
 import com.lanraragi.reader.R
 import com.lanraragi.reader.archive.ArchiveDeletion
 import com.lanraragi.reader.settings.PrivacySettings
@@ -58,7 +58,7 @@ object DeleteArchiveHelper {
         dialog.setOnShowListener {
             val positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             positiveButton.setTextColor(
-                ContextCompat.getColor(activity, R.color.destructive_action)
+                activity.attrColor(R.attr.destructiveColor)
             )
 
             if (PrivacySettings.getDeleteConfirmCountdown()) {

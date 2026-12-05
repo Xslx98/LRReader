@@ -173,6 +173,7 @@
             android:layout_height="match_parent"
             android:layout_gravity="end"
             android:background="?android:attr/windowBackground"
+            android:foreground="?attr/rightDrawerForeground"
             android:clickable="true"
             android:maxWidth="@dimen/drawer_max_width" />
 

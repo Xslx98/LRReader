@@ -87,6 +87,10 @@
         <attr name="serverBadge6Bg" format="color" />
         <attr name="serverBadge7Bg" format="color" />
         <attr name="serverBadge0Fg" format="color" />
+        <!-- Text and icon colour of delete actions, readable on the theme's cards and dialogs. -->
+        <attr name="destructiveColor" format="color" />
+        <!-- Drawn over the right (quick search) drawer and its rows: Black's line on the inner edge. -->
+        <attr name="rightDrawerForeground" format="reference" />
         <attr name="serverBadge1Fg" format="color" />
         <attr name="serverBadge2Fg" format="color" />
         <attr name="serverBadge3Fg" format="color" />

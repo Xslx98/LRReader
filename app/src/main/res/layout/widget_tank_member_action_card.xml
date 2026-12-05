@@ -122,10 +122,10 @@
             <TextView
                 android:id="@+id/member_action_remove"
                 style="@style/BatchActionButton"
-                app:drawableTint="@color/destructive_action"
+                app:drawableTint="?attr/destructiveColor"
                 app:drawableTopCompat="@drawable/v_delete_dark_x24"
                 android:text="@string/tank_member_remove"
-                android:textColor="@color/destructive_action" />
+                android:textColor="?attr/destructiveColor" />
         </LinearLayout>
     </LinearLayout>
 </androidx.cardview.widget.CardView>
