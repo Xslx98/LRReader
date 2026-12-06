@@ -63,9 +63,9 @@ class ThemeContrastTest {
         }
     }
 
-    private fun assertVisible(what: String, foreground: Int, background: Int) {
+    private fun assertVisible(what: String, foreground: Int, background: Int, floor: Double = 3.0) {
         val ratio = ColorUtils.calculateContrast(foreground, background)
-        assertTrue("$what: %.2f:1 < 3:1".format(ratio), ratio >= 3.0)
+        assertTrue("$what: %.2f:1 < %.1f:1".format(ratio, floor), ratio >= floor)
     }
 
     /** Every text pair of the Teal Ink token table (plan-theme-redesign.md) reaches AA in both themes. */
@@ -120,7 +120,10 @@ class ThemeContrastTest {
             val card = c.attrColor(R.attr.contentColorPrimary)
             assertVisible("$name FAB icon", c.attrColor(R.attr.iconColor), c.attrColor(R.attr.widgetColorThemePrimary))
             assertVisible("$name mini FAB icon", c.attrColor(androidx.appcompat.R.attr.colorAccent), c.attrColor(dialogSurface))
-            assertVisible("$name filled star on a card", c.attrColor(R.attr.ratingActiveColor), card)
+            assertVisible(
+                "$name filled star on a card", c.attrColor(R.attr.ratingActiveColor), card,
+                floor = if (theme == R.style.AppTheme) LIGHT_STAR_FLOOR else 3.0,
+            )
             assertVisible("$name icon on a card", c.attrColor(R.attr.drawableColorPrimary), card)
             assertVisible("$name secondary icon on a card", c.attrColor(R.attr.drawableColorSecondary), card)
             assertVisible("$name toolbar icon", c.attrColor(R.attr.drawableColorPrimary), c.attrColor(R.attr.toolbarColor))
@@ -196,5 +199,15 @@ class ThemeContrastTest {
             assertReadable("$name HTTP warning on a selected row", warning, selectedRow)
             assertReadable("$name HTTP warning on the canvas", warning, c.attrColor(AndroidR.attr.colorBackground))
         }
+    }
+
+    private companion object {
+        /**
+         * The Light filled star (#E8A317, 2.17:1 on a white card) sits below
+         * the 3:1 non-text floor: the owner picked it from a palette on
+         * 2026-12-06 because #B87A00 read too dark, knowing the floor had to
+         * move for it. The detail page also states the rating as text ("3★").
+         */
+        const val LIGHT_STAR_FLOOR = 2.1
     }
 }

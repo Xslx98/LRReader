@@ -62,7 +62,8 @@
     <color name="tk_icon_primary_dark">#FFC3D0CD</color>
     <color name="tk_icon_secondary_light">#FF56625F</color>
     <color name="tk_icon_secondary_dark">#FFA2B3AF</color>
-    <color name="tk_star_active_light">#FFB87A00</color>
+    <!-- Owner pick 2026-12-06: a brighter amber; 2.17:1 on white, below the 3:1 non-text floor by ruling. -->
+    <color name="tk_star_active_light">#FFE8A317</color>
     <color name="tk_star_active_dark">#FFEAA83A</color>
     <color name="tk_star_empty_light">#FFB8C7C4</color>
     <color name="tk_star_empty_dark">#FF384846</color>
