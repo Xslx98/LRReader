@@ -129,6 +129,23 @@ class ThemeContrastTest {
         )
     }
 
+    /** Reader chrome (Dark tokens in every reader theme) over a black page. */
+    @Test
+    fun readerChromeIsReadable() {
+        for (theme in listOf(R.style.AppTheme_Gallery, R.style.AppTheme_Gallery_Dark)) {
+            val c = themed(theme)
+            val page = c.attrColor(AndroidR.attr.colorBackground)
+            val bar = ColorUtils.compositeColors(c.getColor(R.color.gallery_top_bar_background), page)
+            assertReadable("reader title on the top bar", c.attrColor(AndroidR.attr.textColorPrimary), bar)
+            assertReadable("reader subtitle on the top bar", c.attrColor(AndroidR.attr.textColorSecondary), bar)
+            assertReadable("page number on the slider", c.attrColor(AndroidR.attr.textColorPrimary), c.attrColor(R.attr.gallerySliderBackgroundColor))
+            assertReadable(
+                "return pill label",
+                c.getColor(R.color.reader_return_content), c.attrColor(androidx.appcompat.R.attr.colorAccent),
+            )
+        }
+    }
+
     @Test
     fun textOnASelectedRowIsReadable() {
         val selected = mapOf(
