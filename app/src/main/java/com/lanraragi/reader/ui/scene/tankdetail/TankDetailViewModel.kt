@@ -23,7 +23,7 @@ import com.lanraragi.reader.reading.TankPageMath
 import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.tankoubon.TankCategorySyncer
 import com.lanraragi.reader.tankoubon.TankRepository
-import com.lanraragi.reader.tankoubon.TankTagSyncer
+import com.lanraragi.reader.tankoubon.TankMemberTags
 import com.lanraragi.reader.ui.TankMembershipSyncFactory
 import com.lanraragi.reader.domain.FavoriteState
 import kotlinx.coroutines.CancellationException
@@ -96,6 +96,9 @@ class TankDetailViewModel : ViewModel() {
          * whole string back, so hiding a namespace here would drop it on save.
          */
         val tagGroups: List<TagGroup> = parseLrrTagString(tags).map { (ns, values) -> TagGroup(ns, values) }
+
+        /** Read-only: the members' tags the tank does not hold itself, see [TankMemberTags]. */
+        val memberTagGroups: List<TagGroup> = TankMemberTags.of(tags, members)
     }
 
     /** Snapshot of a downloaded tank used when the server is unreachable. */
@@ -201,10 +204,6 @@ class TankDetailViewModel : ViewModel() {
 
     /** Membership follow seam (spec 2026-09-21 §1/§3), fed after a successful online load. */
     internal var membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely()
-
-    /** 「重置为成员并集」 seam (spec 2026-09-22 §5.4). */
-    internal var resetTagsOp: suspend (OkHttpClient, String, String) -> Boolean =
-        { client, url, id -> TankTagSyncer.reset(client, url, id) }
 
     /** Static-category promotion seam (spec 2026-09-22 §6): reset. */
     internal var resetCategoriesOp: suspend (OkHttpClient, String, String, String, List<String>) -> Boolean =
@@ -334,19 +333,40 @@ class TankDetailViewModel : ViewModel() {
     }
 
     /**
-     * 「重置为成员并集」 (spec 2026-09-22 §5.4): drop every tank tag outside
-     * the excluded namespaces and rewrite the members' union (rating kept),
-     * then reload server truth. Ignored offline; a failed write is reported
-     * by the syncer's Snackbar and the page simply reloads.
+     * Clears the tank's OWN tags, keeping its rating (shown as the stars,
+     * not as a chip), then reloads server truth. The members' tags are
+     * untouched. Ignored offline; a failed write is reported as
+     * [Event.Error].
      */
-    fun resetTags() {
+    fun clearOwnTags() {
+        val current = _state.value ?: return
+        val url = current.baseUrl ?: return
+        if (current.offline) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                tanks.setTags(connection(url), tankId, mergeRatingIntoTags("", current.rating))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val ctx = ServiceRegistry.appModule.getContext()
+                _events.trySend(Event.Error(friendlyError(ctx, e)))
+            }
+            load()
+        }
+    }
+
+    /**
+     * 「分类重置为成员并集」 (spec 2026-09-22 §6): the tank's static
+     * categories become the members' union, then server truth is reloaded.
+     * Ignored offline; a failed write is reported by the syncer's Snackbar.
+     */
+    fun resetCategories() {
         val current = _state.value ?: return
         val url = current.baseUrl ?: return
         if (current.offline) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val client = ServiceRegistry.networkModule.okHttpClient
-                resetTagsOp(client, url, tankId)
                 resetCategoriesOp(client, url, tankId, current.name, current.memberIds)
             } catch (e: CancellationException) {
                 throw e
@@ -384,12 +404,10 @@ class TankDetailViewModel : ViewModel() {
     // -------------------------------------------------------------------------
 
     private suspend fun fetchOnline(conn: ServerConnection): TankDetailState {
-        // Members in `archives` order with this tank's source context, and the
-        // first-open auto-fill (spec 2026-09-22 §4.5): a legacy tank with no
-        // tags of its own gets the members' union written once, silently.
+        // Members in `archives` order with this tank's source context.
         // Taken before the request: a page read here while it runs is newer.
         val fetchedAt = System.currentTimeMillis()
-        val (tank, members) = tanks.detail(conn, tankId, autoFillTags = true)
+        val (tank, members) = tanks.detail(conn, tankId)
         val fallback = resolveCoverFallback(conn, members)
         // Fresh server truth — revalidate the cover before publishing so the
         // header bind already sees the new stamp.

@@ -6,7 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import com.lanraragi.reader.event.AppEventBus
-import com.lanraragi.reader.event.TankTagSyncFailedEvent
+import com.lanraragi.reader.event.TankSyncFailedEvent
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.runTest
@@ -42,7 +42,7 @@ class TankCategorySyncerTest {
     private var writeStatus = 200
 
     private val writes = CopyOnWriteArrayList<String>()
-    private val failures = CopyOnWriteArrayList<TankTagSyncFailedEvent>()
+    private val failures = CopyOnWriteArrayList<TankSyncFailedEvent>()
     private val eventScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
     @Before
@@ -65,7 +65,7 @@ class TankCategorySyncerTest {
         baseUrl = server.url("").toString().removeSuffix("/")
         client = OkHttpClient.Builder().connectTimeout(1, TimeUnit.SECONDS).readTimeout(1, TimeUnit.SECONDS).build()
         // Observe the real event bus (subscribed synchronously: Unconfined).
-        eventScope.launch { AppEventBus.tankTagSyncFailedEvent.collect { failures.add(it) } }
+        eventScope.launch { AppEventBus.tankSyncFailedEvent.collect { failures.add(it) } }
     }
 
     @After
@@ -140,7 +140,7 @@ class TankCategorySyncerTest {
         assertFalse(TankCategorySyncer.afterAdd(client, baseUrl, TANK, "Tank", listOf(A)))
 
         assertEquals(2, writes.size)
-        assertEquals(TankTagSyncFailedEvent(TANK, "Tank", TankTagSyncFailedEvent.Kind.CATEGORIES), failures.first())
+        assertEquals(TankSyncFailedEvent(TANK, "Tank", TankSyncFailedEvent.Kind.CATEGORIES), failures.first())
     }
 
     @Test

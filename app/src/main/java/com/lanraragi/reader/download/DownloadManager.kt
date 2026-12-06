@@ -25,7 +25,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadLabel
 import com.lanraragi.reader.event.AppEventBus
-import com.lanraragi.reader.event.TankTagSyncFailedEvent
+import com.lanraragi.reader.event.TankSyncFailedEvent
 import com.lanraragi.reader.dao.toDownloadInfoView
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.server.ServerCapabilityCache
@@ -498,8 +498,8 @@ class DownloadManager(
     }
 
     private fun postTankGroupWriteFailed() {
-        AppEventBus.postTankTagSyncFailedEvent(
-            TankTagSyncFailedEvent("", "", TankTagSyncFailedEvent.Kind.DOWNLOAD_GROUP)
+        AppEventBus.postTankSyncFailedEvent(
+            TankSyncFailedEvent("", "", TankSyncFailedEvent.Kind.DOWNLOAD_GROUP)
         )
     }
 

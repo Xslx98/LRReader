@@ -89,29 +89,19 @@ class TankRepository(
      * `archives` lacks follow at the end. Members are mapped with [conn] as
      * their EXPLICIT source (multi-profile red line: the tank may belong to a
      * non-active profile). Success marks the server supported in
-     * [TankoubonSupportGate].
-     *
-     * @param autoFillTags the detail page's first-open auto-fill (spec
-     *   2026-09-22 §4.5): a tank with no tags of its own gets the members'
-     *   union written once, silently, from this same fetch
-     *   ([TankTagSyncer.autoFillIfNeeded]); the returned tank then carries
-     *   the written string
+     * [TankoubonSupportGate]. The tank's tags are its OWN tags only: the
+     * members' tags are never copied into it (owner ruling 2026-12-06).
      */
-    suspend fun detail(
-        conn: ServerConnection,
-        tankId: String,
-        autoFillTags: Boolean = false,
-    ): Pair<Tankoubon, List<Archive>> {
+    suspend fun detail(conn: ServerConnection, tankId: String): Pair<Tankoubon, List<Archive>> {
         val full = LRRTankoubonApi.getTankoubonFull(conn.client, conn.baseUrl, tankId).result
         TankoubonSupportGate.markSupported(conn.baseUrl)
-        val tags = if (autoFillTags) TankTagSyncer.autoFillIfNeeded(conn.client, conn.baseUrl, full) ?: full.tags else full.tags
         val byId = full.fullData.associateBy { it.arcid }
         val ordered = full.archives.mapNotNull { byId[it] } +
             full.fullData.filter { it.arcid !in full.archives }
         val members = ordered.map {
             it.toArchive(sourceProfileId = conn.profileId, sourceBaseUrl = conn.baseUrl)
         }
-        return Tankoubon(full.id, full.name, full.archives, full.summary, tags, full.progress) to members
+        return Tankoubon(full.id, full.name, full.archives, full.summary, full.tags, full.progress) to members
     }
 
     /**

@@ -13,7 +13,6 @@ import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import com.lanraragi.reader.tankoubon.TankRecentStore
-import com.lanraragi.reader.tankoubon.TankTagOutbox
 
 /**
  * The one list of per-profile state a profile delete clears (audit SEC-16,
@@ -33,7 +32,6 @@ object ProfilePurgeRegistrations {
         val listeners = listOf(
             // Pending writes and per-server records keyed by base URL.
             ProfilePurgeListener { ArchiveProgressOutbox.dropServer(it.baseUrl) },
-            ProfilePurgeListener { TankTagOutbox.dropServer(it.baseUrl) },
             // Local reading state keyed by profile id (audit 2026-10-06 C37).
             ProfilePurgeListener { TankProgress.removeProfile(app, it.id) },
             ProfilePurgeListener { LocalReadingProgress.removeProfile(app, it.id) },

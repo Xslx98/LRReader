@@ -12,6 +12,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RatingBar
 import android.widget.TextView
+import androidx.annotation.StringRes
+import android.util.TypedValue
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
@@ -35,6 +37,7 @@ import com.lanraragi.reader.cover.LRRCacheKeyFactory
 import com.lanraragi.reader.cover.TankCovers
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.buildRatingEmoji
+import com.lanraragi.reader.domain.mergeRatingIntoTags
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.download.TankFillDispatcher
 import com.lanraragi.reader.event.AppEventBus
@@ -800,7 +803,8 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
     }
 
     // -------------------------------------------------------------------------
-    // Tags (spec 2026-09-22 §4.4): the tank's OWN tags, single layer, editable
+    // Tags: the tank's OWN tags (editable), then the members' tags it does
+    // not hold itself (read-only, owner ruling 2026-12-06)
     // -------------------------------------------------------------------------
 
     private fun bindTags(s: TankDetailState) {
@@ -808,6 +812,16 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         val layout = mTagsLayout ?: return
         val noTags = mNoTags ?: return
         GalleryTagHelper.bindTags(ctx, layoutInflater2, layout, noTags, s.tagGroups, this, this)
+        if (s.memberTagGroups.isNotEmpty()) {
+            val header = TextView(ctx).apply {
+                setText(R.string.tank_member_tags_header)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, MEMBER_TAGS_HEADER_SP)
+                setTextColor(ctx.attrColor(android.R.attr.textColorSecondary))
+                setPadding(0, resources.getDimensionPixelSize(R.dimen.keyline_margin) / 2, 0, 0)
+            }
+            layout.addView(header)
+            GalleryTagHelper.appendTagGroups(ctx, layoutInflater2, layout, s.memberTagGroups, this, this)
+        }
         // Editing writes to the source server — no server offline.
         mEditTagsBtn?.visibility = if (s.offline) View.GONE else View.VISIBLE
     }
@@ -842,13 +856,17 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
                 true
             }
             if (!s.offline) {
-                menu.add(R.string.tank_reset_tags).setOnMenuItemClickListener {
-                    AlertDialog.Builder(ctx)
-                        .setTitle(R.string.tank_reset_tags)
-                        .setMessage(R.string.tank_reset_tags_confirm)
-                        .setPositiveButton(android.R.string.ok) { _, _ -> viewModel.resetTags() }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                // The rating is kept by a clear, so a rating-only tank has nothing to clear.
+                if (mergeRatingIntoTags(s.tags, 0f).isNotBlank()) {
+                    menu.add(R.string.tank_clear_tags).setOnMenuItemClickListener {
+                        confirm(ctx, R.string.tank_clear_tags, R.string.tank_clear_tags_confirm) { viewModel.clearOwnTags() }
+                        true
+                    }
+                }
+                menu.add(R.string.tank_reset_categories).setOnMenuItemClickListener {
+                    confirm(ctx, R.string.tank_reset_categories, R.string.tank_reset_categories_confirm) {
+                        viewModel.resetCategories()
+                    }
                     true
                 }
                 menu.add(R.string.tank_delete).setOnMenuItemClickListener {
@@ -858,6 +876,15 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
             }
             show()
         }
+    }
+
+    private fun confirm(ctx: Context, @StringRes title: Int, @StringRes message: Int, onOk: () -> Unit) {
+        AlertDialog.Builder(ctx)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok) { _, _ -> onOk() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onClick(v: View) {
@@ -889,6 +916,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         private const val REVEAL_DURATION_MS = 300L
         private const val RATING_STEP = 0.5f
         private const val MAX_STARS = 5f
+        private const val MEMBER_TAGS_HEADER_SP = 12f
         private const val SPAN_MIN = 3
         private const val SPAN_MAX = 6
         private const val INITIAL_ROWS = 4

@@ -20,7 +20,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.download.DownloadResumeBanner
 import com.lanraragi.reader.download.DownloadService
 import com.lanraragi.reader.event.AppEventBus
-import com.lanraragi.reader.event.TankTagSyncFailedEvent
+import com.lanraragi.reader.event.TankSyncFailedEvent
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.settings.UpdateSettings
 import com.lanraragi.reader.ui.dialog.UpdateDialog
@@ -77,25 +77,21 @@ class MainActivityNotices(
     }
 
     /**
-     * Tank tag materialization failures (spec 2026-09-22 §5.3) are
-     * best-effort follow-ups of a membership write that already succeeded;
-     * whichever scene is up, the shell names the tank in a Snackbar. Queued
-     * tag retries and local download-group write failures (REL-24) use the
-     * same channel with a message that names no tank.
+     * Tank category promotion failures are best-effort follow-ups of a
+     * membership write that already succeeded; whichever scene is up, the
+     * shell names the tank in a Snackbar. Local download-group write
+     * failures (REL-24) use the same channel with a message that names no
+     * tank.
      */
-    fun observeTankTagSyncFailures() {
+    fun observeTankSyncFailures() {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                AppEventBus.tankTagSyncFailedEvent.collect { event ->
+                AppEventBus.tankSyncFailedEvent.collect { event ->
                     val host = host() ?: return@collect
                     val text = when (event.kind) {
-                        TankTagSyncFailedEvent.Kind.TAGS ->
-                            activity.getString(R.string.tank_tag_sync_failed, event.tankName)
-                        TankTagSyncFailedEvent.Kind.CATEGORIES ->
+                        TankSyncFailedEvent.Kind.CATEGORIES ->
                             activity.getString(R.string.tank_category_sync_failed, event.tankName)
-                        TankTagSyncFailedEvent.Kind.TAGS_PENDING ->
-                            activity.getString(R.string.tank_tag_sync_pending)
-                        TankTagSyncFailedEvent.Kind.DOWNLOAD_GROUP ->
+                        TankSyncFailedEvent.Kind.DOWNLOAD_GROUP ->
                             activity.getString(R.string.tank_download_group_failed)
                     }
                     Snackbar.make(host, text, Snackbar.LENGTH_LONG).show()

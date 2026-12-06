@@ -22,7 +22,7 @@ import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import com.lanraragi.reader.tankoubon.TankCategorySyncer
 import com.lanraragi.reader.tankoubon.TankMemberOrderOps
 import com.lanraragi.reader.tankoubon.TankRepository
-import com.lanraragi.reader.tankoubon.TankTagSyncer
+import com.lanraragi.reader.tankoubon.TankSnapshot
 import com.lanraragi.reader.ui.TankMembershipSyncFactory
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CancellationException
@@ -207,14 +207,12 @@ class TankMembersViewModel : ViewModel() {
     /** Delay before the second best-effort cover re-apply (Minion dequeues every ~5 s). */
     internal var coverReapplyDelayMs: Long = COVER_REAPPLY_DELAY_MS
 
-    /** Tank tag materialization seams (spec 2026-09-22 §5.2 "remove"); replaceable for tests. */
-    internal var tagSyncSnapshot: suspend (OkHttpClient, String, String) -> TankTagSyncer.Snapshot? =
-        { client, url, id -> TankTagSyncer.snapshot(client, url, id) }
-    internal var tagSyncAfterRemove: suspend (OkHttpClient, String, TankTagSyncer.Snapshot, List<String>) -> Boolean =
-        { client, url, snap, removed -> TankTagSyncer.afterRemove(client, url, snap, removed) }
+    /** The tank as it was before a removal (category promotion's rule 3); replaceable for tests. */
+    internal var snapshotBeforeRemoval: suspend (OkHttpClient, String, String) -> TankSnapshot? =
+        { client, url, id -> TankSnapshot.fetch(client, url, id) }
 
     /** Static-category promotion seam (spec 2026-09-22 §6); replaceable for tests. */
-    internal var categorySyncAfterRemove: suspend (OkHttpClient, String, TankTagSyncer.Snapshot, List<String>) -> Boolean =
+    internal var categorySyncAfterRemove: suspend (OkHttpClient, String, TankSnapshot, List<String>) -> Boolean =
         { client, url, snap, removed -> TankCategorySyncer.afterRemove(client, url, snap, removed) }
 
     /** Downloaded-tank grouping follow-ups (ADR-004); replaceable for tests. */
@@ -331,18 +329,15 @@ class TankMembersViewModel : ViewModel() {
         mutateAndReload { conn ->
             val client = conn.client
             val url = conn.baseUrl
-            // Rule 3 (spec 2026-09-22 §5.2) needs the pre-removal tank + member tags.
-            val before = tagSyncSnapshot(client, url, tankId)
+            // Category promotion's rule 3 (spec 2026-09-22 §6) needs the pre-removal members.
+            val before = snapshotBeforeRemoval(client, url, tankId)
             for (arcid in arcids) {
                 tanks.removeMember(conn, tankId, arcid)
                 // Downloaded-tank grouping follows: the member's download row (if
                 // any) reappears as a standalone download.
                 untagDownloadMember(tankId, arcid)
             }
-            if (before != null) {
-                tagSyncAfterRemove(client, url, before, arcids)
-                categorySyncAfterRemove(client, url, before, arcids)
-            }
+            if (before != null) categorySyncAfterRemove(client, url, before, arcids)
             val remainingIds = remaining.map { it.arcid }
             if (firstBefore != null && firstBefore in arcids) {
                 // Removing the first member queues a cover regeneration upstream.

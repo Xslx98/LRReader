@@ -31,10 +31,6 @@ class TagEditSaverTest {
             calls += "read $baseUrl $id"
             return raw ?: throw IOException("read failed")
         }
-
-        override suspend fun afterWrite(client: OkHttpClient, baseUrl: String, id: String, oldTags: String, newTags: String) {
-            calls += "after [$oldTags] -> [$newTags]"
-        }
     }
 
     @Test
@@ -54,7 +50,6 @@ class TagEditSaverTest {
             listOf(
                 "read http://lrr.test id1",
                 "write http://lrr.test id1 [$merged]",
-                "after [artist:a, rating:⭐⭐, misc:x] -> [$merged]",
             ),
             writer.calls,
         )
@@ -70,11 +65,11 @@ class TagEditSaverTest {
             edited = listOf(TagGroup("misc", listOf("y", "z"))),
         )
 
-        assertEquals(listOf("read http://lrr.test id1", "write http://lrr.test id1 [y, z]", "after [y] -> [y, z]"), writer.calls)
+        assertEquals(listOf("read http://lrr.test id1", "write http://lrr.test id1 [y, z]"), writer.calls)
     }
 
     @Test
-    fun save_failedWrite_throwsWithoutFollowUp() = runTest {
+    fun save_failedWrite_throws() = runTest {
         val writer = FakeWriter(raw = "a:1", failWrite = true)
 
         try {
@@ -83,6 +78,5 @@ class TagEditSaverTest {
         } catch (expected: IOException) {
             assertEquals("write failed", expected.message)
         }
-        assertTrue(writer.calls.none { it.startsWith("after") })
     }
 }

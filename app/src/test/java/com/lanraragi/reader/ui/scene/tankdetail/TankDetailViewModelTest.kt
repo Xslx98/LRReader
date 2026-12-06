@@ -300,52 +300,66 @@ class TankDetailViewModelTest {
     }
 
     @Test
-    fun load_nullTagsAutoFillTheMembersUnionOnceAndStayUnrated() {
+    fun load_tagLessTankIsNeverFilledAndShowsTheMembersTagsReadOnly() {
         tankTags = null
         val vm = newVm()
         vm.load()
         awaitSettled(vm)
 
-        // §4.5: legacy tank without tags of its own → members' union written
-        // silently (rating namespace excluded) and rendered at once.
+        // Owner ruling 2026-12-06: the tank's tags are its own; members'
+        // tags are shown apart (rating excluded) and never written to it.
         val state = vm.state.value!!
-        assertEquals("artist:foo", putTags.single())
-        assertEquals("artist:foo", state.tags)
+        assertTrue(putTags.isEmpty())
+        assertEquals("", state.tags)
         assertEquals("no rating tag = the shared -1 sentinel, as for archives", -1f, state.rating, 0f)
-        assertEquals(listOf(TagGroup("artist", listOf("foo"))), state.tagGroups)
+        assertEquals(emptyList<TagGroup>(), state.tagGroups)
+        assertEquals(listOf(TagGroup("artist", listOf("foo"))), state.memberTagGroups)
     }
 
     @Test
-    fun load_taggedTankIsNotAutoFilled() {
+    fun load_taggedTankIsNotRewrittenAndHidesMemberTagsItHolds() {
         val vm = loadedVm()
 
         assertTrue(putTags.isEmpty())
         assertEquals("artist:foo, rating:4, language:english", vm.state.value!!.tags)
+        assertEquals(emptyList<TagGroup>(), vm.state.value!!.memberTagGroups)
     }
 
     @Test
-    fun resetTags_rewritesExcludedTankTagsPlusTheUnionThenReloads() {
+    fun clearOwnTags_keepsOnlyTheRatingThenReloads() {
         val vm = loadedVm()
+        tankTags = "rating:⭐⭐⭐⭐" // what the server holds once the PUT lands
 
-        vm.resetTags()
+        vm.clearOwnTags()
 
         awaitUntil { putTags.size == 1 }
-        assertEquals("rating:4, artist:foo", putTags.single())
-        awaitUntil { categoryCalls.isNotEmpty() }
-        assertEquals(listOf("reset $TANK 3"), categoryCalls)
-        awaitUntil { vm.loadState.value is LoadState.Loaded && !vm.state.value!!.offline }
+        assertEquals("rating:⭐⭐⭐⭐", putTags.single())
+        awaitUntil { vm.state.value?.tags == "rating:⭐⭐⭐⭐" } // reloaded server truth
+        assertTrue(categoryCalls.isEmpty())
     }
 
     @Test
-    fun resetTags_isIgnoredOffline() {
+    fun clearOwnTags_isIgnoredOffline() {
         fullStatus = 500
         val vm = newVm(offline = OfflineTank("T", listOf(archive(ID_A, "a", 10))))
         vm.load()
         awaitSettled(vm)
 
-        vm.resetTags()
+        vm.clearOwnTags()
 
         awaitViewModelIdle(vm)
+        assertTrue(putTags.isEmpty())
+    }
+
+    @Test
+    fun resetCategories_resetsToTheMembersThenReloadsWithoutTouchingTags() {
+        val vm = loadedVm()
+
+        vm.resetCategories()
+
+        awaitUntil { categoryCalls.isNotEmpty() }
+        assertEquals(listOf("reset $TANK 3"), categoryCalls)
+        awaitUntil { vm.loadState.value is LoadState.Loaded && !vm.state.value!!.offline }
         assertTrue(putTags.isEmpty())
     }
 
@@ -481,17 +495,6 @@ class TankDetailViewModelTest {
         val vm = loadedVm()
         assertTrue(vm.loadState.value is LoadState.Loaded)
         assertNull("a probe failure is not a missing cover", vm.state.value!!.coverFallbackMember)
-    }
-
-    @Test
-    fun load_failedAutoFillKeepsTheServerTags() {
-        tankTags = null
-        putStatus = 500
-        val vm = loadedVm()
-
-        assertEquals(1, putTags.size)
-        assertTrue(vm.loadState.value is LoadState.Loaded)
-        assertEquals("", vm.state.value!!.tags)
     }
 
     @Test

@@ -1125,9 +1125,9 @@ class DownloadManagerTest {
         }
     }
 
-    private fun tankGroupFailures(): MutableList<com.lanraragi.reader.event.TankTagSyncFailedEvent> {
-        val events = java.util.concurrent.CopyOnWriteArrayList<com.lanraragi.reader.event.TankTagSyncFailedEvent>()
-        testScope.launch { com.lanraragi.reader.event.AppEventBus.tankTagSyncFailedEvent.collect { events += it } }
+    private fun tankGroupFailures(): MutableList<com.lanraragi.reader.event.TankSyncFailedEvent> {
+        val events = java.util.concurrent.CopyOnWriteArrayList<com.lanraragi.reader.event.TankSyncFailedEvent>()
+        testScope.launch { com.lanraragi.reader.event.AppEventBus.tankSyncFailedEvent.collect { events += it } }
         return events
     }
 
@@ -1167,7 +1167,7 @@ class DownloadManagerTest {
         runBlocking { manager.repo.awaitDbWrites() }
 
         assertEquals(
-            listOf(com.lanraragi.reader.event.TankTagSyncFailedEvent.Kind.DOWNLOAD_GROUP),
+            listOf(com.lanraragi.reader.event.TankSyncFailedEvent.Kind.DOWNLOAD_GROUP),
             events.map { it.kind },
         )
         runBlocking { assertNotNull("rolled back: the card is still there to delete again", dbRepo.getTankGroup("TANK_1")) }
@@ -1184,7 +1184,7 @@ class DownloadManagerTest {
         manager.dissolveTankGroupAsync("TANK_1")
 
         awaitUntil { events.isNotEmpty() }
-        assertEquals(com.lanraragi.reader.event.TankTagSyncFailedEvent.Kind.DOWNLOAD_GROUP, events.single().kind)
+        assertEquals(com.lanraragi.reader.event.TankSyncFailedEvent.Kind.DOWNLOAD_GROUP, events.single().kind)
     }
 
     @Test

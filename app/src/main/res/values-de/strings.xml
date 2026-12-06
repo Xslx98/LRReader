@@ -297,12 +297,13 @@
     <string name="tank_member_view_detail">Archivdetails anzeigen</string>
     <string name="tank_page_divider">Kapitel %1$d · %2$s</string>
     <string name="tank_detail_pages">%1$d/%2$dP</string>
-    <string name="tank_tag_sync_failed">Tag-Zusammenführung für „%1$s“ fehlgeschlagen</string>
     <string name="tank_category_sync_failed">Kategorie-Aktualisierung für „%1$s“ fehlgeschlagen</string>
+    <string name="tank_member_tags_header">Von Mitgliedern</string>
+    <string name="tank_clear_tags">Tankoubon-Tags leeren</string>
+    <string name="tank_clear_tags_confirm">Alle eigenen Tags des Tankoubons entfernen? Bewertung und Tags der Mitglieder bleiben erhalten.</string>
+    <string name="tank_reset_categories">Kategorien auf Mitglieder zurücksetzen</string>
+    <string name="tank_reset_categories_confirm">Das Tankoubon genau in die statischen Kategorien seiner Mitglieder einordnen?</string>
     <string name="tank_download_group_failed">Das heruntergeladene Tankoubon konnte nicht aktualisiert werden. Bitte erneut versuchen.</string>
-    <string name="tank_tag_sync_pending">Die Tankoubon-Tags werden aktualisiert, sobald der Server erreichbar ist</string>
-    <string name="tank_reset_tags">Auf Vereinigung der Mitglieder zurücksetzen</string>
-    <string name="tank_reset_tags_confirm">Tags des Tankoubon durch die Vereinigung der Mitglieder-Tags ersetzen? Handgeschriebene Tags gehen verloren, die Bewertung bleibt.</string>
     <string name="tank_delete_confirm">Dieses Tankoubon löschen? Die enthaltenen Archive werden nicht gelöscht, aber Zusammenfassung, zusätzliche Tags und Lesefortschritt des Tankoubons gehen verloren.</string>
     <string name="tank_locked">Tankoubon ist gesperrt, bitte später erneut versuchen</string>
     <string name="tank_op_done">Fertig</string>
