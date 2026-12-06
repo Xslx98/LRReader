@@ -12218,17 +12218,6 @@ Lcom/lanraragi/reader/tankoubon/TankRepository$DeleteSteps$1;
 HSPLcom/lanraragi/reader/tankoubon/TankRepository$DeleteSteps$1;-><init>(Lkotlin/coroutines/Continuation;)V
 PLcom/lanraragi/reader/tankoubon/TankRepository$tanksContaining$1;-><init>(Lcom/lanraragi/reader/tankoubon/TankRepository;Lkotlin/coroutines/Continuation;)V
 PLcom/lanraragi/reader/tankoubon/TankRepository$tanksContaining$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
-Lcom/lanraragi/reader/tankoubon/TankTagOutbox;
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox;->$r8$lambda$ZY0KikZI-YQkMF8qyzSn07pW7K8(Lkotlinx/serialization/json/JsonBuilder;)Lkotlin/Unit;
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox;-><clinit>()V
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox;-><init>()V
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox;->entries()Ljava/util/List;
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox;->flushToServers(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox;->install(Landroid/content/Context;)V
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox;->json$lambda$0(Lkotlinx/serialization/json/JsonBuilder;)Lkotlin/Unit;
-Lcom/lanraragi/reader/tankoubon/TankTagOutbox$$ExternalSyntheticLambda0;
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox$$ExternalSyntheticLambda0;-><init>()V
-HSPLcom/lanraragi/reader/tankoubon/TankTagOutbox$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 Lcom/lanraragi/reader/ui/ActivityPolicies;
 HSPLcom/lanraragi/reader/ui/ActivityPolicies;-><clinit>()V
 HSPLcom/lanraragi/reader/ui/ActivityPolicies;-><init>(Landroidx/appcompat/app/AppCompatActivity;)V
