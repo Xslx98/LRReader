@@ -21,7 +21,9 @@ import com.lanraragi.reader.dao.DownloadState
  *   count: 0 done of that count;
  * - a member with no snapshot and no page count contributes nothing (the
  *   bar is honest about what is actually known).
- * Speed and in-flight page fractions come from live snapshots only. No
+ * Speed is the tank's own live snapshot (keyed by the tank id, published by
+ * [DownloadSpeedTracker]) when there is one, else the sum over members' live
+ * snapshots; in-flight page fractions come from live snapshots only. No
  * contributing member → null, and the card falls back to its textual
  * state line.
  *
@@ -60,7 +62,7 @@ object TankProgressAggregate {
         if (!any) return null
         return ProgressSnapshot(
             arcid = tankId,
-            speed = speed,
+            speed = snapshotOf(tankId)?.speed?.coerceAtLeast(0L) ?: speed,
             finished = finished,
             total = total,
             partialPages = partial,
