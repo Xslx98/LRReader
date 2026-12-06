@@ -265,6 +265,15 @@ abstract class BaseScene : SceneFragment() {
         setNavCheckedItem(getNavCheckedItem())
     }
 
+    /**
+     * The colour the status bar takes while this scene is on top, or null for
+     * the theme's canvas. Detail scenes return their header colour so the bar
+     * and the header read as one band. Applied from the stage's view-created
+     * hook, which a predictive back defers until it commits, so the scene
+     * revealed under a back gesture does not repaint the bar early.
+     */
+    open fun sceneStatusBarColor(context: Context): Int? = null
+
     open fun createThemeContext(@StyleRes style: Int) {
         mThemeContext = ContextThemeWrapper(context, style)
     }

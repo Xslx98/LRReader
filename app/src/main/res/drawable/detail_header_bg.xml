@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Detail header band: the teal container under the status bar fades into
+     the canvas behind the action card. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="?attr/tealContainerColor"
+        android:endColor="?android:attr/colorBackground" />
+</shape>

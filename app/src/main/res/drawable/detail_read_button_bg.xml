@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- READ in the detail action card: a filled pill inset in its half of the
+     card. A ripple at the top level, so Ripples.addRipple leaves it alone. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item>
+        <inset
+            android:insetLeft="8dp"
+            android:insetTop="6dp"
+            android:insetRight="8dp"
+            android:insetBottom="6dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="@dimen/detail_read_button_corner" />
+                <solid android:color="?attr/filledButtonColor" />
+            </shape>
+        </inset>
+    </item>
+</ripple>

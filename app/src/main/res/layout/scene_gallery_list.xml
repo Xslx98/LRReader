@@ -97,7 +97,7 @@
         android:layout_marginStart="@dimen/gallery_search_bar_margin_h"
         android:layout_marginEnd="@dimen/gallery_search_bar_margin_h"
         android:layout_marginTop="@dimen/gallery_search_bar_margin_v"
-        style="@style/CardView.Normal"/>
+        style="@style/CardView.Pill"/>
 
     <com.lanraragi.framework.widget.FabLayout
         android:id="@+id/fab_layout"

@@ -25,6 +25,8 @@ import android.widget.LinearLayout
 import android.widget.RatingBar
 import android.widget.TextView
 import com.lanraragi.framework.util.isLightTheme
+import com.lanraragi.framework.util.attrColor
+import android.content.Context
 import com.lanraragi.reader.R
 import androidx.lifecycle.ViewModelProvider
 import com.lanraragi.reader.domain.ArchiveDetail
@@ -40,6 +42,9 @@ import com.lanraragi.reader.ui.readableErrorText
 
 class GalleryDetailScene : BaseScene(), View.OnClickListener,
     View.OnLongClickListener {
+
+    /** The status bar continues the header's teal band. */
+    override fun sceneStatusBarColor(context: Context): Int = context.attrColor(R.attr.tealContainerColor)
 
     /*---------------
      View life cycle

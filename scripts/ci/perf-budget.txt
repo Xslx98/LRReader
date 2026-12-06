@@ -28,13 +28,28 @@
 # or ~100k KB, about one decoded page apart, and three passes all at ~100k
 # failed main with no app change. Budgets unchanged; the other metrics are
 # now the median of five passes.
+# 2026-12-05 (owner ruling, Teal Ink PR 3 #243): main had drifted to
+# pss.list_kb 43451 / 44095 / 44679 over its 11 runs before #243
+# (min / median / max). Teal Ink's MaterialCardView rows cost memory on every
+# PSS checkpoint: interleaved main-vs-PR-3 A/B on lrr-api35 (3 runs x 2
+# passes, meminfo per checkpoint, compared at matched reader levels) measured
+# list +0.4-0.75 MB, reader and after_reader +0.7-1.1 MB (native ~0.4-0.7 MB
+# swiftshader caches, Java ~0.3 MB card objects in the list and the detail
+# scene on the back stack; steady across passes, no leak). #243 on CI:
+# pss.list_kb 44396 / 45061 / 46059 / 45684, after_reader up to 75231,
+# reader up to 98479 (under its 98674 limit). pss.list_kb re-seeded to 45400
+# (~ the #243 CI median, the seeding rule above); pss.after_reader_kb raised
+# by the measured 1 MB to 73850; pss.reader_kb unchanged. The owner kept the
+# design (card hairline and Light elevation) over a smaller variant; the
+# list jank seen only on the CPU-rendered emulator was judged imperceptible
+# on device.
 mode gate
 # Flipped record -> gate 2026-10-20 (2.4 P0).
 startup.cold.total_ms        900   tol 30%    # 595 / 865 / 1033
 startup.cold.fully_drawn_ms  900   tol 30%    # 639 / 841 / 1094
-pss.list_kb                43650   tol 3%     # 43337 / 43651 / 44348
+pss.list_kb                45400   tol 3%     # 44396 / 45372 / 46059 (#243 CI)
 pss.reader_kb              95800   tol 3%     # 91177 / 95790 / 96275
-pss.after_reader_kb        72850   tol 3%     # 68261 / 72840 / 73424
+pss.after_reader_kb        73850   tol 3%     # 68261 / 72840 / 73424 (+1 MB, #243)
 list.jank_pct                0.5   tol +1.5   # 0.28 / 0.38 / 0.63
 # Gated since 2026-10-24 (owner), seeded from the 4 median runs since PR #34:
 # run medians 8 / 14 / 17 (8, 11, 17, 17), per pass 7 / 14 / 21 (12 passes);

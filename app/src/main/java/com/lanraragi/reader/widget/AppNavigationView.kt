@@ -17,27 +17,31 @@
 package com.lanraragi.reader.widget
 
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.os.Build
+import android.graphics.Outline
 import android.util.AttributeSet
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
+import com.lanraragi.reader.R
 import com.lanraragi.reader.widget.drawer.DrawerLayoutChild
 
+/**
+ * The left drawer sheet. It runs edge to edge (its header sits under the
+ * status bar, whose icons follow the theme) and has one rounded corner, the
+ * top end one (Teal Ink).
+ */
 class AppNavigationView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : LinearLayout(context, attrs, defStyleAttr), DrawerLayoutChild {
 
-    private var mPaint: Paint? = null
-    private var mWindowPaddingTop = 0
     private var mWindowPaddingBottom = 0
 
     init {
-        if (DRAW_SCRIM) {
-            setWillNotDraw(false)
-        }
+        val radius = resources.getDimension(R.dimen.drawer_sheet_corner)
+        outlineProvider = TopEndCornerOutline(radius)
+        clipToOutline = true
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -52,21 +56,7 @@ class AppNavigationView @JvmOverloads constructor(
         }
     }
 
-    override fun draw(canvas: Canvas) {
-        super.draw(canvas)
-
-        if (DRAW_SCRIM && mWindowPaddingTop > 0) {
-            if (mPaint == null) {
-                mPaint = Paint().apply {
-                    color = SCRIM_COLOR
-                }
-            }
-            canvas.drawRect(0f, 0f, width.toFloat(), mWindowPaddingTop.toFloat(), mPaint!!)
-        }
-    }
-
     override fun onGetWindowPadding(top: Int, bottom: Int) {
-        mWindowPaddingTop = top
         mWindowPaddingBottom = bottom
     }
 
@@ -74,8 +64,19 @@ class AppNavigationView @JvmOverloads constructor(
 
     override fun getAdditionalBottomMargin(): Int = mWindowPaddingBottom
 
-    companion object {
-        private const val SCRIM_COLOR = 0x44000000
-        private val DRAW_SCRIM = Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP
+    /**
+     * A round rect whose other three corners lie outside the view, so only the
+     * top end corner shows rounded; a round rect (unlike a path) can clip on
+     * every API level.
+     */
+    internal class TopEndCornerOutline(private val radius: Float) : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            val r = radius.toInt()
+            if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                outline.setRoundRect(0, 0, view.width + r, view.height + r, radius)
+            } else {
+                outline.setRoundRect(-r, 0, view.width, view.height + r, radius)
+            }
+        }
     }
 }

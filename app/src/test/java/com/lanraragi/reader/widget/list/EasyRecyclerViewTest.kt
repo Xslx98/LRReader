@@ -1,6 +1,8 @@
 package com.lanraragi.reader.widget.list
 
 import android.app.Activity
+import android.content.Context
+import android.view.ContextThemeWrapper
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -9,6 +11,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
+import com.lanraragi.reader.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,11 +33,14 @@ class EasyRecyclerViewTest {
 
     private lateinit var list: EasyRecyclerView
 
-    private class Rows(private val count: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private class Rows(
+        private val count: Int,
+        private val newRow: (Context) -> View = ::View,
+    ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         override fun getItemCount() = count
         override fun getItemId(position: Int) = 100L + position
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            object : RecyclerView.ViewHolder(View(parent.context).apply {
+            object : RecyclerView.ViewHolder(newRow(parent.context).apply {
                 layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, 100)
             }) {}
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
@@ -78,6 +85,16 @@ class EasyRecyclerViewTest {
         list.scrollToPosition(19)
         idle()
         assertTrue(row(19).isActivated)
+    }
+
+    /** Card rows (MaterialCardView, Checkable but not checkable) show their selection too. */
+    @Test
+    fun cardRowsAreDrawnActivated() {
+        list.adapter = Rows(5) { MaterialCardView(ContextThemeWrapper(it, R.style.AppTheme)) }
+        list.checkedProvider = { it == 2 }
+        idle()
+        assertTrue(row(2).isActivated)
+        assertFalse(row(1).isActivated)
     }
 
     @Test
