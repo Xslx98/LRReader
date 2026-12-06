@@ -26,6 +26,8 @@
     <!-- Teal Ink drawer: the sheet's top end corner and the selected-row pill inset. -->
     <dimen name="drawer_sheet_corner">16dp</dimen>
     <dimen name="cover_corner">8dp</dimen>
+    <!-- Soft shadow under the detail cover (Teal Ink: the cover lifts off the header gradient). -->
+    <dimen name="detail_cover_elevation">3dp</dimen>
     <dimen name="detail_read_button_corner">20dp</dimen>
     <dimen name="drawer_item_inset">10dp</dimen>
     <!-- Drawer theme row (activity_main.xml, ThemeSwatchDrawable). -->
