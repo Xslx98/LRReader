@@ -13,117 +13,150 @@
   ~ limitations under the License.
   -->
 
+
+<!-- Gallery list card (owner ruling 2026-12-06): the cover is inset by
+     gallery_list_cover_inset with cover_corner (12dp card - 4dp inset = 8dp)
+     so the corners run parallel; title + tank badge form the top group, and
+     rating / pages sit in one row at the bottom. Plain LinearLayouts, not a
+     ConstraintLayout: one solver per row cost ~1-2 MB of Java heap across the
+     list's live rows (A/B on lrr-api35). The text column's minHeight is the
+     card height, so the bottom row sits at the cover's bottom, and a large
+     font scale grows the card instead of overlapping the two groups. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     style="@style/CardView.Row.Reactive"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_margin="@dimen/card_row_margin">
-    <!--    android:descendantFocusability="blocksDescendants"
-    android:focusable="false"-->
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+    android:layout_height="wrap_content">
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
 
         <com.lanraragi.reader.widget.FixedThumbNew
             android:id="@+id/thumb_new"
-            android:layout_width="@dimen/gallery_list_thumb_width"
-            android:layout_height="@dimen/gallery_list_thumb_height"
-            app:maxAspect="1.333"
-            app:minAspect="0.333"
-            />
-
-        <TextView
-            android:id="@+id/title"
-            style="@style/CardTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginEnd="8dp"
-            android:layout_toEndOf="@id/thumb_new" />
-
-        <TextView
-            android:id="@+id/uploader"
-            style="@style/CardMessage"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_below="@id/title"
-            android:layout_alignStart="@id/title"
-            android:layout_marginTop="2dp" />
-
-        <!-- Idle for archives; the adapter repurposes it as the Tankoubon
-             badge on folded TANK_ rows (visibility + text set in bind). -->
-        <TextView
-            android:id="@+id/category"
-            style="@style/CardMessage"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_below="@id/uploader"
-            android:layout_alignStart="@id/title"
-            android:layout_marginTop="2dp"
-            android:textColor="?attr/textColorThemeAccent"
-            android:visibility="gone" />
-
-        <com.lanraragi.reader.widget.SimpleRatingView
-            android:id="@+id/rating"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignBottom="@id/thumb_new"
-            android:layout_alignStart="@id/title"
-            android:layout_marginBottom="8dp" />
-
-        <TextView
-            android:id="@+id/posted"
-            style="@style/CardMessage"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignBottom="@id/thumb_new"
-            android:layout_alignParentEnd="true"
-            android:layout_marginEnd="6dp"
-            android:layout_marginBottom="4dp" />
+            android:layout_width="@dimen/gallery_list_card_thumb_width"
+            android:layout_height="@dimen/gallery_list_card_thumb_height"
+            android:layout_marginStart="@dimen/gallery_list_cover_inset"
+            android:layout_marginTop="@dimen/gallery_list_cover_inset"
+            android:layout_marginBottom="@dimen/gallery_list_cover_inset"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.LRR.ListCover" />
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_above="@id/posted"
-            android:layout_alignParentEnd="true"
-            android:layout_marginEnd="6dp"
-            android:divider="@drawable/spacer_x6"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:showDividers="middle">
-
-            <ImageView
-                android:id="@+id/downloaded"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:visibility="gone"
-                android:contentDescription="@string/cd_downloaded"
-                app:srcCompat="@drawable/v_download_x16" />
-
-            <ImageView
-                android:id="@+id/favourited"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:visibility="gone"
-                android:contentDescription="@string/favorited"
-                app:srcCompat="@drawable/v_category_x16" />
+            android:layout_weight="1"
+            android:minHeight="@dimen/gallery_list_card_min_height"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/gallery_list_text_gap"
+            android:paddingTop="@dimen/gallery_list_text_padding_v"
+            android:paddingEnd="@dimen/gallery_list_text_padding_end"
+            android:paddingBottom="@dimen/gallery_list_text_padding_v">
 
             <TextView
-                android:id="@+id/simple_language"
-                style="@style/CardMessage"
-                android:layout_width="wrap_content"
+                android:id="@+id/title"
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
 
+            <!-- Idle for archives; the adapter repurposes it as the Tankoubon
+                 badge on folded TANK_ rows (visibility + text set in bind). -->
             <TextView
-                android:id="@+id/pages"
+                android:id="@+id/category"
                 style="@style/CardMessage"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="?attr/textColorThemeAccent"
+                android:visibility="gone" />
 
+            <!-- Always empty on this card today; kept (GONE) for the holder. -->
+            <TextView
+                android:id="@+id/uploader"
+                style="@style/CardMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:visibility="gone" />
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:minHeight="6dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.lanraragi.reader.widget.SimpleRatingView
+                    android:id="@+id/rating"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/rating_unrated"
+                    style="@style/CardMessage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/not_rated"
+                    android:visibility="gone" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:minWidth="6dp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:divider="@drawable/spacer_x6"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:showDividers="middle">
+
+                    <ImageView
+                        android:id="@+id/downloaded"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@string/cd_downloaded"
+                        android:visibility="gone"
+                        app:srcCompat="@drawable/v_download_x16" />
+
+                    <ImageView
+                        android:id="@+id/favourited"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@string/favorited"
+                        android:visibility="gone"
+                        app:srcCompat="@drawable/v_category_x16" />
+
+                    <TextView
+                        android:id="@+id/simple_language"
+                        style="@style/CardMessage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pages"
+                        style="@style/CardMessage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/posted"
+                        style="@style/CardMessage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
-    </RelativeLayout>
+    </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

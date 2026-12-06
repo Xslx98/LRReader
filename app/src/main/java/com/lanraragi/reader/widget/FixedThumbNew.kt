@@ -19,47 +19,28 @@ package com.lanraragi.reader.widget
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
-import androidx.core.content.withStyledAttributes
-import com.lanraragi.reader.R
 
+/**
+ * The gallery list card's cover. Every loaded cover fills its 2:3 box
+ * (center-crop, owner ruling 2026-12-06): a landscape cover no longer sits
+ * between letterbox bands, and long strips arrive already top-cropped by
+ * CoverCropFetcher. Only the failure icon is shown whole ([coverScaleType]).
+ */
 class FixedThumbNew @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyle: Int = 0
 ) : LoadImageViewNew(context, attrs, defStyle) {
 
-    private var minAspect: Float = 0f
-    private var maxAspect: Float = 0f
-
     init {
-        context.withStyledAttributes(attrs, R.styleable.FixedThumbNew, defStyle, 0) {
-            minAspect = getFloat(R.styleable.FixedThumb_minAspect, 0.0f)
-            maxAspect = getFloat(R.styleable.FixedThumb_maxAspect, 0.0f)
-        }
         placeholder = CoverPlaceholderDrawable(context)
     }
 
-    fun setFix(minAspect: Float, maxAspect: Float) {
-        this.minAspect = minAspect
-        this.maxAspect = maxAspect
-    }
-
     override fun onPreSetImageDrawable(drawable: Drawable?, isTarget: Boolean) {
-        if (isTarget && drawable != null) {
-            val width = drawable.intrinsicWidth
-            val height = drawable.intrinsicHeight
-            if (width > 0 && height > 0) {
-                val aspect = width.toFloat() / height.toFloat()
-                if (aspect < maxAspect && aspect > minAspect) {
-                    scaleType = ScaleType.CENTER_CROP
-                    return
-                }
-            }
-        }
-        scaleType = ScaleType.FIT_CENTER
+        scaleType = coverScaleType(isTarget)
     }
 
     override fun onPreSetImageResource(resId: Int, isTarget: Boolean) {
-        scaleType = ScaleType.FIT_CENTER
+        scaleType = coverScaleType(isTarget)
     }
 }

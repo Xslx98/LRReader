@@ -275,7 +275,8 @@ open class LoadImageViewNew : FixedAspectImageView, CoverLoader.Callback,
         clearDrawable()
         val drawable = ContextCompat.getDrawable(context, R.drawable.image_failed_new)
 
-        onPreSetImageDrawable(drawable, true)
+        // The failure icon is not the target image: cover boxes show it whole.
+        onPreSetImageDrawable(drawable, false)
         setImageDrawable(drawable)
         if (retryType == RETRY_TYPE_CLICK && isFailed) {
             setOnClickListener(this)

@@ -104,6 +104,17 @@ if LONGSTRIP:
         "progress": 0, "pagecount": 3, "isnew": "false", "extension": "zip",
         "filename": "longstrip.zip", "size": 8000, "summary": ""})
 
+#   MOCK_WIDE=1        -> gallery-card smokes: adds "Mock Wide Cover" (arcid 0092ffff...) whose
+#                         thumbnail is a 640x360 landscape picture in four vertical colour bands,
+#                         so a center-crop (no letterbox bands) shows at a glance.
+WIDE = bool(os.environ.get("MOCK_WIDE"))
+WIDE_ARCID = "0092" + "f" * 36
+if WIDE:
+    ARCHIVES.append({
+        "arcid": WIDE_ARCID, "title": "Mock Wide Cover", "tags": "artist:mockwide", "lastreadtime": 0,
+        "progress": 0, "pagecount": 3, "isnew": "false", "extension": "zip",
+        "filename": "wide.zip", "size": 7000, "summary": ""})
+
 #   MOCK_METADATA_FAIL=<title> -> GET /metadata of that archive answers 500: a download
 #                         must still finish without the chapter fetch it tries there.
 METADATA_FAIL_TITLE = os.environ.get("MOCK_METADATA_FAIL")
@@ -167,6 +178,17 @@ COLORS = [(200, 80, 80), (80, 200, 80), (80, 80, 200), (200, 200, 80)]
 PAGES = {i: png(800, 1200, COLORS[i % len(COLORS)], 40 if os.environ.get("MOCK_SEED") else 0)
          for i in range(4)}
 THUMB = png(250, 350, (120, 120, 220))
+
+
+def png_columns(width, height, colors):
+    """Equal vertical bands of `colors`, left to right."""
+    row = b"\x00" + b"".join(bytes(colors[x * len(colors) // width]) for x in range(width))
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr)
+            + png_chunk(b"IDAT", zlib.compress(row * height, 6)) + png_chunk(b"IEND", b""))
+
+
+WIDE_THUMB = png_columns(640, 360, COLORS) if WIDE else None
 
 # MOCK_SPREAD pages, built on first use (a 4960x7016 page takes a second).
 SPREAD_PAGES = {}
@@ -569,7 +591,7 @@ class H(BaseHTTPRequestHandler):
                 else:
                     self._json(arc)
             elif leaf == "thumbnail":
-                self._img(LONG_THUMB if arcid == LONGSTRIP_ARCID else THUMB)
+                self._img(LONG_THUMB if arcid == LONGSTRIP_ARCID else WIDE_THUMB if arcid == WIDE_ARCID else THUMB)
             elif leaf == "files":
                 base = f"/api/archives/{arcid}/page?path="
                 count = arc["pagecount"]
