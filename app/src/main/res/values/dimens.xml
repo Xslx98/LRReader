@@ -71,6 +71,8 @@
     <dimen name="gallery_list_card_thumb_width">64dp</dimen>
     <dimen name="gallery_list_card_thumb_height">96dp</dimen>
     <dimen name="gallery_list_cover_inset">4dp</dimen>
+    <!-- The card's height at normal font scale: cover + 2 x inset. -->
+    <dimen name="gallery_list_card_min_height">104dp</dimen>
     <dimen name="gallery_list_text_gap">8dp</dimen>
     <dimen name="gallery_list_text_padding_end">8dp</dimen>
     <dimen name="gallery_list_text_padding_v">6dp</dimen>
