@@ -27,16 +27,12 @@ object TankMemberTags {
             .toHashSet()
         val seen = HashSet<String>()
         val grouped = LinkedHashMap<String, MutableList<String>>()
-        for (member in members) {
-            for ((ns, values) in member.tags) {
-                if (ns.trim().lowercase() in excludedNamespaces) continue
-                for (value in values) {
-                    val k = key(ns, value)
-                    if (k in own || !seen.add(k)) continue
-                    grouped.getOrPut(ns.trim()) { ArrayList() }.add(value.trim())
-                }
-            }
-        }
+        members.asSequence()
+            .flatMap { it.tags.entries }
+            .filter { (ns, _) -> ns.trim().lowercase() !in excludedNamespaces }
+            .flatMap { (ns, values) -> values.asSequence().map { ns to it } }
+            .filter { (ns, value) -> key(ns, value).let { it !in own && seen.add(it) } }
+            .forEach { (ns, value) -> grouped.getOrPut(ns.trim()) { ArrayList() }.add(value.trim()) }
         return grouped.map { (ns, values) -> TagGroup(ns, values) }
     }
 
