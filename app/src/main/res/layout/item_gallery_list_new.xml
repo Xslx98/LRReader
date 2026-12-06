@@ -13,46 +13,47 @@
   ~ limitations under the License.
   -->
 
+
+<!-- Gallery list card (owner ruling 2026-12-06): the cover is inset by
+     gallery_list_cover_inset with cover_corner (12dp card - 4dp inset = 8dp)
+     so the corners run parallel; title + tank badge form the top group, and
+     rating / pages sit in one row at the bottom. The Barrier lets the card
+     grow at large font scales instead of overlapping the two groups. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     style="@style/CardView.Row.Reactive"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_margin="@dimen/card_row_margin">
-    <!--    android:descendantFocusability="blocksDescendants"
-    android:focusable="false"-->
-    <RelativeLayout
+    android:layout_height="wrap_content">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
-
         <com.lanraragi.reader.widget.FixedThumbNew
             android:id="@+id/thumb_new"
-            android:layout_width="@dimen/gallery_list_thumb_width"
-            android:layout_height="@dimen/gallery_list_thumb_height"
-            app:maxAspect="1.333"
-            app:minAspect="0.333"
-            />
+            android:layout_width="@dimen/gallery_list_card_thumb_width"
+            android:layout_height="@dimen/gallery_list_card_thumb_height"
+            android:layout_marginStart="@dimen/gallery_list_cover_inset"
+            android:layout_marginTop="@dimen/gallery_list_cover_inset"
+            android:layout_marginBottom="@dimen/gallery_list_cover_inset"
+            android:scaleType="centerCrop"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_bias="0"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.LRR.ListCover" />
 
         <TextView
             android:id="@+id/title"
             style="@style/CardTitle"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginEnd="8dp"
-            android:layout_toEndOf="@id/thumb_new" />
-
-        <TextView
-            android:id="@+id/uploader"
-            style="@style/CardMessage"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_below="@id/title"
-            android:layout_alignStart="@id/title"
-            android:layout_marginTop="2dp" />
+            android:layout_marginStart="@dimen/gallery_list_text_gap"
+            android:layout_marginTop="@dimen/gallery_list_text_padding_v"
+            android:layout_marginEnd="@dimen/gallery_list_text_padding_end"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/thumb_new"
+            app:layout_constraintTop_toTopOf="parent" />
 
         <!-- Idle for archives; the adapter repurposes it as the Tankoubon
              badge on folded TANK_ rows (visibility + text set in bind). -->
@@ -61,69 +62,110 @@
             style="@style/CardMessage"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_below="@id/uploader"
-            android:layout_alignStart="@id/title"
             android:layout_marginTop="2dp"
             android:textColor="?attr/textColorThemeAccent"
-            android:visibility="gone" />
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="@id/title"
+            app:layout_constraintTop_toBottomOf="@id/title" />
 
-        <com.lanraragi.reader.widget.SimpleRatingView
-            android:id="@+id/rating"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignBottom="@id/thumb_new"
-            android:layout_alignStart="@id/title"
-            android:layout_marginBottom="8dp" />
-
+        <!-- Always empty on this card today; kept (GONE) for the holder. -->
         <TextView
-            android:id="@+id/posted"
+            android:id="@+id/uploader"
             style="@style/CardMessage"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="@id/title"
+            app:layout_constraintStart_toStartOf="@id/title"
+            app:layout_constraintTop_toBottomOf="@id/category" />
+
+        <androidx.constraintlayout.widget.Barrier
+            android:id="@+id/top_group_barrier"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignBottom="@id/thumb_new"
-            android:layout_alignParentEnd="true"
+            app:barrierDirection="bottom"
+            app:constraint_referenced_ids="title,category,uploader" />
+
+        <FrameLayout
+            android:id="@+id/rating_slot"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:layout_marginEnd="6dp"
-            android:layout_marginBottom="4dp" />
+            android:layout_marginBottom="@dimen/gallery_list_text_padding_v"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/meta_end_group"
+            app:layout_constraintStart_toStartOf="@id/title"
+            app:layout_constraintTop_toBottomOf="@id/top_group_barrier"
+            app:layout_constraintVertical_bias="1">
+
+            <com.lanraragi.reader.widget.SimpleRatingView
+                android:id="@+id/rating"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical" />
+
+            <TextView
+                android:id="@+id/rating_unrated"
+                style="@style/CardMessage"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:text="@string/not_rated"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <LinearLayout
+            android:id="@+id/meta_end_group"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_above="@id/posted"
-            android:layout_alignParentEnd="true"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="@dimen/gallery_list_text_padding_end"
             android:divider="@drawable/spacer_x6"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:showDividers="middle">
+            android:showDividers="middle"
+            app:layout_constraintBottom_toBottomOf="@id/rating_slot"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@id/rating_slot">
 
             <ImageView
                 android:id="@+id/downloaded"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:visibility="gone"
                 android:contentDescription="@string/cd_downloaded"
+                android:visibility="gone"
                 app:srcCompat="@drawable/v_download_x16" />
 
             <ImageView
                 android:id="@+id/favourited"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:visibility="gone"
                 android:contentDescription="@string/favorited"
+                android:visibility="gone"
                 app:srcCompat="@drawable/v_category_x16" />
 
             <TextView
                 android:id="@+id/simple_language"
                 style="@style/CardMessage"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/pages"
                 style="@style/CardMessage"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
 
+            <TextView
+                android:id="@+id/posted"
+                style="@style/CardMessage"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
         </LinearLayout>
-    </RelativeLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

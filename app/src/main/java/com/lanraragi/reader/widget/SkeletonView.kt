@@ -149,8 +149,8 @@ class SkeletonView @JvmOverloads constructor(
     private companion object {
         /** Loads faster than this show nothing at all (decision 20). */
         const val REVEAL_DELAY_MS = 150L
-        const val LIST_COVER_WIDTH_DP = 80
-        const val LIST_COVER_HEIGHT_DP = 120
+        const val LIST_COVER_WIDTH_DP = 64
+        const val LIST_COVER_HEIGHT_DP = 96
         const val GRID_COLUMN_WIDTH_DP = 120
         const val GRID_ASPECT = 0.67f
         const val GAP_DP = 4

@@ -121,6 +121,12 @@
         <item name="cornerSize">50%</item>
     </style>
 
+    <!-- The gallery list cover: 12dp card corner - 4dp inset (gallery_list_cover_inset). -->
+    <style name="ShapeAppearance.LRR.ListCover" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/cover_corner</item>
+    </style>
+
     <!-- Teal Ink cards (MaterialCardView): 12dp corners, a hairline stroke,
          elevation from the theme (Light 1dp, Dark 0 with tonal steps).
          Floating cards keep compat padding (sized by cardMaxElevation, so the

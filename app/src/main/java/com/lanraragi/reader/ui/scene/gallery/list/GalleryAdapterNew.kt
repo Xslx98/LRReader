@@ -43,7 +43,6 @@ import com.lanraragi.framework.util.TraceSections
 import com.lanraragi.framework.util.traceSection
 import com.lanraragi.reader.widget.SimpleRatingView
 import com.lanraragi.reader.widget.TileThumbNew
-import com.lanraragi.framework.util.ViewUtils
 import com.lanraragi.reader.widget.LoadImageViewNew
 import com.lanraragi.framework.widget.recyclerview.AutoStaggeredGridLayoutManager
 import com.lanraragi.reader.client.api.isTankoubonId
@@ -69,13 +68,6 @@ abstract class GalleryAdapterNew(
     private var mListDecoration: MarginItemDecoration? = null
     private var mGirdDecoration: MarginItemDecoration? = null
 
-    // Measure-only calculator view, never attached to a hierarchy.
-    private val mListThumbHeight: Int by lazy {
-        val calculator = mInflater.inflate(R.layout.item_gallery_list_thumb_height, null)
-        ViewUtils.measureView(calculator, 1024, ViewGroup.LayoutParams.WRAP_CONTENT)
-        calculator.measuredHeight
-    }
-    private val mListThumbWidth: Int by lazy { mListThumbHeight * 2 / 3 }
     private var mType = TYPE_INVALID
     private var myOnThumbItemClickListener: OnThumbItemClickListener? = null
 
@@ -172,13 +164,6 @@ abstract class GalleryAdapterNew(
             viewType
         )
 
-        if (viewType == TYPE_LIST) {
-            val lp = holder.thumb.layoutParams
-            lp.width = mListThumbWidth
-            lp.height = mListThumbHeight
-            holder.thumb.layoutParams = lp
-        }
-
         return holder
     }
 
@@ -241,12 +226,7 @@ abstract class GalleryAdapterNew(
             else -> {
                 holder.thumb.load(LRRCacheKeyFactory.getThumbKey(arcid), ArchiveCoverStamps.bust(archive.thumbnailUrl, arcid))
                 holder.title?.text = archive.title
-                holder.uploader?.text = null
-                if (!AppearanceSettings.getShowGalleryRating()) {
-                    holder.rating?.visibility = View.INVISIBLE
-                } else {
-                    holder.rating?.setRating(archive.rating)
-                }
+                bindRating(holder, archive.rating)
                 // The category label is unused on archive rows — repurposed as
                 // the badge marking folded Tankoubon pseudo-entries.
                 val isTank = isTankoubonId(arcid)
@@ -256,7 +236,6 @@ abstract class GalleryAdapterNew(
                 } else {
                     holder.category?.visibility = View.GONE
                 }
-                holder.posted?.text = null
                 bindPages(holder, archive)
                 holder.simpleLanguage?.text = null
                 holder.simpleLanguage?.visibility = View.GONE
@@ -266,6 +245,14 @@ abstract class GalleryAdapterNew(
             }
         }
         ViewCompat.setTransitionName(holder.thumb, TransitionNameFactory.getThumbTransitionName(arcid))
+    }
+
+    /** Stars for a rated row, "Not rated" text for an unrated one, neither when the setting hides ratings. */
+    private fun bindRating(holder: GalleryHolder, rating: Float) {
+        val display = ratingDisplay(rating, AppearanceSettings.getShowGalleryRating())
+        holder.rating?.visibility = if (display == RatingDisplay.STARS) View.VISIBLE else View.GONE
+        holder.ratingUnrated?.visibility = if (display == RatingDisplay.UNRATED) View.VISIBLE else View.GONE
+        if (display == RatingDisplay.STARS) holder.rating?.setRating(rating)
     }
 
     fun setThumbItemClickListener(listener: OnThumbItemClickListener?) {
@@ -286,6 +273,7 @@ abstract class GalleryAdapterNew(
         @JvmField var title: TextView? = itemView.findViewById(R.id.title)
         @JvmField val uploader: TextView? = itemView.findViewById(R.id.uploader)
         @JvmField val rating: SimpleRatingView? = itemView.findViewById(R.id.rating)
+        @JvmField val ratingUnrated: TextView? = itemView.findViewById(R.id.rating_unrated)
         @JvmField val category: TextView? = itemView.findViewById(R.id.category)
         @JvmField val posted: TextView? = itemView.findViewById(R.id.posted)
         @JvmField val pages: TextView? = itemView.findViewById(R.id.pages)
