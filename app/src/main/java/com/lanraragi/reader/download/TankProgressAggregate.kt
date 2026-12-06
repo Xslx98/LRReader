@@ -27,6 +27,13 @@ import com.lanraragi.reader.dao.DownloadState
  * contributing member → null, and the card falls back to its textual
  * state line.
  *
+ * Member state is read through [liveInfoOf] first: the downloads list's
+ * rows are Room decodes that lag the scheduler. When a member finishes, its
+ * live snapshot is cleared at once, but its row still says DOWNLOAD until
+ * the write lands. Counted from that row, the member was 0 done and the card
+ * jumped back by its page count (99/999 → 65/999, owner's report
+ * 2026-12-06).
+ *
  * Read-only over the tracker's published snapshots — never a new emission
  * channel (ADR-001 §11).
  */
@@ -35,6 +42,7 @@ object TankProgressAggregate {
     fun of(
         tankId: String,
         members: List<DownloadInfo>,
+        liveInfoOf: (String) -> DownloadInfo?,
         snapshotOf: (String) -> ProgressSnapshot?,
     ): ProgressSnapshot? {
         var finished = 0
@@ -42,7 +50,8 @@ object TankProgressAggregate {
         var speed = 0L
         var partial = 0f
         var any = false
-        for (member in members) {
+        for (row in members) {
+            val member = liveInfoOf(row.arcid) ?: row
             val snap = snapshotOf(member.arcid)
             when {
                 snap != null && snap.total > 0 -> {
