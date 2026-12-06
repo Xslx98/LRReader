@@ -202,11 +202,11 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/detail_read_button_bg"
+                android:background="?selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true"
                 android:text="@string/read"
-                android:textColor="@android:color/white" />
+                android:textColor="?attr/textColorThemePrimary" />
 
         </LinearLayout>
 
