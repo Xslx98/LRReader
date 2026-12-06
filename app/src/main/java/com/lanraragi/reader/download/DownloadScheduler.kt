@@ -375,7 +375,11 @@ internal class DownloadScheduler(
                 speedTracker.onFinish(info.arcid)
                 activeTasks.remove(info)
                 activeWorkers.remove(info)
-                syncSpeedTracking()
+                // No syncSpeedTracking() here: the next queued download
+                // starts below, and stopping first would drop the bytes and
+                // restart the 2 s clock at every boundary. Chained short
+                // downloads (a tank's chapters on a LAN) then never reached
+                // a tick and read 0 B/S throughout (owner's report 2026-12-06).
                 val result = event.result
                 when (result) {
                     is WorkerResult.Finished -> info.transition(DownloadState.FINISH)
@@ -401,8 +405,9 @@ internal class DownloadScheduler(
                     pauseQueueForStorage(info)
                     return
                 }
-                // Start next download
+                // Start next download, then stop speed ticks if nothing runs.
                 ensureDownload()
+                syncSpeedTracking()
             }
             is DownloadEvent.OnNetworkWait -> {
                 val info = event.taskInfo

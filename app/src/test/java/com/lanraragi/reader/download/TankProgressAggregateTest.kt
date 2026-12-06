@@ -58,4 +58,17 @@ class TankProgressAggregateTest {
         assertNull(TankProgressAggregate.of("TANK_1", listOf(info("a"))) { null })
         assertNull(TankProgressAggregate.of("TANK_1", emptyList()) { null })
     }
+
+    @Test
+    fun `the tank's own speed snapshot wins over the sum of member speeds`() {
+        val snaps = mapOf(
+            "a" to ProgressSnapshot("a", speed = 0L, finished = 2, total = 5),
+            "TANK_1" to ProgressSnapshot("TANK_1", speed = 900L),
+        )
+        val agg = TankProgressAggregate.of("TANK_1", listOf(info("a"), info("done", DownloadState.FINISH, pages = 4))) { snaps[it] }!!
+
+        assertEquals(900L, agg.speed)
+        assertEquals(6, agg.finished)
+        assertEquals(9, agg.total)
+    }
 }

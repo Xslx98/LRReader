@@ -45,6 +45,7 @@ class DownloadSchedulerTest {
     private lateinit var speedTracker: DownloadSpeedTracker
     private lateinit var progressTracker: DownloadProgressTracker
     private lateinit var scheduler: DownloadScheduler
+    private val tankOf = HashMap<String, String>()
 
     @Before
     fun setUp() {
@@ -82,6 +83,8 @@ class DownloadSchedulerTest {
             override fun getDownloadListener(): DownloadListener? {
                 return eventBus.getDownloadListener()
             }
+
+            override fun tankIdFor(arcid: String): String? = tankOf[arcid]
         }, progressTracker)
 
         scheduler = DownloadScheduler(context, testScope, repo, eventBus, speedTracker, progressTracker)
@@ -452,6 +455,31 @@ class DownloadSchedulerTest {
         scheduler.stopDownload(info.arcid)
 
         assertEquals("the stopped tracker dropped its in-flight bytes", 0f, speedTracker.partialFor(info.arcid), 0f)
+    }
+
+    /**
+     * Chained short downloads (a tank's chapters): finishing one while the
+     * next waits must not stop and restart speed tracking, or the bytes are
+     * dropped and no tick ever lands (owner's report 2026-12-06: 0 B/S).
+     */
+    @Test
+    fun finishingADownloadWithTheNextQueued_keepsSpeedTracking() {
+        val first = makeInfo(20L)
+        val next = makeInfo(21L)
+        tankOf[first.arcid] = "TANK_1"
+        tankOf[next.arcid] = "TANK_1"
+        first.state = DownloadState.DOWNLOAD
+        scheduler.activeTasks.add(first)
+        scheduler.waitList.add(next)
+        speedTracker.start()
+        speedTracker.onDownload(first.arcid, 0, 1000L, 1000L, 1000)
+
+        scheduler.dispatchEvent(
+            DownloadScheduler.DownloadEvent.OnFinish(first, WorkerResult.of(1, 1, 1, null))
+        )
+        speedTracker.run()
+
+        assertEquals(500L, progressTracker.snapshot("TANK_1")!!.speed)
     }
 
     @Test

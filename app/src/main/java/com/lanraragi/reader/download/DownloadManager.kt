@@ -67,6 +67,7 @@ class DownloadManager(
         mSpeedReminder = DownloadSpeedTracker(object : DownloadSpeedTracker.Callback {
             override fun getActiveTasks(): List<DownloadInfo> = scheduler.activeTasks.toList()
             override fun getDownloadListener(): DownloadListener? = eventBus.getDownloadListener()
+            override fun tankIdFor(arcid: String): String? = tankIndex[arcid]?.tankId
         }, progressTracker)
         scheduler = DownloadScheduler(mContext, scope, repo, eventBus, mSpeedReminder, progressTracker)
         repo.startLoading {

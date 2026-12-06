@@ -203,4 +203,69 @@ class DownloadSpeedTrackerTest {
         job.cancel()
         assertEquals(1, emissions.size - before)
     }
+
+    // --- Tank speed (owner's report 2026-12-06: tank cards read 0 B/S) ---
+
+    private val tankId = "TANK_1"
+
+    private fun member(id: String) = DownloadInfo().also { it.arcid = id }
+
+    private fun tankTracker(active: MutableList<DownloadInfo>) = DownloadSpeedTracker(
+        object : DownloadSpeedTracker.Callback {
+            override fun getActiveTasks(): List<DownloadInfo> = active
+            override fun getDownloadListener(): DownloadListener = fakeListener
+            override fun tankIdFor(arcid: String): String? = if (arcid.startsWith("m")) tankId else null
+        },
+        progressTracker,
+    )
+
+    @Test
+    fun tankSpeed_keepsTheBytesOfAMemberThatFinishedBetweenTicks() {
+        val first = member("m1")
+        val second = member("m2")
+        val active = mutableListOf(first)
+        val t = tankTracker(active)
+        t.onDownload("m1", 0, 1000L, 1000L, 1000)
+        t.onFinish("m1")
+        active.remove(first)
+        active.add(second)
+        t.onDownload("m2", 0, 1000L, 200L, 200)
+
+        t.run()
+
+        assertEquals(600L, progressTracker.snapshot(tankId)!!.speed)
+    }
+
+    @Test
+    fun tankSpeed_isDroppedOnceNoMemberIsInFlight() {
+        val active = mutableListOf(member("m1"))
+        val t = tankTracker(active)
+        t.onDownload("m1", 0, 1000L, 500L, 500)
+        t.run()
+        active.clear()
+        active.add(activeTask) // a standalone download keeps the tracker running
+
+        t.run()
+
+        assertNull(progressTracker.snapshot(tankId))
+    }
+
+    @Test
+    fun stop_dropsTankSpeeds() {
+        val t = tankTracker(mutableListOf(member("m1")))
+        t.start()
+        t.onDownload("m1", 0, 1000L, 500L, 500)
+        t.run()
+
+        t.stop()
+
+        assertNull(progressTracker.snapshot(tankId))
+    }
+
+    @Test
+    fun standaloneDownloadsPublishNoTankSpeed() {
+        tracker.onDownload(arcid, 0, 1000L, 500L, 500)
+        tracker.run()
+        assertEquals(setOf(arcid), progressTracker.progressFlow.value.keys)
+    }
 }
