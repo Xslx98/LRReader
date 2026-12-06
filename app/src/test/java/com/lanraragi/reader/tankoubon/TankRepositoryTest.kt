@@ -264,7 +264,7 @@ class TankRepositoryTest {
 
     @Test
     fun detail_neverWritesTheTanksTags() = runBlocking {
-        // An untagged tank with tagged members: only the tank detail page auto-fills (spec 2026-09-22 §4.5).
+        // An untagged tank with tagged members: the tank's tags are its own, never filled from members.
         server.enqueue(
             MockResponse().setBody(
                 """{"result":{"id":"TANK_0000000115","name":"Alpha","archives":["${arcId(1)}"],""" +

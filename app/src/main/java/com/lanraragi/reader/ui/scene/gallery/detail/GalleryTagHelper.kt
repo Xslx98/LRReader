@@ -62,7 +62,22 @@ object GalleryTagHelper {
         } else {
             noTagsView.visibility = View.GONE
         }
+        appendTagGroups(context, inflater, tagsLayout, tagGroups, clickListener, longClickListener)
+    }
 
+    /**
+     * Appends one namespace row per group to [tagsLayout] (below what it
+     * already holds), the chips wired to [clickListener] /
+     * [longClickListener] with the `namespace:value` tag in [R.id.tag].
+     */
+    fun appendTagGroups(
+        context: Context,
+        inflater: LayoutInflater,
+        tagsLayout: LinearLayout,
+        tagGroups: List<TagGroup>,
+        clickListener: View.OnClickListener,
+        longClickListener: View.OnLongClickListener
+    ) {
         ehTags = if (AppearanceSettings.getShowTagTranslations()) {
             TagTranslationDatabase.getInstance(context)
         } else {

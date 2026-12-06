@@ -66,15 +66,15 @@ object AppEventBus {
         _archiveRatingChangedEvent.tryEmit(event)
     }
 
-    // Non-sticky: a tank tag materialization failed after its membership
-    // write succeeded (spec 2026-09-22 §5.3); the shell shows a Snackbar.
-    private val _tankTagSyncFailedEvent = MutableSharedFlow<TankTagSyncFailedEvent>(
+    // Non-sticky: a tank's category promotion or local download-group write
+    // failed after its membership write succeeded; the shell shows a Snackbar.
+    private val _tankSyncFailedEvent = MutableSharedFlow<TankSyncFailedEvent>(
         extraBufferCapacity = 16
     )
-    val tankTagSyncFailedEvent = _tankTagSyncFailedEvent.asSharedFlow()
+    val tankSyncFailedEvent = _tankSyncFailedEvent.asSharedFlow()
 
-    fun postTankTagSyncFailedEvent(event: TankTagSyncFailedEvent) {
-        _tankTagSyncFailedEvent.tryEmit(event)
+    fun postTankSyncFailedEvent(event: TankSyncFailedEvent) {
+        _tankSyncFailedEvent.tryEmit(event)
     }
 
 }

@@ -239,9 +239,9 @@ class LRReaderApplication : SceneApplication() {
         // Single-archive progress PUTs that failed are kept here until the
         // network returns (audit 2026-10-04 C20); see launchProgressOutboxFlush.
         com.lanraragi.reader.reading.ArchiveProgressOutbox.install(this)
-        // Tank tag re-materializations a member tag edit could not finish
-        // (audit 2026-10-04 REL-24); flushed with the progress outbox.
-        com.lanraragi.reader.tankoubon.TankTagOutbox.install(this)
+        // The retired tank-tag outbox's queue: member tags are no longer
+        // copied into tanks (the server shows them there itself).
+        deleteSharedPreferences(RETIRED_TANK_TAG_OUTBOX_PREFS)
         // Before any DownloadManager exists: its first load records the queue a
         // killed process left behind, which must reach disk (A47).
         com.lanraragi.reader.download.DownloadResumeBanner.interruptedStore =
@@ -405,7 +405,6 @@ class LRReaderApplication : SceneApplication() {
                 .filter { it }
                 .collect {
                     com.lanraragi.reader.reading.ArchiveProgressOutbox.flushToServers()
-                    com.lanraragi.reader.tankoubon.TankTagOutbox.flushToServers()
                     com.lanraragi.reader.reading.TankProgressOutbox.flushToServers(this@LRReaderApplication)
                 }
         }
@@ -800,6 +799,8 @@ class LRReaderApplication : SceneApplication() {
         const val BETA: Boolean = false
 
         private const val KEY_DOWNLOAD_MIGRATION_DONE = "download_migration_v1_done"
+        /** SharedPreferences file of the retired tank-tag outbox, deleted at start. */
+        private const val RETIRED_TANK_TAG_OUTBOX_PREFS = "tank_tag_pending"
 
         private const val DEBUG_PRINT_NATIVE_MEMORY = false
         private const val DEBUG_PRINT_IMAGE_COUNT = false

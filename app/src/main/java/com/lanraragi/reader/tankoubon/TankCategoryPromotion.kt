@@ -10,7 +10,7 @@ import com.lanraragi.reader.client.api.data.LRRCategory
  * the member is tank-grouped). Dynamic categories are ignored — they match
  * server-side through the tank's own and imputed tags.
  *
- * Mirrors [TankTagMerge]: add = union, remove = rule 3
+ * Add = union, remove = rule 3
  * (`manualCats = cats(tank) − ⋃ cats(members before)`), reset recomputes,
  * dissolve clears. Members always STAY in their own categories.
  */

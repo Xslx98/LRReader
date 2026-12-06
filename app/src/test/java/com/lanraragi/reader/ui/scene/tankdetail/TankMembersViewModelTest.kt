@@ -229,7 +229,6 @@ class TankMembersViewModelTest {
         vm.coverReapplyDelayMs = 0L
         vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
         vm.untagDownloadMember = { _, arcid -> log.add("untag $arcid") }
-        vm.tagSyncAfterRemove = { _, _, snap, removed -> log.add("tags ${snap.tankId} $removed"); true }
         vm.categorySyncAfterRemove = { _, _, snap, removed -> log.add("categories ${snap.tankId} $removed"); true }
         vm.tanks = TankRepository(
             { _, _, _ -> },
@@ -580,7 +579,7 @@ class TankMembersViewModelTest {
     // ---- remove members ----
 
     @Test
-    fun removeMembers_snapshotsThenDeletesAndUntagsEachThenSyncsTagsAndCategories() {
+    fun removeMembers_snapshotsThenDeletesAndUntagsEachThenSyncsCategories() {
         val vm = quietVm()
         val events = vm.uiEvent.collectInto(eventScope)
 
@@ -589,12 +588,11 @@ class TankMembersViewModelTest {
         awaitUntil { fullGets() == 2 }
         assertEquals(
             listOf(
-                "GET /api/tankoubons/$TANK/full?page=-1", // rule-3 snapshot before any removal
+                "GET /api/tankoubons/$TANK/full?page=-1", // category rule-3 snapshot before any removal
                 "DELETE /api/tankoubons/$TANK/$ID_EXTRA",
                 "untag $ID_EXTRA",
                 "DELETE /api/tankoubons/$TANK/$ID_EP1",
                 "untag $ID_EP1",
-                "tags $TANK [$ID_EXTRA, $ID_EP1]",
                 "categories $TANK [$ID_EXTRA, $ID_EP1]",
                 "GET /api/tankoubons/$TANK/full?page=-1", // reload
             ),

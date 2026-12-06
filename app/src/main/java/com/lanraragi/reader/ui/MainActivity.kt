@@ -262,7 +262,7 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
         MainNavDrawer.applySystemBarColors(window, drawerLayout)
 
         navView.setNavigationItemSelectedListener(this)
-        mNotices.observeTankTagSyncFailures()
+        mNotices.observeTankSyncFailures()
         mNavDrawer.bindHeader(navView)
 
         mNavDrawer.bindThemeSwitch(themeSwitch)

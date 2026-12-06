@@ -123,7 +123,7 @@ def cat_json(cid):
 def form_body(handler):
     ln = int(handler.headers.get("Content-Length", 0) or 0)
     body = handler.rfile.read(ln).decode() if ln else ""
-    return {k: v[0] for k, v in parse_qs(body).items()}
+    return {k: v[0] for k, v in parse_qs(body, keep_blank_values=True).items()}
 
 
 def png(width, height, rgb, stripe=0):
@@ -331,8 +331,9 @@ class H(BaseHTTPRequestHandler):
                 self._json({"operation": "update_category", "success": 0,
                             "error": "The given category does not exist."}, 400)
         elif len(parts) == 4 and parts[:2] == ["api", "archives"] and parts[3] == "metadata":
-            # PUT /api/archives/{id}/metadata (query or form: title / tags / summary)
-            f = {k: v[0] for k, v in parse_qs(u.query).items()}
+            # PUT /api/archives/{id}/metadata (query or form: title / tags / summary).
+            # A blank `tags=` is a real "clear all tags" write: keep it.
+            f = {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
             f.update(form_body(self))
             arc = next((a for a in ARCHIVES if a["arcid"] == parts[2]), None)
             locked = next((t for t in LOCK_ONCE if t in f.get("tags", "")), None)

@@ -309,12 +309,13 @@
     <string name="tank_member_view_detail">この作品の詳細を見る</string>
     <string name="tank_page_divider">第%1$d章 · %2$s</string>
     <string name="tank_detail_pages">%1$d/%2$dP</string>
-    <string name="tank_tag_sync_failed">「%1$s」のタグ統合に失敗しました</string>
     <string name="tank_category_sync_failed">「%1$s」のカテゴリ更新に失敗しました</string>
+    <string name="tank_member_tags_header">メンバーから</string>
+    <string name="tank_clear_tags">単行本のタグを消去</string>
+    <string name="tank_clear_tags_confirm">単行本自身のタグをすべて削除しますか？評価とメンバーのタグは残ります。</string>
+    <string name="tank_reset_categories">カテゴリをメンバーに合わせる</string>
+    <string name="tank_reset_categories_confirm">単行本をメンバーが属する静的カテゴリだけに入れますか？</string>
     <string name="tank_download_group_failed">ダウンロード済みの単行本を更新できませんでした。もう一度お試しください。</string>
-    <string name="tank_tag_sync_pending">サーバーに接続でき次第、単行本のタグを更新します</string>
-    <string name="tank_reset_tags">メンバーの和集合にリセット</string>
-    <string name="tank_reset_tags_confirm">単行本のタグをメンバーのタグの和集合で置き換えますか？手入力したタグは失われ、評価は保持されます。</string>
     <string name="tank_delete_confirm">この単行本を削除しますか？中のアーカイブは削除されませんが、単行本自体の概要・追加タグ・読書進捗は失われます。</string>
     <string name="tank_locked">単行本はロックされています。後でもう一度お試しください</string>
     <string name="tank_op_done">完了</string>

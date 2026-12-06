@@ -4,7 +4,7 @@ import android.util.Log
 import com.lanraragi.reader.client.api.LRRCategoryApi
 import com.lanraragi.reader.client.api.data.LRRCategory
 import com.lanraragi.reader.event.AppEventBus
-import com.lanraragi.reader.event.TankTagSyncFailedEvent
+import com.lanraragi.reader.event.TankSyncFailedEvent
 import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 
@@ -14,8 +14,8 @@ import okhttp3.OkHttpClient
  * tank's category adds/removes with [TankCategoryPromotion], then one
  * `PUT` / `DELETE /api/categories/{cat}/{TANK_id}` per change.
  *
- * Same contract as [TankTagSyncer]: non-atomic, membership never rolled
- * back, a failed write posts [TankTagSyncFailedEvent] (kind CATEGORIES),
+ * Non-atomic: membership is never rolled back, a failed write posts
+ * [TankSyncFailedEvent] (kind CATEGORIES),
  * an unreachable categories fetch is silently false. Returns whether every
  * needed write landed.
  */
@@ -46,13 +46,13 @@ object TankCategorySyncer {
     suspend fun reset(client: OkHttpClient, baseUrl: String, tankId: String, tankName: String, memberIds: Collection<String>): Boolean =
         apply(client, baseUrl, tankId, tankName) { TankCategoryPromotion.reset(it, tankId, memberIds) }
 
-    /** Convenience for callers that only hold a [TankTagSyncer.Snapshot] (member ids = its keys). */
+    /** Convenience for callers that hold a [TankSnapshot] taken before the removal. */
     suspend fun afterRemove(
         client: OkHttpClient,
         baseUrl: String,
-        before: TankTagSyncer.Snapshot,
+        before: TankSnapshot,
         removedIds: Collection<String>,
-    ): Boolean = afterRemove(client, baseUrl, before.tankId, before.tankName, before.memberTags.keys, removedIds)
+    ): Boolean = afterRemove(client, baseUrl, before.tankId, before.tankName, before.memberIds, removedIds)
 
     private suspend fun apply(
         client: OkHttpClient,
@@ -90,8 +90,8 @@ object TankCategorySyncer {
             throw e
         } catch (ignored: Exception) {
             Log.w(TAG, "category write failed")
-            AppEventBus.postTankTagSyncFailedEvent(
-                TankTagSyncFailedEvent(tankId, tankName, TankTagSyncFailedEvent.Kind.CATEGORIES)
+            AppEventBus.postTankSyncFailedEvent(
+                TankSyncFailedEvent(tankId, tankName, TankSyncFailedEvent.Kind.CATEGORIES)
             )
             false
         }

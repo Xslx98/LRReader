@@ -17,13 +17,13 @@ import kotlinx.coroutines.launch
  * batch add (many archives, ONE tank) appends on its own and then runs the
  * same follow-ups: [seedTankCoverBestEffort], [placeBestEffort],
  * [syncAfterAddBestEffort] and [afterMembershipWritten]. The write is
- * multi-step (membership, then tag materialization and category promotion),
+ * multi-step (membership, then category promotion),
  * so [applyAsync] runs on [scope], a process scope (the IO scope when null):
  * cutting it off on a rotation or a closed sheet would leave the server
  * half-updated.
  *
- * @param afterAddSync tag materialization then static-category promotion
- *   after members joined a tank (spec 2026-09-22 §5.2 / §6); replaceable
+ * @param afterAddSync static-category promotion after members joined a
+ *   tank (spec 2026-09-22 §6); replaceable
  *   for tests, which keep their request counts about the membership writes
  */
 class TankMembershipService(
@@ -32,7 +32,6 @@ class TankMembershipService(
     private val placement: TankMemberPlacement = TankMemberPlacement(),
     private val afterAddSync: suspend (conn: ServerConnection, tankId: String, tankName: String, added: List<String>) -> Unit =
         { conn, tankId, tankName, added ->
-            TankTagSyncer.afterAdd(conn.client, conn.baseUrl, tankId)
             TankCategorySyncer.afterAdd(conn.client, conn.baseUrl, tankId, tankName, added)
         },
 ) {
@@ -88,11 +87,11 @@ class TankMembershipService(
         val joined = mutableListOf<TankMembershipChangedEvent.JoinedTank>()
         val left = mutableListOf<String>()
         var sorted = false
-        // Rule 3 needs the tank's PRE-removal tags and member tags
-        // (spec 2026-09-22 §5.2): snapshot every tank being left first.
+        // Category promotion's rule 3 needs each left tank's PRE-removal
+        // members (spec 2026-09-22 §6): snapshot every tank being left first.
         val beforeRemoval = tanks
             .filter { it.id in originalIds && it.id !in checkedIds }
-            .mapNotNull { TankTagSyncer.snapshot(client, serverUrl, it.id) }
+            .mapNotNull { TankSnapshot.fetch(client, serverUrl, it.id) }
         // Sequential on purpose: the server appends members in call
         // order, and a locked tank should fail fast and visibly.
         for (tank in tanks) {
@@ -112,13 +111,11 @@ class TankMembershipService(
                 left += tank.id
             }
         }
-        // Materialize tank tags + promote static categories after the
-        // membership writes (best-effort, spec 2026-09-22 §5 / §6).
+        // Promote static categories after the membership writes
+        // (best-effort, spec 2026-09-22 §6). Member tags are not copied
+        // into the tank: the server shows them on the tank itself.
         for (tank in joined) syncAfterAddBestEffort(conn, tank.id, tank.name, listOf(arcid))
-        for (snap in beforeRemoval) {
-            TankTagSyncer.afterRemove(client, serverUrl, snap, listOf(arcid))
-            TankCategorySyncer.afterRemove(client, serverUrl, snap, listOf(arcid))
-        }
+        for (snap in beforeRemoval) TankCategorySyncer.afterRemove(client, serverUrl, snap, listOf(arcid))
         afterMembershipWritten(conn, joined.map { it.id })
         if (joined.isNotEmpty() || left.isNotEmpty()) {
             AppEventBus.postTankMembershipChangedEvent(TankMembershipChangedEvent(arcid, joined, left))
@@ -158,10 +155,9 @@ class TankMembershipService(
         }
 
     /**
-     * After [added] joined [tankId]: the tank's own tags become
-     * `tank ∪ members` and it joins their static categories. Best-effort:
-     * the syncers report their own failures (the shell's Snackbar), never
-     * as a failed membership write.
+     * After [added] joined [tankId]: the tank joins their static
+     * categories. Best-effort: the syncer reports its own failures (the
+     * shell's Snackbar), never as a failed membership write.
      */
     suspend fun syncAfterAddBestEffort(conn: ServerConnection, tankId: String, tankName: String, added: List<String>) {
         try {

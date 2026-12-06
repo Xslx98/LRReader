@@ -120,9 +120,9 @@ class GalleryListViewModelBatchTest {
     }
 
     /**
-     * The tank follow-ups on in-memory stores. Tag materialization has its own
-     * wire tests (TankTagSyncerTest): [afterAddSync] keeps the request counts
-     * here about the membership writes.
+     * The tank follow-ups on in-memory stores. Category promotion has its own
+     * wire tests: [afterAddSync] keeps the request counts here about the
+     * membership writes.
      */
     private fun memoryMembership(
         afterAddSync: suspend (ServerConnection, String, String, List<String>) -> Unit = { _, _, _, _ -> },
