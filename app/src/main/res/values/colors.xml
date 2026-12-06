@@ -33,26 +33,26 @@
     <color name="tk_raised_dark">#FF212B29</color>
     <color name="tk_card_stroke_light">#FFDCE5E3</color>
     <color name="tk_card_stroke_dark">#0FFFFFFF</color>
-    <color name="tk_teal_container_light">#FFCDEBE6</color>
+    <color name="tk_teal_container_light">#FFA9DACF</color>
     <color name="tk_teal_container_dark">#FF133A36</color>
     <color name="tk_on_teal_container_light">#FF073B35</color>
     <color name="tk_on_teal_container_dark">#FFCDEBE6</color>
-    <color name="tk_accent_light">#FF00796B</color>
+    <color name="tk_accent_light">#FF00695C</color>
     <color name="tk_accent_dark">#FF5CCFC0</color>
-    <color name="tk_fab_light">#FF00796B</color>
+    <color name="tk_fab_light">#FF00695C</color>
     <color name="tk_fab_dark">#FF0F8A7B</color>
-    <color name="tk_filled_button_light">#FF00796B</color>
+    <color name="tk_filled_button_light">#FF00695C</color>
     <color name="tk_filled_button_dark">#FF0D7E70</color>
     <!-- Selected rows; Dark is 16% accent over the card, made opaque. -->
-    <color name="tk_selected_light">#FFD5EEEA</color>
+    <color name="tk_selected_light">#FFBBE2DA</color>
     <color name="tk_selected_dark">#FF253F3B</color>
-    <color name="tk_selected_text_light">#FF00695C</color>
+    <color name="tk_selected_text_light">#FF005B50</color>
     <color name="tk_selected_text_dark">#FF5CCFC0</color>
-    <color name="tk_tag_ns_bg_light">#FF00796B</color>
+    <color name="tk_tag_ns_bg_light">#FF00695C</color>
     <color name="tk_tag_ns_bg_dark">#FF2A7A70</color>
-    <color name="tk_tag_value_bg_light">#FFE0F2F1</color>
+    <color name="tk_tag_value_bg_light">#FFC6E7E1</color>
     <color name="tk_tag_value_bg_dark">#FF1A3431</color>
-    <color name="tk_tag_value_fg_light">#FF00695C</color>
+    <color name="tk_tag_value_fg_light">#FF005B50</color>
     <color name="tk_tag_value_fg_dark">#FFA7E3DA</color>
     <color name="tk_text_primary_light">#FF17211F</color>
     <color name="tk_text_primary_dark">#FFE4ECEA</color>
@@ -66,7 +66,8 @@
     <color name="tk_star_active_dark">#FFEAA83A</color>
     <color name="tk_star_empty_light">#FFB8C7C4</color>
     <color name="tk_star_empty_dark">#FF384846</color>
-    <color name="tk_destructive_light">#FFC62828</color>
+    <!-- Red 900: 4.7:1 on the deeper Light selected row (#C62828 was 4.0:1). -->
+    <color name="tk_destructive_light">#FFB71C1C</color>
     <color name="tk_destructive_dark">#FFF28B82</color>
     <color name="tk_divider_light">#17002824</color>
     <color name="tk_divider_dark">#14FFFFFF</color>
@@ -76,9 +77,8 @@
     <color name="tk_logo_tile_dark">#FF1A3533</color>
     <color name="tk_logo_tile_stroke_dark">#FF294E4B</color>
 
-    <!-- Fixed white icons for dark surfaces (FABs, the reader); 60% for secondary. -->
+    <!-- Fixed white icons for dark surfaces (FABs, the reader). -->
     <color name="primary_drawable_dark">#ffffffff</color>
-    <color name="secondary_drawable_dark">#99ffffff</color>
 
     <color name="red_500">#fff44336</color>
     <color name="teal_500">#ff009688</color>
@@ -224,6 +224,6 @@
     <color name="appwidget_bg_color">#FFFFFFFF</color>
     <color name="appwidget_text_primary">#FF17211F</color>
     <color name="appwidget_text_secondary">#FF56625F</color>
-    <color name="appwidget_accent">#FF00796B</color><!-- Teal Ink accent: 5.3:1 on white -->
+    <color name="appwidget_accent">#FF00695C</color><!-- Teal Ink accent: 6.6:1 on white -->
 
 </resources>

@@ -48,6 +48,7 @@
 
     <com.lanraragi.reader.widget.LoadImageView
         android:id="@+id/thumb"
+        android:elevation="@dimen/detail_cover_elevation"
         android:layout_width="@dimen/gallery_detail_thumb_width"
         android:layout_height="@dimen/gallery_detail_thumb_height"
         android:layout_marginStart="@dimen/keyline_margin"
@@ -72,7 +73,7 @@
         android:paddingBottom="16dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:srcCompat="@drawable/v_dots_vertical_secondary_dark_x24"
+        app:srcCompat="@drawable/v_dots_vertical_x24"
         app:tint="?attr/galleryDetailHeaderTitleColor"
         android:contentDescription="@string/cd_more_options" />
 
@@ -161,6 +162,7 @@
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/action_card"
         style="@style/CardView.Normal"
+        app:cardBackgroundColor="?attr/galleryDetailButtonBackgroundColor"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/keyline_margin"
@@ -200,11 +202,11 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/detail_read_button_bg"
+                android:background="?selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true"
                 android:text="@string/read"
-                android:textColor="@android:color/white" />
+                android:textColor="?attr/textColorThemePrimary" />
 
         </LinearLayout>
 
