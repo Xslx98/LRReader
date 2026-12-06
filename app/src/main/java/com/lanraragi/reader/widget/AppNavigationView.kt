@@ -17,18 +17,15 @@
 package com.lanraragi.reader.widget
 
 import android.content.Context
-import android.graphics.Outline
 import android.util.AttributeSet
-import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
-import com.lanraragi.reader.R
 import com.lanraragi.reader.widget.drawer.DrawerLayoutChild
 
 /**
  * The left drawer sheet. It runs edge to edge (its header sits under the
- * status bar, whose icons follow the theme) and has one rounded corner, the
- * top end one (Teal Ink).
+ * status bar, whose icons follow the theme) and is a plain rectangle: a
+ * single rounded top corner read as a rounded header on a square sheet
+ * (owner's hands-on review, 2026-12-06).
  */
 class AppNavigationView @JvmOverloads constructor(
     context: Context,
@@ -37,12 +34,6 @@ class AppNavigationView @JvmOverloads constructor(
 ) : LinearLayout(context, attrs, defStyleAttr), DrawerLayoutChild {
 
     private var mWindowPaddingBottom = 0
-
-    init {
-        val radius = resources.getDimension(R.dimen.drawer_sheet_corner)
-        outlineProvider = TopEndCornerOutline(radius)
-        clipToOutline = true
-    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
@@ -63,20 +54,4 @@ class AppNavigationView @JvmOverloads constructor(
     override fun getAdditionalTopMargin(): Int = 0
 
     override fun getAdditionalBottomMargin(): Int = mWindowPaddingBottom
-
-    /**
-     * A round rect whose other three corners lie outside the view, so only the
-     * top end corner shows rounded; a round rect (unlike a path) can clip on
-     * every API level.
-     */
-    internal class TopEndCornerOutline(private val radius: Float) : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) {
-            val r = radius.toInt()
-            if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
-                outline.setRoundRect(0, 0, view.width + r, view.height + r, radius)
-            } else {
-                outline.setRoundRect(-r, 0, view.width, view.height + r, radius)
-            }
-        }
-    }
 }
