@@ -76,9 +76,8 @@
     <color name="tk_logo_tile_dark">#FF1A3533</color>
     <color name="tk_logo_tile_stroke_dark">#FF294E4B</color>
 
-    <!-- Fixed white icons for dark surfaces (FABs, the reader); 60% for secondary. -->
+    <!-- Fixed white icons for dark surfaces (FABs, the reader). -->
     <color name="primary_drawable_dark">#ffffffff</color>
-    <color name="secondary_drawable_dark">#99ffffff</color>
 
     <color name="red_500">#fff44336</color>
     <color name="teal_500">#ff009688</color>

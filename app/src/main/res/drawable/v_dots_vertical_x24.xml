@@ -24,6 +24,6 @@
 
     <path
         android:pathData="@string/pd_dots_vertical"
-        android:fillColor="@color/secondary_drawable_dark"/>
+        android:fillColor="@android:color/white"/>
 
 </vector>

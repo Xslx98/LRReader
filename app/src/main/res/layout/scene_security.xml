@@ -64,7 +64,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="8dp"
-                android:textColor="?android:attr/colorError"
+                android:textColor="?attr/destructiveColor"
                 android:textSize="14sp"
                 android:visibility="gone" />
 

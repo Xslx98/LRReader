@@ -4,10 +4,13 @@ import android.R as AndroidR
 import android.content.Context
 import android.graphics.Color
 import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
+import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.util.attrColor
 import com.lanraragi.reader.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -164,5 +167,34 @@ class ThemeContrastTest {
         val darkRow = dark.getColorStateList(R.color.content_reactive_dark)
             .getColorForState(intArrayOf(AndroidR.attr.state_activated), 0)
         assertReadable("Dark teal text on a selected row", dark.attrColor(R.attr.textColorThemePrimary), darkRow)
+    }
+
+    /**
+     * The plain-HTTP warning on a server row and the app-lock lockout text use
+     * the theme's destructive red, not the platform `android:colorError` (a
+     * bright orange, 2.6:1 on Light's selected row, seen in the Teal Ink
+     * acceptance review).
+     */
+    @Test
+    fun warningTextUsesTheThemeDestructiveColour() {
+        val rows = mapOf(
+            "Light" to (R.style.AppTheme to R.color.content_reactive_light),
+            "Dark" to (R.style.AppTheme_Dark to R.color.content_reactive_dark),
+        )
+        for ((name, spec) in rows) {
+            val c = themed(spec.first)
+            val inflater = LayoutInflater.from(c)
+            val destructive = c.attrColor(R.attr.destructiveColor)
+            val warning = inflater.inflate(R.layout.item_server_profile, null)
+                .findViewById<TextView>(R.id.server_unencrypted).currentTextColor
+            val lockout = inflater.inflate(R.layout.scene_security, null)
+                .findViewById<TextView>(R.id.lockout_text).currentTextColor
+            assertEquals("$name HTTP warning colour", destructive, warning)
+            assertEquals("$name lockout text colour", destructive, lockout)
+            val selectedRow = c.getColorStateList(spec.second)
+                .getColorForState(intArrayOf(AndroidR.attr.state_activated), 0)
+            assertReadable("$name HTTP warning on a selected row", warning, selectedRow)
+            assertReadable("$name HTTP warning on the canvas", warning, c.attrColor(AndroidR.attr.colorBackground))
+        }
     }
 }
