@@ -66,7 +66,8 @@
     <color name="tk_star_active_dark">#FFEAA83A</color>
     <color name="tk_star_empty_light">#FFB8C7C4</color>
     <color name="tk_star_empty_dark">#FF384846</color>
-    <color name="tk_destructive_light">#FFC62828</color>
+    <!-- Red 900: 4.7:1 on the deeper Light selected row (#C62828 was 4.0:1). -->
+    <color name="tk_destructive_light">#FFB71C1C</color>
     <color name="tk_destructive_dark">#FFF28B82</color>
     <color name="tk_divider_light">#17002824</color>
     <color name="tk_divider_dark">#14FFFFFF</color>
