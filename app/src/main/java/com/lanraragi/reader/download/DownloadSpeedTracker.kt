@@ -33,6 +33,13 @@ import com.lanraragi.framework.util.MathUtils
  * would attribute the sum of every task's traffic to a single task.
  * Worker events and [run] both execute on the main thread, so the maps need
  * no synchronization.
+ *
+ * A downloaded tank also gets a speed of its own, published under its tank
+ * id: its card shows the whole tank. Members are often small chapters that
+ * finish within one tick on a LAN, so their own slices are dropped before
+ * any tick publishes them and the card's sum of member speeds read 0 B/S
+ * for the whole download (owner's report, 2026-12-06). The tank slice
+ * accumulates every member's bytes, finished members' included.
  */
 internal class DownloadSpeedTracker(
     private val callback: Callback,
@@ -50,6 +57,9 @@ internal class DownloadSpeedTracker(
 
         /** @return the active DownloadListener (may be null). */
         fun getDownloadListener(): DownloadListener?
+
+        /** @return the id of the downloaded tank [arcid] belongs to, or null for a standalone archive. */
+        fun tankIdFor(arcid: String): String? = null
     }
 
     private var stopped = true
@@ -58,6 +68,12 @@ internal class DownloadSpeedTracker(
     private val oldSpeedMap = HashMap<String, Long>()
     private val contentLengthMaps = HashMap<String, HashMap<Int, Long>>()
     private val receivedSizeMaps = HashMap<String, HashMap<Int, Long>>()
+
+    /** Tank id → bytes since the last tick, over all of its members. */
+    private val tankBytesMap = HashMap<String, Long>()
+
+    /** Tank id → smoothed speed; its keys are the tanks with a published speed. */
+    private val tankOldSpeedMap = HashMap<String, Long>()
 
     fun start() {
         if (stopped) {
@@ -73,6 +89,9 @@ internal class DownloadSpeedTracker(
             oldSpeedMap.clear()
             contentLengthMaps.clear()
             receivedSizeMaps.clear()
+            for (tankId in tankOldSpeedMap.keys) progressTracker.clear(tankId)
+            tankBytesMap.clear()
+            tankOldSpeedMap.clear()
             handler.removeCallbacks(this)
         }
     }
@@ -81,6 +100,7 @@ internal class DownloadSpeedTracker(
         contentLengthMaps.getOrPut(arcid) { HashMap() }[index] = contentLength
         receivedSizeMaps.getOrPut(arcid) { HashMap() }[index] = receivedSize
         bytesReadMap[arcid] = (bytesReadMap[arcid] ?: 0L) + bytesRead
+        callback.tankIdFor(arcid)?.let { tankBytesMap[it] = (tankBytesMap[it] ?: 0L) + bytesRead }
     }
 
     fun onDone(arcid: String, index: Int) {
@@ -118,14 +138,41 @@ internal class DownloadSpeedTracker(
     }
 
     override fun run() {
-        for (info in callback.getActiveTasks()) {
+        val active = callback.getActiveTasks()
+        for (info in active) {
             tick(info)
         }
+        tickTanks(active)
 
         if (!stopped) {
             handler.postDelayed(this, 2000)
         }
     }
+
+    /**
+     * Publishes each downloading tank's speed under its tank id. A tank with
+     * no member left in flight drops its entry, so a later download of it
+     * starts from zero instead of a stale speed.
+     */
+    private fun tickTanks(active: List<DownloadInfo>) {
+        val live = HashSet<String>()
+        for (info in active) callback.tankIdFor(info.arcid)?.let { live.add(it) }
+        for (tankId in live) {
+            val speed = smoothed(tankOldSpeedMap[tankId], (tankBytesMap[tankId] ?: 0L) / 2)
+            tankOldSpeedMap[tankId] = speed
+            tankBytesMap[tankId] = 0L
+            progressTracker.update(tankId, speed = speed)
+        }
+        val gone = tankOldSpeedMap.keys - live
+        for (tankId in gone) {
+            tankOldSpeedMap.remove(tankId)
+            tankBytesMap.remove(tankId)
+            progressTracker.clear(tankId)
+        }
+    }
+
+    private fun smoothed(oldSpeed: Long?, newSpeed: Long): Long =
+        if (oldSpeed == null) newSpeed else MathUtils.lerp(oldSpeed.toFloat(), newSpeed.toFloat(), 0.75f).toLong()
 
     private fun tick(info: DownloadInfo) {
         val arcid = info.arcid
@@ -133,11 +180,7 @@ internal class DownloadSpeedTracker(
         val total = snap?.total ?: -1
         val downloaded = snap?.downloaded ?: 0
 
-        var newSpeed = (bytesReadMap[arcid] ?: 0L) / 2
-        val oldSpeed = oldSpeedMap[arcid]
-        if (oldSpeed != null) {
-            newSpeed = MathUtils.lerp(oldSpeed.toFloat(), newSpeed.toFloat(), 0.75f).toLong()
-        }
+        val newSpeed = smoothed(oldSpeedMap[arcid], (bytesReadMap[arcid] ?: 0L) / 2)
         oldSpeedMap[arcid] = newSpeed
         bytesReadMap[arcid] = 0L
 
