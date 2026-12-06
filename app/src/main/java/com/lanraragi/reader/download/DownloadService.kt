@@ -793,7 +793,7 @@ class DownloadService : Service(), DownloadListener {
     private fun tankProgress(tank: TankGroupIndex.Ref): ProgressSnapshot? {
         val dm = mDownloadManager ?: return null
         val members = tank.memberIds.mapNotNull { dm.getDownloadInfo(it) }
-        return TankProgressAggregate.of(tank.tankId, members) { dm.progressFor(it) }
+        return TankProgressAggregate.of(tank.tankId, members, dm::getDownloadInfo) { dm.progressFor(it) }
     }
 
     /**
