@@ -194,7 +194,9 @@ class DownloadsViewModel @JvmOverloads constructor(
      * honest about what is actually known); null when no member has one.
      */
     fun tankProgressSnapshot(tankId: String): ProgressSnapshot? =
-        TankProgressAggregate.of(tankId, tankMembersOf(tankId)) { downloadManager.progressFor(it) }
+        TankProgressAggregate.of(tankId, tankMembersOf(tankId), downloadManager::getDownloadInfo) {
+            downloadManager.progressFor(it)
+        }
 
     /** Tank card id that folds [arcid] on the current display, or null for a standalone row. */
     fun tankCardIdFor(arcid: String): String? {
