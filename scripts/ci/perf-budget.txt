@@ -43,13 +43,22 @@
 # design (card hairline and Light elevation) over a smaller variant; the
 # list jank seen only on the CPU-rendered emulator was judged imperceptible
 # on device.
+# 2026-12-06 (owner ruling "quantify, then adjust the budget", #253 list/grid
+# refresh): shorter list cards put more rows on screen. Interleaved
+# main-vs-#253 A/B on lrr-api35 (release builds, 3 runs x 2 passes each,
+# matched PSS levels, dumpsys meminfo per checkpoint): the first cut with a
+# ConstraintLayout per row cost list +1.4 MB, reader +2.6 MB, after_reader
+# +3.3 MB (Java heap, one solver per live row); LinearLayout rows halved it to
+# list +0.7 MB, reader +1.3 MB, after_reader +1.8 MB. pss.reader_kb and
+# pss.after_reader_kb raised by those measured amounts; pss.list_kb keeps its
+# 45400 (#253 CI 44563 / 44906).
 mode gate
 # Flipped record -> gate 2026-10-20 (2.4 P0).
 startup.cold.total_ms        900   tol 30%    # 595 / 865 / 1033
 startup.cold.fully_drawn_ms  900   tol 30%    # 639 / 841 / 1094
 pss.list_kb                45400   tol 3%     # 44396 / 45372 / 46059 (#243 CI)
-pss.reader_kb              95800   tol 3%     # 91177 / 95790 / 96275
-pss.after_reader_kb        73850   tol 3%     # 68261 / 72840 / 73424 (+1 MB, #243)
+pss.reader_kb              97100   tol 3%     # 91177 / 95790 / 96275 (+1.3 MB, #253)
+pss.after_reader_kb        75650   tol 3%     # 68261 / 72840 / 73424 (+1 MB #243, +1.8 MB #253)
 list.jank_pct                0.5   tol +1.5   # 0.28 / 0.38 / 0.63
 # Gated since 2026-10-24 (owner), seeded from the 4 median runs since PR #34:
 # run medians 8 / 14 / 17 (8, 11, 17, 17), per pass 7 / 14 / 21 (12 passes);
