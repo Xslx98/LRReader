@@ -17,6 +17,7 @@
 package com.lanraragi.reader.widget
 
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import com.lanraragi.framework.util.MathUtils
 
@@ -28,6 +29,14 @@ class TileThumbNew @JvmOverloads constructor(
 
     init {
         placeholder = CoverPlaceholderDrawable(context)
+    }
+
+    override fun onPreSetImageDrawable(drawable: Drawable?, isTarget: Boolean) {
+        scaleType = coverScaleType(isTarget)
+    }
+
+    override fun onPreSetImageResource(resId: Int, isTarget: Boolean) {
+        scaleType = coverScaleType(isTarget)
     }
 
     fun setThumbSize(thumbWidth: Int, thumbHeight: Int) {

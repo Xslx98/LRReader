@@ -52,24 +52,36 @@
 
     <dimen name="gallery_list_thumb_height">120dp</dimen>
     <dimen name="gallery_list_thumb_width">80dp</dimen>
-    <!-- 4dp - 4dp, 4dp for card padding -->
-    <dimen name="gallery_list_interval">0dp</dimen>
-    <!-- 8dp - 4dp, 4dp for card padding -->
-    <dimen name="gallery_list_margin_h">4dp</dimen>
-    <!-- 8dp - 4dp, 4dp for card padding -->
-    <dimen name="gallery_list_margin_v">4dp</dimen>
 
-    <!-- 4dp - 4dp, 4dp for card padding -->
-    <dimen name="gallery_grid_interval">0dp</dimen>
-    <!-- 8dp - 4dp, 4dp for card padding -->
+    <!-- Gallery list/grid spacing (owner ruling 2026-12-06: tighter than the
+         16/12/8 proposal). MarginItemDecoration is the only spacing source, so
+         the cards it lays out carry no margin of their own: the visible edge is
+         margin_h/v and the gap between cards is the interval. The list keeps
+         6dp around its stroked text cards; the grid is a 4dp cover wall. -->
+    <dimen name="gallery_list_interval">6dp</dimen>
+    <dimen name="gallery_list_margin_h">6dp</dimen>
+    <dimen name="gallery_list_margin_v">6dp</dimen>
+
+    <dimen name="gallery_grid_interval">4dp</dimen>
     <dimen name="gallery_grid_margin_h">4dp</dimen>
-    <!-- 8dp - 4dp, 4dp for card padding -->
     <dimen name="gallery_grid_margin_v">4dp</dimen>
 
-    <!-- 8dp - 4dp, 4dp for card padding -->
-    <dimen name="gallery_search_bar_margin_h">6dp</dimen>
-    <!-- List/grid card rows: 2dp margin + the ~3dp the old compat padding added,
-         so rows keep their spacing without compat padding. -->
+    <!-- The list card's cover: 2:3, inset in the card by gallery_list_cover_inset
+         so its corner (cover_corner, 8dp) runs parallel to the 12dp card corner. -->
+    <dimen name="gallery_list_card_thumb_width">64dp</dimen>
+    <dimen name="gallery_list_card_thumb_height">96dp</dimen>
+    <dimen name="gallery_list_cover_inset">4dp</dimen>
+    <!-- The card's height at normal font scale: cover + 2 x inset. -->
+    <dimen name="gallery_list_card_min_height">104dp</dimen>
+    <dimen name="gallery_list_text_gap">8dp</dimen>
+    <dimen name="gallery_list_text_padding_end">8dp</dimen>
+    <dimen name="gallery_list_text_padding_v">6dp</dimen>
+
+    <!-- 4dp + the search bar's 2dp compat padding (CardView.Pill, cardMaxElevation)
+         = a 6dp visible edge, flush with the list cards. -->
+    <dimen name="gallery_search_bar_margin_h">4dp</dimen>
+    <!-- Cards outside MarginItemDecoration (search categories): 2dp margin + the
+         ~3dp the old compat padding added. -->
     <dimen name="card_row_margin">5dp</dimen>
     <!-- 12dp - 4dp, 4dp for card padding -->
     <dimen name="gallery_search_bar_margin_v">8dp</dimen>

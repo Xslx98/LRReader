@@ -92,7 +92,8 @@ class GalleryTagChipHelper(private val callback: Callback) {
                 .inflate(R.layout.list_thumb_popupwindow, null) as LinearLayout
             val tagFlowLayout = buildChipGroup(gi, popView.findViewById(R.id.tab_tag_flow))
 
-            val newPopup = PopupWindow(popView, view.width - thumb.width, thumb.height)
+            // The cover is inset in the card: the popup spans from its right edge to the card's.
+            val newPopup = PopupWindow(popView, (view.width - thumb.right).coerceAtLeast(0), thumb.height)
             popupWindow = newPopup
             newPopup.isOutsideTouchable = true
             newPopup.animationStyle = R.style.PopupWindow

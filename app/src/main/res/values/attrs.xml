@@ -167,11 +167,6 @@
         <attr name="maxAspect" format="float" />
     </declare-styleable>
 
-    <declare-styleable name="FixedThumbNew">
-        <!--        <attr name="minAspect" format="float" />-->
-        <!--        <attr name="maxAspect" format="float" />-->
-    </declare-styleable>
-
     <declare-styleable name="DividerView">
         <attr name="dividerWidth" format="dimension" />
         <attr name="dividerHeight" format="dimension" />
