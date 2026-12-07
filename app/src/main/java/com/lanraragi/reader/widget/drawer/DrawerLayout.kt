@@ -158,9 +158,9 @@ open class DrawerLayout @JvmOverloads constructor(
      */
     fun closeDrawersNow() {
         cancelAnimation()
-        for (drawer in listOf(leftDrawer, rightDrawer)) {
-            if (drawer == null || (if (drawer === leftDrawer) leftState else rightState) == STATE_CLOSED) continue
-            startAnimation(drawer === leftDrawer, isOpen = false, staticDuration = true)
+        for (isLeft in booleanArrayOf(true, false)) {
+            if ((if (isLeft) leftState else rightState) == STATE_CLOSED) continue
+            startAnimation(isLeft, isOpen = false, staticDuration = true)
             if (animator.isRunning) animator.end() // else already settled
         }
     }

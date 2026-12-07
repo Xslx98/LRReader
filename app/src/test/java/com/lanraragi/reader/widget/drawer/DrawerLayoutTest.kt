@@ -193,6 +193,21 @@ class DrawerLayoutTest {
         assertFalse(layout.isDrawerOpen(Gravity.LEFT))
         assertFalse(layout.isDrawersVisible)
         assertEquals(-left.width, left.left)
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun closeDrawersNow_dropsAPendingSwitchToTheOtherSide() {
+        layout.openDrawer(Gravity.LEFT)
+        settle()
+        layout.openDrawer(Gravity.RIGHT) // closes the left first, then opens the right
+        layout.closeDrawersNow()
+        settle()
+
+        assertFalse(layout.isDrawerOpen(Gravity.LEFT))
+        assertFalse(layout.isDrawerOpen(Gravity.RIGHT))
+        assertFalse(layout.isDrawersVisible)
+        assertEquals(listOf("opened left", "closed left"), events)
     }
 
     @Test
