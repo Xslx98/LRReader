@@ -172,6 +172,45 @@ class DrawerLayoutTest {
     }
 
     @Test
+    fun closeDrawersNow_closesWithoutWaitingForAFrame() {
+        layout.openDrawer(Gravity.LEFT)
+        settle()
+        // No looper idling: closed in the same call, before another activity covers it.
+        layout.closeDrawersNow()
+
+        assertFalse(layout.isDrawerOpen(Gravity.LEFT))
+        assertFalse(layout.isDrawersVisible)
+        assertEquals(-left.width, left.left)
+        assertEquals(listOf("opened left", "closed left"), events)
+    }
+
+    @Test
+    fun closeDrawersNow_alsoStopsADrawerStillOpening() {
+        layout.openDrawer(Gravity.LEFT)
+        layout.closeDrawersNow()
+        settle()
+
+        assertFalse(layout.isDrawerOpen(Gravity.LEFT))
+        assertFalse(layout.isDrawersVisible)
+        assertEquals(-left.width, left.left)
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun closeDrawersNow_dropsAPendingSwitchToTheOtherSide() {
+        layout.openDrawer(Gravity.LEFT)
+        settle()
+        layout.openDrawer(Gravity.RIGHT) // closes the left first, then opens the right
+        layout.closeDrawersNow()
+        settle()
+
+        assertFalse(layout.isDrawerOpen(Gravity.LEFT))
+        assertFalse(layout.isDrawerOpen(Gravity.RIGHT))
+        assertFalse(layout.isDrawersVisible)
+        assertEquals(listOf("opened left", "closed left"), events)
+    }
+
+    @Test
     fun windowInsets_reachTheChildrenAsMargins() {
         layout.insets(Rect(0, 60, 0, 120))
         layout.requestLayout()
