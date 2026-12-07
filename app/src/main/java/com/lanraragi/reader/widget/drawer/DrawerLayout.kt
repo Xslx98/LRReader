@@ -150,6 +150,21 @@ open class DrawerLayout @JvmOverloads constructor(
         closeDrawer(rightDrawer)
     }
 
+    /**
+     * Closes every drawer at once, without animating. For a drawer item that
+     * opens another activity: an animated close would run behind the new
+     * screen, where the system's snapshot of this one and its paused animator
+     * show the drawer again on the way back.
+     */
+    fun closeDrawersNow() {
+        cancelAnimation()
+        for (drawer in listOf(leftDrawer, rightDrawer)) {
+            if (drawer == null || (if (drawer === leftDrawer) leftState else rightState) == STATE_CLOSED) continue
+            startAnimation(drawer === leftDrawer, isOpen = false, staticDuration = true)
+            if (animator.isRunning) animator.end() // else already settled
+        }
+    }
+
     /** Animates [drawerView] open (closing the other side first). */
     fun openDrawer(drawerView: View?) {
         if (drawerView == null || (drawerView !== leftDrawer && drawerView !== rightDrawer)) return

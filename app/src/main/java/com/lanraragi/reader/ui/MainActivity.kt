@@ -145,6 +145,8 @@ class MainActivity : StageActivity(), AppUnlockHost, MainIntentRouter.Stage,
     private val mNavDrawer = MainNavDrawer(
         this,
         openSettings = { screen ->
+            // Closed before Settings covers this screen; see closeDrawersNow.
+            mDrawerLayout?.closeDrawersNow()
             settingsLauncher.launch(
                 Intent(this, SettingsActivity::class.java).apply {
                     if (screen != null) putExtra(SettingsActivity.KEY_INITIAL_SCREEN, screen)
