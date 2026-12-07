@@ -491,6 +491,8 @@
     <string name="settings_eh_thumb_size_small">小</string>
     <string name="settings_eh_show_tag_translations">中国語のタグ翻訳を表示する</string>
     <string name="settings_eh_show_tag_translations_summary">原文ではなく中国語のタグ翻訳を表示します(データファイルのダウンロードに時間がかかります)</string>
+    <string name="settings_dataset_search_suggestions">データセットのタグを候補に表示</string>
+    <string name="settings_dataset_search_suggestions_summary">検索入力時、翻訳データセットの E-Hentai タグも候補に表示します。オフ：サーバーのタグと検索履歴のみ</string>
     <string name="settings_eh_cellular_network_warning">モバイルネットワークの警告</string>
     <string name="settings_read">閲覧</string>
     <string name="settings_read_screen_rotation">画面の向き</string>

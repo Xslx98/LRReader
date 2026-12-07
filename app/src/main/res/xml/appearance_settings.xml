@@ -77,6 +77,12 @@
 
     <com.lanraragi.framework.preference.SwitchPreference
         android:defaultValue="true"
+        android:key="search_dataset_suggestions"
+        android:summary="@string/settings_dataset_search_suggestions_summary"
+        android:title="@string/settings_dataset_search_suggestions" />
+
+    <com.lanraragi.framework.preference.SwitchPreference
+        android:defaultValue="true"
         android:key="search_group_tanks"
         android:summary="@string/settings_eh_group_tanks_summary"
         android:title="@string/settings_eh_group_tanks" />

@@ -574,6 +574,8 @@
     <string name="settings_eh_thumb_size_small">Pequeño</string>
     <string name="settings_eh_show_tag_translations">Mostrar traducciones de etiquetas</string>
     <string name="settings_eh_show_tag_translations_summary">Mostrar traducciones de etiquetas en lugar del texto original (Toma tiempo descargar el archivo de datos)</string>
+    <string name="settings_dataset_search_suggestions">Sugerir etiquetas del conjunto</string>
+    <string name="settings_dataset_search_suggestions_summary">Al buscar, sugerir también etiquetas de E-Hentai del conjunto de traducciones. Desactivado: solo etiquetas del servidor e historial</string>
     <string name="settings_eh_cellular_network_warning">Advertencia de redes móviles</string>
 
     <string name="settings_read">Lectura</string>

@@ -6,8 +6,10 @@ import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
+import com.lanraragi.reader.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,6 +35,12 @@ class SearchBarEditorActionTest {
         override fun onSearchEditTextClick() = Unit
         override fun onApplySearch(query: String) { applied.add(query) }
         override fun onSearchEditTextBackPressed() = Unit
+    }
+
+    @Before
+    fun setUp() {
+        // Typing rebuilds the suggestions, which reads the search settings.
+        Settings.initialize(ApplicationProvider.getApplicationContext())
     }
 
     private fun newSearchBar(helper: RecordingHelper): Pair<SearchBar, TextView> {

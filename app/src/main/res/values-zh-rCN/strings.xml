@@ -530,6 +530,8 @@
     <string name="settings_eh_thumb_size_small">小</string>
     <string name="settings_eh_show_tag_translations">显示标签翻译</string>
     <string name="settings_eh_show_tag_translations_summary">显示翻译后的标签而非原始文字（需花费时间来下载数据文件）</string>
+    <string name="settings_dataset_search_suggestions">推荐数据集标签</string>
+    <string name="settings_dataset_search_suggestions_summary">输入搜索时，同时推荐标签翻译数据集里的 E-Hentai 标签。关闭后只推荐服务器上的标签和搜索历史</string>
     <string name="settings_eh_cellular_network_warning">移动网络警告</string>
 
     <string name="settings_read">阅读</string>

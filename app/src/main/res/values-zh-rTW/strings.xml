@@ -536,6 +536,8 @@
     <string name="settings_eh_thumb_size_small">小</string>
     <string name="settings_eh_show_tag_translations">顯示標籤翻譯</string>
     <string name="settings_eh_show_tag_translations_summary">顯示翻譯後的標籤而非原始文字（需花費時間來下載資料檔案）</string>
+    <string name="settings_dataset_search_suggestions">推薦資料集標籤</string>
+    <string name="settings_dataset_search_suggestions_summary">輸入搜尋時，同時推薦標籤翻譯資料集中的 E-Hentai 標籤。關閉後只推薦伺服器上的標籤和搜尋紀錄</string>
     <string name="settings_eh_cellular_network_warning">行動數據警告</string>
 
     <string name="settings_read">閱讀</string>
