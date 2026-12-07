@@ -30,13 +30,20 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
+            <!-- The gallery list card's cover look (#253, owner ruling
+                 2026-12-07): inset by gallery_list_cover_inset with
+                 cover_corner, center-crop. DownloadAdapter sizes it (2:3)
+                 to the text stack, which is taller than the gallery card's. -->
             <com.lanraragi.reader.widget.FixedThumb
                 android:id="@+id/thumb"
                 android:layout_width="@dimen/gallery_list_thumb_width"
                 android:layout_height="@dimen/gallery_list_thumb_height"
+                android:layout_marginStart="@dimen/gallery_list_cover_inset"
+                android:layout_marginTop="@dimen/gallery_list_cover_inset"
+                android:layout_marginBottom="@dimen/gallery_list_cover_inset"
+                android:scaleType="centerCrop"
                 app:retryType="longClick"
-                app:minAspect="0.333"
-                app:maxAspect="1.333"/>
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.LRR.ListCover"/>
 
 
             <TextView
@@ -87,6 +94,17 @@
                 android:layout_alignStart="@id/title"
                 android:layout_above="@id/source_server"
                 android:layout_marginBottom="2dp"/>
+
+            <TextView
+                android:id="@+id/rating_unrated"
+                style="@style/CardMessage"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignStart="@id/title"
+                android:layout_above="@id/source_server"
+                android:layout_marginBottom="2dp"
+                android:text="@string/not_rated"
+                android:visibility="gone"/>
 
             <TextView
                 android:id="@+id/source_server"

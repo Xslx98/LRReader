@@ -19,7 +19,6 @@ package com.lanraragi.reader.ui.scene.history
 import com.lanraragi.reader.ui.Haptics
 import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.ui.collectFlowWhileCreated
-import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.graphics.Color
 import androidx.core.graphics.drawable.toDrawable
@@ -67,6 +66,7 @@ import com.lanraragi.reader.ui.scene.ToolbarScene
 import com.lanraragi.reader.ui.scene.TransitionNameFactory
 import com.lanraragi.reader.ui.scene.gallery.detail.GalleryDetailScene
 import com.lanraragi.reader.ui.scene.gallery.list.EnterGalleryDetailTransaction
+import com.lanraragi.reader.ui.scene.gallery.list.bindRatingSlot
 import com.lanraragi.reader.ui.collectFlow
 import com.lanraragi.reader.widget.SimpleRatingView
 import com.lanraragi.reader.widget.StateListLayout
@@ -479,6 +479,7 @@ class HistoryScene : ToolbarScene(),
         val title: TextView = itemView.findViewById(R.id.title)
         val uploader: TextView = itemView.findViewById(R.id.uploader)
         val rating: SimpleRatingView = itemView.findViewById(R.id.rating)
+        val ratingUnrated: TextView = itemView.findViewById(R.id.rating_unrated)
         val category: TextView = itemView.findViewById(R.id.category)
         val posted: TextView = itemView.findViewById(R.id.posted)
         val simpleLanguage: TextView = itemView.findViewById(R.id.simple_language)
@@ -488,36 +489,19 @@ class HistoryScene : ToolbarScene(),
         }
     }
 
-    // InflateParams: the init-block calculator view is measure-only, never attached.
-    @SuppressLint("InflateParams")
     private inner class HistoryAdapter :
         RecyclerView.Adapter<HistoryHolder>(),
         SwipeableItemAdapter<HistoryHolder> {
 
         private val mInflater: LayoutInflater = layoutInflater2
-        private val mListThumbWidth: Int
-        private val mListThumbHeight: Int
-
-        init {
-            val calculator = mInflater.inflate(R.layout.item_gallery_list_thumb_height, null)
-            ViewUtils.measureView(calculator, 1024, ViewGroup.LayoutParams.WRAP_CONTENT)
-            mListThumbHeight = calculator.measuredHeight
-            mListThumbWidth = mListThumbHeight * 2 / 3
-        }
 
         override fun getItemId(position: Int): Long {
             return archiveAt(position)?.arcid?.hashCode()?.toLong() ?: super.getItemId(position)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HistoryHolder {
-            val holder = HistoryHolder(mInflater.inflate(R.layout.item_history, parent, false))
-
-            val lp = holder.thumb.layoutParams
-            lp.width = mListThumbWidth
-            lp.height = mListThumbHeight
-            holder.thumb.layoutParams = lp
-
-            return holder
+            // The card fixes the cover box (64x96, as on the gallery list).
+            return HistoryHolder(mInflater.inflate(R.layout.item_history, parent, false))
         }
 
         override fun onBindViewHolder(holder: HistoryHolder, position: Int) {
@@ -525,7 +509,7 @@ class HistoryScene : ToolbarScene(),
             holder.thumb.load(LRRCacheKeyFactory.getThumbKey(archive.arcid), ArchiveCoverStamps.bust(archive.thumbnailUrl, archive.arcid))
             holder.title.text = archive.title
             holder.uploader.text = null
-            holder.rating.setRating(archive.rating)
+            bindRatingSlot(holder.rating, holder.ratingUnrated, archive.rating, AppearanceSettings.getShowGalleryRating())
             val category = holder.category
             val newCategoryText = LRRUtils.getCategory(-1)
             if (newCategoryText != category.text.toString()) {

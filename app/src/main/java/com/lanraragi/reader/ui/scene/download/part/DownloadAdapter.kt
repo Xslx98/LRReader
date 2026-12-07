@@ -45,11 +45,13 @@ import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.download.DownloadManager
 import com.lanraragi.reader.download.DownloadService
+import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.ui.scene.TransitionNameFactory
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import com.lanraragi.reader.ui.scene.gallery.detail.GalleryDetailScene
 import com.lanraragi.reader.ui.scene.gallery.list.EnterGalleryDetailTransaction
+import com.lanraragi.reader.ui.scene.gallery.list.bindRatingSlot
 import com.lanraragi.reader.widget.SimpleRatingView
 import com.lanraragi.framework.util.ViewUtils
 import com.lanraragi.reader.widget.Ripples
@@ -207,12 +209,6 @@ class DownloadAdapter(
             holder.title.text = archive.title
             holder.uploader.visibility = View.GONE
 
-            if (archive.rating <= 0) {
-                holder.rating.visibility = View.GONE
-            } else {
-                holder.rating.setRating(archive.rating)
-            }
-
             holder.category.visibility = View.GONE
 
             bindSourceBadge(holder, info)
@@ -367,6 +363,7 @@ class DownloadAdapter(
         cancelProgressGlide(holder)
         applyTitleLines(holder, showingProgress = false)
         setVisibility(holder.uploader, View.GONE)
+        bindRating(holder, info)
         setVisibility(holder.state, View.VISIBLE)
         setVisibility(holder.progressBar, View.GONE)
         setVisibility(holder.percent, View.GONE)
@@ -408,11 +405,16 @@ class DownloadAdapter(
         return if (total > 0) "$base $finished/$total" else base
     }
 
+    /** Stars or "Not rated" while no progress row covers the slot; see [bindRatingSlot]. */
+    private fun bindRating(holder: DownloadHolder, info: DownloadInfo) {
+        bindRatingSlot(holder.rating, holder.ratingUnrated, info.rating, AppearanceSettings.getShowGalleryRating())
+    }
+
     private fun bindState(holder: DownloadHolder, info: DownloadInfo, state: String) {
         cancelProgressGlide(holder)
         applyTitleLines(holder, showingProgress = false)
         setVisibility(holder.uploader, View.VISIBLE)
-        setVisibility(holder.rating, View.VISIBLE)
+        bindRating(holder, info)
         setVisibility(holder.readProgress, View.VISIBLE)
         setVisibility(holder.state, View.VISIBLE)
         setVisibility(holder.progressBar, View.GONE)
@@ -438,6 +440,7 @@ class DownloadAdapter(
         applyTitleLines(holder, showingProgress = true)
         setVisibility(holder.uploader, View.GONE)
         setVisibility(holder.rating, View.GONE)
+        setVisibility(holder.ratingUnrated, View.GONE)
         setVisibility(holder.readProgress, View.GONE)
         setVisibility(holder.state, View.GONE)
         setVisibility(holder.progressBar, View.VISIBLE)
@@ -596,6 +599,7 @@ class DownloadAdapter(
         @JvmField val title: TextView = itemView.findViewById(R.id.title)
         @JvmField val uploader: TextView = itemView.findViewById(R.id.uploader)
         @JvmField val rating: SimpleRatingView = itemView.findViewById(R.id.rating)
+        @JvmField val ratingUnrated: TextView = itemView.findViewById(R.id.rating_unrated)
         @JvmField val category: TextView = itemView.findViewById(R.id.category)
         @JvmField val readProgress: TextView = itemView.findViewById(R.id.read_progress)
         @JvmField val sourceServer: TextView = itemView.findViewById(R.id.source_server)
@@ -708,7 +712,8 @@ class DownloadAdapter(
         /**
          * Line budget for a download row's title.
          *
-         * The row is a fixed height (driven by the 120dp thumb). While
+         * The row is a fixed height (driven by the thumb, sized from
+         * item_gallery_list_thumb_height, plus its 4dp insets). While
          * progress is shown, the byte-progress line (`finished/total` on the
          * start edge, speed on the end edge) and the bar are pinned above the
          * bottom actions. A 2-line title, anchored to the top, drops its

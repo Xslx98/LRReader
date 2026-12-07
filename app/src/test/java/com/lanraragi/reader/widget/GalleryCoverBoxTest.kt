@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.ImageView.ScaleType
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
@@ -17,10 +18,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The gallery cover boxes (owner ruling 2026-12-06): every cover fills its
- * box, a landscape one included (it used to sit between letterbox bands), the
- * 48dp failure icon is shown whole, and the list card's cover sits inset with
- * a corner parallel to the card's. 160 dpi, so 1dp = 1px.
+ * The gallery cover boxes (owner ruling 2026-12-06; history and download
+ * cards since 2026-12-07): every cover fills its box, a landscape one
+ * included (it used to sit between letterbox bands), the 48dp failure icon is
+ * shown whole, and a card's cover sits inset with a corner parallel to the
+ * card's. 160 dpi, so 1dp = 1px.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = android.app.Application::class)
@@ -33,15 +35,40 @@ class GalleryCoverBoxTest {
         override fun getIntrinsicHeight() = h
     }
 
-    private fun assertCoverRule(box: LoadImageViewNew) {
+    /** [preSet] is the box's onPreSetImageDrawable (two unrelated loader bases). */
+    private fun assertCoverRule(box: ImageView, preSet: (Drawable, Boolean) -> Unit) {
         for ((w, h) in listOf(1600 to 900, 1000 to 1000, 800 to 1200, 100 to 1000)) {
-            box.onPreSetImageDrawable(sized(w, h), true)
+            preSet(sized(w, h), true)
             assertEquals("cover ${w}x$h", ScaleType.CENTER_CROP, box.scaleType)
         }
-        box.onPreSetImageDrawable(sized(48, 48), false)
+        preSet(sized(48, 48), false)
         assertEquals("failure icon", ScaleType.CENTER_INSIDE, box.scaleType)
-        box.onPreSetImageDrawable(sized(1600, 900), true)
+        preSet(sized(1600, 900), true)
         assertEquals("a recycled box after a failure", ScaleType.CENTER_CROP, box.scaleType)
+    }
+
+    private fun assertCoverRule(box: LoadImageViewNew) = assertCoverRule(box, box::onPreSetImageDrawable)
+
+    /** Lays [layout] out 400px wide and returns the card. */
+    private fun inflateCard(layout: Int): View {
+        val parent = FrameLayout(ctx)
+        val card = LayoutInflater.from(ctx).inflate(layout, parent, false)
+        parent.addView(card)
+        parent.measure(
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        parent.layout(0, 0, 400, parent.measuredHeight)
+        return card
+    }
+
+    private fun assertInsetCover(cover: ImageView) {
+        val coverParent = cover.parent as ViewGroup
+        assertEquals(4, cover.left - coverParent.paddingLeft)
+        assertEquals(4, cover.top - coverParent.paddingTop)
+        val shaped = cover as com.google.android.material.imageview.ShapeableImageView
+        val bounds = android.graphics.RectF(0f, 0f, cover.width.toFloat(), cover.height.toFloat())
+        assertEquals(8f, shaped.shapeAppearanceModel.topLeftCornerSize.getCornerSize(bounds), 0f)
     }
 
     @Test
@@ -55,25 +82,26 @@ class GalleryCoverBoxTest {
     }
 
     @Test
-    fun `list card cover is a 2-3 box inset 4dp with an 8dp corner`() {
-        val parent = FrameLayout(ctx)
-        val card = LayoutInflater.from(ctx).inflate(R.layout.item_gallery_list_new, parent, false)
-        parent.addView(card)
-        parent.measure(
-            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-        )
-        parent.layout(0, 0, 400, parent.measuredHeight)
+    fun `history and download cover box crops every cover and shows the failure icon whole`() {
+        val box = FixedThumb(ctx)
+        assertCoverRule(box, box::onPreSetImageDrawable)
+    }
 
-        val cover = card.findViewById<FixedThumbNew>(R.id.thumb_new)
-        assertEquals(64, cover.width)
-        assertEquals(96, cover.height)
-        val coverParent = cover.parent as ViewGroup
-        assertEquals(4, cover.left - coverParent.paddingLeft)
-        assertEquals(4, cover.top - coverParent.paddingTop)
-        val corner = cover.shapeAppearanceModel.topLeftCornerSize.getCornerSize(android.graphics.RectF(0f, 0f, 64f, 96f))
-        assertEquals(8f, corner, 0f)
-        // A one-line title: the card is the cover plus its insets, no dead space.
-        assertEquals(104, card.height)
+    @Test
+    fun `list and history cards have a 2-3 cover inset 4dp with an 8dp corner`() {
+        for ((layout, coverId) in listOf(R.layout.item_gallery_list_new to R.id.thumb_new, R.layout.item_gallery_list to R.id.thumb)) {
+            val card = inflateCard(layout)
+            val cover = card.findViewById<ImageView>(coverId)
+            assertEquals(64, cover.width)
+            assertEquals(96, cover.height)
+            assertInsetCover(cover)
+            // A one-line title: the card is the cover plus its insets, no dead space.
+            assertEquals(104, card.height)
+        }
+    }
+
+    @Test
+    fun `download card cover is inset 4dp with an 8dp corner`() {
+        assertInsetCover(inflateCard(R.layout.item_download).findViewById(R.id.thumb))
     }
 }
