@@ -249,10 +249,7 @@ abstract class GalleryAdapterNew(
 
     /** Stars for a rated row, "Not rated" text for an unrated one, neither when the setting hides ratings. */
     private fun bindRating(holder: GalleryHolder, rating: Float) {
-        val display = ratingDisplay(rating, AppearanceSettings.getShowGalleryRating())
-        holder.rating?.visibility = if (display == RatingDisplay.STARS) View.VISIBLE else View.GONE
-        holder.ratingUnrated?.visibility = if (display == RatingDisplay.UNRATED) View.VISIBLE else View.GONE
-        if (display == RatingDisplay.STARS) holder.rating?.setRating(rating)
+        bindRatingSlot(holder.rating, holder.ratingUnrated, rating, AppearanceSettings.getShowGalleryRating())
     }
 
     fun setThumbItemClickListener(listener: OnThumbItemClickListener?) {
