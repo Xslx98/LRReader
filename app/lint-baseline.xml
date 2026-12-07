@@ -1006,17 +1006,6 @@
         errorLine1="        &lt;TextView"
         errorLine2="         ~~~~~~~~">
         <location
-            file="src/main/res/layout/item_gallery_list.xml"
-            line="69"
-            column="10"/>
-    </issue>
-
-    <issue
-        id="RelativeOverlap"
-        message="`@id/posted` can overlap `@id/title` if @id/title, @id/posted grow due to localized text expansion"
-        errorLine1="        &lt;TextView"
-        errorLine2="         ~~~~~~~~">
-        <location
             file="src/main/res/layout/item_gallery_list_new.xml"
             line="78"
             column="10"/>

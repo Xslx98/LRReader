@@ -209,7 +209,6 @@ class DownloadAdapter(
             holder.title.text = archive.title
             holder.uploader.visibility = View.GONE
 
-
             holder.category.visibility = View.GONE
 
             bindSourceBadge(holder, info)
@@ -713,7 +712,8 @@ class DownloadAdapter(
         /**
          * Line budget for a download row's title.
          *
-         * The row is a fixed height (driven by the 120dp thumb). While
+         * The row is a fixed height (driven by the thumb, sized from
+         * item_gallery_list_thumb_height, plus its 4dp insets). While
          * progress is shown, the byte-progress line (`finished/total` on the
          * start edge, speed on the end edge) and the bar are pinned above the
          * bottom actions. A 2-line title, anchored to the top, drops its
