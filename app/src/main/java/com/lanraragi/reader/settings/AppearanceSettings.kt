@@ -218,6 +218,15 @@ object AppearanceSettings {
         return Settings.getBoolean(KEY_SHOW_TAG_TRANSLATIONS, true)
     }
 
+    // --- Search suggestions from the tag translation dataset ---
+    // The dataset is E-Hentai's tag list, unrelated to the user's own
+    // library; readers who don't use those tags can drop its rows from the
+    // search bar. Server tags and history are unaffected.
+    const val KEY_DATASET_SEARCH_SUGGESTIONS = "search_dataset_suggestions"
+
+    @JvmStatic
+    fun getDatasetSearchSuggestions(): Boolean = Settings.getBoolean(KEY_DATASET_SEARCH_SUGGESTIONS, true)
+
     // --- Default Categories ---
     const val KEY_DEFAULT_CATEGORIES = "default_categories"
     @JvmField val DEFAULT_DEFAULT_CATEGORIES = LRRUtils.ALL_CATEGORY

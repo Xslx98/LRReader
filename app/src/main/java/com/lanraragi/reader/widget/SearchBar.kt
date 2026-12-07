@@ -87,6 +87,19 @@ class SearchBar : MaterialCardView,
         const val STATE_SEARCH = 1
         const val STATE_SEARCH_LIST = 2
 
+        /**
+         * The keyword the translation dataset is searched with: the trailing
+         * free words of [text], after the last `namespace:` / `$`-quoted
+         * token. Null when there are none, or when the user turned dataset
+         * suggestions off ([enabled]); server tags and history still show.
+         */
+        internal fun datasetKeyword(text: String, enabled: Boolean): String? {
+            if (!enabled) return null
+            val words = text.split(" ").dropLastWhile { it.isEmpty() }
+            val free = words.takeLastWhile { !it.contains(":") && !it.contains("$") }
+            return free.joinToString(" ").trim().ifEmpty { null }
+        }
+
         /** Max history rows shown in the suggestion list (triage decision, issue #12). */
         private const val HISTORY_SUGGESTION_LIMIT = 10
 
@@ -273,26 +286,7 @@ class SearchBar : MaterialCardView,
             }
         }
 
-        var translationKeyword: String? = null
-        if (!TextUtils.isEmpty(text)) {
-            val s = text.split(" ").dropLastWhile { it.isEmpty() }.toTypedArray()
-            if (s.isNotEmpty()) {
-                var keyword = ""
-                for (i in s.indices.reversed()) {
-                    if (s[i].contains(":") || s[i].contains("$")) {
-                        break
-                    } else {
-                        keyword = if (keyword.isEmpty()) {
-                            s[i]
-                        } else {
-                            s[i] + " " + keyword
-                        }
-                    }
-                }
-                keyword = keyword.trim()
-                if (keyword.isNotEmpty()) translationKeyword = keyword
-            }
-        }
+        val translationKeyword = datasetKeyword(text, AppearanceSettings.getDatasetSearchSuggestions())
 
         // Translation-dataset and server tag suggestions: off the main
         // thread, debounced, appended when ready.

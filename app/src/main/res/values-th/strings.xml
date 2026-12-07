@@ -536,6 +536,8 @@
     <string name="settings_eh_thumb_size_small">เล็ก</string>
     <string name="settings_eh_show_tag_translations">แสดงแท็กการแปลภาษา</string>
     <string name="settings_eh_show_tag_translations_summary">แสดงแท็กการแปลภาษาแทนที่ข้อความต้นฉบับ (อาจใช้เวลามากขึ้นเพื่อดาวน์โหลดไฟล์ข้อมูล)</string>
+    <string name="settings_dataset_search_suggestions">แนะนำแท็กจากชุดข้อมูล</string>
+    <string name="settings_dataset_search_suggestions_summary">ขณะพิมพ์ค้นหา แนะนำแท็ก E-Hentai จากชุดข้อมูลคำแปลด้วย ปิด: แสดงเฉพาะแท็กจากเซิร์ฟเวอร์และประวัติการค้นหา</string>
     <string name="settings_eh_cellular_network_warning">เตือนการใช้เครือข่ายมือถือ</string>
 
     <string name="settings_read">การอ่าน</string>
