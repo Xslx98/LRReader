@@ -55,6 +55,7 @@ data class BackupArchive(
     val historyTime: Long? = null,
     val historyMode: Int = 0,
     val historyScrollFraction: Float? = null,
+    val historyScrollPage: Int? = null,
     val favoriteTime: Long? = null,
 )
 

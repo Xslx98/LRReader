@@ -150,13 +150,15 @@ class ReaderPageHost(private val activity: Activity) {
     }
 
     /**
-     * Saves the intra-page scroll fraction. Vertical mode only: pager modes
-     * always report 0 and would just overwrite a saved fraction with 0.
+     * Saves the intra-page scroll fraction with its page, both from one
+     * frame. Vertical mode only: pager modes always report 0 and would just
+     * overwrite a saved fraction with 0.
      */
     fun saveScrollFraction(provider: GalleryProvider2?) {
         val gv = galleryView
         if (provider != null && gv != null && gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) {
-            provider.putScrollFraction(gv.currentScrollFraction)
+            val position = gv.currentScrollPosition
+            provider.putScrollFraction(position.page, position.fraction)
         } else {
             DiagLog.i("Progress", "fraction not saved: view=${gv != null} mode=${gv?.layoutMode}")
         }

@@ -159,7 +159,7 @@ The Debug APK lands in `app/build/outputs/apk/appRelease/debug/`. A signed relea
 | **语言 / Language** | Kotlin（应用代码 100%，含阅读器 GL 渲染框架）/ Kotlin (all app code, including the reader's GL rendering framework) |
 | **网络 / Network** | OkHttp 4.12 + Kotlin Coroutines |
 | **API 序列化 / Serialization** | kotlinx-serialization (all JSON) |
-| **数据库 / Database** | Room 2.8 + KSP (schema v32, 多服务器复合主键 / composite key for multi-server state) |
+| **数据库 / Database** | Room 2.8 + KSP (schema v33, 多服务器复合主键 / composite key for multi-server state) |
 | **图像加载 / Image Loading** | 封面与缩略图：Coil 3；阅读器页面：Android ImageDecoder（按目标尺寸采样）+ 轻量 JNI 辅助 / Covers and thumbnails: Coil 3; reader pages: platform ImageDecoder with target-size sampling + minimal JNI helpers |
 | **安全 / Security** | Android Keystore + AES-GCM（API Key、图案锁 / API keys, pattern lock） |
 | **构建 / Build** | Gradle + R8 |
@@ -174,7 +174,7 @@ LRReader/
 │   ├── java/
 │   │   └── com/lanraragi/reader/       # Business code (Kotlin)
 │   │       ├── client/api/             # LANraragi REST client (LRRArchiveApi, LRRTankoubonApi, …)
-│   │       ├── dao/                    # Room Database (AppDatabase.kt, schema v32)
+│   │       ├── dao/                    # Room Database (AppDatabase.kt, schema v33)
 │   │       ├── domain/                 # Domain models (Archive, …)
 │   │       ├── download/               # Download subsystem (DownloadManager facade, worker)
 │   │       ├── reading/                # Reader providers (streaming / local dir / hybrid / tankoubon)

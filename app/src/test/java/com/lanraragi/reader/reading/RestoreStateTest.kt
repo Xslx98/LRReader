@@ -85,30 +85,23 @@ class RestoreStateTest {
     }
 
     @Test
-    fun `a tank's saved fraction goes back onto the page it was read on`() {
-        assertEquals(7, opened(saved = 7).fractionTarget(fraction = 0.4f, readPage = 7))
-        assertEquals(7, opened(saved = 7).pageShown(7).fractionTarget(fraction = 0.4f, readPage = 7))
-    }
-
-    @Test
-    fun `a fraction read on another page than the session opens on is not applied`() {
-        // The server's page from another device won: the fraction belongs to this device's page.
-        assertNull(opened(saved = 12).fractionTarget(fraction = 0.4f, readPage = 7))
-        assertNull("never read here", opened(saved = 0).fractionTarget(fraction = 0.4f, readPage = -1))
+    fun `a saved fraction goes back onto the page the session opens on`() {
+        assertEquals(7, opened(saved = 7).fractionTarget(fraction = 0.4f))
+        assertEquals(7, opened(saved = 7).pageShown(7).fractionTarget(fraction = 0.4f))
     }
 
     @Test
     fun `no fraction restore at the top or after the user navigated`() {
-        assertNull(opened(saved = 7).fractionTarget(fraction = 0f, readPage = 7))
-        assertNull(opened(saved = 7).interacted().pageShown(8).fractionTarget(fraction = 0.4f, readPage = 7))
+        assertNull(opened(saved = 7).fractionTarget(fraction = 0f))
+        assertNull(opened(saved = 7).interacted().pageShown(8).fractionTarget(fraction = 0.4f))
         assertNull(
             "an explicit open page elsewhere",
-            opened(saved = 7, override = 3).fractionTarget(fraction = 0.4f, readPage = 7),
+            opened(saved = 7, override = 3).fractionTarget(fraction = 0.4f),
         )
     }
 
     @Test
     fun `a layout echo of another page before any touch keeps the fraction target`() {
-        assertEquals(7, opened(saved = 7).pageShown(0).fractionTarget(fraction = 0.4f, readPage = 7))
+        assertEquals(7, opened(saved = 7).pageShown(0).fractionTarget(fraction = 0.4f))
     }
 }

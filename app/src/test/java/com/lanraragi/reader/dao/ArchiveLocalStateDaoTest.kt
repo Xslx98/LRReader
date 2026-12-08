@@ -256,10 +256,22 @@ class ArchiveLocalStateDaoTest {
         dao.insertOrIgnoreHistory("z", 1L, "{}", 10L, 0); dao.updateHistoryFields("z", 1L, "{}", 10L, 0)
         dao.insertOrIgnoreHistory("z", 2L, "{}", 20L, 0); dao.updateHistoryFields("z", 2L, "{}", 20L, 0)
 
-        dao.updateHistoryScrollFractionForProfile("z", 1L, 0.4f)
+        dao.updateHistoryScrollForProfile("z", 1L, 6, 0.4f)
 
-        assertEquals(0.4f, dao.getHistoryScrollFractionForProfile("z", 1L)!!, 0.001f)
-        assertNull(dao.getHistoryScrollFractionForProfile("z", 2L))
+        assertEquals(SavedScroll(page = 6, fraction = 0.4f), dao.getHistoryScrollForProfile("z", 1L))
+        assertEquals(SavedScroll(page = null, fraction = null), dao.getHistoryScrollForProfile("z", 2L))
+        assertNull(dao.getHistoryScrollForProfile("none", 1L))
+    }
+
+    @Test
+    fun clearingHistory_dropsTheScrollPage_withItsFraction() = runTest {
+        dao.insertOrIgnoreHistory("z", 1L, "{}", 10L, 0); dao.updateHistoryFields("z", 1L, "{}", 10L, 0)
+        dao.updateHistoryScrollForProfile("z", 1L, 6, 0.4f)
+        dao.insertOrIgnoreFavorite("z", 1L, "{}", 5L) // keeps the row once history is gone
+
+        dao.clearHistorySubsystemForProfile("z", 1L)
+
+        assertEquals(SavedScroll(page = null, fraction = null), dao.getHistoryScrollForProfile("z", 1L))
     }
 
     @Test

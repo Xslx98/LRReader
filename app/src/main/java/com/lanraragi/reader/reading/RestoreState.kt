@@ -77,14 +77,12 @@ data class RestoreState(
         if (!userNavigated && (page > 0 || fraction > 0f)) page else null
 
     /**
-     * The page a saved scroll [fraction] is restored on, or null. The fraction
-     * was saved on [readPage], the page this device last showed, so it is
-     * restored only on a session built on that page ([baseline]): a start the
-     * server moved to another device's page, a navigating user or nothing saved
-     * past the top keeps the page as it opens.
+     * The page a scroll [fraction] is restored on, or null: a navigating user
+     * or nothing past the top keeps the page as it opens. The caller passes
+     * the fraction saved on [baseline] ([com.lanraragi.reader.dao.SavedScroll.fractionOn]).
      */
-    fun fractionTarget(fraction: Float, readPage: Int): Int? =
-        if (!userNavigated && fraction > 0f && baseline == readPage) baseline else null
+    fun fractionTarget(fraction: Float): Int? =
+        if (!userNavigated && fraction > 0f) baseline else null
 
     companion object {
         const val NO_OVERRIDE = -1

@@ -132,6 +132,14 @@ data class ArchiveLocalState(
     @ColumnInfo(name = "HISTORY_SCROLL_FRACTION")
     val historyScrollFraction: Float? = null,
 
+    /**
+     * The 0-based page [historyScrollFraction] was measured on. NULL on rows
+     * saved before v33, whose fraction then applies to whatever page the
+     * reader resumes on (the pre-v33 behaviour).
+     */
+    @ColumnInfo(name = "HISTORY_SCROLL_PAGE")
+    val historyScrollPage: Int? = null,
+
     // ── Favorite subsystem ─────────────────────────────────────
     /** Non-null iff the archive is in local favorites. */
     @ColumnInfo(name = "FAVORITE_TIME")

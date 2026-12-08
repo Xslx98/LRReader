@@ -319,11 +319,11 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     }
 
     /**
-     * Persist the intra-page scroll fraction (0.0 ~ 1.0) for this
+     * Persist the intra-page scroll fraction (0.0 ~ 1.0) of [page] for this
      * archive. Local-only: no server sync. Default no-op for
      * providers that don't track per-archive history.
      */
-    open fun putScrollFraction(fraction: Float) {}
+    open fun putScrollFraction(page: Int, fraction: Float) {}
 
     private val deferredLocalSave = DeferredProgressSave { page ->
         DiagLog.i(DIAG_TAG, "save page=$page")
