@@ -58,13 +58,20 @@ class ReaderLaunch {
         return onEvent
     }
 
-    fun restore(savedInstanceState: Bundle) {
+    /**
+     * Back from saved state, reopening on [currentPage], the page the reader
+     * showed. That page is where the reader is, not a page the user picked
+     * over the saved progress: the launch's own explicit page (a thumbnail
+     * tap) is spent, or the restore would treat the session as navigated and
+     * drop the saved scroll position. As in [resumeIntent].
+     */
+    fun restore(savedInstanceState: Bundle, currentPage: Int) {
         action = savedInstanceState.getString(KEY_ACTION)
         filename = savedInstanceState.getString(KEY_FILENAME)
         downloadDir = savedInstanceState.getString(KEY_DOWNLOAD_DIR)
         archive = savedInstanceState.getParcelable(KEY_ARCHIVE)
         tankSeed = savedInstanceState.getParcelable(KEY_TANK_SEED)
-        page = savedInstanceState.getInt(KEY_PAGE, -1)
+        page = currentPage
     }
 
     fun save(outState: Bundle) {
