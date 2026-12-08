@@ -34,8 +34,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
 
 /**
  * DiagLog tag of the reading-position trace (open, resolve, jump, saves). It
@@ -91,6 +93,20 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     @Suppress("RedundantSuspendModifier") // false positive: detekt does not resolve withTimeoutOrNull as suspend
     protected suspend fun awaitGalleryView(timeoutMs: Long = GALLERY_VIEW_ATTACH_TIMEOUT_MS): GalleryView? =
         galleryView ?: withTimeoutOrNull(timeoutMs) { galleryViewAttached.await() }
+
+    /**
+     * Suspend until the GL render thread fires a one-shot idle barrier
+     * scheduled via [postBarrierAfterPendingNotifications]. The barrier is
+     * appended after any NotifyTask currently in the GLRoot's idle queue,
+     * so resumption is guaranteed to happen STRICTLY AFTER the most
+     * recently enqueued onDataChanged has been dispatched.
+     */
+    @Suppress("RedundantSuspendModifier") // false positive: detekt does not resolve suspendCancellableCoroutine as suspend
+    protected suspend fun awaitGlIdleBarrier() = suspendCancellableCoroutine<Unit> { cont ->
+        postBarrierAfterPendingNotifications {
+            if (cont.isActive) cont.resume(Unit)
+        }
+    }
 
     // ==================== Lifecycle ====================
 
