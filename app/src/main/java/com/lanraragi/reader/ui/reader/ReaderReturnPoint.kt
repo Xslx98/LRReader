@@ -39,21 +39,27 @@ data class ReaderReturnPoint(
 object ReturnPointRules {
 
     /**
-     * A jump to [target] while [first]..[last] is on screen (a two-page spread,
-     * else one page) and the reader's last frame was at [scroll]. A target
+     * A jump to [target] from the reader's latest frame, at [scroll]. A target
      * already on screen is no jump and keeps [point].
      *
-     * [first] comes from the page reports, which trail the frames; [scroll]
-     * from the latest frame. Its fraction is kept only when it was measured on
-     * [first]: on another page it would bring the reader back at an arbitrary
-     * height, so the way back then goes to the top of [first].
+     * The page reports ([reportedFirst]..[reportedLast], a two-page spread,
+     * else one page) trail the frames, so the frame's page is what is on
+     * screen. Its spread is the reported one while the reports still start on
+     * that page; once they lag behind, the frame's page alone. With no frame
+     * yet ([ScrollPosition.NONE]) the reports are all there is.
      */
-    fun afterJump(point: ReaderReturnPoint?, first: Int, last: Int, scroll: ScrollPosition, target: Int): ReaderReturnPoint? =
-        if (first < 0 || target in first..maxOf(first, last)) {
-            point
-        } else {
-            ReaderReturnPoint(first, if (scroll.page == first) scroll.fraction else 0f)
-        }
+    fun afterJump(
+        point: ReaderReturnPoint?,
+        reportedFirst: Int,
+        reportedLast: Int,
+        scroll: ScrollPosition,
+        target: Int,
+    ): ReaderReturnPoint? {
+        val first = if (scroll.page >= 0) scroll.page else reportedFirst
+        val last = if (first == reportedFirst) maxOf(first, reportedLast) else first
+        // The fraction is the frame's own, so it belongs to its page; NONE's is 0.
+        return if (first < 0 || target in first..last) point else ReaderReturnPoint(first, scroll.fraction)
+    }
 
     /**
      * The jump that made [point] landed with [first]..[last] on screen out of

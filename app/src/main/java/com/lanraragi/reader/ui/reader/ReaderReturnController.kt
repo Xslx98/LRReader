@@ -43,12 +43,13 @@ class ReaderReturnController(
     }
 
     /**
-     * A jump to [target] from [first]..[last], the last frame at [scroll]. Returns the token
+     * A jump to [target] from [reportedFirst]..[reportedLast], the latest frame at [scroll]
+     * (see [ReturnPointRules.afterJump]). Returns the token
      * to pass to the reader's jump; its landing report comes back through
      * [onJumpLanded].
      */
-    fun onJump(first: Int, last: Int, scroll: ScrollPosition, target: Int): Int {
-        update(ReturnPointRules.afterJump(point, first, last, scroll, target))
+    fun onJump(reportedFirst: Int, reportedLast: Int, scroll: ScrollPosition, target: Int): Int {
+        update(ReturnPointRules.afterJump(point, reportedFirst, reportedLast, scroll, target))
         lastToken = if (lastToken == Int.MAX_VALUE) 1 else lastToken + 1
         awaitingLanding = true
         return lastToken
