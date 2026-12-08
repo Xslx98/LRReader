@@ -40,10 +40,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -561,19 +559,6 @@ class DirGalleryProvider : GalleryProvider2 {
             // pages, and a file-count clamp would shift the consume
             // index off the page the warm published (RD-2 consume side).
             consumeWarmSlot(targetArcid, restore.entryPage.coerceIn(0, pageCount - 1), "", TAG)
-        }
-    }
-
-    /**
-     * Suspend until the GL render thread fires a one-shot idle barrier
-     * scheduled via [postBarrierAfterPendingNotifications]. The barrier is
-     * appended after any NotifyTask currently in the GLRoot's idle queue,
-     * so resumption is guaranteed to happen STRICTLY AFTER the most
-     * recently enqueued onDataChanged has been dispatched.
-     */
-    private suspend fun awaitGlIdleBarrier() = suspendCancellableCoroutine<Unit> { cont ->
-        postBarrierAfterPendingNotifications {
-            if (cont.isActive) cont.resume(Unit)
         }
     }
 
