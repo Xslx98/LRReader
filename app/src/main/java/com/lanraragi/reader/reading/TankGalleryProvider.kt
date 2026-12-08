@@ -9,6 +9,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.client.api.LRRTankoubonApi
+import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.server.probeSourceHealthy
 import com.lanraragi.reader.server.resolveSourceBaseUrl
 import com.lanraragi.reader.util.suspendRunCatching
@@ -26,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /**
  * Composite reader provider: one session spans EVERY member of a
@@ -101,6 +103,14 @@ class TankGalleryProvider(
         val start0 = TankProgress.start0(appContext, seed.profileId, seed.tankId, seed.server)
         updateRestore { it.copy(startPage = start0) }
     }
+
+    /**
+     * This device's last read page at open (0-indexed, < 0: none), read before
+     * the session saves any: the page the saved scroll fraction belongs to.
+     */
+    private val readPageAtOpen: Int = TankProgress.lastRead(appContext, seed.profileId, seed.tankId).page0
+
+    private val scrollFractions = ScrollFractionStore(diagName)
 
     override val diagName: String get() = "tank"
 
@@ -200,6 +210,33 @@ class TankGalleryProvider(
                     suspendRunCatching { countedSourceFor(member) }
                 }
             }
+            // After the count: a correction remaps and re-notifies, and that
+            // onDataChanged would reset a fraction already pending.
+            restoreScrollFraction()
+        }
+    }
+
+    /**
+     * Puts the start page back at the scroll fraction saved on it (vertical
+     * mode; pager modes ignore it). The reader is built on the start page
+     * already, so only the fraction is left to apply.
+     */
+    private suspend fun restoreScrollFraction() {
+        val fraction = scrollFractions.load(seed.tankId, seed.profileId)
+        if (restore.fractionTarget(fraction, readPageAtOpen) == null) {
+            DiagLog.i(DIAG_TAG, "tank no fraction: fraction=$fraction read=$readPageAtOpen start=${restore.baseline}")
+            return
+        }
+        val gv = awaitGalleryView() ?: return
+        // Strictly after the start's (and any remap's) onDataChanged, which
+        // would reset the fraction pending in the layout.
+        awaitGlIdleBarrier()
+        withContext(Dispatchers.Main) {
+            // Checked again: the user may have moved to another page meanwhile.
+            val target = restore.fractionTarget(fraction, readPageAtOpen)
+            if (isStopped || target == null || target >= size()) return@withContext
+            DiagLog.i(DIAG_TAG, "tank jump page=$target fraction=$fraction")
+            gv.setCurrentPageScrollFraction(target, fraction)
         }
     }
 
@@ -223,6 +260,9 @@ class TankGalleryProvider(
         // Under the tank's source profile, where TankProgress.current1 reads it.
         saveReadingProgress(appContext, seed.tankId, page, chapterProfileId)
     }
+
+    /** On the tank's history row (the TANK_ row [ReadingHistoryRecorder] writes). */
+    override fun putScrollFraction(fraction: Float) = scrollFractions.save(seed.tankId, seed.profileId, fraction)
 
     // ==================== Requests ====================
 
