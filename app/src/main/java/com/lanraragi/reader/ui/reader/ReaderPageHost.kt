@@ -166,13 +166,14 @@ class ReaderPageHost(private val activity: Activity) {
     }
 
     /**
-     * The scroll position to come back to, page and fraction from one frame,
-     * by the rule [saveScrollFraction] follows: vertical mode only, else
-     * [ScrollPosition.NONE].
+     * The latest frame's page and scroll fraction, [ScrollPosition.NONE]
+     * without a reader. The fraction is 0 outside vertical mode, the rule
+     * [saveScrollFraction] follows.
      */
     fun currentScrollPosition(): ScrollPosition {
         val gv = galleryView ?: return ScrollPosition.NONE
-        return if (gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) gv.currentScrollPosition else ScrollPosition.NONE
+        val position = gv.currentScrollPosition
+        return if (gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) position else position.copy(fraction = 0f)
     }
 
     /** Shows [page0], at [fraction] of its height when that is past its top (vertical mode). */

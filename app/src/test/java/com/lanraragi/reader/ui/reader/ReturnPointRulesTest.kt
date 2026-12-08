@@ -51,14 +51,40 @@ class ReturnPointRulesTest {
     }
 
     @Test
-    fun `a scroll position measured on another page goes back to the page top`() {
-        // The page reports trail the frames: the last frame is already on page 12.
-        assertEquals(ReaderReturnPoint(11, 0f), jump(null, first = 11, target = 199, fraction = 0.4f, framePage = 12))
+    fun `the way back is the latest frame's page when the reports trail it`() {
+        // The reports still say page 11; the last frame is already on page 12.
+        assertEquals(ReaderReturnPoint(12, 0.4f), jump(null, first = 11, target = 199, fraction = 0.4f, framePage = 12))
+    }
+
+    @Test
+    fun `a target on the latest frame's page is no jump, whatever the reports say`() {
+        assertNull(jump(null, first = 11, target = 12, framePage = 12))
         assertEquals(
-            "no frame yet",
-            ReaderReturnPoint(11, 0f),
-            ReturnPointRules.afterJump(null, 11, 11, ScrollPosition.NONE, 199),
+            "the reported page is no longer on screen",
+            ReaderReturnPoint(12, 0f),
+            jump(null, first = 11, target = 11, framePage = 12),
         )
+    }
+
+    @Test
+    fun `a reported spread counts while the frame still starts on it`() {
+        assertNull(jump(null, first = 30, last = 31, target = 31, framePage = 30))
+        assertEquals(
+            "the frame moved past the spread",
+            ReaderReturnPoint(32, 0f),
+            jump(null, first = 30, last = 31, target = 31, framePage = 32),
+        )
+        assertEquals(
+            "the frame turned back before the spread",
+            ReaderReturnPoint(28, 0f),
+            jump(null, first = 30, last = 31, target = 30, framePage = 28),
+        )
+    }
+
+    @Test
+    fun `with no frame yet the reports decide`() {
+        assertNull(ReturnPointRules.afterJump(null, 11, 11, ScrollPosition.NONE, 11))
+        assertEquals(ReaderReturnPoint(11, 0f), ReturnPointRules.afterJump(null, 11, 11, ScrollPosition.NONE, 199))
     }
 
     @Test
