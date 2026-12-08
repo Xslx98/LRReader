@@ -63,7 +63,12 @@ class BackupRoundTripTest {
             ServerProfile(name = "Home", url = "http://10.0.0.2:3000", isActive = true)
         )
         val dao = source.archiveLocalStateDao()
-        dao.insertNew(ArchiveLocalState(arcid = "read", serverProfileId = home, archiveJson = """{"t":"r"}""", historyTime = 100))
+        dao.insertNew(
+            ArchiveLocalState(
+                arcid = "read", serverProfileId = home, archiveJson = """{"t":"r"}""", historyTime = 100,
+                historyScrollFraction = 0.4f, historyScrollPage = 6,
+            )
+        )
         dao.insertNew(ArchiveLocalState(arcid = "fav", serverProfileId = home, archiveJson = "{}", favoriteTime = 50))
         for (arcid in listOf("ondisk", "gone")) {
             dao.insertNew(
@@ -128,6 +133,35 @@ class BackupRoundTripTest {
         val restored = runBlocking { target.miscDao().getAllServerProfiles().single().id }
         assertEquals(7, dstProgress.getInt("$restored:read", 0))
         assertEquals(3, dstProgress.getInt("$restored:old", 0))
+    }
+
+    @Test
+    fun the_scroll_position_travels_with_its_page() {
+        seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking { importer().restore(backup) }
+        val restored = runBlocking {
+            val profile = target.miscDao().getAllServerProfiles().single()
+            target.archiveLocalStateDao().loadByArcidAndProfile("read", profile.id)!!
+        }
+        assertEquals(0.4f, restored.historyScrollFraction)
+        assertEquals(6, restored.historyScrollPage)
+    }
+
+    @Test
+    fun a_backup_from_before_v33_restores_its_fraction_with_no_page() {
+        seedSource()
+        val text = backupBytes().decodeToString()
+        val old = text.replace(",\"historyScrollPage\":6", "")
+        assertTrue("the page was in the file", old != text)
+        val backup = BackupCodec.read(ByteArrayInputStream(old.encodeToByteArray()))
+        runBlocking { importer().restore(backup) }
+        val restored = runBlocking {
+            val profile = target.miscDao().getAllServerProfiles().single()
+            target.archiveLocalStateDao().loadByArcidAndProfile("read", profile.id)!!
+        }
+        assertEquals(0.4f, restored.historyScrollFraction)
+        assertNull(restored.historyScrollPage)
     }
 
     /** Audit 2026-11-30 F-06: a backup file does not carry cleartext consent to a WAN address. */

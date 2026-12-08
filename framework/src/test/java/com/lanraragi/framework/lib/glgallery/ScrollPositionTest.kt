@@ -3,6 +3,7 @@ package com.lanraragi.framework.lib.glgallery
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.GLView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -66,9 +67,33 @@ class ScrollPositionTest {
         assertEquals(ScrollPosition(START, 0f), view.currentScrollPosition)
     }
 
+    @Test
+    fun `a frame scrolled into a page publishes that page with its fraction`() {
+        GalleryUtils.setRenderThread()
+        val view = GalleryView.Builder(RuntimeEnvironment.getApplication(), FakeAdapter())
+            .setLayoutMode(GalleryView.LAYOUT_TOP_TO_BOTTOM)
+            .setStartPage(START)
+            .build()
+        view.onAttachToRootInternal()
+        view.measure(
+            GLView.MeasureSpec.makeMeasureSpec(WIDTH, GLView.MeasureSpec.EXACTLY),
+            GLView.MeasureSpec.makeMeasureSpec(HEIGHT, GLView.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, WIDTH, HEIGHT)
+        view.render(NoOpCanvas())
+
+        view.onScroll(0f, SCROLL, 0f, SCROLL, WIDTH / 2f, HEIGHT / 2f)
+        view.render(NoOpCanvas())
+
+        val position = view.currentScrollPosition
+        assertEquals(START, position.page)
+        assertTrue("fraction ${position.fraction}", position.fraction > 0f && position.fraction < 1f)
+    }
+
     private companion object {
         const val START = 12
         const val WIDTH = 1080
         const val HEIGHT = 2400
+        const val SCROLL = 100f
     }
 }

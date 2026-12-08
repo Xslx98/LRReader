@@ -67,6 +67,12 @@ class ReturnPointRulesTest {
     }
 
     @Test
+    fun `an earlier jump's point stays when the target is on the latest frame's page`() {
+        val point = ReaderReturnPoint(80, 0f, landed = 11)
+        assertEquals(point, jump(point, first = 11, target = 12, framePage = 12))
+    }
+
+    @Test
     fun `a reported spread counts while the frame still starts on it`() {
         assertNull(jump(null, first = 30, last = 31, target = 31, framePage = 30))
         assertEquals(
