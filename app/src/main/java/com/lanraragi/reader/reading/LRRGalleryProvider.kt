@@ -70,6 +70,8 @@ class LRRGalleryProvider(
      */
     private val progressProfileId: Long = LocalReadingProgress.sourceProfile(serverProfileId)
 
+    private val scrollFractions = ScrollFractionStore(diagName)
+
     /**
      * Source-profile base URL, resolved once at the top of [start] from
      * [serverProfileId] via [resolveSourceBaseUrl] so page downloads,
@@ -292,14 +294,7 @@ class LRRGalleryProvider(
         }
     }
 
-    private suspend fun loadScrollFraction(): Float =
-        try {
-            ServiceRegistry.dataModule.historyRepository
-                .getHistoryScrollFraction(arcId, serverProfileId) ?: 0f
-        } catch (e: Exception) {
-            Log.w(TAG, "[PROGRESS] Failed to load scroll fraction: ${e.message}")
-            0f
-        }.coerceIn(0f, 1f)
+    private suspend fun loadScrollFraction(): Float = scrollFractions.load(arcId, serverProfileId)
 
     /** Publishes the page list, or the error for a missing or empty one (then null). */
     private suspend fun publishPages(pages: Array<String>?): Array<String>? {
@@ -489,32 +484,7 @@ class LRRGalleryProvider(
         saveReadingProgress(context, arcId, page, progressProfileId)
     }
 
-    /**
-     * Persist the local-only intra-page scroll fraction. Use the
-     * app-wide IO scope: putScrollFraction may fire during
-     * stop()/teardown when the provider scope is already cancelled,
-     * and we still want the value on disk.
-     */
-    override fun putScrollFraction(fraction: Float) {
-        val clamped = fraction.coerceIn(0f, 1f)
-        // Reject 0 (same guard as DirGalleryProvider): a 0 written on an early
-        // exit — before the first fill publishes a real fraction, or before the
-        // async restore applies — would otherwise clobber a previously saved
-        // mid-page position back to the top.
-        if (clamped == 0f) {
-            DiagLog.i(DIAG_TAG, "lrr fraction 0 not saved")
-            return
-        }
-        DiagLog.i(DIAG_TAG, "lrr fraction save $clamped")
-        ServiceRegistry.coroutineModule.ioScope.launch {
-            try {
-                ServiceRegistry.dataModule.historyRepository
-                    .setHistoryScrollFraction(arcId, serverProfileId, clamped)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to save scroll fraction: ${e.message}")
-            }
-        }
-    }
+    override fun putScrollFraction(fraction: Float) = scrollFractions.save(arcId, serverProfileId, fraction)
 
     override fun getImageFilename(index: Int): String {
         return String.format(

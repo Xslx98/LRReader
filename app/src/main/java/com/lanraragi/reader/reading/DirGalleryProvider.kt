@@ -136,6 +136,8 @@ class DirGalleryProvider : GalleryProvider2 {
 
     override val diagName: String get() = "dir"
 
+    private val scrollFractions = ScrollFractionStore(diagName)
+
     /** The legacy constructor has no archive: its pages are saved locally only (and not at all without a context). */
     override val progressTarget: ProgressTarget? get() = arcId?.let { ProgressTarget.Archive(it) }
 
@@ -212,43 +214,7 @@ class DirGalleryProvider : GalleryProvider2 {
 
     override fun putScrollFraction(fraction: Float) {
         val targetArcid = arcId ?: return
-        val clamped = fraction.coerceIn(0f, 1f)
-        // NEVER persist fraction == 0 in long-strip mode. Reasons:
-        //
-        // - Cold-open initial onUpdateCurrentIndex(INVALID → 0) fires
-        //   before the async restore can apply the stored value, and
-        //   currentScrollFraction at that point is 0. Without this guard
-        //   the saved fraction is overwritten before we ever read it.
-        //
-        // - GalleryActivity.onPause unconditionally writes
-        //   currentScrollFraction even when no rendering has happened yet
-        //   (e.g. user opens then immediately backs out, or the restore
-        //   async failed for any reason — file enum error, KeyStore
-        //   failure, OOM). currentScrollFraction is 0 in those cases too,
-        //   so an unconditional write would clobber the previous value.
-        //
-        // - The user-visible cost of never saving 0 is minor: if they
-        //   genuinely scroll to the top of a page and exit, the next
-        //   open restores to whatever non-zero value was saved last
-        //   (often the same scroll session's earlier position). They
-        //   scroll a few pixels up to confirm "top". The cost of saving
-        //   0 is data loss on every restore-side failure path.
-        //
-        // Long-strip "I'm at the top of page N" is not a meaningful save
-        // state — it's the indistinguishable-from-cold-open state.
-        if (clamped == 0f) {
-            DiagLog.i(DIAG_TAG, "dir fraction 0 not saved")
-            return
-        }
-        DiagLog.i(DIAG_TAG, "dir fraction save $clamped")
-        ServiceRegistry.coroutineModule.ioScope.launch {
-            try {
-                ServiceRegistry.dataModule.historyRepository
-                    .setHistoryScrollFraction(targetArcid, serverProfileId, clamped)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to save scroll fraction: ${e.message}")
-            }
-        }
+        scrollFractions.save(targetArcid, serverProfileId, fraction)
     }
 
     override fun start() {
@@ -326,14 +292,7 @@ class DirGalleryProvider : GalleryProvider2 {
         }
     }
 
-    private suspend fun loadScrollFraction(arcId: String): Float =
-        try {
-            ServiceRegistry.dataModule.historyRepository
-                .getHistoryScrollFraction(arcId, serverProfileId) ?: 0f
-        } catch (e: Exception) {
-            Log.w(TAG, "[PROGRESS] Failed to load scroll fraction: ${e.message}")
-            0f
-        }.coerceIn(0f, 1f)
+    private suspend fun loadScrollFraction(arcId: String): Float = scrollFractions.load(arcId, serverProfileId)
 
     private suspend fun loadServerMetadata(arcId: String): LRRArchive? {
         val url = serverUrlDeferred.await()
