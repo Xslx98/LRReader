@@ -161,15 +161,23 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     // pager made later. First page alone, not shifted, no parity.
     private var spreadPairing = 1
 
-    /**
-     * Latest intra-page scroll fraction, published from the render
-     * thread after each fill. Read by UI-thread callers to persist a
-     * precise resume point on exit; safe to read from any thread (a
-     * single volatile load). Always 0 for pager modes.
-     */
+    // ScrollPosition.pack of the latest page and intra-page scroll
+    // fraction, published from the render thread after each fill.
     @Volatile
-    var currentScrollFraction = 0f
-        private set
+    private var scrollPositionBits = ScrollPosition.pack(GalleryPageView.INVALID_INDEX, 0f)
+
+    /**
+     * Latest first visible page and its intra-page scroll fraction, from one
+     * frame. Read by UI-thread callers to persist a precise resume point on
+     * exit; safe to read from any thread (a single volatile load). The
+     * fraction is always 0 in pager modes.
+     */
+    val currentScrollPosition: ScrollPosition
+        get() = ScrollPosition.unpack(scrollPositionBits)
+
+    /** [currentScrollPosition]'s fraction. */
+    val currentScrollFraction: Float
+        get() = currentScrollPosition.fraction
 
     /**
      * While two-page spreads are on, the pairing parity of the spread on
@@ -1066,12 +1074,12 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (layoutManager != null) {
             newCurrentIndex = layoutManager.getCurrentIndex()
             newLastIndex = layoutManager.currentLastIndex
-            currentScrollFraction = layoutManager.currentScrollFraction
+            scrollPositionBits = ScrollPosition.pack(newCurrentIndex, layoutManager.currentScrollFraction)
             currentSpreadParity = layoutManager.currentSpreadParity
         } else {
             newCurrentIndex = GalleryPageView.INVALID_INDEX
             newLastIndex = GalleryPageView.INVALID_INDEX
-            currentScrollFraction = 0f
+            scrollPositionBits = ScrollPosition.pack(GalleryPageView.INVALID_INDEX, 0f)
             currentSpreadParity = PARITY_UNKNOWN
         }
         currentIndex = newCurrentIndex
