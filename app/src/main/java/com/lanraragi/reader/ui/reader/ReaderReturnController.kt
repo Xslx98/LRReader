@@ -3,6 +3,7 @@ package com.lanraragi.reader.ui.reader
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
+import com.lanraragi.framework.lib.glgallery.ScrollPosition
 import com.lanraragi.framework.util.AnimationUtils
 import com.lanraragi.reader.R
 import com.lanraragi.reader.widget.ReversibleSeekBar
@@ -42,12 +43,12 @@ class ReaderReturnController(
     }
 
     /**
-     * A jump to [target] from [first]..[last] at [fraction]. Returns the token
+     * A jump to [target] from [first]..[last], the last frame at [scroll]. Returns the token
      * to pass to the reader's jump; its landing report comes back through
      * [onJumpLanded].
      */
-    fun onJump(first: Int, last: Int, fraction: Float, target: Int): Int {
-        update(ReturnPointRules.afterJump(point, first, last, fraction, target))
+    fun onJump(first: Int, last: Int, scroll: ScrollPosition, target: Int): Int {
+        update(ReturnPointRules.afterJump(point, first, last, scroll, target))
         lastToken = if (lastToken == Int.MAX_VALUE) 1 else lastToken + 1
         awaitingLanding = true
         return lastToken

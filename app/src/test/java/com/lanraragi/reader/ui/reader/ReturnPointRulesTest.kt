@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.reader
 
+import com.lanraragi.framework.lib.glgallery.ScrollPosition
 import com.lanraragi.reader.ui.reader.ReaderReturnPoint.Companion.NOT_LANDED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -11,8 +12,14 @@ import org.junit.Test
  */
 class ReturnPointRulesTest {
 
-    private fun jump(point: ReaderReturnPoint?, first: Int, target: Int, last: Int = first, fraction: Float = 0f) =
-        ReturnPointRules.afterJump(point, first, last, fraction, target)
+    private fun jump(
+        point: ReaderReturnPoint?,
+        first: Int,
+        target: Int,
+        last: Int = first,
+        fraction: Float = 0f,
+        framePage: Int = first,
+    ) = ReturnPointRules.afterJump(point, first, last, ScrollPosition(framePage, fraction), target)
 
     private fun landed(point: ReaderReturnPoint?, first: Int, last: Int = first, size: Int = 100) =
         ReturnPointRules.afterLanded(point, first, last, size)
@@ -36,6 +43,22 @@ class ReturnPointRulesTest {
         assertEquals("a report of the landing page keeps it", 199, point?.landed)
 
         assertNull("turning a page drops it", shown(point, 200, size = 540))
+    }
+
+    @Test
+    fun `the way back keeps the scroll position of the page it leaves`() {
+        assertEquals(ReaderReturnPoint(11, 0.4f), jump(null, first = 11, target = 199, fraction = 0.4f))
+    }
+
+    @Test
+    fun `a scroll position measured on another page goes back to the page top`() {
+        // The page reports trail the frames: the last frame is already on page 12.
+        assertEquals(ReaderReturnPoint(11, 0f), jump(null, first = 11, target = 199, fraction = 0.4f, framePage = 12))
+        assertEquals(
+            "no frame yet",
+            ReaderReturnPoint(11, 0f),
+            ReturnPointRules.afterJump(null, 11, 11, ScrollPosition.NONE, 199),
+        )
     }
 
     @Test

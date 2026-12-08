@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.framework.lib.glgallery.ScrollPosition
 import com.lanraragi.reader.R
 import com.lanraragi.reader.widget.ReversibleSeekBar
 import org.junit.Assert.assertEquals
@@ -43,7 +44,7 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `a jump shows the way back and a tap takes it once`() {
-        val token = controller.onJump(first = 11, last = 11, fraction = 0.25f, target = 199)
+        val token = controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0.25f), target = 199)
         controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
         settle()
         assertEquals(true, buttonShown)
@@ -61,7 +62,7 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `the page turn after the landing takes the button away`() {
-        val token = controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        val token = controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0f), target = 199)
         controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
         controller.onPageShown(first = 200, last = 200, size = 540)
         settle()
@@ -79,7 +80,7 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `a slider drag hides the button under its page bubble`() {
-        controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0f), target = 199)
         settle()
         controller.setTracking(true)
         settle()
@@ -92,19 +93,19 @@ class ReaderReturnControllerTest {
     @Test
     fun `a tank names the member it goes back to`() {
         memberTitle = "Volume 2"
-        controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0f), target = 199)
         assertEquals(
             context.getString(R.string.reader_return_to_member_page, 12, "Volume 2"),
             button.contentDescription,
         )
         memberTitle = null
-        controller.onJump(first = 300, last = 300, fraction = 0f, target = 5)
+        controller.onJump(first = 300, last = 300, scroll = ScrollPosition(300, 0f), target = 5)
         assertEquals(context.getString(R.string.reader_return_to_page, 301), button.contentDescription)
     }
 
     @Test
     fun `the way back outlives a recreated reader`() {
-        val token = controller.onJump(first = 11, last = 11, fraction = 0.5f, target = 199)
+        val token = controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0.5f), target = 199)
         controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
         val state = Bundle().also(controller::save)
 
@@ -118,7 +119,7 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `a page report before the landing does not end the offer`() {
-        val token = controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        val token = controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0f), target = 199)
         // Queued before the jump: page 12 after a key turn.
         controller.onPageShown(first = 12, last = 12, size = 540)
         controller.onJumpLanded(first = 199, last = 199, token = token, size = 540)
@@ -130,8 +131,8 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `an older jump's landing report is stale`() {
-        val old = controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
-        val token = controller.onJump(first = 11, last = 11, fraction = 0f, target = 300)
+        val old = controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0f), target = 199)
+        val token = controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0f), target = 300)
         controller.onJumpLanded(first = 199, last = 199, token = old, size = 540)
         assertEquals(ReaderReturnPoint.NOT_LANDED, controller.point?.landed)
         controller.onJumpLanded(first = 300, last = 300, token = token, size = 540)
@@ -140,7 +141,7 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `a jump that did not move takes the button away`() {
-        val token = controller.onJump(first = 97, last = 97, fraction = 0f, target = 99)
+        val token = controller.onJump(first = 97, last = 97, scroll = ScrollPosition(97, 0f), target = 99)
         controller.onJumpLanded(first = 97, last = 97, token = token, size = 100)
         settle()
         assertEquals(false, buttonShown)
@@ -149,7 +150,7 @@ class ReaderReturnControllerTest {
 
     @Test
     fun `a point saved before its landing lands on the first report after the restore`() {
-        controller.onJump(first = 11, last = 11, fraction = 0f, target = 199)
+        controller.onJump(first = 11, last = 11, scroll = ScrollPosition(11, 0f), target = 199)
         val state = Bundle().also(controller::save)
 
         val restored = newController(newButton()).apply { restore(state) }
