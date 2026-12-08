@@ -2,10 +2,17 @@ package com.lanraragi.reader.reading
 
 import com.lanraragi.reader.dao.SavedScroll
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -28,6 +35,7 @@ class ScrollFractionStoreTest {
             read = read,
             write = { id, profileId, page, fraction -> writes += Write(id, profileId, page, fraction) },
             scope = { scope },
+            writeContext = EmptyCoroutineContext,
         )
 
     @Test
@@ -35,6 +43,28 @@ class ScrollFractionStoreTest {
         store(this).save("TANK_1", 7L, 5, 0.4f)
         advanceUntilIdle()
         assertEquals(listOf(Write("TANK_1", 7L, 5, 0.4f)), writes)
+    }
+
+    @Test
+    fun `writes land in the order they were asked for`() {
+        // A page turn's save, then the exit's a moment later: the slow first
+        // write must not land after the second. Like Room's, the write
+        // suspends onto another executor while it runs.
+        val order = mutableListOf<Int>()
+        val done = CountDownLatch(2)
+        val store = ScrollFractionStore(
+            diagName = "test",
+            write = { _, _, page, _ ->
+                withContext(Dispatchers.Default) { if (page == 1) delay(SLOW_WRITE_MS) }
+                synchronized(order) { order += page }
+                done.countDown()
+            },
+            scope = { CoroutineScope(Dispatchers.IO) },
+        )
+        store.save("arc", 7L, 1, 0.01f)
+        store.save("arc", 7L, 2, 0.5f)
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf(1, 2), order)
     }
 
     @Test
@@ -61,7 +91,7 @@ class ScrollFractionStoreTest {
 
     @Test
     fun `a failed write is dropped without failing the session`() = runTest {
-        ScrollFractionStore("test", write = { _, _, _, _ -> throw IOException("db") }, scope = { this })
+        ScrollFractionStore("test", write = { _, _, _, _ -> throw IOException("db") }, scope = { this }, writeContext = EmptyCoroutineContext)
             .save("arc", 7L, 2, 0.4f)
         advanceUntilIdle()
     }
@@ -85,5 +115,9 @@ class ScrollFractionStoreTest {
             fail("cancellation was swallowed")
         } catch (_: CancellationException) {
         }
+    }
+
+    private companion object {
+        const val SLOW_WRITE_MS = 200L
     }
 }

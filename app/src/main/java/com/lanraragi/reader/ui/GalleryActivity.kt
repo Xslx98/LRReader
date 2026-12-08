@@ -195,8 +195,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     private fun onRestore(savedInstanceState: Bundle) {
-        mLaunch.restore(savedInstanceState)
         mSliderController.currentIndex = savedInstanceState.getInt(KEY_CURRENT_INDEX)
+        mLaunch.restore(savedInstanceState, mSliderController.currentIndex)
         mImageOps.pendingSaveFileName = savedInstanceState.getString(KEY_PENDING_SAVE_FILE)
         buildProvider()
     }

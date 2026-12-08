@@ -265,13 +265,23 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun clearingHistory_dropsTheScrollPage_withItsFraction() = runTest {
-        dao.insertOrIgnoreHistory("z", 1L, "{}", 10L, 0); dao.updateHistoryFields("z", 1L, "{}", 10L, 0)
-        dao.updateHistoryScrollForProfile("z", 1L, 6, 0.4f)
-        dao.insertOrIgnoreFavorite("z", 1L, "{}", 5L) // keeps the row once history is gone
+        // Every statement that clears or trims history: (name, clear).
+        val clears: List<Pair<String, suspend () -> Unit>> = listOf(
+            "one archive" to { dao.clearHistorySubsystemForProfile("z", 1L) },
+            "all" to { dao.clearAllHistorySubsystems() },
+            "a profile" to { dao.clearHistorySubsystemsForProfile(1L) },
+            "trim" to { dao.clearHistorySubsystemBeyond(0) },
+            "trim a profile" to { dao.clearHistorySubsystemBeyondForProfile(1L, 0) },
+        )
+        for ((name, clear) in clears) {
+            dao.insertOrIgnoreHistory("z", 1L, "{}", 10L, 0); dao.updateHistoryFields("z", 1L, "{}", 10L, 0)
+            dao.updateHistoryScrollForProfile("z", 1L, 6, 0.4f)
+            dao.insertOrIgnoreFavorite("z", 1L, "{}", 5L) // keeps the row once history is gone
 
-        dao.clearHistorySubsystemForProfile("z", 1L)
+            clear()
 
-        assertEquals(SavedScroll(page = null, fraction = null), dao.getHistoryScrollForProfile("z", 1L))
+            assertEquals(name, SavedScroll(page = null, fraction = null), dao.getHistoryScrollForProfile("z", 1L))
+        }
     }
 
     @Test

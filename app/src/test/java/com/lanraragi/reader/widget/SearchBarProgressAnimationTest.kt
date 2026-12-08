@@ -3,7 +3,9 @@ package com.lanraragi.reader.widget
 import android.view.ContextThemeWrapper
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
+import com.lanraragi.reader.Settings
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +21,12 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class SearchBarProgressAnimationTest {
+
+    /** SearchBar reads the suggestion setting while it opens the list; don't rely on an earlier test. */
+    @Before
+    fun initSettings() {
+        Settings.initialize(ApplicationProvider.getApplicationContext())
+    }
 
     @Test(timeout = 10_000)
     fun suggestionListAnimatesProgressOpenAndClosed() {

@@ -172,8 +172,7 @@ class ReaderPageHost(private val activity: Activity) {
      */
     fun currentScrollPosition(): ScrollPosition {
         val gv = galleryView ?: return ScrollPosition.NONE
-        val position = gv.currentScrollPosition
-        return if (gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) position else position.copy(fraction = 0f)
+        return scrollPositionIn(gv.currentScrollPosition, gv.layoutMode)
     }
 
     /** Shows [page0], at [fraction] of its height when that is past its top (vertical mode). */
@@ -238,3 +237,7 @@ class ReaderPageHost(private val activity: Activity) {
         }
     }
 }
+
+/** [position] as the reader keeps it in [layoutMode]: the page always, the fraction in vertical mode only. */
+internal fun scrollPositionIn(position: ScrollPosition, layoutMode: Int): ScrollPosition =
+    if (layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) position else position.copy(fraction = 0f)

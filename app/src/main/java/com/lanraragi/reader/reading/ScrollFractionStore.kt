@@ -5,8 +5,12 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.SavedScroll
 import com.lanraragi.reader.diagnostics.DiagLog
 import kotlinx.coroutines.CancellationException
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A reading session's intra-page scroll fraction (vertical mode, 0.0 ~ 1.0 of
@@ -29,6 +33,12 @@ import kotlinx.coroutines.launch
  * @param write stores a page and its fraction on a history row
  * @param scope where saves run: the app's IO scope, because a save may come
  *   during teardown, after the provider's own scope is cancelled
+ * @param writeContext starts this session's writes one at a time, in the
+ *   order they were asked for: a page turn's save (render thread) and the
+ *   exit's (main thread) can come milliseconds apart, and the older must not
+ *   land last. Each write then holds [writeLock] (fair, so first come first
+ *   served) until it is done: the Room write suspends onto Room's own
+ *   executor, which frees this dispatcher for the next write to start.
  */
 class ScrollFractionStore(
     private val diagName: String,
@@ -40,7 +50,10 @@ class ScrollFractionStore(
             ServiceRegistry.dataModule.historyRepository.setHistoryScroll(id, profileId, page, fraction)
         },
     private val scope: () -> CoroutineScope = { ServiceRegistry.coroutineModule.ioScope },
+    private val writeContext: CoroutineContext = Dispatchers.IO.limitedParallelism(1),
 ) {
+
+    private val writeLock = Mutex()
 
     /** The saved position of [id] on [profileId], fraction clamped; [NOTHING] when none or unreadable. */
     suspend fun load(id: String, profileId: Long): SavedScroll {
@@ -63,9 +76,9 @@ class ScrollFractionStore(
             return
         }
         DiagLog.i(DIAG_TAG, "$diagName fraction save page=$page $clamped")
-        scope().launch {
+        scope().launch(writeContext) {
             try {
-                write(id, profileId, page, clamped)
+                writeLock.withLock { write(id, profileId, page, clamped) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
