@@ -18,6 +18,7 @@ package com.lanraragi.reader.reading
 import android.content.Context
 import android.util.Log
 import com.lanraragi.reader.BuildConfig
+import com.lanraragi.reader.dao.SavedScroll
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.domain.ReaderChapterList
 import com.lanraragi.reader.GetText
@@ -210,9 +211,9 @@ class DirGalleryProvider : GalleryProvider2 {
         if (ctx != null && id != null) saveReadingProgress(ctx, id, page, progressProfileId)
     }
 
-    override fun putScrollFraction(fraction: Float) {
+    override fun putScrollFraction(page: Int, fraction: Float) {
         val targetArcid = arcId ?: return
-        scrollFractions.save(targetArcid, serverProfileId, fraction)
+        scrollFractions.save(targetArcid, serverProfileId, page, fraction)
     }
 
     override fun start() {
@@ -290,7 +291,7 @@ class DirGalleryProvider : GalleryProvider2 {
         }
     }
 
-    private suspend fun loadScrollFraction(arcId: String): Float = scrollFractions.load(arcId, serverProfileId)
+    private suspend fun loadScrollFraction(arcId: String): SavedScroll = scrollFractions.load(arcId, serverProfileId)
 
     private suspend fun loadServerMetadata(arcId: String): LRRArchive? {
         val url = serverUrlDeferred.await()
@@ -349,21 +350,22 @@ class DirGalleryProvider : GalleryProvider2 {
     private suspend fun restoreProgress(
         context: Context,
         arcId: String,
-        fractionDeferred: Deferred<Float>,
+        fractionDeferred: Deferred<SavedScroll>,
         metadataDeferred: Deferred<LRRArchive?>,
     ) {
         try {
-            val savedFraction = fractionDeferred.await()
+            val saved = fractionDeferred.await()
+            val savedFraction = saved.fraction ?: 0f
             val metadata = metadataDeferred.await()
             // Read after the awaits: a page reported meanwhile is the position to reconcile from.
             val seed = restore.startPage
             val serverProgress = metadata?.progress ?: 0
             val serverTs = metadata?.lastreadtime ?: 0L
             Log.i(TAG, "[PROGRESS] Server metadata: progress=$serverProgress" +
-                    " lastreadtime=$serverTs savedFraction=$savedFraction")
+                    " lastreadtime=$serverTs saved=$saved")
             DiagLog.i(
                 DIAG_TAG,
-                "dir restore server=$serverProgress@$serverTs fraction=$savedFraction" +
+                "dir restore server=$serverProgress@$serverTs fraction=$savedFraction page=${saved.page}" +
                     " seed=$seed navigated=${restore.userNavigated}",
             )
             if (serverProgress > 0 || savedFraction > 0f) {
@@ -401,7 +403,7 @@ class DirGalleryProvider : GalleryProvider2 {
                 // non-matching slot is left intact, at most one of the
                 // two consumes hits.
                 consumeWarmSlot(arcId, resolvedPage, " (post-resolve)", TAG)
-                jumpToRestoredPage(resolvedPage, savedFraction)
+                jumpToRestoredPage(resolvedPage, saved.fractionOn(resolvedPage))
             } else {
                 // No saved fraction and no server progress.
                 DiagLog.i(DIAG_TAG, "dir no jump: nothing saved")

@@ -88,7 +88,8 @@ class BackupExporter(
                     downloadTime = it.downloadTime, downloadLabel = it.downloadLabel,
                     downloadArchiveUri = it.downloadArchiveUri, downloadRootUri = it.downloadRootUri,
                     downloadTankId = it.downloadTankId, historyTime = it.historyTime, historyMode = it.historyMode,
-                    historyScrollFraction = it.historyScrollFraction, favoriteTime = it.favoriteTime,
+                    historyScrollFraction = it.historyScrollFraction, historyScrollPage = it.historyScrollPage,
+                    favoriteTime = it.favoriteTime,
                 )
             },
             downloadLabels = db.downloadDao().getAllDownloadLabels().mapNotNull { l ->

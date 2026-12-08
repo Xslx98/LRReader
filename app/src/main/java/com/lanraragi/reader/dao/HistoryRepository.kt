@@ -195,17 +195,19 @@ class HistoryRepository(
         }
 
     /**
-     * Persist the intra-page scroll fraction (0.0 ~ 1.0) for [arcid].
+     * Persist the intra-page scroll fraction (0.0 ~ 1.0) for [arcid], with
+     * the 0-based [page] it was measured on.
      * Local-only — never goes to the LANraragi server. The DAO update
      * is a no-op if the archive doesn't yet have a history row, which
      * is fine: the next call after the row is created will land.
      */
-    suspend fun setHistoryScrollFraction(arcid: String, profileId: Long, fraction: Float?) {
-        dao.updateHistoryScrollFractionForProfile(arcid, profileId, fraction)
+    suspend fun setHistoryScroll(arcid: String, profileId: Long, page: Int, fraction: Float) {
+        dao.updateHistoryScrollForProfile(arcid, profileId, page, fraction)
     }
 
-    suspend fun getHistoryScrollFraction(arcid: String, profileId: Long): Float? =
-        dao.getHistoryScrollFractionForProfile(arcid, profileId)
+    /** The saved scroll position of [arcid], null when it has no history row. */
+    suspend fun getHistoryScroll(arcid: String, profileId: Long): SavedScroll? =
+        dao.getHistoryScrollForProfile(arcid, profileId)
 
     /**
      * Idempotent INSERT-OR-IGNORE-then-UPDATE. The IGNORE step

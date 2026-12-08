@@ -23,7 +23,7 @@ class BackupMergeTest {
     ) = BackupArchive(
         arcid = "a", profileId = 7, archiveJson = json, downloadState = downloadState,
         downloadRootUri = "file:///old", historyTime = historyTime, historyMode = 2,
-        historyScrollFraction = 0.5f, favoriteTime = favoriteTime,
+        historyScrollFraction = 0.5f, historyScrollPage = 4, favoriteTime = favoriteTime,
     )
 
     @Test
@@ -73,6 +73,7 @@ class BackupMergeTest {
         assertEquals("""{"b":1}""", newer.archiveJson)
         assertEquals(2, newer.historyMode)
         assertEquals(0.5f, newer.historyScrollFraction)
+        assertEquals(4, newer.historyScrollPage)
     }
 
     @Test

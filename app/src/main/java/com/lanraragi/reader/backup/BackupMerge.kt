@@ -63,6 +63,7 @@ object BackupMerge {
                 historyTime = backup.historyTime,
                 historyMode = backup.historyMode,
                 historyScrollFraction = backup.historyScrollFraction,
+                historyScrollPage = backup.historyScrollPage,
             )
         }
         if (local?.downloadState == null) {

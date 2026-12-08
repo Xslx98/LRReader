@@ -104,12 +104,6 @@ class TankGalleryProvider(
         updateRestore { it.copy(startPage = start0) }
     }
 
-    /**
-     * This device's last read page at open (0-indexed, < 0: none), read before
-     * the session saves any: the page the saved scroll fraction belongs to.
-     */
-    private val readPageAtOpen: Int = TankProgress.lastRead(appContext, seed.profileId, seed.tankId).page0
-
     private val scrollFractions = ScrollFractionStore(diagName)
 
     override val diagName: String get() = "tank"
@@ -222,9 +216,10 @@ class TankGalleryProvider(
      * already, so only the fraction is left to apply.
      */
     private suspend fun restoreScrollFraction() {
-        val fraction = scrollFractions.load(seed.tankId, seed.profileId)
-        if (restore.fractionTarget(fraction, readPageAtOpen) == null) {
-            DiagLog.i(DIAG_TAG, "tank no fraction: fraction=$fraction read=$readPageAtOpen start=${restore.baseline}")
+        val saved = scrollFractions.load(seed.tankId, seed.profileId)
+        val fraction = saved.fractionOn(restore.baseline)
+        if (restore.fractionTarget(fraction) == null) {
+            DiagLog.i(DIAG_TAG, "tank no fraction: saved=$saved start=${restore.baseline}")
             return
         }
         val gv = awaitGalleryView() ?: return
@@ -233,7 +228,7 @@ class TankGalleryProvider(
         awaitGlIdleBarrier()
         withContext(Dispatchers.Main) {
             // Checked again: the user may have moved to another page meanwhile.
-            val target = restore.fractionTarget(fraction, readPageAtOpen)
+            val target = restore.fractionTarget(fraction)
             if (isStopped || target == null || target >= size()) return@withContext
             DiagLog.i(DIAG_TAG, "tank jump page=$target fraction=$fraction")
             gv.setCurrentPageScrollFraction(target, fraction)
@@ -262,7 +257,8 @@ class TankGalleryProvider(
     }
 
     /** On the tank's history row (the TANK_ row [ReadingHistoryRecorder] writes). */
-    override fun putScrollFraction(fraction: Float) = scrollFractions.save(seed.tankId, seed.profileId, fraction)
+    override fun putScrollFraction(page: Int, fraction: Float) =
+        scrollFractions.save(seed.tankId, seed.profileId, page, fraction)
 
     // ==================== Requests ====================
 

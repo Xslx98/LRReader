@@ -262,13 +262,15 @@ interface ArchiveLocalStateDao {
     suspend fun clearDownloadSubsystem(arcid: String)
 
     @Query(
-        "UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL " +
+        "UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_TIME = NULL, HISTORY_MODE = 0, " +
+            "HISTORY_SCROLL_FRACTION = NULL, HISTORY_SCROLL_PAGE = NULL " +
             "WHERE HISTORY_TIME IS NOT NULL"
     )
     suspend fun clearAllHistorySubsystems()
 
     @Query(
-        "UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL " +
+        "UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_TIME = NULL, HISTORY_MODE = 0, " +
+            "HISTORY_SCROLL_FRACTION = NULL, HISTORY_SCROLL_PAGE = NULL " +
             "WHERE HISTORY_TIME IS NOT NULL AND SERVER_PROFILE_ID = :profileId"
     )
     suspend fun clearHistorySubsystemsForProfile(profileId: Long)
@@ -287,7 +289,7 @@ interface ArchiveLocalStateDao {
      */
     @Query(
         "UPDATE ARCHIVE_LOCAL_STATE " +
-            "SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL " +
+            "SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL, HISTORY_SCROLL_PAGE = NULL " +
             "WHERE HISTORY_TIME IS NOT NULL " +
             "AND ARCID NOT IN (" +
             "  SELECT ARCID FROM ARCHIVE_LOCAL_STATE " +
@@ -305,7 +307,7 @@ interface ArchiveLocalStateDao {
      */
     @Query(
         "UPDATE ARCHIVE_LOCAL_STATE " +
-            "SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL " +
+            "SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL, HISTORY_SCROLL_PAGE = NULL " +
             "WHERE HISTORY_TIME IS NOT NULL AND SERVER_PROFILE_ID = :profileId " +
             "AND ARCID NOT IN (" +
             "  SELECT ARCID FROM ARCHIVE_LOCAL_STATE " +
@@ -566,7 +568,8 @@ interface ArchiveLocalStateDao {
     suspend fun favoriteCountForProfile(arcid: String, profileId: Long): Int
 
     @Query(
-        "UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL " +
+        "UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_TIME = NULL, HISTORY_MODE = 0, " +
+            "HISTORY_SCROLL_FRACTION = NULL, HISTORY_SCROLL_PAGE = NULL " +
             "WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId"
     )
     suspend fun clearHistorySubsystemForProfile(arcid: String, profileId: Long)
@@ -581,11 +584,17 @@ interface ArchiveLocalStateDao {
     )
     suspend fun deleteIfNoSubsystemForProfile(arcid: String, profileId: Long)
 
-    @Query("UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_SCROLL_FRACTION = :fraction WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId")
-    suspend fun updateHistoryScrollFractionForProfile(arcid: String, profileId: Long, fraction: Float?)
+    @Query(
+        "UPDATE ARCHIVE_LOCAL_STATE SET HISTORY_SCROLL_PAGE = :page, HISTORY_SCROLL_FRACTION = :fraction " +
+            "WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId"
+    )
+    suspend fun updateHistoryScrollForProfile(arcid: String, profileId: Long, page: Int, fraction: Float)
 
-    @Query("SELECT HISTORY_SCROLL_FRACTION FROM ARCHIVE_LOCAL_STATE WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId")
-    suspend fun getHistoryScrollFractionForProfile(arcid: String, profileId: Long): Float?
+    @Query(
+        "SELECT HISTORY_SCROLL_PAGE, HISTORY_SCROLL_FRACTION FROM ARCHIVE_LOCAL_STATE " +
+            "WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId"
+    )
+    suspend fun getHistoryScrollForProfile(arcid: String, profileId: Long): SavedScroll?
 
     // ── Transactional statement pairs (DB-4) ───────────────────
     //

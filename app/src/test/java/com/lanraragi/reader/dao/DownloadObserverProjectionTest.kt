@@ -64,7 +64,7 @@ class DownloadObserverProjectionTest {
         )
 
         val before = dao.observeAllDownloads().first()
-        dao.updateHistoryScrollFractionForProfile("arc-proj", 1L, 0.42f)
+        dao.updateHistoryScrollForProfile("arc-proj", 1L, 3, 0.42f)
         val after = dao.observeAllDownloads().first()
 
         assertEquals(

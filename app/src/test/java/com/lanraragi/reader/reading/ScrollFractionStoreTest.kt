@@ -1,5 +1,6 @@
 package com.lanraragi.reader.reading
 
+import com.lanraragi.reader.dao.SavedScroll
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.TestScope
@@ -17,54 +18,64 @@ import org.junit.Test
  */
 class ScrollFractionStoreTest {
 
-    private val writes = mutableListOf<Triple<String, Long, Float>>()
+    private data class Write(val id: String, val profileId: Long, val page: Int, val fraction: Float)
 
-    private fun store(scope: TestScope, read: suspend (String, Long) -> Float? = { _, _ -> null }) =
+    private val writes = mutableListOf<Write>()
+
+    private fun store(scope: TestScope, read: suspend (String, Long) -> SavedScroll? = { _, _ -> null }) =
         ScrollFractionStore(
             diagName = "test",
             read = read,
-            write = { id, profileId, fraction -> writes += Triple(id, profileId, fraction) },
+            write = { id, profileId, page, fraction -> writes += Write(id, profileId, page, fraction) },
             scope = { scope },
         )
 
     @Test
-    fun `a fraction is saved on the session's row`() = runTest {
-        store(this).save("TANK_1", 7L, 0.4f)
+    fun `a fraction is saved with its page on the session's row`() = runTest {
+        store(this).save("TANK_1", 7L, 5, 0.4f)
         advanceUntilIdle()
-        assertEquals(listOf(Triple("TANK_1", 7L, 0.4f)), writes)
+        assertEquals(listOf(Write("TANK_1", 7L, 5, 0.4f)), writes)
+    }
+
+    @Test
+    fun `a fraction of no page is not saved`() = runTest {
+        store(this).save("arc", 7L, -1, 0.4f)
+        advanceUntilIdle()
+        assertTrue(writes.isEmpty())
     }
 
     @Test
     fun `0 is never saved over a stored position`() = runTest {
-        store(this).save("arc", 7L, 0f)
-        store(this).save("arc", 7L, -0.2f)
+        store(this).save("arc", 7L, 2, 0f)
+        store(this).save("arc", 7L, 2, -0.2f)
         advanceUntilIdle()
         assertTrue(writes.isEmpty())
     }
 
     @Test
     fun `a fraction past the page is saved as its end`() = runTest {
-        store(this).save("arc", 7L, 1.5f)
+        store(this).save("arc", 7L, 2, 1.5f)
         advanceUntilIdle()
-        assertEquals(listOf(Triple("arc", 7L, 1f)), writes)
+        assertEquals(listOf(Write("arc", 7L, 2, 1f)), writes)
     }
 
     @Test
     fun `a failed write is dropped without failing the session`() = runTest {
-        ScrollFractionStore("test", write = { _, _, _ -> throw IOException("db") }, scope = { this }).save("arc", 7L, 0.4f)
+        ScrollFractionStore("test", write = { _, _, _, _ -> throw IOException("db") }, scope = { this })
+            .save("arc", 7L, 2, 0.4f)
         advanceUntilIdle()
     }
 
     @Test
-    fun `load gives the stored fraction, clamped`() = runTest {
-        assertEquals(0.3f, store(this) { _, _ -> 0.3f }.load("arc", 7L))
-        assertEquals(1f, store(this) { _, _ -> 2f }.load("arc", 7L))
+    fun `load gives the stored position, fraction clamped`() = runTest {
+        assertEquals(SavedScroll(4, 0.3f), store(this) { _, _ -> SavedScroll(4, 0.3f) }.load("arc", 7L))
+        assertEquals(SavedScroll(4, 1f), store(this) { _, _ -> SavedScroll(4, 2f) }.load("arc", 7L))
     }
 
     @Test
     fun `nothing stored or an unreadable row loads as the top`() = runTest {
-        assertEquals(0f, store(this) { _, _ -> null }.load("arc", 7L))
-        assertEquals(0f, store(this) { _, _ -> throw IOException("db") }.load("arc", 7L))
+        assertEquals(ScrollFractionStore.NOTHING, store(this) { _, _ -> null }.load("arc", 7L))
+        assertEquals(ScrollFractionStore.NOTHING, store(this) { _, _ -> throw IOException("db") }.load("arc", 7L))
     }
 
     @Test

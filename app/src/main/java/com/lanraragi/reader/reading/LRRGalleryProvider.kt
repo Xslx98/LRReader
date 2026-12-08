@@ -8,6 +8,7 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.data.LRRArchive
+import com.lanraragi.reader.dao.SavedScroll
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.domain.ReaderChapterList
 import com.lanraragi.reader.client.api.LrrFileListCache
@@ -294,7 +295,7 @@ class LRRGalleryProvider(
         }
     }
 
-    private suspend fun loadScrollFraction(): Float = scrollFractions.load(arcId, serverProfileId)
+    private suspend fun loadScrollFraction(): SavedScroll = scrollFractions.load(arcId, serverProfileId)
 
     /** Publishes the page list, or the error for a missing or empty one (then null). */
     private suspend fun publishPages(pages: Array<String>?): Array<String>? {
@@ -344,7 +345,7 @@ class LRRGalleryProvider(
      */
     private suspend fun restoreProgress(
         pages: Array<String>,
-        fractionDeferred: Deferred<Float>,
+        fractionDeferred: Deferred<SavedScroll>,
         metadataDeferred: Deferred<LRRArchive?>,
     ): Int {
         // Resolve reading progress from server metadata (may already be available)
@@ -377,15 +378,16 @@ class LRRGalleryProvider(
         }
 
         val finalPage = serverPage
-        val finalFraction = fractionDeferred.await()
+        val saved = fractionDeferred.await()
+        val finalFraction = saved.fractionOn(finalPage)
         Log.i(
             TAG,
-            "[PROGRESS] Final resolved page=$finalPage fraction=$finalFraction"
+            "[PROGRESS] Final resolved page=$finalPage fraction=$finalFraction saved=$saved"
         )
         DiagLog.i(
             DIAG_TAG,
             "lrr open ${arcId.take(8)} server=${metadata?.progress}@${metadata?.lastreadtime}" +
-                " resolved=$finalPage fraction=$finalFraction navigated=${restore.userNavigated}",
+                " resolved=$finalPage fraction=$finalFraction savedPage=${saved.page} navigated=${restore.userNavigated}",
         )
 
         // Try the cross-session decoded slot (filled by the
@@ -484,7 +486,8 @@ class LRRGalleryProvider(
         saveReadingProgress(context, arcId, page, progressProfileId)
     }
 
-    override fun putScrollFraction(fraction: Float) = scrollFractions.save(arcId, serverProfileId, fraction)
+    override fun putScrollFraction(page: Int, fraction: Float) =
+        scrollFractions.save(arcId, serverProfileId, page, fraction)
 
     override fun getImageFilename(index: Int): String {
         return String.format(
