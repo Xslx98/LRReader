@@ -134,6 +134,9 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     private val menuArea = Rect()
     private val sliderArea = Rect()
 
+    // Set on the render thread (METHOD_SET_LAYOUT_MODE), read on the main
+    // thread too ([layoutMode]: the reader's scroll saves and jumps).
+    @Volatile
     private var currentLayoutMode: Int = build.layoutMode
     private var scaleMode: Int = build.scaleMode
     private var startPosition: Int = build.startPosition
