@@ -175,10 +175,6 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     val currentScrollPosition: ScrollPosition
         get() = ScrollPosition.unpack(scrollPositionBits)
 
-    /** [currentScrollPosition]'s fraction. */
-    val currentScrollFraction: Float
-        get() = currentScrollPosition.fraction
-
     /**
      * While two-page spreads are on, the pairing parity of the spread on
      * screen (0 or 1: its first page's distance from the last pair break, mod

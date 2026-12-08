@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.View
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
+import com.lanraragi.framework.lib.glgallery.ScrollPosition
 import com.lanraragi.framework.lib.glgallery.SimpleAdapter
 import com.lanraragi.framework.lib.glview.anim.AnimatorDurationScale
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
@@ -165,12 +166,13 @@ class ReaderPageHost(private val activity: Activity) {
     }
 
     /**
-     * The intra-page scroll position to come back to, by the rule
-     * [saveScrollFraction] follows: vertical mode only, else 0.
+     * The scroll position to come back to, page and fraction from one frame,
+     * by the rule [saveScrollFraction] follows: vertical mode only, else
+     * [ScrollPosition.NONE].
      */
-    fun currentScrollFraction(): Float {
-        val gv = galleryView ?: return 0f
-        return if (gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) gv.currentScrollFraction else 0f
+    fun currentScrollPosition(): ScrollPosition {
+        val gv = galleryView ?: return ScrollPosition.NONE
+        return if (gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) gv.currentScrollPosition else ScrollPosition.NONE
     }
 
     /** Shows [page0], at [fraction] of its height when that is past its top (vertical mode). */

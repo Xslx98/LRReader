@@ -664,7 +664,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     internal fun jumpToPage(page0: Int) {
         val token = mReturn?.onJump(
             mSliderController.currentIndex, mSliderController.lastShownIndex,
-            mPageHost.currentScrollFraction(), page0,
+            mPageHost.currentScrollPosition(), page0,
         )
         val view = mGalleryView ?: return
         if (token != null) view.jumpToPage(page0, token) else view.setCurrentPage(page0)

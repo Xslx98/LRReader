@@ -64,7 +64,6 @@ class ScrollPositionTest {
         view.render(NoOpCanvas())
 
         assertEquals(ScrollPosition(START, 0f), view.currentScrollPosition)
-        assertEquals(0f, view.currentScrollFraction)
     }
 
     private companion object {

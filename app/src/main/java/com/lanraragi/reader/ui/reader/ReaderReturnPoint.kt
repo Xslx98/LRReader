@@ -1,5 +1,7 @@
 package com.lanraragi.reader.ui.reader
 
+import com.lanraragi.framework.lib.glgallery.ScrollPosition
+
 /**
  * The page a jump (chapter list, page slider, stamp list) left from, offered
  * back until the reader turns a page.
@@ -38,11 +40,20 @@ object ReturnPointRules {
 
     /**
      * A jump to [target] while [first]..[last] is on screen (a two-page spread,
-     * else one page) at scroll [fraction]. A target already on screen is no
-     * jump and keeps [point].
+     * else one page) and the reader's last frame was at [scroll]. A target
+     * already on screen is no jump and keeps [point].
+     *
+     * [first] comes from the page reports, which trail the frames; [scroll]
+     * from the latest frame. Its fraction is kept only when it was measured on
+     * [first]: on another page it would bring the reader back at an arbitrary
+     * height, so the way back then goes to the top of [first].
      */
-    fun afterJump(point: ReaderReturnPoint?, first: Int, last: Int, fraction: Float, target: Int): ReaderReturnPoint? =
-        if (first < 0 || target in first..maxOf(first, last)) point else ReaderReturnPoint(first, fraction)
+    fun afterJump(point: ReaderReturnPoint?, first: Int, last: Int, scroll: ScrollPosition, target: Int): ReaderReturnPoint? =
+        if (first < 0 || target in first..maxOf(first, last)) {
+            point
+        } else {
+            ReaderReturnPoint(first, if (scroll.page == first) scroll.fraction else 0f)
+        }
 
     /**
      * The jump that made [point] landed with [first]..[last] on screen out of
