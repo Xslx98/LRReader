@@ -410,10 +410,12 @@ class LRRGalleryProvider(
 
     private suspend fun jumpToRestoredPage(pageCount: Int, resolvedPage: Int, savedFraction: Float) {
         // Jump GalleryView to the resolved page (and apply the
-        // intra-page fraction if any). setCurrentPage() and
-        // setCurrentPageScrollFraction() both post to the GL
-        // method queue, which is drained in order — no delay
-        // needed.
+        // intra-page fraction if any), strictly after the GL thread has
+        // dispatched the onDataChanged publishPages enqueued: the jump
+        // posts to the render-call queue, which a frame drains BEFORE the
+        // idle queue that holds the notification, and onDataChanged ->
+        // resetParameters() would then wipe the pending fraction (the
+        // page opened at its top). Same barrier as DirGalleryProvider's.
         if (restore.resolve(resolvedPage, savedFraction) != null) {
             val gv = awaitGalleryView()
             Log.i(TAG, "[PROGRESS] GalleryView ref=${if (gv != null) "OK" else "NULL"}")
@@ -421,6 +423,7 @@ class LRRGalleryProvider(
             if (gv != null) {
                 providerScope?.launch {
                     if (isStopped) return@launch
+                    awaitGlIdleBarrier()
                     val gvRef = galleryView ?: return@launch
                     withContext(Dispatchers.Main) {
                         if (!isStopped && !restore.userNavigated) {
