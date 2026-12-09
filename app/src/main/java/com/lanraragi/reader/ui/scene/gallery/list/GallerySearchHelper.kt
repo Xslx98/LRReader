@@ -5,10 +5,10 @@ import android.content.res.Resources
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.TextUtils
-import android.text.style.ImageSpan
 import com.lanraragi.reader.R
 import com.lanraragi.reader.archive.LRRUtils
 import com.lanraragi.reader.archive.ListUrlBuilder
+import com.lanraragi.reader.widget.OpticalCenterImageSpan
 import com.lanraragi.reader.widget.SearchBar
 import androidx.core.content.ContextCompat
 
@@ -108,7 +108,7 @@ object GallerySearchHelper {
         val textSize = (searchBar.editTextTextSize * 1.25).toInt()
         if (searchImage != null) {
             searchImage.setBounds(0, 0, textSize, textSize)
-            ssb.setSpan(ImageSpan(searchImage), 1, 2, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            ssb.setSpan(OpticalCenterImageSpan(searchImage), 1, 2, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         searchBar.setEditTextHint(ssb)
     }

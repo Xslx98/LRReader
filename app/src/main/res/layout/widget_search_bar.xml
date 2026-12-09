@@ -43,10 +43,11 @@
                 android:layout_gravity="center_vertical"
                 android:layout_marginStart="48dp"
                 android:layout_marginEnd="48dp"
-                android:textSize="@dimen/text_little_large"
-                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="@dimen/text_little_small"
+                android:textColor="?android:attr/textColorPrimary"
                 android:singleLine="true"
-                android:maxLines="1"/>
+                android:maxLines="1"
+                android:ellipsize="end"/>
 
             <ImageView
                 android:id="@+id/search_action"
