@@ -160,6 +160,11 @@ class SearchBar : MaterialCardView,
         mListView = ViewUtils.requireView(mListContainer, R.id.search_bar_list) as ListView
         mListHeader = ViewUtils.requireView(mListContainer, R.id.list_header)
 
+        // Title and edit field share size and paddings, so tapping the bar
+        // swaps them without the text moving.
+        OpticalTextCentering.apply(mTitleTextView)
+        OpticalTextCentering.apply(mEditText)
+
         mViewTransition = ViewTransition(mTitleTextView, mEditText)
 
         mTitleTextView.setOnClickListener(this)
