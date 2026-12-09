@@ -26,8 +26,8 @@ import com.lanraragi.reader.domain.splitNamespace
 import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.content.Context
-import android.graphics.Canvas
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import androidx.core.graphics.withSave
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
@@ -123,6 +123,8 @@ class SearchBar : MaterialCardView,
 
     private var mMenuButton: ImageView
     private var mTitleTextView: TextView
+    /** The title's own colours (primary text), restored after [setTitleHint]. */
+    private var titleTextColors: ColorStateList
     private var mActionButton: ImageView
     private var mEditText: SearchEditText
     private var mListView: ListView
@@ -162,6 +164,7 @@ class SearchBar : MaterialCardView,
 
         // Title and edit field share size and paddings, so tapping the bar
         // swaps them without the text moving.
+        titleTextColors = mTitleTextView.textColors
         OpticalTextCentering.apply(mTitleTextView)
         OpticalTextCentering.apply(mEditText)
 
@@ -354,14 +357,28 @@ class SearchBar : MaterialCardView,
     }
 
     fun setTitle(title: String?) {
+        mTitleTextView.setTextColor(titleTextColors)
         mTitleTextView.text = title
     }
 
     fun setTitle(resId: Int) {
+        mTitleTextView.setTextColor(titleTextColors)
+        mTitleTextView.setText(resId)
+    }
+
+    /**
+     * Shows [resId] in the collapsed bar as a prompt, in the edit field's hint
+     * colour: the title is primary text (it shows the query), so a prompt in
+     * it would read as a query already entered. Any [setTitle] or [setSearch]
+     * puts the primary colour back.
+     */
+    fun setTitleHint(resId: Int) {
+        mTitleTextView.setTextColor(mEditText.hintTextColors)
         mTitleTextView.setText(resId)
     }
 
     fun setSearch(search: String?) {
+        mTitleTextView.setTextColor(titleTextColors)
         mTitleTextView.text = search
         mEditText.setText(search)
     }
