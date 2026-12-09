@@ -11,6 +11,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -79,6 +80,12 @@ class CoverCropPagesTest {
 
     private fun pageGets() = gets.filter { "/page?path=" in it }
 
+    /** The page bytes and source behind [target], as the fetcher asks for them. */
+    private suspend fun load(target: CoverCropTarget): Pair<CropSource, ByteArray> {
+        val source = pages.resolve(target)
+        return source to pages.download(source)
+    }
+
     @Test
     fun coverUrls_nameTheirArchiveOrTank_underAnyBasePath() {
         assertEquals(
@@ -97,21 +104,21 @@ class CoverCropPagesTest {
 
     @Test
     fun anArchiveWithoutACrop_isCutFromPage0FromTheTop() = runTest {
-        val page = pages.load(CoverCropTarget(base(), arcid, isTank = false))
+        val (source, bytes) = load(CoverCropTarget(base(), arcid, isTank = false))
 
         assertEquals(listOf("/api/archives/$arcid/page?path=p0.png"), pageGets())
-        assertEquals("bytes of /api/archives/$arcid/page?path=p0.png", String(page.bytes))
-        assertEquals(0f, page.topFraction, 0f)
+        assertEquals("bytes of /api/archives/$arcid/page?path=p0.png", String(bytes))
+        assertEquals(0f, source.topFraction, 0f)
     }
 
     @Test
     fun anArchiveWithACrop_isCutFromItsPageAndPlace() = runTest {
         crops.put(arcid, CoverCropStore.Crop(page0 = 3, topFraction = 0.6f, profileId = 1L))
 
-        val page = pages.load(CoverCropTarget(base(), arcid, isTank = false))
+        val (source, _) = load(CoverCropTarget(base(), arcid, isTank = false))
 
         assertEquals(listOf("/api/archives/$arcid/page?path=p3.png"), pageGets())
-        assertEquals(0.6f, page.topFraction, 0f)
+        assertEquals(0.6f, source.topFraction, 0f)
     }
 
     @Test
@@ -119,10 +126,10 @@ class CoverCropPagesTest {
         choices.put(tankId, TankCoverChoiceStore.Choice(member, page0 = 2, profileId = 1L))
         crops.put(tankId, CoverCropStore.Crop(page0 = 2, topFraction = 0.3f, profileId = 1L))
 
-        val page = pages.load(CoverCropTarget(base(), tankId, isTank = true))
+        val (source, _) = load(CoverCropTarget(base(), tankId, isTank = true))
 
         assertEquals(listOf("/api/archives/$member/page?path=p2.png"), pageGets())
-        assertEquals(0.3f, page.topFraction, 0f)
+        assertEquals(0.3f, source.topFraction, 0f)
     }
 
     @Test
@@ -130,19 +137,39 @@ class CoverCropPagesTest {
         // A choice alone was made elsewhere (no crop written with it): the server cover is unknown.
         choices.put(tankId, TankCoverChoiceStore.Choice(member, page0 = 2, profileId = 1L))
 
-        val page = pages.load(CoverCropTarget(base(), tankId, isTank = true))
+        val (source, _) = load(CoverCropTarget(base(), tankId, isTank = true))
 
         assertEquals(listOf("/api/archives/$first/page?path=p0.png"), pageGets())
-        assertEquals(0f, page.topFraction, 0f)
+        assertEquals(0f, source.topFraction, 0f)
     }
 
     @Test
     fun aTankWithACropWhoseChoiceWasDropped_ignoresTheStalePlace() = runTest {
         crops.put(tankId, CoverCropStore.Crop(page0 = 2, topFraction = 0.3f, profileId = 1L))
 
-        val page = pages.load(CoverCropTarget(base(), tankId, isTank = true))
+        val (source, _) = load(CoverCropTarget(base(), tankId, isTank = true))
 
         assertEquals(listOf("/api/archives/$first/page?path=p0.png"), pageGets())
-        assertEquals(0f, page.topFraction, 0f)
+        assertEquals(0f, source.topFraction, 0f)
+    }
+
+    @Test
+    fun aTankWithoutARememberedPlace_isNotKnownLocally_andAsksNothing() {
+        crops.put(tankId, CoverCropStore.Crop(page0 = 2, topFraction = 0.3f, profileId = 1L))
+
+        assertNull(pages.resolveLocal(CoverCropTarget(base(), tankId, isTank = true)))
+        assertEquals(emptyList<String>(), gets.toList())
+    }
+
+    @Test
+    fun theCropKey_namesTheServerArchivePageAndPlace() {
+        val source = CropSource("http://h:3000", arcid, 2, 0.25f)
+
+        assertEquals(source.cacheKey, source.copy(baseUrl = "http://h:3000/").cacheKey)
+        assertEquals(source.copy(topFraction = 0f).cacheKey, source.copy(topFraction = -0f).cacheKey)
+        assertNotEquals(source.cacheKey, source.copy(baseUrl = "http://h:3001").cacheKey)
+        assertNotEquals(source.cacheKey, source.copy(arcid = member).cacheKey)
+        assertNotEquals(source.cacheKey, source.copy(page0 = 3).cacheKey)
+        assertNotEquals(source.cacheKey, source.copy(topFraction = 0.5f).cacheKey)
     }
 }
