@@ -61,8 +61,18 @@ class CoverCropFetcher(
         val result = network.fetch()
         // Ordinary covers go back untouched (still streamed from Coil's disk
         // cache); only the header is peeked to read the thumbnail's size.
-        if (result !is SourceFetchResult || !online || !needsCrop(result.source)) return result
-        return cropOf(stampedKey)?.also { result.source.close() } ?: result
+        if (result !is SourceFetchResult || !online) return result
+        // The thumbnail holds a disk-cache snapshot or a response body: close
+        // it whenever it is not handed back, also on cancellation (a scrolled-
+        // away cover) or a throw, or its cache entry stays locked.
+        var handedBack = false
+        try {
+            val crop = if (needsCrop(result.source)) cropOf(stampedKey) else null
+            handedBack = crop == null
+            return crop ?: result
+        } finally {
+            if (!handedBack) result.source.close()
+        }
     }
 
     /** This cover's crop, cached or cut now; null (the thumbnail stays) on any failure. */
