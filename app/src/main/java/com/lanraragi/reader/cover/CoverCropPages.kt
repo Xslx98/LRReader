@@ -39,11 +39,37 @@ data class CoverCropTarget(val baseUrl: String, val id: String, val isTank: Bool
 }
 
 /**
- * The original page a long-strip cover is cropped from, and where the crop
- * starts. An archive's comes from its [CoverCropStore] entry (page 0 from the
- * top without one). A tank's is its remembered member page when both its
- * crop and its [TankCoverChoiceStore] choice are known, else its first
- * member's page 0 — the page upstream makes the cover from.
+ * The original page a long-strip cover is cut from ([page0] of [arcid] on
+ * [baseUrl]) and where the cut starts. It is also the crop's identity: the
+ * same source always gives the same crop, whichever cover asks for it, so
+ * [cacheKey] keeps a crop across cover stamps. A tank's per-process stamp
+ * (audit C38) then re-checks the thumbnail without cutting the page again,
+ * and a tank cut from its first member's page 0 shares that archive's crop.
+ * An LANraragi arcid is a hash of the archive file, so new content is a new
+ * source.
+ */
+data class CropSource(val baseUrl: String, val arcid: String, val page0: Int, val topFraction: Float) {
+
+    /** Disk-cache key of the crop of this source. */
+    val cacheKey: String
+        get() {
+            // -0f and 0f are the same place; bits keep the key locale-free.
+            val top = if (topFraction == 0f) 0 else topFraction.toBits()
+            return "crop:v$FORMAT:${baseUrl.trimEnd('/')}|$arcid|$page0|$top"
+        }
+
+    private companion object {
+        /** Bump when [CoverCropFetcher.crop] makes a different picture from the same page. */
+        const val FORMAT = 1
+    }
+}
+
+/**
+ * Where a long-strip cover comes from. An archive's source is its
+ * [CoverCropStore] entry (page 0 from the top without one). A tank's is its
+ * remembered member page when both its crop and its [TankCoverChoiceStore]
+ * choice are known, else its first member's page 0 — the page upstream makes
+ * the cover from.
  */
 class CoverCropPages(
     private val client: () -> OkHttpClient,
@@ -52,26 +78,25 @@ class CoverCropPages(
     private val choices: TankCoverChoiceStore = TankCoverChoiceStore.default,
 ) {
 
-    /** A page's bytes and the [CoverCrop.rows] start for it. */
-    class Page(val bytes: ByteArray, val topFraction: Float)
-
-    /** Downloads the page behind [target]'s cover; throws on a failed call. */
-    suspend fun load(target: CoverCropTarget): Page {
-        val conn = ServerConnection(UNKNOWN_PROFILE, target.baseUrl, client())
+    /**
+     * [target]'s source when it is known without the network: always for an
+     * archive; for a tank only with both a crop and a choice.
+     */
+    fun resolveLocal(target: CoverCropTarget): CropSource? {
         val crop = crops.get(target.id)
-        val choice = if (target.isTank && crop != null) choices.get(target.id) else null
-        val (arcid, page0, topFraction) = when {
-            choice != null -> Triple(choice.arcid, choice.page0, crop?.topFraction ?: 0f)
-            target.isTank -> Triple(firstMember(conn, target.id), 0, 0f)
-            else -> Triple(target.id, crop?.page0 ?: 0, crop?.topFraction ?: 0f)
-        }
-        val pages = ArchivePageList.load(conn, arcid)
-        val path = pages.getOrNull(page0) ?: throw NoSuchElementException("archive $arcid has no page $page0")
-        return Page(download(resolvePageUrl(target.baseUrl, path)), topFraction)
+        if (!target.isTank) return CropSource(target.baseUrl, target.id, crop?.page0 ?: 0, crop?.topFraction ?: 0f)
+        crop ?: return null
+        val choice = choices.get(target.id) ?: return null
+        return CropSource(target.baseUrl, choice.arcid, choice.page0, crop.topFraction)
     }
 
-    private suspend fun download(url: String): ByteArray {
-        val request = Request.Builder().url(url).get().build()
+    /** [target]'s source; a tank without a known one asks the server for its first member. Throws on a failed call. */
+    suspend fun resolve(target: CoverCropTarget): CropSource =
+        resolveLocal(target) ?: CropSource(target.baseUrl, firstMember(target), 0, 0f)
+
+    /** Downloads [source]'s page; throws on a failed call. */
+    suspend fun download(source: CropSource): ByteArray {
+        val request = Request.Builder().url(resolvePageUrl(source.baseUrl, pagePath(source))).get().build()
         return pageClient().newCall(request).await().use { response ->
             // An image, so not ensureSuccess (which wants a JSON body).
             if (!response.isSuccessful) throw IOException("page HTTP ${response.code}")
@@ -79,12 +104,21 @@ class CoverCropPages(
         }
     }
 
-    private suspend fun firstMember(conn: ServerConnection, tankId: String): String =
-        LRRTankoubonApi.getTankoubonFull(conn.client, conn.baseUrl, tankId, page = 0).result.archives.firstOrNull()
-            ?: throw NoSuchElementException("tank $tankId has no members")
+    private suspend fun pagePath(source: CropSource): String =
+        ArchivePageList.load(connection(source.baseUrl), source.arcid).getOrNull(source.page0)
+            ?: throw NoSuchElementException("archive ${source.arcid} has no page ${source.page0}")
+
+    private suspend fun firstMember(target: CoverCropTarget): String {
+        val conn = connection(target.baseUrl)
+        return LRRTankoubonApi.getTankoubonFull(conn.client, conn.baseUrl, target.id, page = 0)
+            .result.archives.firstOrNull()
+            ?: throw NoSuchElementException("tank ${target.id} has no members")
+    }
+
+    /** The lookups here only use the URL and client; the cover URL names no profile. */
+    private fun connection(baseUrl: String) = ServerConnection(UNKNOWN_PROFILE, baseUrl, client())
 
     private companion object {
-        /** The lookups below only use the URL and client; the cover URL names no profile. */
         const val UNKNOWN_PROFILE = -1L
     }
 }

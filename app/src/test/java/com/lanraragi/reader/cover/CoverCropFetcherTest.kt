@@ -42,7 +42,10 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * [CoverCropFetcher] (owner decision 2026-11-29): a long-strip server
  * thumbnail is replaced by a card-shaped crop of the original page, kept in
- * the disk cache; anything else, or any failure, is the thumbnail as before.
+ * the disk cache under its source; anything else, or any failure, is the
+ * thumbnail as before. A new [CoverCropFetcher.Factory] stands for a new
+ * process (its remembered sources are per process), a new stamp for a cover
+ * re-keyed by [TankCoverCacheStamp].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = android.app.Application::class)
@@ -53,12 +56,20 @@ class CoverCropFetcherTest {
     val tmp = TemporaryFolder()
 
     private val arcid = "a".repeat(40)
+    private val first = "c".repeat(40)
+    private val second = "d".repeat(40)
+    private val tankId = "TANK_1700000001"
     private val context = ApplicationProvider.getApplicationContext<android.app.Application>()
 
     private lateinit var server: MockWebServer
     private lateinit var loader: ImageLoader
     private lateinit var factory: CoverCropFetcher.Factory
     private val pageGets = CopyOnWriteArrayList<String>()
+    private val apiGets = CopyOnWriteArrayList<String>()
+
+    /** The tank's members, in server order (its cover is the first one's page 0). */
+    @Volatile
+    private var members = listOf(first, second)
 
     /** What the wrapped network fetch serves as the server thumbnail. */
     private var thumbnail = png(100, 1000)
@@ -81,6 +92,8 @@ class CoverCropFetcherTest {
     }
 
     private val crops = CoverCropStore(Slot())
+    private val choices = TankCoverChoiceStore(Slot())
+    private lateinit var client: OkHttpClient
 
     private val network = object : Fetcher.Factory<Uri> {
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher = Fetcher {
@@ -94,8 +107,18 @@ class CoverCropFetcherTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
+                val files = Regex(".*/api/archives/([0-9a-f]+)/files").matchEntire(path)
                 return when {
-                    path.endsWith("/files") -> MockResponse().setBody("""{"pages":["./p0.png","./p1.png"]}""")
+                    files != null -> {
+                        apiGets.add(path)
+                        val id = files.groupValues[1]
+                        MockResponse().setBody("""{"pages":["./$id/p0.png","./$id/p1.png"]}""")
+                    }
+                    "/api/tankoubons/" in path -> {
+                        apiGets.add(path)
+                        val list = members.joinToString(",") { "\"$it\"" }
+                        MockResponse().setBody("""{"result":{"id":"$tankId","archives":[$list]},"total":2}""")
+                    }
                     else -> {
                         pageGets.add(path)
                         if (pageStatus != 200) {
@@ -108,13 +131,18 @@ class CoverCropFetcherTest {
             }
         }
         server.start()
-        val client = OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(2, TimeUnit.SECONDS).build()
+        client = OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(2, TimeUnit.SECONDS).build()
         loader = ImageLoader.Builder(context)
             .diskCache { DiskCache.Builder().directory(tmp.newFolder().toOkioPath()).maxSizeBytes(8L shl 20).build() }
             .build()
+        newProcess()
+    }
+
+    /** A fresh factory: nothing remembered in memory, the disk cache kept. */
+    private fun newProcess() {
         factory = CoverCropFetcher.Factory(
             network,
-            CoverCropPages({ client }, { client }, crops, TankCoverChoiceStore(Slot())),
+            CoverCropPages({ client }, { client }, crops, choices),
             Dispatchers.Default,
         )
     }
@@ -134,11 +162,27 @@ class CoverCropFetcherTest {
         return out.toByteArray()
     }
 
-    private fun fetch(network: CachePolicy = CachePolicy.ENABLED): SourceFetchResult = runBlocking {
-        val url = server.url("/api/archives/$arcid/thumbnail").toString()
-        val options = Options(context, diskCacheKey = "preview:large:$arcid:0", networkCachePolicy = network)
+    private fun fetch(
+        network: CachePolicy = CachePolicy.ENABLED,
+        id: String = arcid,
+        base: String = "",
+    ): SourceFetchResult = fetchUrl(server.url("$base/api/archives/$id/thumbnail").toString(), "preview:large:$id:0", network)
+
+    private fun fetchTank(stamp: Long, network: CachePolicy = CachePolicy.ENABLED): SourceFetchResult =
+        fetchUrl(
+            server.url("/api/tankoubons/$tankId/thumbnail?ts=$stamp").toString(),
+            "preview:large:$tankId:$stamp",
+            network,
+        )
+
+    private fun fetchUrl(url: String, key: String, network: CachePolicy): SourceFetchResult = runBlocking {
+        val options = Options(context, diskCacheKey = key, networkCachePolicy = network)
         factory.create(url.toUri(), options, loader)!!.fetch() as SourceFetchResult
     }
+
+    private fun tankCalls() = apiGets.count { "/api/tankoubons/" in it }
+
+    private fun fileListCalls() = apiGets.count { it.endsWith("/files") }
 
     private fun bytesOf(result: SourceFetchResult): ByteArray =
         result.source.use { it.source().readByteArray() }
@@ -154,7 +198,7 @@ class CoverCropFetcherTest {
 
         assertEquals(100, card.width)
         assertEquals(150, card.height)
-        assertEquals(listOf("/p1.png"), pageGets.toList())
+        assertEquals(listOf("/$arcid/p1.png"), pageGets.toList())
 
         val again = fetch()
 
@@ -184,5 +228,114 @@ class CoverCropFetcherTest {
     fun offline_servesTheThumbnailWithoutAskingForThePage() {
         assertArrayEquals(thumbnail, bytesOf(fetch(network = CachePolicy.DISABLED)))
         assertEquals(emptyList<String>(), pageGets.toList())
+    }
+
+    @Test
+    fun anArchiveCrop_isServedOfflineFromDisk() {
+        fetch()
+
+        val offline = fetch(network = CachePolicy.DISABLED)
+
+        assertEquals(DataSource.DISK, offline.dataSource)
+        assertEquals(150, decode(bytesOf(offline)).height)
+        assertEquals(1, pageGets.size)
+    }
+
+    @Test
+    fun aNewPlaceOnThePage_orANewPage_isCutAgain_underTheSameStamp() {
+        fetch()
+        crops.put(arcid, CoverCropStore.Crop(page0 = 0, topFraction = 0.5f, profileId = 1L))
+        fetch()
+        crops.put(arcid, CoverCropStore.Crop(page0 = 1, topFraction = 0.5f, profileId = 1L))
+        fetch()
+
+        assertEquals(listOf("/$arcid/p0.png", "/$arcid/p0.png", "/$arcid/p1.png"), pageGets.toList())
+    }
+
+    @Test
+    fun theSameArchiveOnTwoServers_isCutForEach() {
+        fetch(base = "/s1")
+        fetch(base = "/s2")
+
+        assertEquals(2, pageGets.size)
+    }
+
+    @Test
+    fun aTankCrop_outlivesTheProcessStamp_withoutThePageListOrThePage() {
+        val firstRun = fetchTank(stamp = 100)
+        assertEquals(150, decode(bytesOf(firstRun)).height)
+        assertEquals(listOf("/$first/p0.png"), pageGets.toList())
+
+        newProcess()
+        val cold = fetchTank(stamp = 200)
+
+        assertEquals(DataSource.DISK, cold.dataSource)
+        assertEquals(150, decode(bytesOf(cold)).height)
+        assertEquals("the page is cut once", 1, pageGets.size)
+        assertEquals("the page list is read once", 1, fileListCalls())
+        assertEquals("only the first member is asked again", 2, tankCalls())
+    }
+
+    @Test
+    fun aTankBoundAgainInTheSameProcess_asksNothing() {
+        fetchTank(stamp = 100)
+
+        val again = fetchTank(stamp = 100)
+
+        assertEquals(DataSource.DISK, again.dataSource)
+        assertEquals(1, tankCalls())
+        assertEquals(1, pageGets.size)
+    }
+
+    @Test
+    fun aTankWhoseFirstMemberChanged_isCutFromTheNewOne() {
+        fetchTank(stamp = 100)
+        members = listOf(second, first)
+
+        newProcess()
+        fetchTank(stamp = 200)
+
+        assertEquals(listOf("/$first/p0.png", "/$second/p0.png"), pageGets.toList())
+    }
+
+    @Test
+    fun aTankWhoseCoverIsNoLongerALongStrip_isTheThumbnail_notTheOldCrop() {
+        // A remembered place makes the old crop findable before any request: it still must not win.
+        choices.put(tankId, TankCoverChoiceStore.Choice(second, page0 = 1, profileId = 1L))
+        crops.put(tankId, CoverCropStore.Crop(page0 = 1, topFraction = 0f, profileId = 1L))
+        fetchTank(stamp = 100)
+        thumbnail = png(350, 500)
+
+        newProcess()
+        val cold = fetchTank(stamp = 200)
+
+        assertArrayEquals(thumbnail, bytesOf(cold))
+        assertEquals(1, pageGets.size)
+    }
+
+    @Test
+    fun aTankCutFromItsFirstMembersFirstPage_sharesThatArchivesCrop() {
+        fetch(id = first)
+
+        val tank = fetchTank(stamp = 100)
+
+        assertEquals(DataSource.DISK, tank.dataSource)
+        assertEquals(1, pageGets.size)
+        assertEquals(1, fileListCalls())
+    }
+
+    @Test
+    fun aTankWithARememberedPlace_isServedOfflineFromDisk() {
+        choices.put(tankId, TankCoverChoiceStore.Choice(second, page0 = 1, profileId = 1L))
+        crops.put(tankId, CoverCropStore.Crop(page0 = 1, topFraction = 0.25f, profileId = 1L))
+        fetchTank(stamp = 100)
+        assertEquals(listOf("/$second/p1.png"), pageGets.toList())
+
+        newProcess()
+        val offline = fetchTank(stamp = 200, network = CachePolicy.DISABLED)
+
+        assertEquals(DataSource.DISK, offline.dataSource)
+        assertEquals(150, decode(bytesOf(offline)).height)
+        assertEquals("a remembered place needs no tank call", 0, tankCalls())
     }
 }

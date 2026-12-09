@@ -6,6 +6,7 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.os.Build
 import android.util.Log
+import android.util.LruCache
 import coil3.ImageLoader
 import coil3.Uri
 import coil3.decode.DataSource
@@ -25,10 +26,20 @@ import okio.Buffer
  * every cover image: a server thumbnail that [CoverCrop.needsCrop] (a long
  * strip squeezed into the server's 500 x 1000 box, or too narrow to read) is
  * replaced by a card-shaped crop of the original page ([CoverCropPages]).
- * The crop is kept in the disk cache next to the thumbnail, under the
- * request's disk key plus [KEY_SUFFIX], so the page is downloaded once per
- * cover stamp. Any failure (offline, an undecodable page) serves the server
- * thumbnail as before and keeps no crop, so the next load tries again.
+ *
+ * The crop is kept in the disk cache under its [CropSource.cacheKey], not
+ * under the cover's stamped key, so it outlives cover stamps: a tank's cover
+ * is re-checked once per process (audit C38, [TankCoverCacheStamp]), and
+ * without this every cold start downloaded and cut the whole page again.
+ * - An archive's source is known locally, so its cached crop is served
+ *   before any request, offline too.
+ * - A tank's thumbnail is fetched first (it may no longer be a long strip);
+ *   its source is then resolved (one small tank call when no choice is
+ *   remembered) and a cached crop of it is served without the page list or
+ *   the page. Within a process a stamped key remembers its source
+ *   ([sources]), so a re-bind after memory-cache eviction asks nothing.
+ * Any failure (offline, an undecodable page) serves the server thumbnail as
+ * before and keeps no crop, so the next load tries again.
  */
 class CoverCropFetcher(
     private val data: Uri,
@@ -38,30 +49,50 @@ class CoverCropFetcher(
     private val network: Fetcher,
     private val pages: CoverCropPages,
     private val cropContext: CoroutineContext,
+    private val sources: LruCache<String, String>,
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
-        val key = (options.diskCacheKey ?: data.toString()) + KEY_SUFFIX
-        readCached(key)?.let { return it }
+        // The stamped key names no server; tank ids can repeat across servers.
+        val stampedKey = target.baseUrl + "|" + (options.diskCacheKey ?: data.toString())
+        val online = options.networkCachePolicy.readEnabled
+        knownCropKey(stampedKey, online)?.let { key -> readCached(key)?.let { return it } }
 
         val result = network.fetch()
         // Ordinary covers go back untouched (still streamed from Coil's disk
         // cache); only the header is peeked to read the thumbnail's size.
-        if (result !is SourceFetchResult) return result
-        if (!options.networkCachePolicy.readEnabled || !needsCrop(result.source)) return result
+        if (result !is SourceFetchResult || !online || !needsCrop(result.source)) return result
+        return cropOf(stampedKey)?.also { result.source.close() } ?: result
+    }
 
-        val cropped = try {
-            val page = pages.load(target)
-            withContext(cropContext) { crop(page.bytes, page.topFraction) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.d(TAG, "cover crop for $target failed; keeping the thumbnail", e)
-            null
-        } ?: return result
-        result.source.close()
-        writeCached(key, cropped)
-        return SourceFetchResult(ImageSource(Buffer().write(cropped), options.fileSystem), MIME_JPEG, DataSource.NETWORK)
+    /** This cover's crop, cached or cut now; null (the thumbnail stays) on any failure. */
+    private suspend fun cropOf(stampedKey: String): FetchResult? = try {
+        val source = pages.resolve(target)
+        val crop = readCached(source.cacheKey) ?: cut(source)?.let { bytes ->
+            writeCached(source.cacheKey, bytes)
+            SourceFetchResult(ImageSource(Buffer().write(bytes), options.fileSystem), MIME_JPEG, DataSource.NETWORK)
+        }
+        crop?.also { sources.put(stampedKey, source.cacheKey) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.d(TAG, "cover crop for $target failed; keeping the thumbnail", e)
+        null
+    }
+
+    private suspend fun cut(source: CropSource): ByteArray? {
+        val page = pages.download(source)
+        return withContext(cropContext) { crop(page, source.topFraction) }
+    }
+
+    /**
+     * The crop key known before any request: an archive's always; a tank's
+     * when this process already resolved this stamped key, or, offline, when
+     * its source is remembered locally.
+     */
+    private fun knownCropKey(stampedKey: String, online: Boolean): String? = when {
+        !target.isTank -> pages.resolveLocal(target)?.cacheKey
+        else -> sources.get(stampedKey) ?: if (online) null else pages.resolveLocal(target)?.cacheKey
     }
 
     private fun readCached(key: String): FetchResult? {
@@ -107,13 +138,18 @@ class CoverCropFetcher(
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
             val fetcher = network.create(data, options, imageLoader) ?: return null
             val target = CoverCropTarget.of(data.toString()) ?: return fetcher
-            return CoverCropFetcher(data, options, imageLoader, target, fetcher, pages, cropContext)
+            return CoverCropFetcher(data, options, imageLoader, target, fetcher, pages, cropContext, sources)
         }
+
+        /** Server + stamped cover key -> crop key, for this process (a stamp never outlives it). */
+        private val sources = LruCache<String, String>(SOURCES)
     }
 
     companion object {
-        const val KEY_SUFFIX = ":crop"
         private const val TAG = "CoverCrop"
+
+        /** Remembered stamped keys: a few screens of tank covers. */
+        private const val SOURCES = 256
 
         /** Widest crop kept (px): twice the widest cover cell at xxhdpi, no more. */
         const val MAX_WIDTH = 720
