@@ -26,8 +26,8 @@ android {
         minSdkVersion 28
         targetSdkVersion 36
         // versionCode = MAJOR * 10000 + MINOR * 100 + PATCH
-        versionCode 20700
-        versionName "2.7.0"
+        versionCode 20800
+        versionName "2.8.0"
         vectorDrawables.useSupportLibrary = true
         resourceConfigurations += ['en', 'zh', 'zh-rCN', 'zh-rHK', 'zh-rTW', 'es', 'ja', 'ko', 'fr', 'de', 'th']
         // Benchmark-only seam (MainActivity: intent extra lrr.perf.server

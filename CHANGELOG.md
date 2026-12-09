@@ -7,6 +7,26 @@ This file is generated from `fastlane/metadata/android/en-US/changelogs/` by
 `scripts/changelog.py`; edit those files, not this one. Releases before 1.12.1
 have no entry.
 
+## 2.8.0
+
+Teal Ink theme, tighter cards, steadier reading.
+
+New:
+
+- Teal Ink look for Light and Dark; Black theme removed.
+- Tighter gallery, history and download cards.
+- Theme switch in the drawer.
+- Tag translation suggestions can be turned off.
+- Lock pattern works with TalkBack.
+
+Fixed:
+
+- Reading resumes at the exact spot in a long page.
+- Tankoubon cards: real speed, steady page count.
+- Tankoubon tags are its own.
+- Long-strip covers show at once on restart.
+- Search text centred.
+
 ## 2.7.0
 
 Way back after a jump, drag-select, sharper strips.
