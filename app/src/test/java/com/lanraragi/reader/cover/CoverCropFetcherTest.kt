@@ -14,11 +14,15 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.CachePolicy
 import coil3.request.Options
 import coil3.toUri
+import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -26,6 +30,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import okio.Path.Companion.toOkioPath
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -83,6 +89,13 @@ class CoverCropFetcherTest {
     @Volatile
     private var pageStatus = 200
 
+    /** How long the server holds a page's headers back. */
+    @Volatile
+    private var pageDelayMs = 0L
+
+    /** Closes of the wrapped fetch's thumbnail source (a disk snapshot or a response body in the app). */
+    private val thumbCloses = AtomicInteger()
+
     private class Slot : CoverCropStore.Storage, TankCoverChoiceStore.Storage {
         private var value: String? = null
         override fun read(): String? = value
@@ -97,7 +110,13 @@ class CoverCropFetcherTest {
 
     private val network = object : Fetcher.Factory<Uri> {
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher = Fetcher {
-            SourceFetchResult(ImageSource(Buffer().write(thumbnail), options.fileSystem), "image/png", DataSource.NETWORK)
+            val counted = object : ForwardingSource(Buffer().write(thumbnail)) {
+                override fun close() {
+                    thumbCloses.incrementAndGet()
+                    super.close()
+                }
+            }
+            SourceFetchResult(ImageSource(counted.buffer(), options.fileSystem), "image/png", DataSource.NETWORK)
         }
     }
 
@@ -125,6 +144,7 @@ class CoverCropFetcherTest {
                             MockResponse().setResponseCode(pageStatus)
                         } else {
                             MockResponse().setHeader("Content-Type", "image/png").setBody(Buffer().write(page))
+                                .setHeadersDelay(pageDelayMs, TimeUnit.MILLISECONDS)
                         }
                     }
                 }
@@ -168,16 +188,20 @@ class CoverCropFetcherTest {
         base: String = "",
     ): SourceFetchResult = fetchUrl(server.url("$base/api/archives/$id/thumbnail").toString(), "preview:large:$id:0", network)
 
-    private fun fetchTank(stamp: Long, network: CachePolicy = CachePolicy.ENABLED): SourceFetchResult =
+    private fun fetchTank(stamp: Long, network: CachePolicy = CachePolicy.ENABLED, base: String = ""): SourceFetchResult =
         fetchUrl(
-            server.url("/api/tankoubons/$tankId/thumbnail?ts=$stamp").toString(),
+            server.url("$base/api/tankoubons/$tankId/thumbnail?ts=$stamp").toString(),
             "preview:large:$tankId:$stamp",
             network,
         )
 
     private fun fetchUrl(url: String, key: String, network: CachePolicy): SourceFetchResult = runBlocking {
+        fetchNow(url, key, network)
+    }
+
+    private suspend fun fetchNow(url: String, key: String, network: CachePolicy = CachePolicy.ENABLED): SourceFetchResult {
         val options = Options(context, diskCacheKey = key, networkCachePolicy = network)
-        factory.create(url.toUri(), options, loader)!!.fetch() as SourceFetchResult
+        return factory.create(url.toUri(), options, loader)!!.fetch() as SourceFetchResult
     }
 
     private fun tankCalls() = apiGets.count { "/api/tankoubons/" in it }
@@ -199,6 +223,7 @@ class CoverCropFetcherTest {
         assertEquals(100, card.width)
         assertEquals(150, card.height)
         assertEquals(listOf("/$arcid/p1.png"), pageGets.toList())
+        assertEquals("the replaced thumbnail is closed", 1, thumbCloses.get())
 
         val again = fetch()
 
@@ -211,7 +236,9 @@ class CoverCropFetcherTest {
     fun anOrdinaryThumbnail_isServedAsIs() {
         thumbnail = png(350, 500)
 
-        assertArrayEquals(thumbnail, bytesOf(fetch()))
+        val result = fetch()
+        assertEquals("a thumbnail handed back stays open for Coil", 0, thumbCloses.get())
+        assertArrayEquals(thumbnail, bytesOf(result))
         assertEquals(emptyList<String>(), pageGets.toList())
     }
 
@@ -337,5 +364,26 @@ class CoverCropFetcherTest {
         assertEquals(DataSource.DISK, offline.dataSource)
         assertEquals(150, decode(bytesOf(offline)).height)
         assertEquals("a remembered place needs no tank call", 0, tankCalls())
+    }
+
+    @Test
+    fun aCropCancelledWhileThePageLoads_closesTheThumbnail() {
+        pageDelayMs = 2_000 // long enough to cancel in, short enough for the server to shut down
+        runBlocking {
+            val url = server.url("/api/archives/$arcid/thumbnail").toString()
+            val job = launch(Dispatchers.IO) { fetchNow(url, "preview:large:$arcid:0") }
+            awaitUntil(message = "the page was never asked for") { pageGets.isNotEmpty() }
+            job.cancelAndJoin()
+        }
+
+        assertEquals(1, thumbCloses.get())
+    }
+
+    @Test
+    fun theSameTankOnTwoServers_keepsACropForEach() {
+        fetchTank(stamp = 100, base = "/s1")
+        fetchTank(stamp = 100, base = "/s2")
+
+        assertEquals("tank ids and stamps can repeat across servers", 2, pageGets.size)
     }
 }

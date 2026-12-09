@@ -74,7 +74,7 @@ internal class DownloadSearchHelper(private val callback: Callback) {
             bar.setTitle(searchKey)
             bar.cursorToEnd()
         } else {
-            bar.setTitle(R.string.download_search_hint)
+            bar.setTitleHint(R.string.download_search_hint)
         }
 
         bar.setRightDrawable(ContextCompat.getDrawable(context, R.drawable.v_magnify_x24))
