@@ -11,7 +11,7 @@ com.lanraragi.reader.appwidget     | home-screen widget (component name is held 
 com.lanraragi.reader.archive       | archive rules and services: search source, batch writes, deletion
 com.lanraragi.reader.backup        | backup export/import and download-list relinking
 com.lanraragi.reader.category      | LANraragi category rules and membership service
-com.lanraragi.reader.client        | transport: client.api (LRR*Api, interceptors, DTOs) and client.exception
+com.lanraragi.reader.client        | transport: client.api (LRR*Api, thumbnail cache interceptor, DTOs) and client.exception
 com.lanraragi.reader.cover         | cover loading, writing, storage and cache stamps
 com.lanraragi.reader.dao           | Room database, repositories, entity mapping, persisted types
 com.lanraragi.reader.diagnostics   | crash log, diagnostic ring buffer, telemetry
@@ -22,7 +22,7 @@ com.lanraragi.reader.module        | ServiceRegistry modules (app, client, corou
 com.lanraragi.reader.preference    | app-specific Preference subclasses
 com.lanraragi.reader.reading       | reading pipeline: providers, page cache, progress, tank sessions
 com.lanraragi.reader.security      | app lock credentials
-com.lanraragi.reader.server        | server profiles, session, ServerConnection, trust, capability probes
+com.lanraragi.reader.server        | server profiles, session, ServerConnection, trust, auth + cleartext interceptors, capability probes
 com.lanraragi.reader.settings      | modular settings objects (plain preferences, no UI)
 com.lanraragi.reader.shortcuts     | launcher shortcuts and ShortcutsActivity (never rename)
 com.lanraragi.reader.stats         | reading statistics calculators and recorders
