@@ -91,7 +91,7 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
      * page of a two-page spread, else the same page) and the page count
      * whenever any of them changes.
      */
-    var onPageChanged: ((index: Int, last: Int, size: Int) -> Unit)? = null
+    var onPageChanged: ((index: Int, last: Int, size: Int, half: Int) -> Unit)? = null
 
     var layoutMode: Int = 0
         set(value) {
@@ -110,6 +110,8 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
         set(value) {
             if (value != field) {
                 lastIndex = value
+                // A split page reports its half right after its index.
+                currentHalf = GalleryView.HALF_WHOLE
             }
             field = value
             updateSlider()
@@ -127,6 +129,21 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
      */
     val lastShownIndex: Int
         get() = maxOf(lastIndex, currentIndex)
+
+    /**
+     * The half of a wide page read as two halves on screen:
+     * [GalleryView.HALF_FIRST] or [GalleryView.HALF_SECOND] in reading order,
+     * else [GalleryView.HALF_WHOLE].
+     */
+    var currentHalf: Int = GalleryView.HALF_WHOLE
+        private set
+
+    /** GalleryView reported the half of [index] on screen; a stale report (another page) is ignored. */
+    fun setShownHalf(index: Int, half: Int) {
+        if (index != currentIndex || half == currentHalf) return
+        currentHalf = half
+        updateProgress()
+    }
 
     /** A two-page spread (or a page alone after one) shows [first]..[last]. */
     fun setShownPages(first: Int, last: Int) {
@@ -178,12 +195,14 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
     @SuppressLint("SetTextI18n")
     fun updateProgress() {
         val last = lastShownIndex
-        onPageChanged?.invoke(currentIndex, last, size)
+        onPageChanged?.invoke(currentIndex, last, size, currentHalf)
         val progress = mProgress ?: return
         if (size <= 0 || currentIndex < 0) {
             progress.text = null
         } else if (last > currentIndex) {
             progress.text = "${currentIndex + 1}-${last + 1}/$size"
+        } else if (currentHalf != GalleryView.HALF_WHOLE) {
+            progress.text = "${currentIndex + 1}/$size · $currentHalf/2"
         } else {
             progress.text = "${currentIndex + 1}/$size"
         }

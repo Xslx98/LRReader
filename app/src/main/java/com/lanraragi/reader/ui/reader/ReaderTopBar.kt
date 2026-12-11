@@ -78,8 +78,12 @@ class ReaderTopBar(
         title.text = text
     }
 
-    /** "Page 3 / 40" ("Page 3-4 / 40" for a spread), with the tank member's title in tank sessions. */
-    fun setPage(index: Int, last: Int, size: Int) {
+    /**
+     * "Page 3 / 40" ("Page 3-4 / 40" for a spread, "Page 3 / 40 · 1/2" for
+     * the first half of a split page), with the tank member's title in tank
+     * sessions.
+     */
+    fun setPage(index: Int, last: Int, size: Int, half: Int = GalleryView.HALF_WHOLE) {
         if (size <= 0 || index < 0) {
             subtitle.text = null
             return
@@ -87,6 +91,8 @@ class ReaderTopBar(
         val res = subtitle.resources
         val page = if (last > index) {
             res.getString(R.string.reader_top_bar_pages, index + 1, last + 1, size)
+        } else if (half != GalleryView.HALF_WHOLE) {
+            res.getString(R.string.reader_top_bar_page, index + 1, size) + " · $half/2"
         } else {
             res.getString(R.string.reader_top_bar_page, index + 1, size)
         }

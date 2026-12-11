@@ -288,6 +288,8 @@
     <string name="page_menu_share">@string/share</string>
     <string name="page_menu_save">保存</string>
     <string name="page_menu_save_to">保存到 …</string>
+    <string name="page_menu_show_whole">显示整页</string>
+    <string name="page_menu_split_page">切分此页</string>
     <string name="page_menu_set_tank_cover">设为合订本封面</string>
     <string name="page_menu_set_cover">设为封面</string>
     <string name="gallery_menu_title">菜单</string>
@@ -559,6 +561,7 @@
     <string name="settings_read_two_page_landscape">仅横屏</string>
     <string name="settings_read_two_page_always">始终</string>
     <string name="settings_read_first_page_alone">首页单独显示</string>
+    <string name="settings_read_split_wide_pages">竖屏时切分宽页</string>
     <string name="reader_shift_pairing">配对错开一页</string>
     <string name="settings_read_two_page_summary">%s\n页面缩放和开页位置只对单页生效。</string>
     <string name="settings_read_start_position_top_left">左上角</string>
@@ -980,6 +983,7 @@
     <string name="reader_top_bar_pages">第 %1$d-%2$d / %3$d 页</string>
     <string name="cd_reader_page">第 %1$d 页，共 %2$d 页</string>
     <string name="cd_reader_pages">第 %1$d–%2$d 页，共 %3$d 页</string>
+    <string name="cd_reader_page_part">第 %1$d 页，第 %2$d/2 部分，共 %3$d 页</string>
     <string name="cd_toggle_reader_menu">显示或隐藏菜单</string>
     <string name="cd_rating_stars">%1$s 星，满分 5 星</string>
     <string name="cd_stop_auto_read">停止自动翻页</string>

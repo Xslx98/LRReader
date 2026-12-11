@@ -78,6 +78,7 @@ class StampOverlayView @JvmOverloads constructor(
     private var touchStamp: ReaderStamp? = null
     private var touchPage0 = 0
     private var touchRect: RectF? = null
+    private var touchPageRect: RectF? = null
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
@@ -88,10 +89,12 @@ class StampOverlayView @JvmOverloads constructor(
         super.onDraw(canvas)
         val provider = stampsProvider ?: return
         for (t in transforms) {
+            val visible = t.clip ?: t.imageRect
             for (stamp in provider(t.index)) {
                 if (dragging && stamp.id == touchStamp?.id) continue
                 val (cx, cy) = markerCenter(stamp, t.imageRect)
-                drawMarker(canvas, cx, cy)
+                // A half of a split page: the other half's markers stay hidden.
+                if (visible.contains(cx, cy)) drawMarker(canvas, cx, cy)
             }
         }
         if (dragging) drawMarker(canvas, dragX, dragY)
@@ -126,7 +129,8 @@ class StampOverlayView @JvmOverloads constructor(
                 // Intentionally frozen at DOWN for drag stability; an in-flight
                 // page animation may drift the live transforms, which is accepted
                 // (norms are relative and self-correct next render).
-                touchRect = hit.second.imageRect
+                touchRect = hit.second.clip ?: hit.second.imageRect
+                touchPageRect = hit.second.imageRect
                 dragging = false
                 return true
             }
@@ -162,7 +166,7 @@ class StampOverlayView @JvmOverloads constructor(
 
     private fun onTouchUp(cb: Callback, event: MotionEvent): Boolean {
         if (placing) {
-            val t = transforms.firstOrNull { it.imageRect.contains(event.x, event.y) }
+            val t = transforms.firstOrNull { (it.clip ?: it.imageRect).contains(event.x, event.y) }
             if (t != null) {
                 cb.onPlaceRequested(
                     t.index,
@@ -175,11 +179,13 @@ class StampOverlayView @JvmOverloads constructor(
         val stamp = touchStamp ?: return false
         if (dragging) {
             val rect = touchRect
-            if (rect != null) {
+            val page = touchPageRect
+            if (rect != null && page != null) {
+                // Dragged within the shown rect (a half's clip), stored against the whole page.
                 cb.onStampDropped(
                     stamp, touchPage0,
-                    StampGeometry.screenToNorm(dragX, rect.left, rect.width()),
-                    StampGeometry.screenToNorm(dragY, rect.top, rect.height()),
+                    StampGeometry.screenToNorm(dragX, page.left, page.width()),
+                    StampGeometry.screenToNorm(dragY, page.top, page.height()),
                 )
             }
         } else {
@@ -201,6 +207,7 @@ class StampOverlayView @JvmOverloads constructor(
     private fun resetTouch() {
         touchStamp = null
         touchRect = null
+        touchPageRect = null
         dragging = false
         invalidate()
     }
@@ -210,9 +217,10 @@ class StampOverlayView @JvmOverloads constructor(
         val hitRadius = markerRadius * HIT_SLOP_FACTOR
         // Last transform drawn last = topmost; iterate in reverse for hits.
         for (t in transforms.asReversed()) {
+            val visible = t.clip ?: t.imageRect
             for (stamp in provider(t.index).asReversed()) {
                 val (cx, cy) = markerCenter(stamp, t.imageRect)
-                if (hypot(x - cx, y - cy) <= hitRadius) return stamp to t
+                if (visible.contains(cx, cy) && hypot(x - cx, y - cy) <= hitRadius) return stamp to t
             }
         }
         return null

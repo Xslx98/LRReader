@@ -362,6 +362,8 @@
     <string name="page_menu_share">@string/share</string>
     <string name="page_menu_save">Save</string>
     <string name="page_menu_save_to">Save to …</string>
+    <string name="page_menu_show_whole">Show whole page</string>
+    <string name="page_menu_split_page">Split page</string>
     <string name="page_menu_set_tank_cover">Set as tankoubon cover</string>
     <string name="page_menu_set_cover">Set as cover</string>
     <string name="gallery_menu_title">Menu</string>
@@ -660,6 +662,7 @@
     <string name="settings_read_two_page_landscape">Landscape only</string>
     <string name="settings_read_two_page_always">Always</string>
     <string name="settings_read_first_page_alone">First page alone</string>
+    <string name="settings_read_split_wide_pages">Split wide pages in portrait</string>
     <string name="reader_shift_pairing">Shift pairing by one</string>
     <string name="settings_read_two_page_summary">%s\nPage scaling and start position apply to single pages only.</string>
     <string name="settings_read_start_position_top_left">Top left</string>
@@ -1052,6 +1055,7 @@
     <string name="reader_top_bar_pages">Page %1$d-%2$d / %3$d</string>
     <string name="cd_reader_page">Page %1$d of %2$d</string>
     <string name="cd_reader_pages">Pages %1$d to %2$d of %3$d</string>
+    <string name="cd_reader_page_part">Page %1$d, part %2$d of 2, of %3$d</string>
     <string name="cd_toggle_reader_menu">Show or hide the menu</string>
     <string name="cd_rating_stars">Rated %1$s out of 5</string>
     <string name="reader_top_bar_tank_page" translatable="false">%1$s · %2$s</string>

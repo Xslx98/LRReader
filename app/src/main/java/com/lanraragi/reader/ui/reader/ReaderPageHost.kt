@@ -33,6 +33,9 @@ class ReaderPageHost(private val activity: Activity) {
     /** Scale-mode fit the cached decoded pages were sampled for (Image.readerSampleSize). */
     private var pageFit: PageFit? = null
 
+    /** [ReadingSettings.isSplitWideEffective] the pages were decoded for. */
+    private var splitWide = false
+
     /** The book whose pairing is stored ([ReaderLaunch.pairingKey]); set before [attach]. */
     var pairingKey: Pair<Long, String>? = null
     // Set in attach: this host is built with the activity, before it has a context.
@@ -65,6 +68,7 @@ class ReaderPageHost(private val activity: Activity) {
         val adapter = PageAdapter(glRootView, provider, onDataChanged)
         this.adapter = adapter
         pageFit = ReadingSettings.getPageFit()
+        splitWide = ReadingSettings.isSplitWideEffective()
         AnimatorDurationScale.refresh(activity)
         val galleryView = ReaderGalleryViews.build(activity, adapter, listener, startPage)
         this.galleryView = galleryView
@@ -74,6 +78,7 @@ class ReaderPageHost(private val activity: Activity) {
         provider.setListener(adapter)
         provider.setGLRoot(glRootView)
         galleryView.setSpreadMode(ReadingSettings.getSpreadReading())
+        galleryView.setSplitMode(splitMode())
         firstPageAlone = ReadingSettings.getSpreadFirstPageAlone()
         pairingStore = SpreadPairingStore.of(activity)
         val key = pairingKey
@@ -83,6 +88,10 @@ class ReaderPageHost(private val activity: Activity) {
         return galleryView
     }
 
+    /** Wide pages read as halves in portrait while the setting is on (the pager decides when). */
+    private fun splitMode(): Int =
+        if (ReadingSettings.getSplitWidePages()) GalleryView.SPLIT_PORTRAIT else GalleryView.SPLIT_OFF
+
     /** The page-view side of a settings-dialog change. */
     fun applySettings(
         provider: GalleryProvider2?,
@@ -90,7 +99,10 @@ class ReaderPageHost(private val activity: Activity) {
     ) {
         val gv = galleryView ?: return
         val pageFit = PageFit.of(layoutMode, scaleMode)
-        val fitChanged = pageFit != this.pageFit
+        // Splitting changes the fit a wide page is sampled for (FW-1), and
+        // leaving the long strip can flip it with the same fit.
+        val splitWide = ReadingSettings.isSplitWideEffective()
+        val fitChanged = pageFit != this.pageFit || splitWide != this.splitWide
         if (fitChanged) {
             // Decoded pages are sampled for the old fit (a FIT-sampled wide
             // page is far too small for fit height): drop the cached ones so
@@ -98,10 +110,12 @@ class ReaderPageHost(private val activity: Activity) {
             // old fit is refused when it publishes. The pages on screen are
             // reloaded below, once the new modes are posted.
             this.pageFit = pageFit
+            this.splitWide = splitWide
             provider?.onPageFitChanged()
         }
         gv.layoutMode = layoutMode
         gv.setSpreadMode(ReadingSettings.getSpreadReading())
+        gv.setSplitMode(splitMode())
         val alone = ReadingSettings.getSpreadFirstPageAlone()
         if (alone != firstPageAlone) {
             firstPageAlone = alone

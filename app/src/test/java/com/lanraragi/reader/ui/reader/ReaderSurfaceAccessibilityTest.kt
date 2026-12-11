@@ -5,6 +5,7 @@ import android.view.View
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.framework.lib.glgallery.GalleryView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -62,7 +63,7 @@ class ReaderSurfaceAccessibilityTest {
     fun theDescriptionFollowsTheSlidersPageLikeTheTopBar() {
         val slider = GallerySliderController()
         val topBar = mutableListOf<String>()
-        ReaderChromeController.followPage(slider, surface) { index, last, size -> topBar += "$index-$last/$size" }
+        ReaderChromeController.followPage(slider, surface) { index, last, size, _ -> topBar += "$index-$last/$size" }
         // Before the provider reports a size there is no page to name.
         assertNull(surface.contentDescription)
 
@@ -72,5 +73,19 @@ class ReaderSurfaceAccessibilityTest {
         slider.setShownPages(2, 3)
         assertEquals("Pages 3 to 4 of 20", surface.contentDescription)
         assertEquals(listOf("0-0/0", "0-0/20", "2-2/20", "2-3/20"), topBar.distinct())
+    }
+
+    @Test
+    fun theDescriptionNamesTheHalfOfASplitPage() {
+        val slider = GallerySliderController()
+        val halves = mutableListOf<Int>()
+        ReaderChromeController.followPage(slider, surface) { _, _, _, half -> halves += half }
+        slider.size = 20
+        slider.currentIndex = 2
+        slider.setShownHalf(2, GalleryView.HALF_SECOND)
+        assertEquals("Page 3, part 2 of 2, of 20", surface.contentDescription)
+        assertEquals(GalleryView.HALF_SECOND, halves.last())
+        slider.currentIndex = 3
+        assertEquals("Page 4 of 20", surface.contentDescription)
     }
 }

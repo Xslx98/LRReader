@@ -250,6 +250,8 @@
     <string name="page_menu_share">@string/share</string>
     <string name="page_menu_save">保存</string>
     <string name="page_menu_save_to">名前を付けて保存</string>
+    <string name="page_menu_show_whole">ページ全体を表示</string>
+    <string name="page_menu_split_page">ページを分割</string>
     <string name="page_menu_set_tank_cover">単行本の表紙に設定</string>
     <string name="page_menu_set_cover">表紙に設定</string>
     <string name="gallery_menu_title">メニュー</string>
@@ -516,6 +518,7 @@
     <string name="settings_read_two_page_landscape">横向きのみ</string>
     <string name="settings_read_two_page_always">常に</string>
     <string name="settings_read_first_page_alone">最初のページを単独で表示</string>
+    <string name="settings_read_split_wide_pages">縦向きで横長ページを分割</string>
     <string name="reader_shift_pairing">ペアを1ページずらす</string>
     <string name="settings_read_two_page_summary">%s\n拡大と開く位置は1ページ表示のみ有効です。</string>
     <string name="settings_read_start_position_top_left">左上隅</string>
@@ -893,6 +896,7 @@
     <string name="reader_top_bar_pages">%1$d-%2$d / %3$d ページ</string>
     <string name="cd_reader_page">%2$d ページ中 %1$d ページ</string>
     <string name="cd_reader_pages">%3$d ページ中 %1$d〜%2$d ページ</string>
+    <string name="cd_reader_page_part">%3$d ページ中 %1$d ページ、2 分割の %2$d 番目</string>
     <string name="cd_toggle_reader_menu">メニューの表示/非表示</string>
     <string name="cd_rating_stars">評価 %1$s / 5</string>
     <string name="cd_stop_auto_read">自動送りを停止</string>

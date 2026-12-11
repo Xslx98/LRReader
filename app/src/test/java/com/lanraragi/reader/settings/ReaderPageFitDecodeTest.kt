@@ -49,7 +49,33 @@ class ReaderPageFitDecodeTest {
     fun tearDown() {
         ReadingSettings.putReadingDirection(GalleryView.LAYOUT_RIGHT_TO_LEFT)
         ReadingSettings.putPageScaling(GalleryView.SCALE_FIT)
+        ReadingSettings.putSplitWidePages(false)
+        ReadingSettings.putSpreadReading(GalleryView.SPREAD_OFF)
         Image.pageFitSource = { PageFit.FIT }
+        Image.splitWideSource = { false }
+    }
+
+    @Test
+    fun `split wide pages decodes a two-page scan for its half in a pager layout only`() {
+        ReadingSettings.putReadingDirection(GalleryView.LAYOUT_RIGHT_TO_LEFT)
+        ReadingSettings.putPageScaling(GalleryView.SCALE_FIT)
+        val scan = pngFile(2800, 2000)
+        val whole = readerDecode(scan).also { it.recycle() }.width
+
+        ReadingSettings.putSplitWidePages(true)
+        val half = readerDecode(scan)
+        assertTrue("a half fills the portrait screen: ${half.width} vs $whole", half.width > whole)
+        assertTrue("each half at least 1x of the screen width", half.width / 2 >= 270)
+        half.recycle()
+
+        ReadingSettings.putSpreadReading(GalleryView.SPREAD_ALWAYS)
+        assertEquals("spreads always: no halves", whole, readerDecode(scan).also { it.recycle() }.width)
+        ReadingSettings.putSpreadReading(GalleryView.SPREAD_OFF)
+        ReadingSettings.putReadingDirection(GalleryView.LAYOUT_TOP_TO_BOTTOM)
+        ReadingSettings.putPageScaling(GalleryView.SCALE_FIT)
+        val strip = readerDecode(scan).also { it.recycle() }.width
+        ReadingSettings.putSplitWidePages(false)
+        assertEquals("the long strip shows pages whole", readerDecode(scan).also { it.recycle() }.width, strip)
     }
 
     private fun pngFile(width: Int, height: Int): File {

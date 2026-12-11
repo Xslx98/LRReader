@@ -298,6 +298,8 @@
     <string name="page_menu_share">@string/share</string>
     <string name="page_menu_save">Guardar</string>
     <string name="page_menu_save_to">Guardar en…</string>
+    <string name="page_menu_show_whole">Mostrar página completa</string>
+    <string name="page_menu_split_page">Dividir página</string>
     <string name="page_menu_set_tank_cover">Usar como portada del tankoubon</string>
     <string name="page_menu_set_cover">Usar como portada</string>
     <string name="gallery_menu_title">Menú</string>
@@ -600,6 +602,7 @@
     <string name="settings_read_two_page_landscape">Solo en horizontal</string>
     <string name="settings_read_two_page_always">Siempre</string>
     <string name="settings_read_first_page_alone">Primera página sola</string>
+    <string name="settings_read_split_wide_pages">Dividir páginas anchas en vertical</string>
     <string name="reader_shift_pairing">Desplazar el emparejamiento una página</string>
     <string name="settings_read_two_page_summary">%s\nLa escala y la posición de inicio solo se aplican a páginas sueltas.</string>
     <string name="settings_read_start_position_top_left">Arriba a la izquierda</string>
@@ -1014,6 +1017,7 @@ Esta acción no se puede deshacer.</string>
     <string name="reader_top_bar_pages">Página %1$d-%2$d / %3$d</string>
     <string name="cd_reader_page">Página %1$d de %2$d</string>
     <string name="cd_reader_pages">Páginas %1$d a %2$d de %3$d</string>
+    <string name="cd_reader_page_part">Página %1$d, parte %2$d de 2, de %3$d</string>
     <string name="cd_toggle_reader_menu">Mostrar u ocultar el menú</string>
     <string name="cd_rating_stars">Valoración: %1$s de 5</string>
     <string name="cd_stop_auto_read">Detener transferencia automática</string>

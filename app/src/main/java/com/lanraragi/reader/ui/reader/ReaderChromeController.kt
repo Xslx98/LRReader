@@ -18,6 +18,7 @@ import androidx.core.view.updatePadding
 import com.lanraragi.framework.util.MathUtils
 import com.lanraragi.framework.util.ViewUtils
 import com.lanraragi.framework.widget.ColorView
+import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.widget.GalleryHeader
@@ -292,20 +293,26 @@ class ReaderChromeController(private val activity: Activity) {
         internal fun followPage(
             slider: GallerySliderController,
             surface: View,
-            showPage: (index: Int, last: Int, size: Int) -> Unit,
+            showPage: (index: Int, last: Int, size: Int, half: Int) -> Unit,
         ) {
-            val update = { index: Int, last: Int, size: Int ->
-                showPage(index, last, size)
-                surface.contentDescription = pageDescription(surface.resources, index, last, size)
+            val update = { index: Int, last: Int, size: Int, half: Int ->
+                showPage(index, last, size, half)
+                surface.contentDescription = pageDescription(surface.resources, index, last, size, half)
             }
-            update(slider.currentIndex, slider.currentIndex, slider.size)
+            update(slider.currentIndex, slider.currentIndex, slider.size, slider.currentHalf)
             slider.onPageChanged = update
         }
 
-        /** "Page 3 of 20", or "Pages 3 to 4 of 20" for a spread; null before the size is known. */
-        internal fun pageDescription(res: Resources, index: Int, last: Int, size: Int): String? = when {
+        /**
+         * "Page 3 of 20", "Pages 3 to 4 of 20" for a spread, or "Page 3, part
+         * 1 of 2, of 20" for a half of a split page; null before the size is known.
+         */
+        internal fun pageDescription(
+            res: Resources, index: Int, last: Int, size: Int, half: Int = GalleryView.HALF_WHOLE,
+        ): String? = when {
             size <= 0 || index < 0 -> null
             last > index -> res.getString(R.string.cd_reader_pages, index + 1, last + 1, size)
+            half != GalleryView.HALF_WHOLE -> res.getString(R.string.cd_reader_page_part, index + 1, half, size)
             else -> res.getString(R.string.cd_reader_page, index + 1, size)
         }
 

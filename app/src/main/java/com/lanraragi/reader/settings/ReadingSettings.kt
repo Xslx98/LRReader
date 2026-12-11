@@ -99,6 +99,34 @@ object ReadingSettings {
     @JvmStatic
     fun putSpreadFirstPageAlone(value: Boolean) = Settings.putBoolean(KEY_SPREAD_FIRST_PAGE_ALONE, value)
 
+    // --- Split wide pages in portrait (read per decode, cached) ---
+    const val KEY_SPLIT_WIDE_PAGES = "split_wide_pages"
+    private const val DEFAULT_SPLIT_WIDE_PAGES = false
+
+    @Volatile
+    private var cachedSplitWidePages: Boolean = DEFAULT_SPLIT_WIDE_PAGES
+
+    /** The setting: read a two-page scan as two halves while the reader is in portrait. */
+    @JvmStatic
+    fun getSplitWidePages(): Boolean = cachedSplitWidePages
+
+    @JvmStatic
+    fun putSplitWidePages(value: Boolean) {
+        Settings.putBoolean(KEY_SPLIT_WIDE_PAGES, value)
+        cachedSplitWidePages = value
+    }
+
+    /**
+     * Whether the reader may split wide pages at all: the setting, in a pager
+     * layout (the long strip shows pages whole), with spreads not shown
+     * always. Decodes sample for the half-page fit while this holds.
+     */
+    @JvmStatic
+    fun isSplitWideEffective(): Boolean =
+        cachedSplitWidePages &&
+            cachedReadingDirection != GalleryView.LAYOUT_TOP_TO_BOTTOM &&
+            getSpreadReading() != GalleryView.SPREAD_ALWAYS
+
     // --- Page Turn Transfer Time ---
     const val KEY_START_TRANSFER_TIME = "start_transfer_time"
     private const val DEFAULT_START_TRANSFER_TIME = 2
@@ -336,6 +364,8 @@ object ReadingSettings {
                 KEY_START_POSITION -> cachedStartPosition = GalleryView.sanitizeStartPosition(
                     Settings.getIntFromStr(KEY_START_POSITION, DEFAULT_START_POSITION)
                 )
+                KEY_SPLIT_WIDE_PAGES -> cachedSplitWidePages =
+                    Settings.getBoolean(KEY_SPLIT_WIDE_PAGES, DEFAULT_SPLIT_WIDE_PAGES)
                 KEY_KEEP_SCREEN_ON -> cachedKeepScreenOn =
                     Settings.getBoolean(KEY_KEEP_SCREEN_ON, DEFAULT_KEEP_SCREEN_ON)
                 KEY_READER_CONTINUATION -> cachedReaderContinuation =
@@ -381,6 +411,7 @@ object ReadingSettings {
             Settings.getIntFromStr(KEY_START_POSITION, DEFAULT_START_POSITION)
         )
         cachedKeepScreenOn = Settings.getBoolean(KEY_KEEP_SCREEN_ON, DEFAULT_KEEP_SCREEN_ON)
+        cachedSplitWidePages = Settings.getBoolean(KEY_SPLIT_WIDE_PAGES, DEFAULT_SPLIT_WIDE_PAGES)
         cachedReaderContinuation = Settings.getBoolean(
             KEY_READER_CONTINUATION, DEFAULT_READER_CONTINUATION
         )
@@ -407,6 +438,8 @@ object ReadingSettings {
         // decision 2026-10-06); read live, so a settings change reaches the
         // next decode.
         Image.pageFitSource = ::getPageFit
+        // Wide pages read as halves are sampled for the half-page fit (FW-1).
+        Image.splitWideSource = ::isSplitWideEffective
     }
 
     /** How the reader shows a page at 1x zoom: reading direction + scale mode. */
