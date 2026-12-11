@@ -48,7 +48,8 @@ internal const val DIAG_TAG = "Progress"
 
 abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes()) {
 
-    private val galleryViewAttached = CompletableDeferred<GalleryView>()
+    @Volatile
+    private var galleryViewAttached = CompletableDeferred<GalleryView>()
 
     /** Optional reference to GalleryView for async page navigation. */
     @Volatile
@@ -339,9 +340,16 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     /** Writes a recorded local position now: the reader is pausing or the provider stopping. */
     fun flushLocalProgress() = deferredLocalSave.flush()
 
+    /**
+     * Drops the GalleryView, including the one a completed attach wait holds:
+     * the progress sync can keep this provider alive past the reader's
+     * onDestroy (Neon audit 2026-12-10 A2).
+     */
     override fun stop() {
         flushLocalProgress()
         super.stop()
+        galleryView = null
+        galleryViewAttached = CompletableDeferred()
         lifecycleRef.updateAndGet { it.stopped() }
     }
 

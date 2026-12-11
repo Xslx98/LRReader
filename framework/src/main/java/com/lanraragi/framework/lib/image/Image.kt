@@ -130,6 +130,8 @@ class Image private constructor(
             )
         }
 
+        if (readerFit != null && !hardware) convertForUpload()
+
         // Compute immutable properties from the guaranteed non-null drawable
         val initDrawable = checkNotNull(mDrawableRef.get()) {
             "Image has no drawable after initialization"
@@ -146,6 +148,29 @@ class Image private constructor(
             residentBytes(width, height, bitmap.allocationByteCount, bitmap.config)
         }
         if (animated) initDrawable.callback = FrameClock()
+    }
+
+    /**
+     * A reader page goes to the GL tile upload, which reads ARGB_8888 only. A
+     * 16-bit PNG or 10-bit AVIF/HEIF page decodes to another config; convert it
+     * here, on the decoder thread, instead of at the first tile upload on the
+     * GL render thread (a frame spike per page), and drop the source so the
+     * page holds 4 bytes per pixel, not 8 + 4 (Neon audit 2026-12-10 P10).
+     * An OutOfMemoryError frees the source and propagates, so the decode is
+     * retried at half size like any other OOM ([decodeWithOomRetry]); a copy
+     * that fails otherwise leaves the source for [texImage] to copy.
+     */
+    private fun convertForUpload() {
+        val source = (mDrawableRef.get() as? BitmapDrawable)?.bitmap ?: return
+        if (!needsArgb8888Copy(source.config) || source.config == Bitmap.Config.HARDWARE) return
+        val copy = try {
+            source.copy(Bitmap.Config.ARGB_8888, false)
+        } catch (e: OutOfMemoryError) {
+            source.recycle()
+            throw e
+        } ?: return
+        mDrawableRef.set(copy.toDrawable(Resources.getSystem()))
+        source.recycle()
     }
 
     val isRecycled: Boolean
@@ -248,8 +273,9 @@ class Image private constructor(
                     val bmp = drawable.bitmap
                     if (bmp == null || bmp.isRecycled) return  // Bitmap already recycled
                     if (needsArgb8888Copy(bmp.config)) {
-                        // The native upload copies 4 bytes per pixel; 16-bit PNG or
-                        // 10-bit AVIF/HEIF pages decode to other configs.
+                        // The native upload copies 4 bytes per pixel. Reader pages
+                        // are converted at decode ([convertForUpload]); this covers
+                        // other images and a conversion whose copy failed.
                         mUploadCopy?.takeIf { !it.isRecycled }
                             ?: bmp.copy(Bitmap.Config.ARGB_8888, false).also { mUploadCopy = it }
                             ?: return
