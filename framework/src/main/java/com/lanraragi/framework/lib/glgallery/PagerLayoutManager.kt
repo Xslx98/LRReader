@@ -19,6 +19,7 @@ package com.lanraragi.framework.lib.glgallery
 import android.content.Context
 import android.graphics.Rect
 import android.util.Log
+import android.util.SparseBooleanArray
 import android.view.ViewConfiguration
 import android.view.animation.Interpolator
 import androidx.annotation.IntDef
@@ -94,7 +95,7 @@ internal class PagerLayoutManager(
     private var spreadMode = GalleryView.SPREAD_OFF
     private var spreadActive = false
     private val planner = SpreadPlanner()
-    private val plannerPages = object : SpreadPlanner.Pages {
+    private val plannerPages = object : SpreadPlanner.Pages, SplitPlanner.Pages {
         override fun pageCount(): Int {
             val adapter = this@PagerLayoutManager.adapter ?: return 0
             return adapter.size()
@@ -109,7 +110,29 @@ internal class PagerLayoutManager(
             val adapter = this@PagerLayoutManager.adapter ?: return false
             return adapter.isPairBreak(index)
         }
+
+        override fun isAnimated(index: Int): Boolean {
+            val adapter = this@PagerLayoutManager.adapter ?: return false
+            return adapter.isAnimatedPage(index)
+        }
+
+        override fun isUnsplit(index: Int): Boolean = unsplitPages.get(index)
     }
+
+    // Wide pages read as two halves in portrait (split mode). While it is
+    // inactive every split branch below is skipped. While it is active, index
+    // is still the page of the current slot, and current.half says which half.
+    private var splitMode = GalleryView.SPLIT_OFF
+    private var splitActive = false
+    private val splitPlanner = SplitPlanner()
+
+    // The wide pages the reader asked to see whole (togglePageSplit); this
+    // pager's lifetime only, and dropped with the data (indices move).
+    private val unsplitPages = SparseBooleanArray()
+
+    // How the reader reached the current page: a page found wide only once it
+    // is on screen shows the half on the side they came from.
+    private var arrivedBackward = false
 
     /** What gestures move: the spread's shared viewport, or the single page's image. */
     private val currentTarget: PanTarget?
@@ -195,6 +218,77 @@ internal class PagerLayoutManager(
         cancelAllAnimations()
         removeAllPages()
         resetParameters()
+    }
+
+    fun setSplitMode(splitMode: Int) {
+        if (this.splitMode == splitMode) {
+            return
+        }
+        this.splitMode = splitMode
+        if (adapter != null) {
+            galleryView.requestFill()
+        }
+    }
+
+    // Halves need a portrait view and no spread; switching rebuilds the slots
+    // around index, landing on its first half.
+    private fun updateSplitActive(width: Int, height: Int) {
+        val active = !spreadActive && splitMode == GalleryView.SPLIT_PORTRAIT && height > width
+        if (active == splitActive) {
+            return
+        }
+        splitActive = active
+        cancelAllAnimations()
+        removeAllPages()
+        resetParameters()
+    }
+
+    /** See [GalleryView.togglePageSplit]. */
+    fun togglePageSplit(page: Int) {
+        if (unsplitPages.get(page)) {
+            unsplitPages.delete(page)
+        } else {
+            unsplitPages.put(page, true)
+        }
+        if (splitActive && adapter != null && page >= 0) {
+            landOn(page)
+        }
+    }
+
+    // A landing afresh on [index]: every slot is rebuilt, a split page shows
+    // its first half.
+    private fun landOn(index: Int) {
+        cancelAllAnimations()
+        resetParameters()
+        this.index = index
+        removeProgress()
+        removeErrorView()
+        removeAllPages()
+        galleryView.requestFill()
+    }
+
+    private val currentSegment: Segment
+        get() = Segment.of(index, current.half)
+
+    // Crops [page] to [half]; right to left the first half is the right one.
+    private fun applyHalf(page: GalleryPageView, half: Int) {
+        val image = page.imageView
+        val firstOnLeft = mode == MODE_LEFT_TO_RIGHT
+        when (half) {
+            GalleryView.HALF_FIRST ->
+                if (firstOnLeft) image.setHorizontalCrop(0f, SPLIT_POINT) else image.setHorizontalCrop(SPLIT_POINT, 1f)
+            GalleryView.HALF_SECOND ->
+                if (firstOnLeft) image.setHorizontalCrop(SPLIT_POINT, 1f) else image.setHorizontalCrop(0f, SPLIT_POINT)
+            else -> image.setHorizontalCrop(0f, 1f)
+        }
+        image.setScaleOffset(scaleMode, startPosition, scaleValue)
+    }
+
+    // A slot already on screen changes half in place: same view, same texture.
+    private fun setHalf(slot: PageSlot, half: Int) {
+        slot.half = half
+        val first = slot.first ?: return
+        applyHalf(first, half)
     }
 
     fun setInterval(interval: Int) {
@@ -312,6 +406,7 @@ internal class PagerLayoutManager(
     }
 
     private fun clearSlot(slot: PageSlot) {
+        slot.half = GalleryView.HALF_WHOLE
         val first = slot.first
         if (first != null) {
             removePage(first)
@@ -377,13 +472,20 @@ internal class PagerLayoutManager(
         galleryView.addComponent(page, page.layoutParams)
     }
 
-    /** Shows page [index] in the empty [slot] and returns its page view. */
-    private fun fillSlot(slot: PageSlot, index: Int): GalleryPageView {
+    /** Shows page [index] (or its [half]) in the empty [slot] and returns its page view. */
+    private fun fillSlot(slot: PageSlot, index: Int, half: Int = GalleryView.HALF_WHOLE): GalleryPageView {
         val page = obtainPage()
         slot.first = page
+        slot.half = half
+        // Before bind: the other half of the page may hand its image over at once.
+        if (half != GalleryView.HALF_WHOLE) applyHalf(page, half)
         addPage(page)
         (adapter ?: throw AssertionError(NOT_ATTACHED)).bind(page, index)
         return page
+    }
+
+    private fun fillSlot(slot: PageSlot, segment: Segment) {
+        fillSlot(slot, segment.page, segment.half)
     }
 
     /** Shows [spread] in the empty [slot]: its first page, and the second as the partner. */
@@ -535,8 +637,15 @@ internal class PagerLayoutManager(
         }
 
         updateSpreadActive(width, height)
+        // Before either branch returns: a spread switched on turns split off.
+        updateSplitActive(width, height)
         if (spreadActive) {
             fillSpreadPages(size)
+            layoutSlots(width, height)
+            return
+        }
+        if (splitActive) {
+            fillSplitPages()
             layoutSlots(width, height)
             return
         }
@@ -585,6 +694,63 @@ internal class PagerLayoutManager(
             fillSpreadSlot(next, planner.spreadAfter(plannerPages, last))
         } else if (next.first != null && last >= size - 1) {
             clearSlot(next)
+        }
+    }
+
+    // The split path of fillPages: the current page or half and its neighbours.
+    private fun fillSplitPages() {
+        val current = this.current
+        if (current.first == null) {
+            // Open, resume, a jump, rotation, a data change or switching
+            // split on: the first half of a wide page.
+            arrivedBackward = false
+            fillSlot(current, splitPlanner.landing(plannerPages, index))
+        }
+        val segment = currentSegment
+        val before = splitPlanner.before(plannerPages, segment)
+        val previous = this.previous
+        if (previous.first == null && !before.isNone) {
+            fillSlot(previous, before)
+        } else if (previous.first != null && before.isNone) {
+            clearSlot(previous)
+        }
+        val after = splitPlanner.after(plannerPages, segment)
+        val next = this.next
+        if (next.first == null && !after.isNone) {
+            fillSlot(next, after)
+        } else if (next.first != null && after.isNone) {
+            clearSlot(next)
+        }
+    }
+
+    /**
+     * A slot planned before a page's aspect (or that it is animated) was
+     * known may now be the wrong page or half. The current one changes half
+     * in place, on the side the reader came from; a wrong neighbour is
+     * dropped, and fill plans it again. Only at rest, so a page never changes
+     * under the finger or mid-settle: a drag or settle carries on with what
+     * it shows, and the slots catch up when it ends (SmoothScroller.onFinish,
+     * onUp) or a key turns.
+     */
+    private fun recheckSplitSlots() {
+        if (!splitActive || current.first == null || offset != 0) {
+            return
+        }
+        updateCurrentHalf()
+        val segment = currentSegment
+        var refill = false
+        val previous = this.previous
+        if (previous.first != null && !previous.holdsSegment(splitPlanner.before(plannerPages, segment))) {
+            clearSlot(previous)
+            refill = true
+        }
+        val next = this.next
+        if (next.first != null && !next.holdsSegment(splitPlanner.after(plannerPages, segment))) {
+            clearSlot(next)
+            refill = true
+        }
+        if (refill) {
+            galleryView.requestFill()
         }
     }
 
@@ -652,6 +818,10 @@ internal class PagerLayoutManager(
             galleryView.onTransferEnd()
         }
 
+        if (offset == 0) {
+            recheckSplitSlots()
+        }
+
         // Scroll
         if (offset != 0) {
             val width = galleryView.width
@@ -695,6 +865,10 @@ internal class PagerLayoutManager(
     }
 
     private fun pagePrevious() {
+        if (splitActive) {
+            splitPagePrevious()
+            return
+        }
         if (index <= 0) {
             return
         }
@@ -731,6 +905,57 @@ internal class PagerLayoutManager(
         }
     }
 
+    // pagePrevious over halves: the previous slot (a page, or the first half
+    // of the page on screen) becomes current.
+    private fun splitPagePrevious() {
+        val target = splitPlanner.before(plannerPages, currentSegment)
+        if (target.isNone) {
+            return
+        }
+        val recycled = next
+        clearSlot(recycled)
+        next = current
+        current = previous
+        previous = recycled
+
+        // The slot may hold what was planned before an aspect was known:
+        // index follows what is on screen, and neighbours plan from it.
+        if (current.first == null) {
+            fillSlot(current, target)
+        }
+        index = current.first?.index ?: target.page
+        arrivedBackward = true
+        val before = splitPlanner.before(plannerPages, currentSegment)
+        if (!before.isNone) {
+            fillSlot(recycled, before)
+        }
+    }
+
+    // pageNext over halves: the next slot becomes current.
+    private fun splitPageNext() {
+        val target = splitPlanner.after(plannerPages, currentSegment)
+        if (target.isNone) {
+            return
+        }
+        val recycled = previous
+        clearSlot(recycled)
+        previous = current
+        current = next
+        next = recycled
+
+        // The slot may hold what was planned before an aspect was known:
+        // index follows what is on screen, and neighbours plan from it.
+        if (current.first == null) {
+            fillSlot(current, target)
+        }
+        index = current.first?.index ?: target.page
+        arrivedBackward = false
+        val after = splitPlanner.after(plannerPages, currentSegment)
+        if (!after.isNone) {
+            fillSlot(recycled, after)
+        }
+    }
+
     // pageNext over spreads: the next slot becomes current.
     private fun spreadPageNext(size: Int) {
         val last = lastShownIndex
@@ -754,6 +979,10 @@ internal class PagerLayoutManager(
     private fun pageNext() {
         val adapter = this.adapter ?: throw AssertionError(NOT_ATTACHED)
         val size = adapter.size()
+        if (splitActive) {
+            splitPageNext()
+            return
+        }
         if (spreadActive) {
             spreadPageNext(size)
             return
@@ -1007,8 +1236,9 @@ internal class PagerLayoutManager(
         removeAllPages()
         // Reset parameters
         resetParameters()
-        // Pair breaks may have moved.
+        // Pair breaks may have moved, and so may the pages the reader unsplit.
         parityIndex = GalleryPageView.INVALID_INDEX
+        unsplitPages.clear()
         galleryView.requestFill()
     }
 
@@ -1019,6 +1249,12 @@ internal class PagerLayoutManager(
      * already passed never move.
      */
     override fun onPageAspectKnown(page: Int) {
+        if (splitActive && current.first != null) {
+            // Any page may move the plan, the one on screen or a neighbour:
+            // the slots catch up once at rest (recheckSplitSlots).
+            recheckSplitSlots()
+            return
+        }
         if (!spreadActive || current.first == null) {
             return
         }
@@ -1050,6 +1286,10 @@ internal class PagerLayoutManager(
         if (size <= 0 || current.first == null) {
             return
         }
+        if (splitActive) {
+            splitKeyTurn(forward = mode != MODE_LEFT_TO_RIGHT, edge = GLEdgeView.LEFT)
+            return
+        }
 
         if (mode == MODE_LEFT_TO_RIGHT) {
             if (index == 0) {
@@ -1072,6 +1312,10 @@ internal class PagerLayoutManager(
         if (size <= 0 || current.first == null) {
             return
         }
+        if (splitActive) {
+            splitKeyTurn(forward = mode == MODE_LEFT_TO_RIGHT, edge = GLEdgeView.RIGHT)
+            return
+        }
 
         if (mode == MODE_LEFT_TO_RIGHT) {
             if (lastShownIndex >= size - 1) {
@@ -1086,6 +1330,41 @@ internal class PagerLayoutManager(
             } else {
                 setCurrentIndex(index - 1)
             }
+        }
+    }
+
+    // A key, tap zone, wheel or auto-read turn over halves: one half at a
+    // time (setCurrentIndex would skip one), the end of the book past the
+    // last half.
+    private fun splitKeyTurn(forward: Boolean, edge: Int) {
+        // A turn during a settle: catch up with aspects learnt meanwhile, so
+        // no half is skipped (and the book does not end before its last half).
+        cancelAllAnimations()
+        resetParameters()
+        recheckSplitSlots()
+        fillSplitPages()
+        val target = if (forward) next else previous
+        if (target.first == null) {
+            overScroller.overScroll(edge)
+            if (forward) {
+                galleryView.onTransferEnd()
+            }
+            return
+        }
+        if (forward) pageNext() else pagePrevious()
+        galleryView.requestFill()
+    }
+
+
+    // The page on screen splits on the side the reader came from, or shows
+    // whole again (found animated, or unsplit).
+    private fun updateCurrentHalf() {
+        val split = splitPlanner.shouldSplit(plannerPages, index)
+        val half = current.half
+        if (split && half == GalleryView.HALF_WHOLE) {
+            setHalf(current, if (arrivedBackward) GalleryView.HALF_SECOND else GalleryView.HALF_FIRST)
+        } else if (!split && half != GalleryView.HALF_WHOLE) {
+            setHalf(current, GalleryView.HALF_WHOLE)
         }
     }
 
@@ -1106,6 +1385,29 @@ internal class PagerLayoutManager(
             return next
         }
         return findPartnerByIndex(index)
+    }
+
+    // Current slot first: a page's views are delivered in this order, and an
+    // animated page only ever reaches the first.
+    override fun findPageByIndex(index: Int, occurrence: Int): GalleryPageView? {
+        var left = occurrence
+        for (i in 0 until SLOT_VIEWS) {
+            val page = slotView(i)
+            if (page != null && page.index == index) {
+                if (left == 0) return page
+                left--
+            }
+        }
+        return null
+    }
+
+    private fun slotView(i: Int): GalleryPageView? = when (i) {
+        0 -> current.first
+        1 -> previous.first
+        2 -> next.first
+        3 -> current.partner
+        4 -> previous.partner
+        else -> next.partner
     }
 
     private fun findPartnerByIndex(index: Int): GalleryPageView? {
@@ -1140,9 +1442,33 @@ internal class PagerLayoutManager(
                 return false
             }
             val size = adapter.size()
+            if (splitActive) {
+                // The last page's first half is not the end yet.
+                return size > 0 && splitPlanner.after(plannerPages, currentSegment).isNone
+            }
             // size <= 0 means empty or not-yet-known: no meaningful end.
             return size > 0 && lastShownIndex >= size - 1
         }
+
+    override val currentHalf: Int
+        get() = if (splitActive && current.first != null) current.half else GalleryView.HALF_WHOLE
+
+    override fun splitStateOf(index: Int): Int = when {
+        !splitActive || !splitPlanner.isWide(plannerPages, index) -> PageShown.SPLIT_NONE
+        unsplitPages.get(index) -> PageShown.SPLIT_UNSPLIT
+        else -> PageShown.SPLIT_HALF
+    }
+
+    // Only a jump the user asked for leaves a second half for the first:
+    // a late restore (setCurrentIndex of the page on screen) must not.
+    override fun jumpToIndex(index: Int) {
+        val onSecondHalf = splitActive && current.first != null && current.half == GalleryView.HALF_SECOND
+        if (onSecondHalf && index == this.index) {
+            landOn(index)
+            return
+        }
+        setCurrentIndex(index)
+    }
 
     override val currentLastIndex: Int
         get() {
@@ -1170,6 +1496,10 @@ internal class PagerLayoutManager(
         }
         if (spreadActive && current.first != null) {
             setCurrentSpread(index)
+            return
+        }
+        if (splitActive && current.first != null) {
+            landOn(index)
             return
         }
         if (current.first == null) {
@@ -1310,6 +1640,11 @@ internal class PagerLayoutManager(
             }
             lastX = x
             lastY = y
+        }
+
+        // A settle ends at rest: neighbours deferred during the drag catch up.
+        override fun onFinish() {
+            recheckSplitSlots()
         }
     }
 
@@ -1493,6 +1828,12 @@ internal class PagerLayoutManager(
         const val MODE_RIGHT_TO_LEFT = 1
 
         private const val DOUBLE_TAP_SCALE_DURATION = 300L
+
+        // The split point of a wide page, as a fraction of its width.
+        private const val SPLIT_POINT = 0.5f
+
+        // Page views of the three slots: each slot's first and partner.
+        private const val SLOT_VIEWS = 6
 
         private const val NOT_ATTACHED = "The PagerLayoutManager is not attached"
     }

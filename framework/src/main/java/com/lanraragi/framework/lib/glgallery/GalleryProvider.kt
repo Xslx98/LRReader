@@ -65,6 +65,10 @@ abstract class GalleryProvider protected constructor(
     private var aspects = FloatArray(0)
     private val aspectsLock = Any()
 
+    // Pages a decode found animated (see isAnimatedPage); kept like aspects.
+    @Volatile
+    private var animated = BooleanArray(0)
+
     /**
      * Bumped by [forgetPageAspects]: a page size or decode taken under an
      * older value belongs to what an index meant before a remap.
@@ -237,6 +241,15 @@ abstract class GalleryProvider protected constructor(
         return if (index >= 0 && index < a.size) a[index] else SpreadPlanner.UNKNOWN_ASPECT
     }
 
+    /**
+     * True once a decode found page [index] animated: the reader never splits
+     * such a page. Lock-free, for the render thread.
+     */
+    fun isAnimatedPage(index: Int): Boolean {
+        val a = animated
+        return index >= 0 && index < a.size && a[index]
+    }
+
     /** Whether [pageAspect] knows page [index]. */
     fun hasPageAspect(index: Int): Boolean = pageAspect(index) > SpreadPlanner.UNKNOWN_ASPECT
 
@@ -269,11 +282,22 @@ abstract class GalleryProvider protected constructor(
         }
     }
 
+    // Under aspectsLock.
+    private fun recordAnimated(index: Int) {
+        var a = animated
+        if (index >= a.size) {
+            a = a.copyOf(maxOf(index + 1, a.size * 2, MIN_ASPECTS))
+        }
+        a[index] = true
+        animated = a
+    }
+
     /** Drop every learnt aspect: page indices now mean other pages (a tank remap). */
     @AnyThread
     protected fun forgetPageAspects() {
         synchronized(aspectsLock) {
             aspects = FloatArray(0)
+            animated = BooleanArray(0)
             pageGeneration++
         }
     }
@@ -298,6 +322,7 @@ abstract class GalleryProvider protected constructor(
                 return false
             }
             recordPageBounds(index, image.width, image.height)
+            if (image.animated) recordAnimated(index)
             imageWrapper = ImageWrapper(image)
             if (stopped) {
                 // A decode completing after stop() must not repopulate the

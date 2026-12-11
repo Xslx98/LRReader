@@ -51,6 +51,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     @Retention(AnnotationRetention.SOURCE)
     annotation class SpreadMode
 
+    @IntDef(SPLIT_OFF, SPLIT_PORTRAIT)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class SplitMode
+
     @IntDef(SCALE_ORIGIN, SCALE_FIT_WIDTH, SCALE_FIT_HEIGHT, SCALE_FIT, SCALE_FIXED)
     @Retention(AnnotationRetention.SOURCE)
     annotation class ScaleMode
@@ -159,6 +163,14 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     // Render-thread only: two-page spreads in the pager modes.
     @SpreadMode
     private var spreadMode = SPREAD_OFF
+
+    // Render-thread only: the half of the current page last reported to
+    // onUpdateCurrentSplit (HALF_WHOLE while no half is shown).
+    private var currentHalf = HALF_WHOLE
+
+    // Render-thread only: wide pages read as two halves in portrait.
+    @SplitMode
+    private var splitMode = SPLIT_OFF
 
     // Render-thread only: setSpreadPairing's packed argument, kept for a
     // pager made later. First page alone, not shifted, no parity.
@@ -355,6 +367,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                 scaleMode, startPosition, 1.0f, pagerInterval,
             )
             pagerLayoutManager.setSpreadMode(spreadMode)
+            pagerLayoutManager.setSplitMode(splitMode)
             applySpreadPairing(pagerLayoutManager)
             this.pagerLayoutManager = pagerLayoutManager
         }
@@ -435,6 +448,11 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     private fun setSpreadModeInternal(@SpreadMode spreadMode: Int) {
         this.spreadMode = spreadMode
         pagerLayoutManager?.setSpreadMode(spreadMode)
+    }
+
+    private fun setSplitModeInternal(@SplitMode splitMode: Int) {
+        this.splitMode = splitMode
+        pagerLayoutManager?.setSplitMode(splitMode)
     }
 
     private fun setScrollIntervalInternal(interval: Int) {
@@ -600,6 +618,26 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
     fun setPagerInterval(interval: Int) {
         postMethod(METHOD_SET_PAGER_INTERVAL, interval)
+    }
+
+    /**
+     * Wide pages in the pager modes: [SPLIT_OFF], or [SPLIT_PORTRAIT] to read
+     * a page wider than [com.lanraragi.framework.lib.image.Image.SPLIT_WIDE_ASPECT]
+     * as two turns, one half each, while the view is taller than wide and no
+     * spread is shown. Page indices stay the book's pages; a half turn is
+     * reported by [Listener.onUpdateCurrentSplit]. Long-strip mode never splits.
+     */
+    fun setSplitMode(@SplitMode splitMode: Int) {
+        postMethod(METHOD_SET_SPLIT_MODE, splitMode)
+    }
+
+    /**
+     * Shows wide page [page] whole although split mode would split it, or
+     * splits it again; for this view's lifetime only, and forgotten when the
+     * data changes. Lands on the page.
+     */
+    fun togglePageSplit(page: Int) {
+        postMethod(METHOD_TOGGLE_PAGE_SPLIT, page)
     }
 
     fun setScrollInterval(interval: Int) {
@@ -826,16 +864,23 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
             return
         }
 
-        listener?.onLongPressPage(index, shownOf(layoutManager, index))
+        listener?.onLongPressPage(index, shownOf(layoutManager, index, x, y))
     }
 
-    /** The on-screen span of page [index]'s image, or null when it has none loaded. */
+    /**
+     * The on-screen span of page [index]'s image, or null when it has none
+     * loaded. While a wide page is read in halves both halves can be attached
+     * (one sliding off screen), so the one under the press ([x], [y]) wins.
+     */
     @RenderThread
-    private fun shownOf(layoutManager: LayoutManager, index: Int): PageShown? {
+    private fun shownOf(layoutManager: LayoutManager, index: Int, x: Float, y: Float): PageShown? {
         val transforms = ArrayList<PageTransform>(PAGE_POOL_SPREAD)
         layoutManager.collectPageTransforms(transforms)
-        val rect = transforms.firstOrNull { it.index == index }?.imageRect ?: return null
-        return PageShown.of(rect.top, rect.bottom, rect.width(), height)
+        val transform = transforms.firstOrNull { it.index == index && (it.clip ?: it.imageRect).contains(x, y) }
+            ?: transforms.firstOrNull { it.index == index }
+            ?: return null
+        val rect = transform.imageRect
+        return PageShown.of(rect.top, rect.bottom, rect.width(), height, layoutManager.splitStateOf(index))
     }
 
     private fun onScrollInternal(dx: Float, dy: Float, totalX: Float, totalY: Float, x: Float, y: Float) {
@@ -936,6 +981,17 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         }
     }
 
+    // A jump the user asked for lands on the page's first half, also when the
+    // page is already on screen (setCurrentPage leaves the half alone).
+    private fun jumpToPageInternal(page: Int) {
+        val layoutManager = this.layoutManager
+        if (layoutManager != null) {
+            layoutManager.jumpToIndex(page)
+        } else {
+            index = page
+        }
+    }
+
     private fun setCurrentPageWithFractionInternal(page: Int, fraction: Float) {
         val layoutManager = this.layoutManager
         if (layoutManager != null) {
@@ -1026,7 +1082,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     METHOD_SET_LAYOUT_MODE -> setLayoutModeInternal(calls.intArg(i, 0))
                     METHOD_SET_CURRENT_PAGE -> setCurrentPageInternal(calls.intArg(i, 0))
                     METHOD_JUMP_TO_PAGE -> {
-                        setCurrentPageInternal(calls.intArg(i, 0))
+                        jumpToPageInternal(calls.intArg(i, 0))
                         pendingLandingToken = calls.intArg(i, 1)
                     }
                     METHOD_SET_CURRENT_PAGE_WITH_FRACTION ->
@@ -1041,6 +1097,8 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     METHOD_SET_SPREAD_MODE -> setSpreadModeInternal(calls.intArg(i, 0))
                     METHOD_SET_SPREAD_PAIRING -> setSpreadPairingInternal(calls.intArg(i, 0))
                     METHOD_RELOAD_PAGES -> reloadPagesInternal()
+                    METHOD_SET_SPLIT_MODE -> setSplitModeInternal(calls.intArg(i, 0))
+                    METHOD_TOGGLE_PAGE_SPLIT -> pagerLayoutManager?.togglePageSplit(calls.intArg(i, 0))
                 }
             }
         } finally {
@@ -1069,15 +1127,18 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
         val newCurrentIndex: Int
         val newLastIndex: Int
+        val newHalf: Int
         val layoutManager = this.layoutManager
         if (layoutManager != null) {
             newCurrentIndex = layoutManager.getCurrentIndex()
             newLastIndex = layoutManager.currentLastIndex
+            newHalf = layoutManager.currentHalf
             scrollPositionBits = ScrollPosition.pack(newCurrentIndex, layoutManager.currentScrollFraction)
             currentSpreadParity = layoutManager.currentSpreadParity
         } else {
             newCurrentIndex = GalleryPageView.INVALID_INDEX
             newLastIndex = GalleryPageView.INVALID_INDEX
+            newHalf = HALF_WHOLE
             scrollPositionBits = ScrollPosition.pack(GalleryPageView.INVALID_INDEX, 0f)
             currentSpreadParity = PARITY_UNKNOWN
         }
@@ -1101,9 +1162,19 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (oldCurrentIndex != newCurrentIndex && listener != null) {
             listener.onUpdateCurrentIndex(newCurrentIndex)
         }
+        // After the index, so a listener reads the half of the page it was told.
+        val oldHalf = currentHalf
+        currentHalf = newHalf
+        if (splitChanged(oldCurrentIndex, oldHalf, newCurrentIndex, newHalf) && listener != null) {
+            listener.onUpdateCurrentSplit(newCurrentIndex, newHalf)
+        }
 
         updatePageTransforms()
     }
+
+    // A half turn, a new page shown as a half, or a half giving way to a whole page.
+    private fun splitChanged(oldIndex: Int, oldHalf: Int, newIndex: Int, newHalf: Int): Boolean =
+        oldHalf != newHalf || (oldIndex != newIndex && newHalf != HALF_WHOLE)
 
     // Only while a spread is or was on screen: single pages report the index alone.
     private fun spreadChanged(oldFirst: Int, oldLast: Int, newFirst: Int, newLast: Int): Boolean {
@@ -1156,6 +1227,14 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
             return null
         }
     }
+
+    /**
+     * The [occurrence]-th page view (from 0) bound to page [id], current
+     * slot first; null past the last. Two views show one page while a wide
+     * page is read in halves.
+     */
+    @RenderThread
+    fun findPageByIndex(id: Int, occurrence: Int): GalleryPageView? = layoutManager?.findPageByIndex(id, occurrence)
 
     @JvmName("obtainPage")
     internal fun obtainPage(): GalleryPageView {
@@ -1289,6 +1368,9 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
         /** True when spread pairing restarts at page [index]; page 0 always restarts it. */
         open fun isPairBreak(index: Int): Boolean = false
+
+        /** True when page [index] is known to be animated; such a page is never split. */
+        open fun isAnimatedPage(index: Int): Boolean = false
     }
 
     abstract class LayoutManager(@JvmField protected val galleryView: GalleryView) {
@@ -1339,6 +1421,22 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         abstract val isTapOrPressEnable: Boolean
 
         abstract fun findPageByIndex(index: Int): GalleryPageView?
+
+        /** See [GalleryView.findPageByIndex]; one view per page unless pages are split. */
+        open fun findPageByIndex(index: Int, occurrence: Int): GalleryPageView? =
+            if (occurrence == 0) findPageByIndex(index) else null
+
+        /** A jump the user asked for; [setCurrentIndex] unless the layout lands differently. */
+        internal open fun jumpToIndex(index: Int) {
+            setCurrentIndex(index)
+        }
+
+        /** Which half of the current page is shown, [HALF_WHOLE] without split pages. Cheap, every frame. */
+        internal open val currentHalf: Int
+            get() = HALF_WHOLE
+
+        /** [PageShown.split] for page [index]. */
+        internal open fun splitStateOf(index: Int): Int = PageShown.SPLIT_NONE
 
         /**
          * @return [GalleryPageView.INVALID_INDEX] for error
@@ -1419,7 +1517,15 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                 return
             }
             dst.offset(imageBounds.left.toFloat(), imageBounds.top.toFloat())
-            out.add(PageTransform(index, dst))
+            if (!image.isCropped) {
+                out.add(PageTransform(index, dst))
+                return
+            }
+            // A half: stamps are placed on the whole page, and drawn only
+            // where this half shows it.
+            val full = RectF(dst)
+            image.projectToFullImage(full)
+            out.add(PageTransform(index, full, dst))
         }
     }
 
@@ -1447,6 +1553,18 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         @RenderThread
         fun onJumpLanded(first: Int, last: Int, token: Int) {
             // Only listeners that follow user jumps need it
+        }
+
+        /**
+         * The current page [index] shows [half] ([HALF_FIRST] or [HALF_SECOND]
+         * of a split wide page, or [HALF_WHOLE]). Fires after
+         * [onUpdateCurrentIndex] when a split page is reached, on every half
+         * turn (which does not change the index) and when a half gives way to
+         * a whole page.
+         */
+        @RenderThread
+        fun onUpdateCurrentSplit(index: Int, half: Int) {
+            // Only listeners that show the half need it
         }
 
         @RenderThread
@@ -1481,6 +1599,18 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         const val SPREAD_OFF = 0
         const val SPREAD_LANDSCAPE = 1
         const val SPREAD_ALWAYS = 2
+
+        const val SPLIT_OFF = 0
+        const val SPLIT_PORTRAIT = 1
+
+        /** The whole page, not split. */
+        const val HALF_WHOLE = 0
+
+        /** The first half of a split page in reading order (the right one right to left). */
+        const val HALF_FIRST = 1
+
+        /** The second half of a split page in reading order. */
+        const val HALF_SECOND = 2
 
         const val SCALE_ORIGIN = ImageView.SCALE_ORIGIN
         const val SCALE_FIT_WIDTH = ImageView.SCALE_FIT_WIDTH
@@ -1527,6 +1657,8 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         private const val METHOD_SET_SPREAD_PAIRING = 25
         private const val METHOD_RELOAD_PAGES = 26
         private const val METHOD_JUMP_TO_PAGE = 27
+        private const val METHOD_SET_SPLIT_MODE = 28
+        private const val METHOD_TOGGLE_PAGE_SPLIT = 29
 
         /** No jumpToPage landing is waiting to be reported. */
         private const val NO_LANDING_TOKEN = 0

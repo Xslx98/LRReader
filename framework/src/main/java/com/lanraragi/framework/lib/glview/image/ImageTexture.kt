@@ -43,6 +43,10 @@ import kotlin.math.min
  */
 open class ImageTexture(private val image: ImageWrapper) : Texture, Animatable {
 
+    /** The image this texture draws; a second texture may share it (a split page's other half). */
+    internal val wrapper: ImageWrapper
+        get() = image
+
     private val tiles: Array<Tile> // Can be modified in different threads.
     private val imageWidth: Int
 

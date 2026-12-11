@@ -32,13 +32,48 @@ open class SimpleAdapter(
     }
 
     override fun onBind(view: GalleryPageView, index: Int) {
+        // The other half of a split page already shows the image: share it,
+        // no provider round trip (and no re-decode of an uncached page).
+        if (bindFromSibling(view, index)) return
         provider.request(index)
         view.render(PageCellState.Wait, index + 1)
     }
 
+    private fun bindFromSibling(view: GalleryPageView, index: Int): Boolean {
+        val wrapper = loadedImageOf(index) ?: return false
+        // An animated page is never split; never give it a second texture.
+        if (wrapper.animated || !wrapper.obtain()) return false
+        val imageTexture = ImageTexture(wrapper)
+        uploader.addTexture(imageTexture)
+        view.render(PageCellState.Loaded, index + 1, imageTexture)
+        return true
+    }
+
+    // The image a page view bound to [index] shows. bind sets view.index
+    // after onBind, so this never finds the view being bound.
+    private fun loadedImageOf(index: Int): ImageWrapper? {
+        var occurrence = 0
+        while (true) {
+            val page = findPageByIndex(index, occurrence++) ?: return null
+            val wrapper = page.imageView.imageTexture?.wrapper
+            if (page.isLoaded && wrapper != null) return wrapper
+        }
+    }
+
     override fun onUnbind(view: GalleryPageView, index: Int) {
-        provider.cancelRequest(index)
+        // The other half of a split page still waits for this page: keep its request.
+        if (!hasOtherPage(index, view)) {
+            provider.cancelRequest(index)
+        }
         view.reset()
+    }
+
+    private fun hasOtherPage(index: Int, view: GalleryPageView): Boolean {
+        var occurrence = 0
+        while (true) {
+            val page = findPageByIndex(index, occurrence++) ?: return false
+            if (page !== view) return true
+        }
     }
 
     override fun getError(): String? = provider.getError()
@@ -49,45 +84,64 @@ open class SimpleAdapter(
 
     override fun isPairBreak(index: Int): Boolean = provider.isPairBreak(index)
 
+    override fun isAnimatedPage(index: Int): Boolean = provider.isAnimatedPage(index)
+
     override fun onDataChanged() {
         galleryView?.onDataChanged()
     }
 
-    /**
-     * The page cell bound to [index], unless it already shows its image: a
-     * wait, percent or failure can be re-delivered for a visible, loaded page
-     * (cache-eviction re-bind, preload churn, the recycled-image re-request
-     * path), and tearing it down to the spinner was the visible image ->
-     * white -> image flicker. A decode genuinely in flight replaces the image
-     * in place when it lands. A failure is not guarded: the page menu's
-     * Refresh drops the cached page and re-requests it, and when that fails
-     * the error text (tap to retry) must replace the stale image.
+    /*
+     * Every listener call below reaches each page view bound to the index:
+     * the two halves of a split wide page are two views of one page.
+     *
+     * A wait, percent or failure for a page view that already shows its image
+     * is dropped (unless a failure): it can be re-delivered for a visible,
+     * loaded page (cache-eviction re-bind, preload churn, the recycled-image
+     * re-request path), and tearing it down to the spinner was the visible
+     * image -> white -> image flicker. A decode genuinely in flight replaces
+     * the image in place when it lands. A failure is not guarded: the page
+     * menu's Refresh drops the cached page and re-requests it, and when that
+     * fails the error text (tap to retry) must replace the stale image.
      */
-    private fun unloadedPage(index: Int): GalleryPageView? = findPageByIndex(index)?.takeUnless { it.isLoaded }
 
     override fun onPageWait(index: Int) {
-        unloadedPage(index)?.render(PageCellState.Wait, index + 1)
+        var occurrence = 0
+        while (true) {
+            val page = findPageByIndex(index, occurrence++) ?: return
+            if (!page.isLoaded) page.render(PageCellState.Wait, index + 1)
+        }
     }
 
     override fun onPagePercent(index: Int, percent: Float) {
-        unloadedPage(index)?.render(PageCellState.Progress(percent), index + 1)
+        val state = PageCellState.Progress(percent)
+        var occurrence = 0
+        while (true) {
+            val page = findPageByIndex(index, occurrence++) ?: return
+            if (!page.isLoaded) page.render(state, index + 1)
+        }
     }
 
     override fun onPageSucceed(index: Int, image: ImageWrapper) {
-        val page = findPageByIndex(index)
-        if (page != null) {
-            if (image.obtain()) {
-                val imageTexture = ImageTexture(image)
-                uploader.addTexture(imageTexture)
-                page.render(PageCellState.Loaded, index + 1, imageTexture)
-                // The decode recorded the page's size (GalleryProvider.pageAspect).
-                galleryView?.onPageAspectKnown(index)
-            } else {
-                // The image is recycled, request again.
-                // UPSTREAM-LEGACY: potential infinite request loop if adapter keeps returning RESULT_ERROR
-                provider.request(index)
+        var found = false
+        var shown = false
+        var occurrence = 0
+        while (true) {
+            val page = findPageByIndex(index, occurrence++) ?: break
+            found = true
+            when (deliver(page, index, image, shown)) {
+                DELIVERED -> shown = true
+                RECYCLED -> {
+                    // The image is recycled, request again.
+                    // UPSTREAM-LEGACY: potential infinite request loop if adapter keeps returning RESULT_ERROR
+                    provider.request(index)
+                    return
+                }
             }
-        } else if (image.isUncached) {
+        }
+        if (shown) {
+            // The decode recorded the page's size (GalleryProvider.pageAspect).
+            galleryView?.onPageAspectKnown(index)
+        } else if (!found && image.isUncached) {
             // The target page is no longer bound (scrolled away before the
             // decode finished). An animated image (or one bigger than the
             // whole cache budget) is never cached, so its refcount is still 0
@@ -98,17 +152,46 @@ open class SimpleAdapter(
         }
     }
 
+    /** Shows [image] in [page]; [shown] when another view of the page shows it already. */
+    private fun deliver(page: GalleryPageView, index: Int, image: ImageWrapper, shown: Boolean): Int {
+        // Already showing this very image (the other half took it from here):
+        // a re-delivery would replay the fade-in. A new image (the page
+        // menu's Refresh) still replaces it.
+        if (page.imageView.imageTexture?.wrapper === image) return DELIVERED
+        // An animated image gets one texture: two would each advance its
+        // frames. The pager shows the page whole once it learns this.
+        if (shown && image.animated) return SKIPPED
+        if (!image.obtain()) return RECYCLED
+        val imageTexture = ImageTexture(image)
+        uploader.addTexture(imageTexture)
+        page.render(PageCellState.Loaded, index + 1, imageTexture)
+        return DELIVERED
+    }
+
     override fun onPageFailed(index: Int, error: String?) {
-        // The page was found through the gallery view, so it is set.
-        findPageByIndex(index)?.render(PageCellState.Error(error), index + 1, galleryView = galleryView)
+        val state = PageCellState.Error(error)
+        var occurrence = 0
+        while (true) {
+            // The page was found through the gallery view, so it is set.
+            val page = findPageByIndex(index, occurrence++) ?: return
+            page.render(state, index + 1, galleryView = galleryView)
+        }
     }
 
     override fun onDataChanged(index: Int) {
-        val page = findPageByIndex(index)
+        val page = findPageByIndex(index, 0)
         if (page != null) {
             provider.request(index)
         }
     }
 
-    private fun findPageByIndex(index: Int): GalleryPageView? = galleryView?.findPageByIndex(index)
+    private fun findPageByIndex(index: Int, occurrence: Int): GalleryPageView? =
+        galleryView?.findPageByIndex(index, occurrence)
+
+    private companion object {
+        // What deliver did with an image.
+        const val DELIVERED = 0
+        const val SKIPPED = 1
+        const val RECYCLED = 2
+    }
 }
