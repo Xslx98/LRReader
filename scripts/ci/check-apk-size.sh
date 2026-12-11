@@ -26,7 +26,8 @@ if [ ! -f "$APK" ]; then
   exit 1
 fi
 
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+source scripts/ci/android-sdk.sh
+SDK=$(android_sdk_dir)
 APKANALYZER=$(ls "$SDK"/cmdline-tools/*/bin/apkanalyzer 2>/dev/null | sort -V | tail -n1 || true)
 [ -n "$APKANALYZER" ] || APKANALYZER=$(ls "$SDK"/cmdline-tools/*/bin/apkanalyzer.bat 2>/dev/null | sort -V | tail -n1 || true)
 if [ -z "$APKANALYZER" ]; then
