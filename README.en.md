@@ -6,7 +6,7 @@
 [![Android](https://img.shields.io/badge/Android-9%2B-brightgreen.svg)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3.21-purple.svg)](https://kotlinlang.org)
 
-LR Reader is an Android client for [LANraragi](https://github.com/Difegue/LANraragi) that lets you browse, read and download the comics on your own server from your phone. The reader is built on EhViewer's GL rendering framework, so page turns are quick and long strips and large images stay smooth.
+LR Reader is an Android client for [LANraragi](https://github.com/Difegue/LANraragi) that lets you browse, read and download the comics on your own server from your phone. The reader is built on EhViewer's GL rendering framework, with on-demand decoding and smart page preloading.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="Library list"/>
@@ -77,7 +77,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 ### Reading
 
 - **A fast reader**: GL rendering, on-demand decoding and smart preloading.
-- **Two-page reading**: show two pages side by side in the left-to-right and right-to-left page modes (set **Two-page reading** to Off, Landscape only or Always; off by default). Right-to-left puts the first page on the right, wide spreads take the full screen, and both pages zoom and pan together. You can keep the first page on its own, and fix off-by-one pairs with **Shift pairing by one** in the top bar; the app remembers that per archive (once for a whole tankoubon).
+- **Two-page reading**: show two pages side by side in the left-to-right and right-to-left page modes (set **Two-page reading** to Off, Landscape only or Always; off by default). Right-to-left puts the first page on the right, wide spreads take the full screen, and both pages zoom and pan together. You can keep the first page on its own, and fix off-by-one pairs with **Shift pairing by one** in the top bar; the app remembers that per archive (once for a whole tankoubon), so the book reopens with the same pairs.
 - **Reader continuation**: at the last page, carry straight on to the next archive without going back to the list.
 - **Continue reading**: a launcher shortcut takes you back to the archive and page you were last on.
 - **Chapter list**: open the contents from the reader's top bar and tap a chapter to jump to it (chapters come from the server, LANraragi 0.9.70+). A tankoubon lists its members with their chapters nested underneath, and you can jump between members even when there are no chapters. Downloads keep their chapter list offline.

@@ -6,7 +6,7 @@
 [![Android](https://img.shields.io/badge/Android-9%2B-brightgreen.svg)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3.21-purple.svg)](https://kotlinlang.org)
 
-LR Reader 是 [LANraragi](https://github.com/Difegue/LANraragi) 的 Android 客户端：在手机上浏览、阅读和下载你自己服务器里的漫画。阅读器沿用 EhViewer 的 GL 渲染框架，翻页快、长条漫和大图都流畅。
+LR Reader 是 [LANraragi](https://github.com/Difegue/LANraragi) 的 Android 客户端：在手机上浏览、阅读和下载你自己服务器里的漫画。阅读器沿用 EhViewer 的 GL 渲染框架，按需解码并智能预加载页面。
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="图库列表"/>

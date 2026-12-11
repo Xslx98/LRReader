@@ -123,8 +123,7 @@ locally against the app (not part of CI):
 
 - Every schema change gets a Room migration and an exported schema, and
   updates the schema version named in `README.md` and `README.en.md` (CI
-  checks both). Never use
-  `fallbackToDestructiveMigration()`.
+  checks both). Never use `fallbackToDestructiveMigration()`.
 - API keys and other secrets never go into source code or unencrypted
   `SharedPreferences`.
 
