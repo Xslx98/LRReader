@@ -877,37 +877,22 @@ class DownloadRepository(
     }
 
     /**
-     * Move [infos] to the given [label]. The label must already exist (or be null
-     * for default). Removes infos from their current per-label lists and inserts
-     * them into the destination list in sorted order.
+     * Sets new DOWNLOAD_TIME values ([times], arcid to time) on the live
+     * instances, re-sorts every in-memory list by [DATE_DESC_COMPARATOR], and
+     * writes the times to Room in one transaction through the ordered queue.
+     * Arcids with no live instance are still written (the DAO skips rows that
+     * are not downloads).
      */
-    fun changeLabel(infos: List<DownloadInfo>, label: String?) {
+    fun applyDownloadTimes(times: Map<String, Long>) {
         assertMainThread()
-        if (label != null && !containLabel(label)) {
-            Log.e(TAG, "Label does not exist: $label")
-            return
-        }
-
-        val dstList = getInfoListForLabel(label)
-        if (dstList == null) {
-            Log.e(TAG, "Can't find label list for: $label")
-            return
-        }
-
-        for (info in infos) {
-            if (info.label == label) continue
-
-            val srcList = getInfoListForLabel(info.label)
-            if (srcList == null) {
-                Log.e(TAG, "Can't find label list for: ${info.label}")
-                continue
-            }
-
-            srcList.remove(info)
-            info.label = label
-            insertSorted(dstList, info)
-
-            persistInfo(info)
+        if (times.isEmpty()) return
+        for ((arcid, time) in times) allInfoMap[arcid]?.time = time
+        allInfoList.sortWith(DATE_DESC_COMPARATOR)
+        defaultInfoList.sortWith(DATE_DESC_COMPARATOR)
+        for (list in labelInfoMap.values) list.sortWith(DATE_DESC_COMPARATOR)
+        val snapshot = times.toMap()
+        enqueueDbWrite("Failed to persist the download order") {
+            ServiceRegistry.dataModule.downloadDbRepository.updateDownloadTimes(snapshot)
         }
     }
 

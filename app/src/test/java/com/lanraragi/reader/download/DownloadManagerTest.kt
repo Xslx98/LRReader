@@ -1125,6 +1125,53 @@ class DownloadManagerTest {
         }
     }
 
+    @Test
+    fun changeLabel_withRoomDecodedCopies_movesTheLiveInstances() {
+        manager.addLabel("SrcLabel")
+        manager.addLabel("DstLabel")
+        manager.addDownload(listOf(finishedRow("cl_a", 300L).apply { label = "SrcLabel" }))
+        runBlocking { manager.repo.awaitDbWrites() }
+        val live = manager.getDownloadInfo("cl_a")!!
+        // The downloads screen hands over fresh Room decodes, not the live objects.
+        val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
+        val copies = runBlocking { dbRepo.getAllDownloadInfo() }.filter { it.arcid == "cl_a" }
+        assertNotSame(live, copies.single())
+
+        manager.changeLabel(copies, "DstLabel")
+
+        assertEquals("DstLabel", live.label)
+        assertTrue(manager.getLabelDownloadInfoList("SrcLabel")!!.isEmpty())
+        assertSame(live, manager.getLabelDownloadInfoList("DstLabel")!!.single())
+        // A later scheduler persist of the live object must not revert the label.
+        manager.repo.persistInfo(live)
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals("DstLabel", runBlocking { dbRepo.getAllDownloadInfo() }.single { it.arcid == "cl_a" }.label)
+    }
+
+    @Test
+    fun moveDownloadOrder_appliesTheNewTimesToTheLiveObjects() {
+        manager.addDownload(listOf(finishedRow("mo_a", 300L), finishedRow("mo_b", 200L), finishedRow("mo_c", 100L)))
+        runBlocking { manager.repo.awaitDbWrites() }
+        val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
+        val copies = runBlocking { dbRepo.getAllDownloadInfo() }
+            .filter { it.arcid.startsWith("mo_") }
+            .sortedByDescending { it.time }
+
+        manager.moveDownloadOrder(copies, 0, 2)
+        runBlocking { manager.repo.awaitDbWrites() }
+
+        val expected = mapOf("mo_a" to 100L, "mo_b" to 300L, "mo_c" to 200L)
+        assertEquals(expected, expected.keys.associateWith { manager.getDownloadInfo(it)!!.time })
+        assertEquals(listOf("mo_b", "mo_c", "mo_a"), manager.repo.allInfoList.map { it.arcid })
+        // A later persist of a live object must not undo the drag.
+        manager.repo.persistInfo(manager.getDownloadInfo("mo_a")!!)
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(
+            expected,
+            runBlocking { dbRepo.getAllDownloadInfo() }.filter { it.arcid.startsWith("mo_") }.associate { it.arcid to it.time },
+        )
+    }
+
     private fun tankGroupFailures(): MutableList<com.lanraragi.reader.event.TankSyncFailedEvent> {
         val events = java.util.concurrent.CopyOnWriteArrayList<com.lanraragi.reader.event.TankSyncFailedEvent>()
         testScope.launch { com.lanraragi.reader.event.AppEventBus.tankSyncFailedEvent.collect { events += it } }

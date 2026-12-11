@@ -510,7 +510,7 @@ class DownloadAdapter(
             return false
         }
         // Tank cards are synthetic rows without a DOWNLOAD_TIME of their
-        // own — reordering them through moveDownloadInfo would corrupt
+        // own — reordering them through moveDownloadOrder would corrupt
         // member times. Not draggable.
         val list = mCallback.list
         val pos = mCallback.positionInList(position)
