@@ -3,6 +3,7 @@ package com.lanraragi.framework.lib.glview.image
 import android.graphics.RectF
 import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,5 +72,33 @@ class TileRegionsTest {
         assertEquals(0f, TileRegions.gap(screen, 0f, 1500f, 256f, 1756f), 0f)
         assertEquals(200f, TileRegions.gap(screen, 0f, 2000f, 256f, 2256f), 0f)
         assertEquals(744f, TileRegions.gap(screen, 0f, 0f, 256f, 256f), 0f)
+    }
+    @Test
+    fun clipX_keepsOnlyTheCroppedColumns() {
+        val region = RectF(-400f, 200f, 800f, 2600f)
+
+        TileRegions.clipX(region, 200f, 400f)
+
+        assertEquals(RectF(200f, 200f, 400f, 2600f), region)
+    }
+
+    @Test
+    fun clipX_isEmptyWhenTheRegionMissesTheColumns() {
+        // Empty: it then overlaps no tile, so nothing is uploaded or kept.
+        val region = RectF(0f, 0f, 100f, 800f)
+
+        TileRegions.clipX(region, 200f, 400f)
+
+        assertTrue(region.isEmpty)
+        assertFalse(region.intersects(200f, 0f, 254f, 254f))
+    }
+
+    @Test
+    fun clipX_withUnboundedColumnsChangesNothing() {
+        val region = RectF(-400f, 200f, 800f, 2600f)
+
+        TileRegions.clipX(region, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY)
+
+        assertEquals(RectF(-400f, 200f, 800f, 2600f), region)
     }
 }

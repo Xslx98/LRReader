@@ -48,15 +48,16 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
 
             if (imageTexture != null) {
                 imageTexture.callback = this
-                textureWidth = imageTexture.getWidth()
+                fullTextureWidth = imageTexture.getWidth()
                 textureHeight = imageTexture.getHeight()
                 // Avoid zero and negative
-                if (textureWidth <= 0) {
-                    textureWidth = 1
+                if (fullTextureWidth <= 0) {
+                    fullTextureWidth = 1
                 }
                 if (textureHeight <= 0) {
                     textureHeight = 1
                 }
+                updateCropTexels()
 
                 // Start alpha animation, do not show animation for image has no valid rect
                 getValidRect(validRect)
@@ -67,8 +68,9 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
                     imageTexture.start()
                 }
             } else {
-                textureWidth = 1
+                fullTextureWidth = 1
                 textureHeight = 1
+                updateCropTexels()
             }
             spread?.setPage(spreadSide, spreadTextureWidth(), spreadTextureHeight())
 
@@ -80,8 +82,59 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
             }
         }
 
+    // The width of what this view shows: the texture's, or its cropped
+    // columns' (cropLeftTexel..cropRightTexel). Layout, fit, zoom and pan all
+    // work on it, so a cropped half behaves as an image of its own.
     private var textureWidth = 0
     private var textureHeight = 0
+    private var fullTextureWidth = 0
+
+    // Horizontal crop as fractions of the texture width (one half of a split
+    // wide page); 0..1 shows the whole texture. Never combined with a spread.
+    private var cropLeft = 0f
+    private var cropRight = 1f
+    private var cropLeftTexel = 0
+    private var cropRightTexel = 0
+
+    /**
+     * Shows only the texture columns between [left] and [right] (fractions
+     * of its width, `0..1`); `0, 1` shows all of it. The page view sets this
+     * before it binds a page, so the first layout already sees the cropped
+     * width.
+     */
+    fun setHorizontalCrop(left: Float, right: Float) {
+        val l = left.coerceIn(0f, 1f)
+        val r = right.coerceIn(l, 1f)
+        if (l == cropLeft && r == cropRight) {
+            return
+        }
+        cropLeft = l
+        cropRight = r
+        val oldWidth = textureWidth
+        updateCropTexels()
+        scaleOffsetDirty = true
+        positionInRootDirty = true
+        if (oldWidth != textureWidth) {
+            requestLayout()
+        }
+        invalidate()
+    }
+
+    /** Whether [setHorizontalCrop] narrowed the image. */
+    val isCropped: Boolean
+        get() = cropLeft > 0f || cropRight < 1f
+
+    private fun updateCropTexels() {
+        val full = fullTextureWidth
+        cropLeftTexel = (full * cropLeft + 0.5f).toInt().coerceIn(0, full)
+        cropRightTexel = (full * cropRight + 0.5f).toInt().coerceIn(cropLeftTexel, full)
+        if (cropRightTexel - cropLeftTexel < 1) {
+            // A crop narrower than one texel still shows one.
+            cropRightTexel = (cropLeftTexel + 1).coerceAtMost(full)
+            cropLeftTexel = (cropRightTexel - 1).coerceAtLeast(0)
+        }
+        textureWidth = (cropRightTexel - cropLeftTexel).coerceAtLeast(1)
+    }
 
     private val dstRect = RectF()
     private val srcActualRect = RectF()
@@ -560,7 +613,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
             return
         }
         // A clean scale offset means setScaleOffset saw a texture.
-        val texture = imageTexture ?: return
+        if (imageTexture == null) return
 
         // Already at a limit and asked to go further past it.
         if (this.scale == SCALE_MAX && scale >= 1.0f) {
@@ -579,8 +632,10 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         dst.set(
             left,
             top,
-            (left + (texture.getWidth() * newScale)),
-            (top + (texture.getHeight() * newScale))
+            // The shown (cropped) width: the texture's own would stretch a
+            // split half to twice its width.
+            (left + (textureWidth * newScale)),
+            (top + (textureHeight * newScale))
         )
 
         // adjust position
@@ -591,7 +646,10 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
     }
 
     private fun applyPositionInRoot(texture: ImageTexture) {
-        val width = texture.getWidth()
+        // dst is where the shown columns go; the source rect is lerped across
+        // those columns only, so nothing outside a crop is ever drawn.
+        val srcLeft = cropLeftTexel
+        val srcRight = cropRightTexel
         val height = texture.getHeight()
         val dst = dstRect
         val dstActual = dstActualRect
@@ -608,13 +666,13 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         ) {
             // The int lerp overload, as in Java: the source edges are whole texels.
             srcActual.left = MathUtils.lerp(
-                0,
-                width,
+                srcLeft,
+                srcRight,
                 MathUtils.delerp(dst.left, dst.right, dstActual.left)
             ).toFloat()
             srcActual.right = MathUtils.lerp(
-                0,
-                width,
+                srcLeft,
+                srcRight,
                 MathUtils.delerp(dst.left, dst.right, dstActual.right)
             ).toFloat()
             srcActual.top = MathUtils.lerp(
@@ -640,12 +698,15 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
             getPositionInRoot(rootPosition)
             TileRegions.screenInTexture(
                 screenInTexture, dst, rootPosition[0], rootPosition[1],
-                root.getWidth(), root.getHeight(), width, height
+                root.getWidth(), root.getHeight(), srcRight - srcLeft, height
             )
+            if (!screenInTexture.isEmpty) {
+                screenInTexture.offset(srcLeft.toFloat(), 0f)
+            }
         } else {
             screenInTexture.setEmpty()
         }
-        texture.setScreenRegion(screenInTexture)
+        texture.setScreenRegion(screenInTexture, srcLeft.toFloat(), srcRight.toFloat())
 
         positionInRootDirty = false
     }

@@ -239,6 +239,17 @@ open class ImageTexture(private val image: ImageWrapper) : Texture, Animatable {
      */
     @RenderThread
     fun setScreenRegion(screen: RectF) {
+        setScreenRegion(screen, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY)
+    }
+
+    /**
+     * [setScreenRegion] for a page drawn cropped to texture columns
+     * [clipLeft]..[clipRight] (one half of a split wide page): tiles outside
+     * them are never drawn by this texture, so they are neither uploaded
+     * ahead of time nor kept.
+     */
+    @RenderThread
+    fun setScreenRegion(screen: RectF, clipLeft: Float, clipRight: Float) {
         if (recycled) return
         if (screen.isEmpty) {
             hasRegions = false
@@ -246,6 +257,8 @@ open class ImageTexture(private val image: ImageWrapper) : Texture, Animatable {
             screenRegion.set(screen)
             TileRegions.band(uploadRegion, screen, TileRegions.UPLOAD_MARGIN_SCREENS)
             TileRegions.band(keepRegion, screen, TileRegions.KEEP_MARGIN_SCREENS)
+            TileRegions.clipX(uploadRegion, clipLeft, clipRight)
+            TileRegions.clipX(keepRegion, clipLeft, clipRight)
             hasRegions = true
             synchronized(tiles) {
                 for (t in tiles) {
