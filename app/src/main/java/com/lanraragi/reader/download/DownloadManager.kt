@@ -738,12 +738,20 @@ class DownloadManager(
 
     // ── Label CRUD ────────────────────────────────────────────
 
+    /**
+     * Moves the downloads in [list] to [label]. [list] may hold Room-decoded
+     * copies (the downloads screen passes those), so each row is resolved to
+     * the live main-thread instance by arcid first: `DownloadInfo` has
+     * reference equality, and changing a copy would leave the live object
+     * under its old label for the next persist to write back.
+     */
     fun changeLabel(list: List<DownloadInfo>, label: String?) {
         repo.assertMainThread()
         if (label != null && !repo.containLabel(label)) { Log.e(TAG, "Not exits label: $label"); return }
         val dstList = repo.getInfoListForLabel(label) ?: run { Log.e(TAG, "Can't find label with label: $label"); return }
         val changed = ArrayList<DownloadInfo>()
-        for (info in list) {
+        for (row in list) {
+            val info = repo.getDownloadInfo(row.arcid) ?: continue
             if (info.label == label) continue
             val srcList = repo.getInfoListForLabel(info.label)
             if (srcList == null) { Log.e(TAG, "Can't find label with label: " + info.label); continue }

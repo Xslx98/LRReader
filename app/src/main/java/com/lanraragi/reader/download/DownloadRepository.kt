@@ -876,41 +876,6 @@ class DownloadRepository(
         return list
     }
 
-    /**
-     * Move [infos] to the given [label]. The label must already exist (or be null
-     * for default). Removes infos from their current per-label lists and inserts
-     * them into the destination list in sorted order.
-     */
-    fun changeLabel(infos: List<DownloadInfo>, label: String?) {
-        assertMainThread()
-        if (label != null && !containLabel(label)) {
-            Log.e(TAG, "Label does not exist: $label")
-            return
-        }
-
-        val dstList = getInfoListForLabel(label)
-        if (dstList == null) {
-            Log.e(TAG, "Can't find label list for: $label")
-            return
-        }
-
-        for (info in infos) {
-            if (info.label == label) continue
-
-            val srcList = getInfoListForLabel(info.label)
-            if (srcList == null) {
-                Log.e(TAG, "Can't find label list for: ${info.label}")
-                continue
-            }
-
-            srcList.remove(info)
-            info.label = label
-            insertSorted(dstList, info)
-
-            persistInfo(info)
-        }
-    }
-
     // ═══════════════════════════════════════════════════════════
     // Static utilities
     // ═══════════════════════════════════════════════════════════
