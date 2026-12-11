@@ -89,12 +89,11 @@ class StampOverlayView @JvmOverloads constructor(
         super.onDraw(canvas)
         val provider = stampsProvider ?: return
         for (t in transforms) {
-            val visible = t.clip ?: t.imageRect
             for (stamp in provider(t.index)) {
                 if (dragging && stamp.id == touchStamp?.id) continue
                 val (cx, cy) = markerCenter(stamp, t.imageRect)
                 // A half of a split page: the other half's markers stay hidden.
-                if (visible.contains(cx, cy)) drawMarker(canvas, cx, cy)
+                if (shows(t, cx, cy)) drawMarker(canvas, cx, cy)
             }
         }
         if (dragging) drawMarker(canvas, dragX, dragY)
@@ -217,13 +216,22 @@ class StampOverlayView @JvmOverloads constructor(
         val hitRadius = markerRadius * HIT_SLOP_FACTOR
         // Last transform drawn last = topmost; iterate in reverse for hits.
         for (t in transforms.asReversed()) {
-            val visible = t.clip ?: t.imageRect
             for (stamp in provider(t.index).asReversed()) {
                 val (cx, cy) = markerCenter(stamp, t.imageRect)
-                if (visible.contains(cx, cy) && hypot(x - cx, y - cy) <= hitRadius) return stamp to t
+                if (shows(t, cx, cy) && hypot(x - cx, y - cy) <= hitRadius) return stamp to t
             }
         }
         return null
+    }
+
+    /**
+     * Whether a marker at ([cx], [cy]) is on the shown part of [t]'s page:
+     * anywhere for a whole page, else inside the half's clip, edges included
+     * (a stamp dragged to an edge is stored on it).
+     */
+    private fun shows(t: PageTransform, cx: Float, cy: Float): Boolean {
+        val clip = t.clip ?: return true
+        return cx >= clip.left && cx <= clip.right && cy >= clip.top && cy <= clip.bottom
     }
 
     companion object {

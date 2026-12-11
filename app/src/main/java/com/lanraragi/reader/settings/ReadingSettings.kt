@@ -85,13 +85,25 @@ object ReadingSettings {
     /** [GalleryView.SPREAD_OFF] (the default), [GalleryView.SPREAD_LANDSCAPE] or [GalleryView.SPREAD_ALWAYS]. */
     @JvmStatic
     @GalleryView.SpreadMode
-    fun getSpreadReading(): Int = when (val mode = Settings.getIntFromStr(KEY_SPREAD_READING, GalleryView.SPREAD_OFF)) {
+    fun getSpreadReading(): Int = cachedSpreadReading
+
+    @JvmStatic
+    fun putSpreadReading(value: Int) {
+        Settings.putIntToStr(KEY_SPREAD_READING, value)
+        cachedSpreadReading = sanitizeSpread(value)
+    }
+
+    // Read on decode threads by isSplitWideEffective.
+    @Volatile
+    private var cachedSpreadReading: Int = GalleryView.SPREAD_OFF
+
+    private fun readSpreadReading(): Int =
+        sanitizeSpread(Settings.getIntFromStr(KEY_SPREAD_READING, GalleryView.SPREAD_OFF))
+
+    private fun sanitizeSpread(mode: Int): Int = when (mode) {
         GalleryView.SPREAD_LANDSCAPE, GalleryView.SPREAD_ALWAYS -> mode
         else -> GalleryView.SPREAD_OFF
     }
-
-    @JvmStatic
-    fun putSpreadReading(value: Int) = Settings.putIntToStr(KEY_SPREAD_READING, value)
 
     @JvmStatic
     fun getSpreadFirstPageAlone(): Boolean = Settings.getBoolean(KEY_SPREAD_FIRST_PAGE_ALONE, true)
@@ -364,6 +376,7 @@ object ReadingSettings {
                 KEY_START_POSITION -> cachedStartPosition = GalleryView.sanitizeStartPosition(
                     Settings.getIntFromStr(KEY_START_POSITION, DEFAULT_START_POSITION)
                 )
+                KEY_SPREAD_READING -> cachedSpreadReading = readSpreadReading()
                 KEY_SPLIT_WIDE_PAGES -> cachedSplitWidePages =
                     Settings.getBoolean(KEY_SPLIT_WIDE_PAGES, DEFAULT_SPLIT_WIDE_PAGES)
                 KEY_KEEP_SCREEN_ON -> cachedKeepScreenOn =
@@ -412,6 +425,7 @@ object ReadingSettings {
         )
         cachedKeepScreenOn = Settings.getBoolean(KEY_KEEP_SCREEN_ON, DEFAULT_KEEP_SCREEN_ON)
         cachedSplitWidePages = Settings.getBoolean(KEY_SPLIT_WIDE_PAGES, DEFAULT_SPLIT_WIDE_PAGES)
+        cachedSpreadReading = readSpreadReading()
         cachedReaderContinuation = Settings.getBoolean(
             KEY_READER_CONTINUATION, DEFAULT_READER_CONTINUATION
         )

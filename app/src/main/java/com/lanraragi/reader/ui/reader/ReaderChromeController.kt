@@ -15,10 +15,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.util.MathUtils
 import com.lanraragi.framework.util.ViewUtils
 import com.lanraragi.framework.widget.ColorView
-import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.widget.GalleryHeader

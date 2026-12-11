@@ -43,7 +43,7 @@ class StampOverlaySplitTest {
                 events += "place $page0 ${"%.2f".format(normX)},${"%.2f".format(normY)}"
             }
             override fun onStampDropped(stamp: ReaderStamp, page0: Int, normX: Float, normY: Float) {
-                events += "drop ${stamp.id}"
+                events += "drop ${stamp.id} ${"%.2f".format(normX)},${"%.2f".format(normY)}"
             }
         }
     }
@@ -63,6 +63,27 @@ class StampOverlaySplitTest {
         tap(1500f, 500f)
         tap(500f, 500f)
         assertEquals(listOf("tap left"), events)
+    }
+
+    @Test
+    fun `a stamp dragged on a half is stored against the whole page`() {
+        val t = SystemClock.uptimeMillis()
+        val events2 = listOf(
+            MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 500f, 500f, 0),
+            MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_MOVE, 700f, 500f, 0),
+            MotionEvent.obtain(t, t + 100, MotionEvent.ACTION_MOVE, 900f, 600f, 0),
+            MotionEvent.obtain(t, t + 150, MotionEvent.ACTION_UP, 900f, 600f, 0),
+        )
+        events2.forEach { view.onTouchEvent(it); it.recycle() }
+        assertEquals("900 of 2000 wide is 45 %", listOf("drop left 45.00,60.00"), events)
+    }
+
+    @Test
+    fun `a stamp on a whole page's edge shows and takes a tap`() {
+        view.transforms = listOf(PageTransform(2, RectF(0f, 0f, 1000f, 1000f)))
+        view.stampsProvider = { page -> if (page == 2) listOf(ReaderStamp("corner", "100,100")) else emptyList() }
+        tap(995f, 995f)
+        assertEquals(listOf("tap corner"), events)
     }
 
     @Test
