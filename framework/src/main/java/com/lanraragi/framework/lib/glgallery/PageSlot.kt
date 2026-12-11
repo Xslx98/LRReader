@@ -19,6 +19,14 @@ internal class PageSlot {
     @JvmField
     val viewport = SpreadViewport()
 
+    /**
+     * Which half of [first] is shown ([GalleryView.HALF_FIRST] or
+     * [GalleryView.HALF_SECOND]) while wide pages are split, else
+     * [GalleryView.HALF_WHOLE].
+     */
+    @JvmField
+    var half = GalleryView.HALF_WHOLE
+
     /** The last page in reading order, [GalleryPageView.INVALID_INDEX] when empty. */
     fun lastIndex(): Int = (partner ?: first)?.index ?: GalleryPageView.INVALID_INDEX
 
@@ -26,6 +34,12 @@ internal class PageSlot {
     operator fun contains(index: Int): Boolean {
         val first = this.first ?: return false
         return index >= first.index && index <= lastIndex()
+    }
+
+    /** Whether this slot shows exactly [segment]: its page, and the same half. */
+    fun holdsSegment(segment: Segment): Boolean {
+        val first = this.first ?: return false
+        return first.index == segment.page && half == segment.half
     }
 
     /** Whether this slot shows exactly [spread]. */

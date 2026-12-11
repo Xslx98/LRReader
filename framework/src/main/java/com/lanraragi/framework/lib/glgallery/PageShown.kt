@@ -10,6 +10,12 @@ class PageShown(
     @JvmField val top: Float,
     @JvmField val bottom: Float,
     @JvmField val aspect: Float,
+    /**
+     * [SPLIT_HALF] when the page is read as two halves (the span is still
+     * the whole page's), [SPLIT_UNSPLIT] when it is wide enough to split but
+     * shown whole at the reader's request, [SPLIT_NONE] otherwise.
+     */
+    @JvmField val split: Int = SPLIT_NONE,
 ) {
 
     /** True when the whole height of the image is on screen. */
@@ -22,14 +28,19 @@ class PageShown(
          * ([imageWidth] wide, GalleryView-local) in a view [viewHeight] tall;
          * null when the image is empty or entirely off screen.
          */
+        const val SPLIT_NONE = 0
+        const val SPLIT_HALF = 1
+        const val SPLIT_UNSPLIT = 2
+
         @JvmStatic
-        fun of(imageTop: Float, imageBottom: Float, imageWidth: Float, viewHeight: Int): PageShown? {
+        @JvmOverloads
+        fun of(imageTop: Float, imageBottom: Float, imageWidth: Float, viewHeight: Int, split: Int = SPLIT_NONE): PageShown? {
             val height = imageBottom - imageTop
             if (height <= 0f || imageWidth <= 0f) return null
             val top = ((0f - imageTop) / height).coerceIn(0f, 1f)
             val bottom = ((viewHeight - imageTop) / height).coerceIn(0f, 1f)
             if (bottom <= top) return null
-            return PageShown(top, bottom, height / imageWidth)
+            return PageShown(top, bottom, height / imageWidth, split)
         }
     }
 }

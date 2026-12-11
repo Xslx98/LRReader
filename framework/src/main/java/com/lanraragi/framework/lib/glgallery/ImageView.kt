@@ -124,6 +124,18 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
     val isCropped: Boolean
         get() = cropLeft > 0f || cropRight < 1f
 
+    /**
+     * Widens [rect], where the cropped columns are drawn, to where the whole
+     * texture would be at the same scale (see [getImageRect]).
+     */
+    internal fun projectToFullImage(rect: RectF) {
+        val shown = textureWidth
+        if (shown <= 0) return
+        val texel = rect.width() / shown
+        rect.left -= cropLeftTexel * texel
+        rect.right = rect.left + fullTextureWidth * texel
+    }
+
     private fun updateCropTexels() {
         val full = fullTextureWidth
         cropLeftTexel = (full * cropLeft + 0.5f).toInt().coerceIn(0, full)
