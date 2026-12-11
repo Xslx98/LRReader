@@ -88,6 +88,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
     private val mStartPosition: Spinner
     private val mTwoPage: Spinner
     private val mFirstPageAlone: SwitchCompat
+    private val mSplitWidePages: SwitchCompat
     private val mStartTransferTime: SeekBar
     private val mKeepScreenOn: SwitchCompat
     private val mReaderContinuation: SwitchCompat
@@ -118,6 +119,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         mStartPosition = view.findViewById(R.id.start_position)
         mTwoPage = view.findViewById(R.id.two_page)
         mFirstPageAlone = view.findViewById(R.id.first_page_alone)
+        mSplitWidePages = view.findViewById(R.id.split_wide_pages)
         // The settings screen's summary is "<choice>\n<note>"; the dialog shows the choice in its spinner.
         view.findViewById<TextView>(R.id.two_page_note).text =
             context.getString(R.string.settings_read_two_page_summary, "").trim()
@@ -145,6 +147,8 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         mStartPosition.setSelection(ReadingSettings.getStartPosition())
         mTwoPage.setSelection(ReadingSettings.getSpreadReading())
         mFirstPageAlone.isChecked = ReadingSettings.getSpreadFirstPageAlone()
+        mSplitWidePages.isChecked = ReadingSettings.getSplitWidePages()
+        updateSplitEnabled()
         mStartTransferTime.progress = ReadingSettings.getStartTransferTime()
         mKeepScreenOn.isChecked = ReadingSettings.getKeepScreenOn()
         mReaderContinuation.isChecked = ReadingSettings.getReaderContinuation()
@@ -170,6 +174,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
 
         val spinnerListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateSplitEnabled()
                 if (initialized) applyCurrentSettings()
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -205,6 +210,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         }
         mKeepScreenOn.setOnCheckedChangeListener(switchListener)
         mFirstPageAlone.setOnCheckedChangeListener(switchListener)
+        mSplitWidePages.setOnCheckedChangeListener(switchListener)
         mReaderContinuation.setOnCheckedChangeListener(switchListener)
         mReaderContinuationSwipe.setOnCheckedChangeListener(switchListener)
         mReaderStamps.setOnCheckedChangeListener(switchListener)
@@ -234,6 +240,12 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
 
         // Mark initialization complete — listeners above will now fire applyCurrentSettings
         initialized = true
+    }
+
+    /** The long strip shows pages whole, so splitting is off there (the choice is kept). */
+    private fun updateSplitEnabled() {
+        mSplitWidePages.isEnabled =
+            mReadingDirection.selectedItemPosition != com.lanraragi.framework.lib.glgallery.GalleryView.LAYOUT_TOP_TO_BOTTOM
     }
 
     private fun applyCurrentSettings() {
@@ -273,6 +285,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         // Read back by ReaderPageHost.applySettings; spinner positions are the SPREAD_* values.
         ReadingSettings.putSpreadReading(mTwoPage.selectedItemPosition)
         ReadingSettings.putSpreadFirstPageAlone(mFirstPageAlone.isChecked)
+        ReadingSettings.putSplitWidePages(mSplitWidePages.isChecked)
         ReadingSettings.putStartTransferTime(transferTime)
         ReadingSettings.putKeepScreenOn(keepScreenOn)
         ReadingSettings.putReaderContinuation(readerContinuation)

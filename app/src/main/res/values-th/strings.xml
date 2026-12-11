@@ -292,6 +292,8 @@
     <string name="page_menu_share">แชร์</string>
     <string name="page_menu_save">บันทึก</string>
     <string name="page_menu_save_to">บันทึกลงที่…</string>
+    <string name="page_menu_show_whole">แสดงทั้งหน้า</string>
+    <string name="page_menu_split_page">แบ่งหน้า</string>
     <string name="page_menu_set_tank_cover">ตั้งเป็นปกรวมเล่ม</string>
     <string name="page_menu_set_cover">ตั้งเป็นปก</string>
     <string name="gallery_menu_title">เมนู</string>
@@ -561,6 +563,7 @@
     <string name="settings_read_two_page_landscape">แนวนอนเท่านั้น</string>
     <string name="settings_read_two_page_always">ตลอด</string>
     <string name="settings_read_first_page_alone">แสดงหน้าแรกเดี่ยว</string>
+    <string name="settings_read_split_wide_pages">แบ่งหน้ากว้างเมื่อจอแนวตั้ง</string>
     <string name="reader_shift_pairing">เลื่อนการจับคู่ไปหนึ่งหน้า</string>
     <string name="settings_read_two_page_summary">%s\nขนาดหน้าและตำแหน่งเริ่มต้นใช้กับหน้าเดี่ยวเท่านั้น</string>
     <string name="settings_read_start_position_top_left">บนซ้าย</string>
@@ -957,6 +960,7 @@
     <string name="reader_top_bar_pages">หน้า %1$d-%2$d / %3$d</string>
     <string name="cd_reader_page">หน้า %1$d จาก %2$d</string>
     <string name="cd_reader_pages">หน้า %1$d ถึง %2$d จาก %3$d</string>
+    <string name="cd_reader_page_part">หน้า %1$d ส่วนที่ %2$d จาก 2 จาก %3$d</string>
     <string name="cd_toggle_reader_menu">แสดงหรือซ่อนเมนู</string>
     <string name="cd_rating_stars">คะแนน %1$s จาก 5</string>
     <string name="cd_stop_auto_read">Stop auto page-turn</string>

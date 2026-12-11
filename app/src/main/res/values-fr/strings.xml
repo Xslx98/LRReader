@@ -594,6 +594,7 @@
     <string name="settings_read_two_page_landscape">Paysage uniquement</string>
     <string name="settings_read_two_page_always">Toujours</string>
     <string name="settings_read_first_page_alone">Première page seule</string>
+    <string name="settings_read_split_wide_pages">Couper les pages larges en portrait</string>
     <string name="reader_shift_pairing">Décaler les paires d\'une page</string>
     <string name="settings_read_two_page_summary">%s\nL\'échelle et la position de début ne s\'appliquent qu\'aux pages seules.</string>
     <string name="settings_read_start_position_top_left">En haut à gauche</string>
@@ -712,6 +713,8 @@
     <string name="settings_privacy_delete_confirm_countdown_summary_on">Le bouton Supprimer reste désactivé pendant 3 secondes avant de pouvoir être touché.</string>
     <string name="settings_privacy_delete_confirm_countdown_summary_off">Le bouton Supprimer est immédiatement utilisable. Plus rapide, mais plus facile à supprimer par erreur.</string>
     <string name="page_menu_save_to">Enregistrer sous…</string>
+    <string name="page_menu_show_whole">Afficher la page entière</string>
+    <string name="page_menu_split_page">Couper la page</string>
     <string name="page_menu_set_tank_cover">Définir comme couverture du tankoubon</string>
     <string name="page_menu_set_cover">Définir comme couverture</string>
     <string name="settings_advanced_app_language_title">Langue de l\'app (Language)</string>
@@ -1018,6 +1021,7 @@ Cette action est irréversible.</string>
     <string name="reader_top_bar_pages">Page %1$d-%2$d / %3$d</string>
     <string name="cd_reader_page">Page %1$d sur %2$d</string>
     <string name="cd_reader_pages">Pages %1$d à %2$d sur %3$d</string>
+    <string name="cd_reader_page_part">Page %1$d, partie %2$d sur 2, sur %3$d</string>
     <string name="cd_toggle_reader_menu">Afficher ou masquer le menu</string>
     <string name="cd_rating_stars">Note : %1$s sur 5</string>
     <string name="cd_stop_auto_read">Arrêter le défilement automatique</string>

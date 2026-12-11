@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.reader
 
+import com.lanraragi.framework.lib.glgallery.GalleryView
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +19,9 @@ class GallerySliderShownPagesTest {
     private var shown = ""
 
     init {
-        slider.onPageChanged = { index, last, size -> shown = "$index-$last/$size" }
+        slider.onPageChanged = { index, last, size, half ->
+            shown = "$index-$last/$size" + if (half != GalleryView.HALF_WHOLE) ".$half" else ""
+        }
         slider.size = 40
     }
 
@@ -49,6 +52,24 @@ class GallerySliderShownPagesTest {
         assertEquals("the chapter list marks the chapter holding page 21", 21, slider.lastShownIndex)
         slider.currentIndex = 22
         assertEquals(22, slider.lastShownIndex)
+    }
+
+    @Test
+    fun `a split page reports its half after its index, and the next page starts whole`() {
+        slider.currentIndex = 7
+        slider.setShownHalf(7, GalleryView.HALF_FIRST)
+        assertEquals("7-7/40.1", shown)
+        slider.setShownHalf(7, GalleryView.HALF_SECOND)
+        assertEquals("7-7/40.2", shown)
+
+        slider.currentIndex = 8
+        assertEquals("a new page drops the old half", "8-8/40", shown)
+        slider.setShownHalf(7, GalleryView.HALF_SECOND)
+        assertEquals("a report for another page is stale", "8-8/40", shown)
+        slider.setShownHalf(8, GalleryView.HALF_FIRST)
+        assertEquals("8-8/40.1", shown)
+        slider.setShownHalf(8, GalleryView.HALF_WHOLE)
+        assertEquals("shown whole again", "8-8/40", shown)
     }
 
     @Test

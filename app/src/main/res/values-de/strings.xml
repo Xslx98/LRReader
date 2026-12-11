@@ -238,6 +238,8 @@
     <string name="page_menu_share">@string/share</string>
     <string name="page_menu_save">Speichern</string>
     <string name="page_menu_save_to">Speichern unter …</string>
+    <string name="page_menu_show_whole">Ganze Seite zeigen</string>
+    <string name="page_menu_split_page">Seite teilen</string>
     <string name="page_menu_set_tank_cover">Als Tankoubon-Cover festlegen</string>
     <string name="page_menu_set_cover">Als Cover festlegen</string>
     <string name="gallery_menu_title">Menü</string>
@@ -525,6 +527,7 @@
     <string name="settings_read_two_page_landscape">Nur im Querformat</string>
     <string name="settings_read_two_page_always">Immer</string>
     <string name="settings_read_first_page_alone">Erste Seite einzeln</string>
+    <string name="settings_read_split_wide_pages">Breite Seiten im Hochformat teilen</string>
     <string name="reader_shift_pairing">Paarung um eine Seite verschieben</string>
     <string name="settings_read_two_page_summary">%s\nSeitenskalierung und „Seiten umblättern von“ gelten nur für einzelne Seiten.</string>
     <string name="settings_read_start_position_top_left">Oben links</string>
@@ -921,6 +924,7 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="reader_top_bar_pages">Seite %1$d-%2$d / %3$d</string>
     <string name="cd_reader_page">Seite %1$d von %2$d</string>
     <string name="cd_reader_pages">Seiten %1$d bis %2$d von %3$d</string>
+    <string name="cd_reader_page_part">Seite %1$d, Teil %2$d von 2, von %3$d</string>
     <string name="cd_toggle_reader_menu">Menü ein- oder ausblenden</string>
     <string name="cd_rating_stars">Bewertet mit %1$s von 5</string>
     <string name="cd_stop_auto_read">Automatische Übertragung stoppen</string>

@@ -365,6 +365,16 @@ class GalleryImageOperations(private val mActivity: Activity) {
             mActivity.getString(R.string.page_menu_save) to { saveImage(page) },
             mActivity.getString(R.string.page_menu_save_to) to { saveImageTo(page) },
         )
+        // A wide page read as halves can be shown whole for this session, and back.
+        val splitToggle = when (shown?.split) {
+            PageShown.SPLIT_HALF -> R.string.page_menu_show_whole
+            PageShown.SPLIT_UNSPLIT -> R.string.page_menu_split_page
+            else -> null
+        }
+        val reader = mActivity as? GalleryActivity
+        if (splitToggle != null && reader != null) {
+            actions.add(1, mActivity.getString(splitToggle) to { reader.togglePageSplit(page) })
+        }
         (mActivity as? GalleryActivity)?.takeIf { it.areStampsAvailable() }?.let { ga ->
             actions.add(mActivity.getString(R.string.stamps_menu_add) to { ga.startStampPlacement() })
             actions.add(mActivity.getString(R.string.stamps_menu_list) to { ga.showStampedPagesDialog() })

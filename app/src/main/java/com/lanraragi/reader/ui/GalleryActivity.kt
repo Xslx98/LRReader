@@ -109,6 +109,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         private const val NOTIFY_KEY_PAGE_TRANSFORMS = 7
         private const val NOTIFY_KEY_CURRENT_SPREAD = 8
         private const val NOTIFY_KEY_JUMP_LANDED = 9
+        private const val NOTIFY_KEY_CURRENT_SPLIT = 10
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -577,6 +578,10 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         postNotify(NOTIFY_KEY_CURRENT_SPREAD, first, last)
     }
 
+    override fun onUpdateCurrentSplit(index: Int, half: Int) {
+        postNotify(NOTIFY_KEY_CURRENT_SPLIT, index, half)
+    }
+
     override fun onTapSliderArea() {
         postNotify(NOTIFY_KEY_TAP_SLIDER_AREA, 0)
     }
@@ -652,6 +657,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     internal fun areStampsAvailable(): Boolean = mStampsCoordinator.isAvailable()
+
+    /** The page menu's "Show whole page" / "Split page": for this reader session only. */
+    internal fun togglePageSplit(page: Int) {
+        mGalleryView?.togglePageSplit(page)
+    }
 
     internal fun startStampPlacement() {
         mStampsCoordinator.startPlacement()
@@ -774,6 +784,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                     // The last spread reports its first page as the index.
                     mContinuation?.onPageShown(mValue2, mGalleryProvider?.size() ?: 0)
                     mReturn?.onPageShown(mValue, mValue2, mGalleryProvider?.size() ?: 0)
+                }
+                NOTIFY_KEY_CURRENT_SPLIT -> {
+                    mSliderController.setShownHalf(mValue, mValue2)
+                    // The other half moves a stamp card's anchor off screen.
+                    mStampsCoordinator.dismissCard()
                 }
                 NOTIFY_KEY_JUMP_LANDED -> mReturn?.onJumpLanded(mValue, mValue2, mValue3, mGalleryProvider?.size() ?: 0)
                 // GalleryView still splits the centre column into a menu and

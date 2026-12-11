@@ -29,6 +29,9 @@ mode cuts it off (`adb reverse` would not be cut off). The `spreads` journey (tw
 landscape) runs only when named, on a fresh install whose two-page setting is still
 off, against a mock started with MOCK_SEED=1 MOCK_BIG_PAGES=40 MOCK_TOC=1
 MOCK_SPREAD=1 MOCK_SPREAD_FILES_DELAY=20; it ends with the setting off and in portrait.
+The `splits` journey (wide pages read as halves in portrait) runs only when named, on an
+install whose split setting is still off, against a mock started with MOCK_SPREAD=1; it
+ends with the setting off, right to left, in portrait.
 """
 import json
 import os
@@ -951,6 +954,76 @@ class Widgets:
             shell("settings", "put", "system", "user_rotation", user or "0")
         self.check("spreads: back to portrait, two-page reading off")
 
+    # -- split wide pages in portrait --
+    def split_switch(self):
+        self.tap_menu_button("reader_top_bar_settings")
+        self.tap_id("split_wide_pages", 10)
+        time.sleep(1.5)
+        self.back(2)
+        self.close_reader_menu()
+
+    def page_menu(self, item):
+        self.long_press(self.w // 2, self.h // 2)
+        time.sleep(1.5)
+        self.tap(*centre(self.need_text(item)))
+        time.sleep(2)
+        self.check(f"splits: page menu {item!r}")
+
+    def splits(self):
+        """Split wide pages in portrait against MOCK_SPREAD=1 (wide pages 7,
+        18 and 19 of "Mock HiDPI 600"): halves in reading order both ways,
+        the page menu's whole / split, consecutive wide pages, landscape
+        whole, left to right, and the setting off again."""
+        auto = shell("settings", "get", "system", "accelerometer_rotation").stdout.strip()
+        user = shell("settings", "get", "system", "user_rotation").stdout.strip()
+        try:
+            self.open_titled("Mock HiDPI 600")
+            self.orient(False)
+            self.split_switch()
+            self.turn_to("6/24", forward=False)
+            self.turn_to("6/24")
+            self.expect_shown("6/24", "a portrait page stays whole")
+            self.turn(True)
+            self.expect_shown("7/24 · 1/2", "a wide page opens on its first half")
+            self.turn(True)
+            self.expect_shown("7/24 · 2/2", "then its second half")
+            self.turn(True)
+            self.expect_shown("8/24", "then the next page")
+            self.turn(False)
+            self.expect_shown("7/24 · 2/2", "turning back lands on the second half")
+            self.turn(False)
+            self.expect_shown("7/24 · 1/2", "and back to the first")
+            self.page_menu("Show whole page")
+            self.expect_shown("7/24", "shown whole on request")
+            self.page_menu("Split page")
+            self.expect_shown("7/24 · 1/2", "split again")
+            self.orient(True)
+            self.expect_shown("7/24", "landscape shows the page whole")
+            self.orient(False)
+            self.expect_shown("7/24 · 1/2", "portrait splits it again")
+            self.turn_to("17/24")
+            self.turn(True)
+            self.expect_shown("18/24 · 1/2", "the first of two wide pages")
+            self.turn(True)
+            self.turn(True)
+            self.expect_shown("19/24 · 1/2", "the second wide page starts on its first half")
+            self.set_direction("Left to right")
+            self.close_reader_menu()
+            self.expect_shown("19/24 · 1/2", "left to right keeps the page and half")
+            self.turn(True, rtl=False)
+            self.expect_shown("19/24 · 2/2", "left to right turns with the right zone")
+            self.set_direction("Right to left")
+            self.close_reader_menu()
+            self.split_switch()
+            self.expect_shown("19/24", "setting off: whole pages")
+            self.leave_to_detail()
+            self.back()
+        finally:
+            self.orient(False)
+            shell("settings", "put", "system", "accelerometer_rotation", auto or "1")
+            shell("settings", "put", "system", "user_rotation", user or "0")
+        self.check("splits: back to portrait, split off")
+
     def mock_request(self, method, path):
         url = os.environ.get("SMOKE_MOCK_URL", "http://127.0.0.1:3939") + path
         request = urllib.request.Request(url, method=method, data=b"" if method == "PUT" else None)
@@ -1318,7 +1391,7 @@ class Widgets:
 WIDGET_JOURNEYS = ["home", "drawer", "reader", "downloads", "history", "favourites",
                    "tanks", "settings", "lock"]
 # Run only when named: these need more of the mock (see the module docstring).
-NAMED_ONLY_JOURNEYS = ["chapters", "chapters_offline", "spreads"]
+NAMED_ONLY_JOURNEYS = ["chapters", "chapters_offline", "spreads", "splits"]
 
 
 class Shots(Widgets):
