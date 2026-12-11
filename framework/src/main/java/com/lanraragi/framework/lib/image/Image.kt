@@ -41,6 +41,13 @@ class Image private constructor(
      * is no longer the reader's.
      */
     val readerFit: PageFit? = null,
+    /**
+     * Whether this reader page was sampled for split wide pages
+     * ([splitWideSource], read once per [decode] like [readerFit]). Only
+     * meaningful when [readerFit] is set; GalleryProvider refuses a page
+     * sampled under the other value.
+     */
+    val readerSplitWide: Boolean = false,
     val release: () -> Unit? = {},
 ) {
     private val mDrawableRef = AtomicReference<Drawable?>(null)
@@ -94,14 +101,14 @@ class Image private constructor(
                         // passes none and samples by its scale mode.
                         val sampleSize = computeDecodeSampleSize(
                             info.size.width, info.size.height,
-                            targetWidth, targetHeight, sampleMultiplier, pageFit
+                            targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide
                         )
                         if (Log.isLoggable(TAG, Log.DEBUG)) {
                             Log.d(
                                 TAG,
                                 "decode ${info.size.width}x${info.size.height}" +
                                     " sample=$sampleSize" +
-                                    " target=${targetWidth}x$targetHeight fit=$pageFit"
+                                    " target=${targetWidth}x$targetHeight fit=$pageFit split=$readerSplitWide"
                             )
                         }
                         decoder.setTargetSampleSize(sampleSize)
@@ -114,7 +121,7 @@ class Image private constructor(
                     // 重置流位置以便重新读取
                     source.channel.position(0)
                     val bitmap = decodeSampledBitmap(
-                        source, targetWidth, targetHeight, sampleMultiplier, pageFit
+                        source, targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide
                     )
                     mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
                 } catch (fallbackException: Exception) {
@@ -422,6 +429,24 @@ class Image private constructor(
         var pageFitSource: () -> PageFit = { PageFit.FIT }
 
         /**
+         * Whether the reader splits wide pages into two screens (portrait,
+         * pager modes): such a page is then sampled so each half keeps its own
+         * 1x fit ([readerSampleSize]). ReadingSettings installs the source;
+         * until then (and in JVM tests) nothing is split.
+         */
+        @Volatile
+        @JvmStatic
+        var splitWideSource: () -> Boolean = { false }
+
+        /**
+         * Width / height above which a page counts as a two-page spread that
+         * the reader splits into halves. Real two-page scans are 1.21-1.50;
+         * 1.0-1.15 is near-square single art, which stays whole (owner
+         * decision 2026-12-11, D2). Two-page pairing keeps its own 1.0.
+         */
+        const val SPLIT_WIDE_ASPECT = 1.15f
+
+        /**
          * Reader page sample by scale mode (owner decision 2026-10-06, audits
          * R1 / PERF-02): the decoded page is never smaller than what [fit]
          * shows at 1x zoom, in EITHER orientation of the screen, so a rotation
@@ -442,6 +467,11 @@ class Image private constructor(
          *   decoded bitmap, so the old rule stays: both decoded sides at or
          *   above the current screen ([computeSampleSize]).
          * Pinch zoom above 1x magnifies the decoded bitmap; nothing re-decodes.
+         * With [splitWide] a page wider than [SPLIT_WIDE_ASPECT] is shown as two
+         * halves in portrait, so the sample is also kept at or below each half's
+         * own 1x portrait fit ([halfSampleSize]): the whole-page rules above let
+         * a 4199x3000 scan's half reach only 1049 px on a 1080 px screen
+         * (FW-1, owner decision 2026-12-11, D3).
          * A non-positive screen size disables sampling.
          */
         @JvmStatic
@@ -451,8 +481,37 @@ class Image private constructor(
             screenW: Int,
             screenH: Int,
             fit: PageFit,
+            splitWide: Boolean = false,
         ): Int {
             if (screenW <= 0 || screenH <= 0) return 1
+            val whole = wholeSampleSize(srcWidth, srcHeight, screenW, screenH, fit)
+            if (!splitWide || !isSplitWide(srcWidth, srcHeight)) return whole
+            return min(whole, halfSampleSize(srcWidth, srcHeight, screenW, screenH, fit))
+        }
+
+        /** Whether a page of this size is split into halves when splitting is on. */
+        @JvmStatic
+        fun isSplitWide(width: Int, height: Int): Boolean =
+            width > 0 && height > 0 && width > height * SPLIT_WIDE_ASPECT
+
+        /**
+         * The sample at which one half ([srcWidth] / 2 wide) still fills its
+         * portrait fit at 1x. FIT_HEIGHT and ORIGIN already keep the height
+         * or every pixel, so their whole-page sample stands.
+         */
+        private fun halfSampleSize(srcWidth: Int, srcHeight: Int, screenW: Int, screenH: Int, fit: PageFit): Int {
+            val shortSide = min(screenW, screenH)
+            val longSide = max(screenW, screenH)
+            val halfWidth = srcWidth / 2
+            val sample = when (fit) {
+                PageFit.FIT -> max(halfWidth / shortSide, srcHeight / longSide)
+                PageFit.FIT_WIDTH -> halfWidth / shortSide
+                PageFit.FIT_HEIGHT, PageFit.ORIGIN -> Int.MAX_VALUE
+            }
+            return sample.coerceAtLeast(1)
+        }
+
+        private fun wholeSampleSize(srcWidth: Int, srcHeight: Int, screenW: Int, screenH: Int, fit: PageFit): Int {
             val longSide = max(screenW, screenH)
             val widthSample = srcWidth / longSide
             val sample = when (fit) {
@@ -499,11 +558,12 @@ class Image private constructor(
             targetHeight: Int,
             sampleMultiplier: Int,
             fit: PageFit = pageFitSource(),
+            splitWide: Boolean = false,
         ): Int {
             val sample = if (targetWidth > 0 && targetHeight > 0) {
                 computeSampleSize(srcWidth, srcHeight, targetWidth, targetHeight)
             } else {
-                readerSampleSize(srcWidth, srcHeight, screenWidth, screenHeight, fit)
+                readerSampleSize(srcWidth, srcHeight, screenWidth, screenHeight, fit, splitWide)
             }
             return sample * sampleMultiplier.coerceAtLeast(1)
         }
@@ -518,6 +578,7 @@ class Image private constructor(
             targetHeight: Int,
             sampleMultiplier: Int,
             pageFit: PageFit,
+            splitWide: Boolean,
         ): Bitmap? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeStream(source, null, bounds)
@@ -525,7 +586,7 @@ class Image private constructor(
             val option = BitmapFactory.Options().apply {
                 inSampleSize = computeDecodeSampleSize(
                     bounds.outWidth, bounds.outHeight,
-                    targetWidth, targetHeight, sampleMultiplier, pageFit
+                    targetWidth, targetHeight, sampleMultiplier, pageFit, splitWide
                 )
             }
             return BitmapFactory.decodeStream(source, null, option)
@@ -535,9 +596,13 @@ class Image private constructor(
         @JvmStatic
         fun decode(stream: FileInputStream, hardware: Boolean = true): Image? {
             val fit = pageFitSource()
+            val split = splitWideSource()
             return traceSection(TraceSections.READER_DECODE) {
                 retryOnOutOfMemory(rewind = { stream.channel.position(0) }) { multiplier ->
-                    Image(stream, hardware = hardware, sampleMultiplier = multiplier, readerFit = fit)
+                    Image(
+                        stream, hardware = hardware, sampleMultiplier = multiplier,
+                        readerFit = fit, readerSplitWide = split,
+                    )
                 }
             }
         }
@@ -587,9 +652,13 @@ class Image private constructor(
         fun decodeResult(stream: FileInputStream, hardware: Boolean = true): DecodeResult<Image> {
             // Sampled by the reader's scale mode, read once, like [decode].
             val fit = pageFitSource()
+            val split = splitWideSource()
             return traceSection(TraceSections.READER_DECODE) {
                 decodeWithOomRetry(rewind = { stream.channel.position(0) }) { multiplier ->
-                    Image(stream, hardware = hardware, sampleMultiplier = multiplier, readerFit = fit)
+                    Image(
+                        stream, hardware = hardware, sampleMultiplier = multiplier,
+                        readerFit = fit, readerSplitWide = split,
+                    )
                 }
             }
         }

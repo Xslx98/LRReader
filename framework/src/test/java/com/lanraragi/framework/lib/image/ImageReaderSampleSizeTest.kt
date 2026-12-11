@@ -2,6 +2,7 @@ package com.lanraragi.framework.lib.image
 
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -157,5 +158,72 @@ class ImageReaderSampleSizeTest {
         )) {
             assertEquals(PageFit.FIT_WIDTH, PageFit.of(GalleryView.LAYOUT_TOP_TO_BOTTOM, scale))
         }
+    }
+
+    @Test
+    fun `split wide page keeps each half at its portrait fit`() {
+        // 4199x3000 two-page scan: the whole-page rule gives 2 (half 1049 px on
+        // a 1080 px screen); split keeps the half at 1x.
+        assertEquals(2, Image.readerSampleSize(4199, 3000, w, h, PageFit.FIT))
+        assertEquals(1, Image.readerSampleSize(4199, 3000, w, h, PageFit.FIT, splitWide = true))
+        // 6480x4500: 4 whole (half 810 px), 3 split (half 1080 px).
+        assertEquals(4, Image.readerSampleSize(6480, 4500, w, h, PageFit.FIT))
+        assertEquals(3, Image.readerSampleSize(6480, 4500, w, h, PageFit.FIT, splitWide = true))
+    }
+
+    @Test
+    fun `split sample never leaves a half below its 1x fit, in either orientation`() {
+        for ((sw, sh) in listOf(4199 to 3000, 6480 to 4500, 5200 to 3500, 2800 to 2000, 9000 to 6000)) {
+            for (screen in listOf(1080 to 2400, 1440 to 3200, 2400 to 1080)) {
+                val shortSide = minOf(screen.first, screen.second)
+                val longSide = maxOf(screen.first, screen.second)
+                for (fit in listOf(PageFit.FIT, PageFit.FIT_WIDTH)) {
+                    val sample = Image.readerSampleSize(sw, sh, screen.first, screen.second, fit, splitWide = true)
+                    val halfW = sw / sample / 2.0
+                    val halfH = sh / sample.toDouble()
+                    val shown = if (fit == PageFit.FIT_WIDTH) {
+                        shortSide / halfW
+                    } else {
+                        minOf(shortSide / halfW, longSide / halfH)
+                    }
+                    // Sample 1 is every pixel: a source smaller than the screen can't do better.
+                    assertTrue(
+                        "$sw x $sh on $screen $fit: half drawn at ${shown}x, sample $sample",
+                        sample == 1 || shown <= 1.0 + 1e-9
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `split changes nothing for pages that are not wide or modes that keep pixels`() {
+        // Portrait page, square art (1.1) and the threshold itself stay whole.
+        assertEquals(
+            Image.readerSampleSize(2800, 4000, w, h, PageFit.FIT),
+            Image.readerSampleSize(2800, 4000, w, h, PageFit.FIT, splitWide = true)
+        )
+        assertEquals(
+            Image.readerSampleSize(4400, 4000, w, h, PageFit.FIT),
+            Image.readerSampleSize(4400, 4000, w, h, PageFit.FIT, splitWide = true)
+        )
+        assertEquals(
+            Image.readerSampleSize(4600, 4000, w, h, PageFit.FIT),
+            Image.readerSampleSize(4600, 4000, w, h, PageFit.FIT, splitWide = true)
+        )
+        for (fit in listOf(PageFit.FIT_HEIGHT, PageFit.ORIGIN)) {
+            assertEquals(
+                Image.readerSampleSize(6480, 4500, w, h, fit),
+                Image.readerSampleSize(6480, 4500, w, h, fit, splitWide = true)
+            )
+        }
+    }
+
+    @Test
+    fun `split wide is strictly above the threshold`() {
+        assertTrue(Image.isSplitWide(4199, 3000))
+        assertFalse(Image.isSplitWide(4600, 4000))
+        assertFalse(Image.isSplitWide(3000, 4199))
+        assertFalse(Image.isSplitWide(0, 0))
     }
 }

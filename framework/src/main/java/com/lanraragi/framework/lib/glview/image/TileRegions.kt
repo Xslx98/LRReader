@@ -64,6 +64,24 @@ internal object TileRegions {
         out.set(screen.left - dx, screen.top - dy, screen.right + dx, screen.bottom + dy)
     }
 
+    /**
+     * Cuts [region] to the columns [left]..[right]; empty when nothing is
+     * left. An empty rect overlaps no tile, so a cropped page view neither
+     * uploads nor keeps the columns it never draws.
+     */
+    @JvmStatic
+    fun clipX(region: RectF, left: Float, right: Float) {
+        if (region.isEmpty) return
+        val l = if (region.left > left) region.left else left
+        val r = if (region.right < right) region.right else right
+        if (l >= r) {
+            region.setEmpty()
+        } else {
+            region.left = l
+            region.right = r
+        }
+    }
+
     /** Distance between the rect ([left], [top], [right], [bottom]) and [screen]; 0 when they overlap. */
     @JvmStatic
     fun gap(screen: RectF, left: Float, top: Float, right: Float, bottom: Float): Float {
