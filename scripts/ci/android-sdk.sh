@@ -11,7 +11,7 @@ android_sdk_dir() {
     # Properties escaping: "\:" is ":" and "\\" is "\". Windows separators
     # become "/" so the path also works in Git Bash globs.
     dir=$(sed -n 's/^sdk\.dir[[:space:]]*=[[:space:]]*//p' "$props" | tail -n1 \
-      | tr -d '\r' | sed -e 's/\\:/:/g' -e 's/\\\\/\//g' -e 's/\\/\//g')
+      | tr -d '\r' | sed -e 's/[[:space:]]*$//' -e 's/\\:/:/g' -e 's/\\\\/\//g' -e 's/\\/\//g')
   fi
   printf '%s' "$dir"
 }
