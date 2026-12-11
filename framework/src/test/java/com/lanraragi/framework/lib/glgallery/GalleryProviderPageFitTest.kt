@@ -75,12 +75,14 @@ class GalleryProviderPageFitTest {
     private val provider = TestProvider()
     private val listener = RecordingListener()
     private var readerFit = PageFit.FIT
+    private var splitWide = false
 
     @Before
     fun setUp() {
         Image.screenWidth = 270
         Image.screenHeight = 600
         Image.pageFitSource = { readerFit }
+        Image.splitWideSource = { splitWide }
         provider.setListener(listener)
         provider.setGLRoot(immediateGlRoot())
     }
@@ -88,6 +90,7 @@ class GalleryProviderPageFitTest {
     @After
     fun tearDown() {
         Image.pageFitSource = { PageFit.FIT }
+        Image.splitWideSource = { false }
     }
 
     /** A reader decode of a 270x2700 strip under the current [readerFit]. */
@@ -162,5 +165,33 @@ class GalleryProviderPageFitTest {
 
         assertTrue(provider.notifyPageSucceed(4, drawn))
         assertTrue(provider.hasCache(4))
+    }
+    @Test
+    fun `reader decode records whether wide pages were split`() {
+        splitWide = true
+        val page = readerPage()
+        assertTrue(page.readerSplitWide)
+        page.recycle()
+    }
+
+    @Test
+    fun `page decoded before split was switched is refused`() {
+        val stale = readerPage()
+        splitWide = true
+
+        assertFalse(provider.notifyPageSucceed(2, stale))
+
+        assertTrue("nothing shown", listener.succeeded.isEmpty())
+        assertFalse("nothing cached", provider.hasCache(2))
+        stale.recycle()
+    }
+
+    @Test
+    fun `page decoded under the current split setting is published`() {
+        splitWide = true
+        val page = readerPage()
+
+        assertTrue(provider.notifyPageSucceed(2, page))
+        assertTrue(provider.hasCache(2))
     }
 }
