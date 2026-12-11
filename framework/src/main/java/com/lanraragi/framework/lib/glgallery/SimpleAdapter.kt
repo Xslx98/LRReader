@@ -113,10 +113,11 @@ open class SimpleAdapter(
     }
 
     override fun onPagePercent(index: Int, percent: Float) {
+        val state = PageCellState.Progress(percent)
         var occurrence = 0
         while (true) {
             val page = findPageByIndex(index, occurrence++) ?: return
-            if (!page.isLoaded) page.render(PageCellState.Progress(percent), index + 1)
+            if (!page.isLoaded) page.render(state, index + 1)
         }
     }
 
@@ -168,11 +169,12 @@ open class SimpleAdapter(
     }
 
     override fun onPageFailed(index: Int, error: String?) {
+        val state = PageCellState.Error(error)
         var occurrence = 0
         while (true) {
             // The page was found through the gallery view, so it is set.
             val page = findPageByIndex(index, occurrence++) ?: return
-            page.render(PageCellState.Error(error), index + 1, galleryView = galleryView)
+            page.render(state, index + 1, galleryView = galleryView)
         }
     }
 

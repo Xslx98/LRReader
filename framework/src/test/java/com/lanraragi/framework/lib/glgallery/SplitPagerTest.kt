@@ -253,6 +253,42 @@ class SplitPagerTest(private val layoutMode: Int) {
     }
 
     @Test
+    fun `spreads in landscape win over halves, and halves come back in portrait`() {
+        render { view.setSpreadMode(GalleryView.SPREAD_LANDSCAPE) }
+        jump(5)
+        resize(HEIGHT, WIDTH)
+        // Spreads: 5-6 (cover alone, then 1-2, 3 and 4 wide alone, 5-6).
+        assertEquals("5", shown())
+        assertEquals("a spread, not a half", 6, view.findPageByIndex(6)?.index)
+        keyNext()
+        assertEquals("a whole spread turned", "7", shown())
+        keyPrevious()
+        keyPrevious()
+        assertEquals("the wide page alone, whole", "4", shown())
+        assertFalse(currentView(4).imageView.isCropped)
+
+        resize(WIDTH, HEIGHT)
+        assertEquals("4.1", shown())
+        keyNext()
+        assertEquals("4.2", shown())
+    }
+
+    @Test
+    fun `a key turn during a drag reads a neighbour found wide meanwhile from its first half`() {
+        jump(5)
+        val forward = if (rtl) -1f else 1f
+        view.onDown(WIDTH / 2f, HEIGHT / 2f)
+        render { view.onScroll(forward * 100f, 0f, forward * 100f, 0f, WIDTH / 2f, HEIGHT / 2f) }
+        provider.learn(6, WIDE_W, WIDE_H)
+        render { view.onPageAspectKnown(6) }
+
+        keyNext()
+        assertEquals("6.1", shown())
+        keyNext()
+        assertEquals("6.2", shown())
+    }
+
+    @Test
     fun `a page found wide on screen shows the half the reader came from`() {
         jump(6)
         assertEquals("6", shown())

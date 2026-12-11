@@ -23,15 +23,20 @@ class PageShown(
 
     companion object {
 
+        /** [split]: a page shown as it is. */
+        const val SPLIT_NONE = 0
+
+        /** [split]: a wide page read as two halves. */
+        const val SPLIT_HALF = 1
+
+        /** [split]: a wide page shown whole at the reader's request. */
+        const val SPLIT_UNSPLIT = 2
+
         /**
          * The shown span of an image drawn from [imageTop] to [imageBottom]
          * ([imageWidth] wide, GalleryView-local) in a view [viewHeight] tall;
          * null when the image is empty or entirely off screen.
          */
-        const val SPLIT_NONE = 0
-        const val SPLIT_HALF = 1
-        const val SPLIT_UNSPLIT = 2
-
         @JvmStatic
         @JvmOverloads
         fun of(imageTop: Float, imageBottom: Float, imageWidth: Float, viewHeight: Int, split: Int = SPLIT_NONE): PageShown? {

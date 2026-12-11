@@ -275,8 +275,10 @@ internal class PagerLayoutManager(
         val image = page.imageView
         val firstOnLeft = mode == MODE_LEFT_TO_RIGHT
         when (half) {
-            GalleryView.HALF_FIRST -> if (firstOnLeft) image.setHorizontalCrop(0f, HALF) else image.setHorizontalCrop(HALF, 1f)
-            GalleryView.HALF_SECOND -> if (firstOnLeft) image.setHorizontalCrop(HALF, 1f) else image.setHorizontalCrop(0f, HALF)
+            GalleryView.HALF_FIRST ->
+                if (firstOnLeft) image.setHorizontalCrop(0f, SPLIT_POINT) else image.setHorizontalCrop(SPLIT_POINT, 1f)
+            GalleryView.HALF_SECOND ->
+                if (firstOnLeft) image.setHorizontalCrop(SPLIT_POINT, 1f) else image.setHorizontalCrop(0f, SPLIT_POINT)
             else -> image.setHorizontalCrop(0f, 1f)
         }
         image.setScaleOffset(scaleMode, startPosition, scaleValue)
@@ -635,12 +637,13 @@ internal class PagerLayoutManager(
         }
 
         updateSpreadActive(width, height)
+        // Before either branch returns: a spread switched on turns split off.
+        updateSplitActive(width, height)
         if (spreadActive) {
             fillSpreadPages(size)
             layoutSlots(width, height)
             return
         }
-        updateSplitActive(width, height)
         if (splitActive) {
             fillSplitPages()
             layoutSlots(width, height)
@@ -721,11 +724,13 @@ internal class PagerLayoutManager(
     }
 
     /**
-     * A slot planned before a page's aspect was known may now be the wrong
-     * page or half. The current one (a neighbour the reader turned to while
-     * it was deferred) changes half in place; a wrong neighbour is dropped,
-     * and fill plans it again. Only at rest, so a page never changes under
-     * the finger or mid-settle.
+     * A slot planned before a page's aspect (or that it is animated) was
+     * known may now be the wrong page or half. The current one changes half
+     * in place, on the side the reader came from; a wrong neighbour is
+     * dropped, and fill plans it again. Only at rest, so a page never changes
+     * under the finger or mid-settle: a drag or settle carries on with what
+     * it shows, and the slots catch up when it ends (SmoothScroller.onFinish,
+     * onUp) or a key turns.
      */
     private fun recheckSplitSlots() {
         if (!splitActive || current.first == null || offset != 0) {
@@ -1245,7 +1250,9 @@ internal class PagerLayoutManager(
      */
     override fun onPageAspectKnown(page: Int) {
         if (splitActive && current.first != null) {
-            onSplitAspectKnown(page)
+            // Any page may move the plan, the one on screen or a neighbour:
+            // the slots catch up once at rest (recheckSplitSlots).
+            recheckSplitSlots()
             return
         }
         if (!spreadActive || current.first == null) {
@@ -1330,6 +1337,12 @@ internal class PagerLayoutManager(
     // time (setCurrentIndex would skip one), the end of the book past the
     // last half.
     private fun splitKeyTurn(forward: Boolean, edge: Int) {
+        // A turn during a settle: catch up with aspects learnt meanwhile, so
+        // no half is skipped (and the book does not end before its last half).
+        cancelAllAnimations()
+        resetParameters()
+        recheckSplitSlots()
+        fillSplitPages()
         val target = if (forward) next else previous
         if (target.first == null) {
             overScroller.overScroll(edge)
@@ -1338,23 +1351,10 @@ internal class PagerLayoutManager(
             }
             return
         }
-        cancelAllAnimations()
-        resetParameters()
         if (forward) pageNext() else pagePrevious()
         galleryView.requestFill()
     }
 
-    /**
-     * Page [page]'s aspect (or that it is animated) is known now. The page on
-     * screen shows the half the reader came to, or whole again, in place;
-     * neighbours follow at rest ([recheckSplitSlots]).
-     */
-    private fun onSplitAspectKnown(page: Int) {
-        if (page == index) {
-            updateCurrentHalf()
-        }
-        recheckSplitSlots()
-    }
 
     // The page on screen splits on the side the reader came from, or shows
     // whole again (found animated, or unsplit).
@@ -1830,7 +1830,7 @@ internal class PagerLayoutManager(
         private const val DOUBLE_TAP_SCALE_DURATION = 300L
 
         // The split point of a wide page, as a fraction of its width.
-        private const val HALF = 0.5f
+        private const val SPLIT_POINT = 0.5f
 
         // Page views of the three slots: each slot's first and partner.
         private const val SLOT_VIEWS = 6
