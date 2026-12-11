@@ -70,12 +70,20 @@
 # the local arm64 release at 2594104 vs the 2594340 limit, +3656 B over PR 2
 # (#241, CI run 47563255179: 2590448); dex grew 4316 B and keeps its headroom.
 # Only apk.download moves.
+# 2026-12-11 (owner-approved for the split-wide-pages plan, PRs 2 and 3: read
+# a two-page scan as two halves in portrait): apk.file +32768 B (5345000 ->
+# 5377768, two 16 KB zip-alignment steps of the native library), apk.download
+# +8192 B (2564192 -> 2572384), dex +8192 B (3868192 -> 3876384) and
+# dex.method_refs +256 (26200 -> 26456). PR 2 (SplitPlanner, split pager,
+# two page views per page) grew the local arm64 release by dex +4108 B and
+# moved apk.file across one alignment step (5417483 -> 5433867 vs the
+# 5425174 limit). The rest is headroom for PR 3 (setting, strings, menu).
 tolerance.percent 1.5
-apk.file        5345000
-apk.download    2564192
-dex             3868192
+apk.file        5377768
+apk.download    2572384
+dex             3876384
 lib                6400
 res             1374000
 assets            14512
 other              3600
-dex.method_refs   26200
+dex.method_refs   26456
