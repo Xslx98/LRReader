@@ -34,8 +34,9 @@ The debug APK is written to `app/build/outputs/apk/appRelease/debug/`.
 `scripts/ci-check.sh` runs the same gates as CI, among them assemble, unit tests,
 lint, detekt with type resolution, the release DEX log and retrace checks, Room
 schema drift, baseline growth, the `runCatching` cap, the coverage floor and the
-APK size and profile checks. Run it before opening a pull request (`ANDROID_HOME`
-must be set).
+APK size and profile checks. Run it before opening a pull request. It finds the
+Android SDK through `ANDROID_HOME`, `ANDROID_SDK_ROOT` or the `sdk.dir` line of
+`local.properties`.
 
 Release builds are signed with a key that is not part of the repository;
 `:app:assembleAppReleaseRelease` needs your own keystore in `local.properties`
