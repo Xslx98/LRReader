@@ -12,7 +12,8 @@ if [ ${#DEXES[@]} -eq 0 ]; then
   echo "::error::No R8-minified classes*.dex found in $DEX_DIR"
   exit 1
 fi
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+source "$(dirname "$0")/android-sdk.sh"
+SDK=$(android_sdk_dir)
 BUILD_TOOLS=$(ls -d "$SDK"/build-tools/*/ | sort -V | tail -n1)
 DEXDUMP="${BUILD_TOOLS}dexdump"
 [ -x "$DEXDUMP" ] || DEXDUMP="${DEXDUMP}.exe"
