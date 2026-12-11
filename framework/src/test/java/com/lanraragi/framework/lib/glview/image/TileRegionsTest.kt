@@ -73,6 +73,7 @@ class TileRegionsTest {
         assertEquals(200f, TileRegions.gap(screen, 0f, 2000f, 256f, 2256f), 0f)
         assertEquals(744f, TileRegions.gap(screen, 0f, 0f, 256f, 256f), 0f)
     }
+
     @Test
     fun clipX_keepsOnlyTheCroppedColumns() {
         val region = RectF(-400f, 200f, 800f, 2600f)

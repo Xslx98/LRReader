@@ -12,6 +12,7 @@ import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -189,6 +190,63 @@ class ImageViewCropTest {
 
         assertRect(RectF(0f, 62.5f, 100f, 137.5f), imageRect())
         assertFalse(view.isCropped)
+    }
+
+    @Test
+    fun `fit height and origin size the half, not the page`() {
+        showPage()
+        view.setHorizontalCrop(0.5f, 1f)
+        view.setScaleOffset(ImageView.SCALE_FIT_HEIGHT, ImageView.START_POSITION_CENTER, 1f)
+        // The 20x30 half at scale 200/30.
+        assertEquals(H.toFloat(), imageRect().height(), EPS)
+        assertEquals(20f * H / 30f, imageRect().width(), EPS)
+
+        view.setScaleOffset(ImageView.SCALE_ORIGIN, ImageView.START_POSITION_CENTER, 1f)
+        assertRect(RectF(40f, 85f, 60f, 115f), imageRect())
+    }
+
+    @Test
+    fun `a pan stops at the half's edge and hands the rest back`() {
+        showPage()
+        view.setHorizontalCrop(0.5f, 1f)
+        view.setScaleOffset(ImageView.SCALE_FIT_HEIGHT, ImageView.START_POSITION_CENTER, 1f)
+        val width = 20f * H / 30f
+        val overhang = width - W
+        assertEquals("room to the right", (overhang / 2).toInt(), -view.getMinDx())
+
+        val remain = IntArray(2)
+        view.scroll(1000, 0, remain)
+
+        // The half's right edge meets the screen's; the page's other half never shows.
+        assertRect(RectF(W - width, 0f, W.toFloat(), H.toFloat()), imageRect())
+        assertEquals("the rest goes to the pager", 1000 - overhang / 2, remain[0].toFloat(), 1f)
+        assertEquals(0, view.getMinDx())
+    }
+
+    @Test
+    fun `drawing and panning a half allocate no more than the whole page`() {
+        showPage()
+        // The test's proxy root costs a few bytes per invalidate either way;
+        // the crop must add nothing to that.
+        val whole = panAndDrawBytes(0f)
+        val half = panAndDrawBytes(0.5f)
+        assertEquals(whole, half)
+    }
+
+    private fun panAndDrawBytes(cropLeft: Float): Long {
+        view.setHorizontalCrop(cropLeft, 1f)
+        view.setScaleOffset(ImageView.SCALE_FIT_HEIGHT, ImageView.START_POSITION_CENTER, 1f)
+        val canvas = NoOpCanvas()
+        val remain = IntArray(2)
+        view.render(canvas)
+        return minAllocatedBytes(5) {
+            repeat(50) {
+                view.scroll(3, 0, remain)
+                view.render(canvas)
+                view.scroll(-3, 0, remain)
+                view.render(canvas)
+            }
+        }
     }
 
     private companion object {

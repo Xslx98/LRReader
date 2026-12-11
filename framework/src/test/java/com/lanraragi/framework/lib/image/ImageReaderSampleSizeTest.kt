@@ -2,6 +2,7 @@ package com.lanraragi.framework.lib.image
 
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -158,6 +159,7 @@ class ImageReaderSampleSizeTest {
             assertEquals(PageFit.FIT_WIDTH, PageFit.of(GalleryView.LAYOUT_TOP_TO_BOTTOM, scale))
         }
     }
+
     @Test
     fun `split wide page keeps each half at its portrait fit`() {
         // 4199x3000 two-page scan: the whole-page rule gives 2 (half 1049 px on
@@ -220,8 +222,8 @@ class ImageReaderSampleSizeTest {
     @Test
     fun `split wide is strictly above the threshold`() {
         assertTrue(Image.isSplitWide(4199, 3000))
-        assertTrue(!Image.isSplitWide(4600, 4000))
-        assertTrue(!Image.isSplitWide(3000, 4199))
-        assertTrue(!Image.isSplitWide(0, 0))
+        assertFalse(Image.isSplitWide(4600, 4000))
+        assertFalse(Image.isSplitWide(3000, 4199))
+        assertFalse(Image.isSplitWide(0, 0))
     }
 }

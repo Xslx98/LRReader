@@ -166,6 +166,7 @@ class GalleryProviderPageFitTest {
         assertTrue(provider.notifyPageSucceed(4, drawn))
         assertTrue(provider.hasCache(4))
     }
+
     @Test
     fun `reader decode records whether wide pages were split`() {
         splitWide = true
