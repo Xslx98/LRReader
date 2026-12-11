@@ -876,6 +876,26 @@ class DownloadRepository(
         return list
     }
 
+    /**
+     * Sets new DOWNLOAD_TIME values ([times], arcid to time) on the live
+     * instances, re-sorts every in-memory list by [DATE_DESC_COMPARATOR], and
+     * writes the times to Room in one transaction through the ordered queue.
+     * Arcids with no live instance are still written (the DAO skips rows that
+     * are not downloads).
+     */
+    fun applyDownloadTimes(times: Map<String, Long>) {
+        assertMainThread()
+        if (times.isEmpty()) return
+        for ((arcid, time) in times) allInfoMap[arcid]?.time = time
+        allInfoList.sortWith(DATE_DESC_COMPARATOR)
+        defaultInfoList.sortWith(DATE_DESC_COMPARATOR)
+        for (list in labelInfoMap.values) list.sortWith(DATE_DESC_COMPARATOR)
+        val snapshot = times.toMap()
+        enqueueDbWrite("Failed to persist the download order") {
+            ServiceRegistry.dataModule.downloadDbRepository.updateDownloadTimes(snapshot)
+        }
+    }
+
     // ═══════════════════════════════════════════════════════════
     // Static utilities
     // ═══════════════════════════════════════════════════════════

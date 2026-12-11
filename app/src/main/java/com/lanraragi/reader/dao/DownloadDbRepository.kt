@@ -29,8 +29,9 @@ import kotlinx.coroutines.flow.map
  * with inline executors.
  *
  * The operations that *do* take a `withTransaction` lock are
- * [moveDownloadInfo], because per-row UPDATEs there are not safe to
- * interleave with concurrent writes on the same arcids, and the tank
+ * [updateDownloadTimes], so a drag reorder is stored all or nothing (its
+ * callers already serialise it through the ordered download write queue),
+ * and the tank
  * group writes (group row + per-row tags, audit 2026-10-04 REL-24), so a
  * failure can never leave a group row whose members are untagged or a
  * deleted tank's group row behind. The other batch operations are
@@ -120,38 +121,16 @@ class DownloadDbRepository(
             .endOnDbFailure(TAG, "download states")
 
     /**
-     * Reorder a contiguous slice of the download list by rotating
-     * DOWNLOAD_TIME values. Mirrors the v22 swap algorithm; only the
-     * persistence step is different (per-row UPDATE on the unified
-     * table instead of `dao.updateAll`).
-     *
-     * This is the one place that benefits from a transaction — the
-     * per-row UPDATEs must succeed or fail as a unit so that the
-     * resulting ordering is consistent.
+     * Writes new DOWNLOAD_TIME values ([times], arcid to time) for a drag
+     * reorder ([com.lanraragi.reader.download.DownloadOrderRotation]). The
+     * per-row UPDATEs succeed or fail as a unit, so the persisted order is
+     * always consistent.
      */
-    suspend fun moveDownloadInfo(
-        infos: List<DownloadInfo>,
-        fromPosition: Int,
-        toPosition: Int,
-    ) {
-        if (fromPosition == toPosition) return
+    suspend fun updateDownloadTimes(times: Map<String, Long>) {
+        if (times.isEmpty()) return
         database.withTransaction {
-            val reverse = fromPosition > toPosition
-            val offset = if (reverse) toPosition else fromPosition
-            val limit = if (reverse) fromPosition - toPosition + 1 else toPosition - fromPosition + 1
-            val list = infos.subList(offset, offset + limit)
-            val step = if (reverse) 1 else -1
-            val start = if (reverse) limit - 1 else 0
-            val end = if (reverse) 0 else limit - 1
-            val toTime = list[end].time
-            var i = end
-            while (if (reverse) i < start else i > start) {
-                list[i].time = list[i + step].time
-                i += step
-            }
-            list[start].time = toTime
-            for (info in list) {
-                archiveLocalStateDao.updateDownloadTime(info.arcid, info.time)
+            for ((arcid, time) in times) {
+                archiveLocalStateDao.updateDownloadTime(arcid, time)
             }
         }
     }
