@@ -68,4 +68,19 @@ class GalleryProviderAttachWaitTest {
     fun `no view within the timeout gives null`() = runBlocking {
         assertNull(Provider().startJumpTarget(timeoutMs = 50))
     }
+
+    /**
+     * Neon audit 2026-12-10 A2: the progress sync can keep a stopped provider
+     * alive for up to a request timeout; it must not keep the reader's
+     * GalleryView (and with it the destroyed Activity) reachable.
+     */
+    @Test
+    fun `stop drops the attached view`() = runBlocking {
+        val provider = Provider()
+        provider.start()
+        provider.galleryView = galleryView()
+        provider.stop()
+        assertNull(provider.galleryView)
+        assertNull(provider.startJumpTarget(timeoutMs = 50))
+    }
 }

@@ -39,7 +39,10 @@ abstract class GalleryProvider protected constructor(
     cacheMaxBytes: Int,
 ) : MemoryTrimmable {
 
-    private val notifyTaskPool = Pools.SynchronizedPool<NotifyTask>(5)
+    /** Takes no task back once stopped, so a stopped provider pools no listener (see [stop]). */
+    private val notifyTaskPool = object : Pools.SynchronizedPool<NotifyTask>(NOTIFY_TASK_POOL_SIZE) {
+        override fun release(instance: NotifyTask): Boolean = !stopped && super.release(instance)
+    }
 
     @Volatile
     private var listener: Listener? = null
@@ -79,10 +82,20 @@ abstract class GalleryProvider protected constructor(
         MemoryTrim.register(this)
     }
 
+    /**
+     * Also lets go of the GLRoot (the reader's GLRootView, and through it the
+     * Activity) and of the pooled notify tasks, which hold the listener: an
+     * app-scoped job such as the reading-progress sync can keep a stopped
+     * provider alive for a while (Neon audit 2026-12-10 A2). Notifications
+     * after stop() are dropped, as with no GLRoot attached.
+     */
     @UiThread
     open fun stop() {
         OSUtils.checkMainLoop()
         stopped = true
+        glRoot = null
+        // Empty the pool; release() refuses tasks from now on.
+        while (notifyTaskPool.acquire() != null) Unit
         MemoryTrim.unregister(this)
         imageCache.evictAll()
         ImageTexture.trimFreeTiles()
@@ -133,8 +146,8 @@ abstract class GalleryProvider protected constructor(
      * frame as the onDataChanged that would reset the layout state.
      *
      * If GLRoot has not yet been wired up (provider not attached to an
-     * Activity GL surface), the callback runs synchronously on the caller's
-     * thread to avoid silently dropping it.
+     * Activity GL surface), or was let go in [stop], the callback runs
+     * synchronously on the caller's thread to avoid silently dropping it.
      */
     @AnyThread
     protected fun postBarrierAfterPendingNotifications(callback: Runnable) {
@@ -308,7 +321,7 @@ abstract class GalleryProvider protected constructor(
     private fun notify(@NotifyTask.Type type: Int, index: Int, percent: Float, image: ImageWrapper?, error: String?) {
         val listener = this.listener
         val glRoot = this.glRoot
-        if (listener == null || glRoot == null) {
+        if (listener == null || glRoot == null || stopped) {
             // The provider is being torn down (listener/GLRoot already cleared)
             // yet an in-flight decode still completed. A successful animated
             // page is never retained by imageCache (see ImageCache.add), so if
@@ -440,5 +453,6 @@ abstract class GalleryProvider protected constructor(
         const val STATE_ERROR = -2
 
         private const val MIN_ASPECTS = 64
+        private const val NOTIFY_TASK_POOL_SIZE = 5
     }
 }
