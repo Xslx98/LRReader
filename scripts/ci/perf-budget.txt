@@ -70,12 +70,12 @@
 # runner passed. Cold start follows the runner (a slow one keeps all five
 # passes high; reruns of one commit moved fully_drawn by 400-600 ms), so no
 # statistic fixes it: startup tolerances widened to 55% and fully_drawn
-# re-seeded to its 85-attempt median (964). The reader PSS levels step by
+# re-seeded to 960 (its 85-attempt median: 964). The reader PSS levels step by
 # ~4 MB (one retained decoded page), so they now take an absolute +4000 KB;
 # pss.list_kb 4%; list jank/p90 got headroom over their maxima (1.90 / 22).
 # Same 85 attempts under these limits: 0 failures. A uniform shift that fails
-# half of them: startup ~+500 ms, pss.list ~+2.7 MB; reader PSS ~1 MB more
-# than before. Per-change memory stays an interleaved local A/B (above).
+# half of them: startup ~+500 ms, pss.list ~+2.7 MB; limits for reader PSS
+# +1.0 MB and after_reader +1.7 MB over the old ones. Per-change memory stays an interleaved local A/B (above).
 # Claude and Neon designed this independently and cross-reviewed it
 # (docs/plan-perf-gate-relax-and-split-label-2026-12.md).
 mode gate

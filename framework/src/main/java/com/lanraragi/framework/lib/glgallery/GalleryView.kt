@@ -1160,8 +1160,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
             listener.onUpdateCurrentSpread(newCurrentIndex, newLastIndex)
         }
         // Before the index too, so a listener that shows the page never shows
-        // a new split page whole first (each call may reach it as its own
-        // main-thread message, with a frame drawn in between).
+        // a split page reached by a turn or a jump whole first (each call may
+        // reach it as its own main-thread message, with a frame drawn in
+        // between). Accepted: rotating a spread into a split page reports the
+        // spread's end first, so that one message shows the page whole.
         val oldHalf = currentHalf
         currentHalf = newHalf
         if (splitChanged(oldCurrentIndex, oldHalf, newCurrentIndex, newHalf) && listener != null) {
