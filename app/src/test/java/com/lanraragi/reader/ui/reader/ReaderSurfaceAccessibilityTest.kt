@@ -88,4 +88,22 @@ class ReaderSurfaceAccessibilityTest {
         slider.currentIndex = 3
         assertEquals("Page 4 of 20", surface.contentDescription)
     }
+
+    @Test
+    fun theDescriptionNeverNamesASplitPageWholeOnTheWayToItsHalf() {
+        val slider = GallerySliderController()
+        val descriptions = mutableListOf<CharSequence?>()
+        ReaderChromeController.followPage(slider, surface) { _, _, _, _ -> }
+        slider.size = 20
+        slider.currentIndex = 6
+        val follow = slider.onPageChanged
+        slider.onPageChanged = { index, last, size, half ->
+            follow?.invoke(index, last, size, half)
+            descriptions += surface.contentDescription
+        }
+        // GalleryView's order for a new split page: the half, then the index.
+        slider.setShownHalf(7, GalleryView.HALF_FIRST)
+        slider.currentIndex = 7
+        assertEquals(listOf<CharSequence?>("Page 8, part 1 of 2, of 20"), descriptions.distinct())
+    }
 }

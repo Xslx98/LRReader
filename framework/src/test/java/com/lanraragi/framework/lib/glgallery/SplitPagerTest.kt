@@ -64,13 +64,21 @@ class SplitPagerTest(private val layoutMode: Int) {
         var longPressed = GalleryPageView.INVALID_INDEX
         var shown: PageShown? = null
         var transferDone = 0
+        // Off by default: "half turns allocate nothing" counts this listener's allocations too.
+        var recordEvents = false
+        val events = mutableListOf<String>()
         override fun onUpdateCurrentIndex(index: Int) {
             this.index = index
+            if (recordEvents) events += "index($index)"
         }
         override fun onUpdateCurrentSplit(index: Int, half: Int) {
             this.half = half
             splitIndex = index
             splitReports++
+            if (recordEvents) events += "split($index, $half)"
+        }
+        override fun onJumpLanded(first: Int, last: Int, token: Int) {
+            if (recordEvents) events += "landed($first)"
         }
         override fun onTapSliderArea() {}
         override fun onTapMenuArea() {}
@@ -181,6 +189,30 @@ class SplitPagerTest(private val layoutMode: Int) {
         keyPrevious()
         assertEquals("3.2", shown())
         assertEquals("a half turn keeps the page", 3, listener.index)
+    }
+
+    @Test
+    fun `a page's half is reported before the page, so it is never told whole first`() {
+        listener.recordEvents = true
+        keyNext()
+        assertEquals(listOf("split(3, 1)", "index(3)"), listener.events)
+
+        listener.events.clear()
+        keyNext()
+        assertEquals("a half turn reports the half alone", listOf("split(3, 2)"), listener.events)
+
+        listener.events.clear()
+        keyNext()
+        assertEquals("split page to split page", listOf("split(4, 1)", "index(4)"), listener.events)
+
+        keyNext()
+        listener.events.clear()
+        keyNext()
+        assertEquals("a whole page clears the half first", listOf("split(5, 0)", "index(5)"), listener.events)
+
+        listener.events.clear()
+        jump(3)
+        assertEquals(listOf("landed(3)", "split(3, 1)", "index(3)"), listener.events)
     }
 
     @Test

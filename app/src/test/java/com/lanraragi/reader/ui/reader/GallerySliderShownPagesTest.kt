@@ -17,10 +17,12 @@ class GallerySliderShownPagesTest {
 
     private val slider = GallerySliderController()
     private var shown = ""
+    private val history = mutableListOf<String>()
 
     init {
         slider.onPageChanged = { index, last, size, half ->
             shown = "$index-$last/$size" + if (half != GalleryView.HALF_WHOLE) ".$half" else ""
+            history += shown
         }
         slider.size = 40
     }
@@ -55,21 +57,39 @@ class GallerySliderShownPagesTest {
     }
 
     @Test
-    fun `a split page reports its half after its index, and the next page starts whole`() {
-        slider.currentIndex = 7
+    fun `a split page reported with its half before its index is never shown whole`() {
+        slider.currentIndex = 6
+        history.clear()
+        // GalleryView's order: the half first, then the index.
         slider.setShownHalf(7, GalleryView.HALF_FIRST)
-        assertEquals("7-7/40.1", shown)
-        slider.setShownHalf(7, GalleryView.HALF_SECOND)
-        assertEquals("7-7/40.2", shown)
+        slider.currentIndex = 7
+        assertEquals(listOf("7-7/40.1"), history.distinct())
+        assertEquals("the slider follows the new page", 7, slider.currentIndex)
 
-        slider.currentIndex = 8
-        assertEquals("a new page drops the old half", "8-8/40", shown)
         slider.setShownHalf(7, GalleryView.HALF_SECOND)
-        assertEquals("a report for another page is stale", "8-8/40", shown)
-        slider.setShownHalf(8, GalleryView.HALF_FIRST)
-        assertEquals("8-8/40.1", shown)
-        slider.setShownHalf(8, GalleryView.HALF_WHOLE)
-        assertEquals("shown whole again", "8-8/40", shown)
+        assertEquals("a half turn", "7-7/40.2", shown)
+
+        history.clear()
+        slider.setShownHalf(8, GalleryView.HALF_SECOND)
+        slider.currentIndex = 8
+        assertEquals("a split page after a split page", listOf("8-8/40.2"), history.distinct())
+
+        history.clear()
+        slider.setShownHalf(9, GalleryView.HALF_WHOLE)
+        assertEquals("a whole page clears the half with its report", "9-9/40", shown)
+        slider.currentIndex = 9
+        assertEquals(listOf("9-9/40"), history.distinct())
+
+        slider.currentIndex = 10
+        assertEquals("a page reported alone starts whole", "10-10/40", shown)
+    }
+
+    @Test
+    fun `a spread drops the half of the split page it replaces`() {
+        slider.setShownHalf(2, GalleryView.HALF_FIRST)
+        slider.setShownPages(2, 3)
+        assertEquals("2-3/40", shown)
+        assertEquals(GalleryView.HALF_WHOLE, slider.currentHalf)
     }
 
     @Test
