@@ -62,18 +62,34 @@
 # CI levels (~99k / ~101-103k). Re-seeded from the lowest pass of the four
 # CI runs on #253's final code (min / median / max): pss.reader_kb
 # 99051 / 100571 / 101767, pss.after_reader_kb 77224 / 78088 / 78559.
+# 2026-12-11 (owner ruling "relax the perf check; stop runner speed swings
+# from failing builds"): 16 of the 85 release-smoke attempts 2026-12-05..11
+# (main and PRs, reruns included) failed the gate, none on a change of the
+# metric: 15 on fully_drawn (1171-1323 vs 1170), 2 on pss.after_reader_kb
+# (80604 / 80667 vs 80443), 1 on total_ms (1177); every rerun on another
+# runner passed. Cold start follows the runner (a slow one keeps all five
+# passes high; reruns of one commit moved fully_drawn by 400-600 ms), so no
+# statistic fixes it: startup tolerances widened to 55% and fully_drawn
+# re-seeded to its 85-attempt median (964). The reader PSS levels step by
+# ~4 MB (one retained decoded page), so they now take an absolute +4000 KB;
+# pss.list_kb 4%; list jank/p90 got headroom over their maxima (1.90 / 22).
+# Same 85 attempts under these limits: 0 failures. A uniform shift that fails
+# half of them: startup ~+500 ms, pss.list ~+2.7 MB; reader PSS ~1 MB more
+# than before. Per-change memory stays an interleaved local A/B (above).
+# Claude and Neon designed this independently and cross-reviewed it
+# (docs/plan-perf-gate-relax-and-split-label-2026-12.md).
 mode gate
 # Flipped record -> gate 2026-10-20 (2.4 P0).
-startup.cold.total_ms        900   tol 30%    # 595 / 865 / 1033
-startup.cold.fully_drawn_ms  900   tol 30%    # 639 / 841 / 1094
-pss.list_kb                45400   tol 3%     # 44396 / 45372 / 46059 (#243 CI)
-pss.reader_kb             100600   tol 3%     # 99051 / 100571 / 101767 (post-#253 CI)
-pss.after_reader_kb        78100   tol 3%     # 77224 / 78088 / 78559 (post-#253 CI)
-list.jank_pct                0.5   tol +1.5   # 0.28 / 0.38 / 0.63
+startup.cold.total_ms        900   tol 55%    # 595 / 865 / 1033; 85 attempts to 2026-12-11: 276 / 813 / 1177
+startup.cold.fully_drawn_ms  960   tol 55%    # 85 attempts to 2026-12-11: 601 / 964 / 1323
+pss.list_kb                45400   tol 4%     # 44396 / 45372 / 46059 (#243 CI)
+pss.reader_kb             100600   tol +4000  # 99051 / 100571 / 101767 (post-#253 CI)
+pss.after_reader_kb        78100   tol +4000  # 77224 / 78088 / 78559 (post-#253 CI)
+list.jank_pct                0.5   tol +2.0   # 0.28 / 0.38 / 0.63; to 2026-12-11 max 1.90
 # Gated since 2026-10-24 (owner), seeded from the 4 median runs since PR #34:
 # run medians 8 / 14 / 17 (8, 11, 17, 17), per pass 7 / 14 / 21 (12 passes);
 # 36 earlier single passes 6 / 9 / 21. Bimodal at one vs two vsync frames.
-list.p90_ms                   14   tol +10    # 8 / 14 / 17
+list.p90_ms                   14   tol +12    # 8 / 14 / 17; to 2026-12-11 max 22
 # Record only since 2026-10-24 (owner): p99 of ~320 frames is the ~3 worst
 # frames, which swiftshader hitches push to 53-61 on unchanged code
 # (per pass since PR #34: 19 / 28.5 / 57).
