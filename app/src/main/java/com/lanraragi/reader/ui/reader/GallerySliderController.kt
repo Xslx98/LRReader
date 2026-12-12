@@ -88,10 +88,19 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
 
     /**
      * Told the current 0-indexed page, the last page on screen (the second
-     * page of a two-page spread, else the same page) and the page count
-     * whenever any of them changes.
+     * page of a two-page spread, else the same page), the page count and the
+     * half on screen whenever any of them changes: once per change, though a
+     * turn reaches this controller as two reports (a split page's half or a
+     * spread, then the index). A listener set later is not told the current
+     * page; ReaderChromeController.followPage shows it itself.
      */
     var onPageChanged: ((index: Int, last: Int, size: Int, half: Int) -> Unit)? = null
+
+    // What onPageChanged was last told; MIN_VALUE before it was told anything.
+    private var toldIndex = Int.MIN_VALUE
+    private var toldLast = Int.MIN_VALUE
+    private var toldSize = Int.MIN_VALUE
+    private var toldHalf = Int.MIN_VALUE
 
     var layoutMode: Int = 0
         set(value) {
@@ -165,11 +174,16 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
 
     /** A two-page spread (or a page alone after one) shows [first]..[last]. */
     fun setShownPages(first: Int, last: Int) {
-        currentIndex = first
+        // Both pages before one report, never the first page alone on the way.
+        if (first != shownIndex) {
+            moveTo(first)
+            currentHalf = GalleryView.HALF_WHOLE
+        }
         lastIndex = last
         // A spread never shows a half (a split page turning into a spread
         // on the same first page).
         if (last > first) currentHalf = GalleryView.HALF_WHOLE
+        updateSlider()
         updateProgress()
     }
 
@@ -216,7 +230,16 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
     @SuppressLint("SetTextI18n")
     fun updateProgress() {
         val last = lastShownIndex
-        onPageChanged?.invoke(currentIndex, last, size, currentHalf)
+        val listener = onPageChanged
+        val samePages = currentIndex == toldIndex && last == toldLast
+        val sameCountAndHalf = size == toldSize && currentHalf == toldHalf
+        if (listener != null && !(samePages && sameCountAndHalf)) {
+            toldIndex = currentIndex
+            toldLast = last
+            toldSize = size
+            toldHalf = currentHalf
+            listener(currentIndex, last, size, currentHalf)
+        }
         val progress = mProgress ?: return
         if (size <= 0 || currentIndex < 0) {
             progress.text = null

@@ -80,6 +80,9 @@ class SplitPagerTest(private val layoutMode: Int) {
         override fun onJumpLanded(first: Int, last: Int, token: Int) {
             if (recordEvents) events += "landed($first)"
         }
+        override fun onUpdateCurrentSpread(first: Int, last: Int) {
+            if (recordEvents) events += "spread($first-$last)"
+        }
         override fun onTapSliderArea() {}
         override fun onTapMenuArea() {}
         override fun onTapErrorText(index: Int) {}
@@ -303,6 +306,28 @@ class SplitPagerTest(private val layoutMode: Int) {
         assertEquals("4.1", shown())
         keyNext()
         assertEquals("4.2", shown())
+    }
+
+    @Test
+    fun `with spreads, the spread comes before the index and a rotation reports the half alone`() {
+        render { view.setSpreadMode(GalleryView.SPREAD_LANDSCAPE) }
+        jump(5)
+        resize(HEIGHT, WIDTH)
+        listener.recordEvents = true
+        keyNext()
+        assertEquals("a spread turn", listOf("spread(7-8)", "index(7)"), listener.events)
+
+        jump(4)
+        listener.events.clear()
+        resize(WIDTH, HEIGHT)
+        assertEquals("the wide page alone, split by a rotation", listOf("split(4, 1)"), listener.events)
+
+        listener.events.clear()
+        resize(HEIGHT, WIDTH)
+        assertEquals("landscape shows it whole again", listOf("split(4, 0)"), listener.events)
+        listener.events.clear()
+        keyNext()
+        assertEquals("to the spread after it", listOf("spread(5-6)", "index(5)"), listener.events)
     }
 
     @Test

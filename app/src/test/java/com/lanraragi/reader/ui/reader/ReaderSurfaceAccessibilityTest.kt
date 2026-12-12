@@ -72,7 +72,7 @@ class ReaderSurfaceAccessibilityTest {
         assertEquals("Page 3 of 20", surface.contentDescription)
         slider.setShownPages(2, 3)
         assertEquals("Pages 3 to 4 of 20", surface.contentDescription)
-        assertEquals(listOf("0-0/0", "0-0/20", "2-2/20", "2-3/20"), topBar.distinct())
+        assertEquals(listOf("0-0/0", "0-0/20", "2-2/20", "2-3/20"), topBar)
     }
 
     @Test
@@ -104,6 +104,6 @@ class ReaderSurfaceAccessibilityTest {
         // GalleryView's order for a new split page: the half, then the index.
         slider.setShownHalf(7, GalleryView.HALF_FIRST)
         slider.currentIndex = 7
-        assertEquals(listOf<CharSequence?>("Page 8, part 1 of 2, of 20"), descriptions.distinct())
+        assertEquals("told once", listOf<CharSequence?>("Page 8, part 1 of 2, of 20"), descriptions)
     }
 }

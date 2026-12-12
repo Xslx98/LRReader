@@ -29,11 +29,12 @@ class GallerySliderShownPagesTest {
 
     @Test
     fun `a spread reports both pages and the next single page reports one`() {
+        history.clear()
         slider.setShownPages(2, 3)
         assertEquals("2-3/40", shown)
         // The index notification that follows the spread one changes nothing.
         slider.currentIndex = 2
-        assertEquals("2-3/40", shown)
+        assertEquals("told once", listOf("2-3/40"), history)
 
         // Back to single pages (rotation, a wide page): only the index arrives.
         slider.currentIndex = 4
@@ -63,7 +64,7 @@ class GallerySliderShownPagesTest {
         // GalleryView's order: the half first, then the index.
         slider.setShownHalf(7, GalleryView.HALF_FIRST)
         slider.currentIndex = 7
-        assertEquals(listOf("7-7/40.1"), history.distinct())
+        assertEquals("told once", listOf("7-7/40.1"), history)
         assertEquals("the slider follows the new page", 7, slider.currentIndex)
 
         slider.setShownHalf(7, GalleryView.HALF_SECOND)
@@ -72,13 +73,13 @@ class GallerySliderShownPagesTest {
         history.clear()
         slider.setShownHalf(8, GalleryView.HALF_SECOND)
         slider.currentIndex = 8
-        assertEquals("a split page after a split page", listOf("8-8/40.2"), history.distinct())
+        assertEquals("a split page after a split page", listOf("8-8/40.2"), history)
 
         history.clear()
         slider.setShownHalf(9, GalleryView.HALF_WHOLE)
         assertEquals("a whole page clears the half with its report", "9-9/40", shown)
         slider.currentIndex = 9
-        assertEquals(listOf("9-9/40"), history.distinct())
+        assertEquals(listOf("9-9/40"), history)
 
         slider.currentIndex = 10
         assertEquals("a page reported alone starts whole", "10-10/40", shown)
