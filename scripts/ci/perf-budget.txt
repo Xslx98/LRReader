@@ -66,8 +66,8 @@
 # from failing builds"): 16 of the 85 release-smoke attempts 2026-12-05..11
 # (main and PRs, reruns included) failed the gate, none on a change of the
 # metric: 15 on fully_drawn (1171-1323 vs 1170), 2 on pss.after_reader_kb
-# (80604 / 80667 vs 80443), 1 on total_ms (1177); every rerun on another
-# runner passed. Cold start follows the runner (a slow one keeps all five
+# (80604 / 80667 vs 80443), 1 on total_ms (1177); every failing run passed
+# when rerun on another runner (one only at its second rerun). Cold start follows the runner (a slow one keeps all five
 # passes high; reruns of one commit moved fully_drawn by 400-600 ms), so no
 # statistic fixes it: startup tolerances widened to 55% and fully_drawn
 # re-seeded to 960 (its 85-attempt median: 964). The reader PSS levels step by
