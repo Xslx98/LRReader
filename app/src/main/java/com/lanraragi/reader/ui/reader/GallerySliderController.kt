@@ -106,17 +106,26 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
             updateProgress()
         }
 
-    var currentIndex: Int = 0
+    var currentIndex: Int
+        get() = shownIndex
         set(value) {
-            if (value != field) {
-                lastIndex = value
-                // A split page reports its half right after its index.
+            if (value != shownIndex) {
+                moveTo(value)
+                // A split page reports its half just before its index
+                // (setShownHalf), so this changes nothing for it.
                 currentHalf = GalleryView.HALF_WHOLE
             }
-            field = value
             updateSlider()
             updateProgress()
         }
+
+    // Backs currentIndex; moveTo is the one place it changes.
+    private var shownIndex: Int = 0
+
+    private fun moveTo(index: Int) {
+        shownIndex = index
+        lastIndex = index
+    }
 
     /** The last page on screen; past [currentIndex] only while a spread shows two pages. */
     private var lastIndex: Int = 0
@@ -138,9 +147,18 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
     var currentHalf: Int = GalleryView.HALF_WHOLE
         private set
 
-    /** GalleryView reported the half of [index] on screen; a stale report (another page) is ignored. */
+    /**
+     * GalleryView reported [half] of page [index] on screen. It reports a new
+     * page's half just before the page itself, so this adopts [index] (as
+     * [setShownPages] does) and the label shows the page with its half at
+     * once, never whole first.
+     */
     fun setShownHalf(index: Int, half: Int) {
-        if (index != currentIndex || half == currentHalf) return
+        if (index == shownIndex && half == currentHalf) return
+        if (index != shownIndex) {
+            moveTo(index)
+            updateSlider()
+        }
         currentHalf = half
         updateProgress()
     }
@@ -149,6 +167,9 @@ class GallerySliderController : SeekBar.OnSeekBarChangeListener {
     fun setShownPages(first: Int, last: Int) {
         currentIndex = first
         lastIndex = last
+        // A spread never shows a half (a split page turning into a spread
+        // on the same first page).
+        if (last > first) currentHalf = GalleryView.HALF_WHOLE
         updateProgress()
     }
 

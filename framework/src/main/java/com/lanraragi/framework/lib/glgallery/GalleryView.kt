@@ -1159,14 +1159,16 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (spreadChanged(oldCurrentIndex, oldLastIndex, newCurrentIndex, newLastIndex) && listener != null) {
             listener.onUpdateCurrentSpread(newCurrentIndex, newLastIndex)
         }
-        if (oldCurrentIndex != newCurrentIndex && listener != null) {
-            listener.onUpdateCurrentIndex(newCurrentIndex)
-        }
-        // After the index, so a listener reads the half of the page it was told.
+        // Before the index too, so a listener that shows the page never shows
+        // a new split page whole first (each call may reach it as its own
+        // main-thread message, with a frame drawn in between).
         val oldHalf = currentHalf
         currentHalf = newHalf
         if (splitChanged(oldCurrentIndex, oldHalf, newCurrentIndex, newHalf) && listener != null) {
             listener.onUpdateCurrentSplit(newCurrentIndex, newHalf)
+        }
+        if (oldCurrentIndex != newCurrentIndex && listener != null) {
+            listener.onUpdateCurrentIndex(newCurrentIndex)
         }
 
         updatePageTransforms()
@@ -1547,8 +1549,8 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         /**
          * The [jumpToPage] that passed [token] has placed its pages:
          * [first]..[last] are on screen. Fires once per jump, also when the
-         * page did not change, and before that frame's [onUpdateCurrentSpread]
-         * and [onUpdateCurrentIndex].
+         * page did not change, and before that frame's [onUpdateCurrentSpread],
+         * [onUpdateCurrentSplit] and [onUpdateCurrentIndex].
          */
         @RenderThread
         fun onJumpLanded(first: Int, last: Int, token: Int) {
@@ -1557,10 +1559,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
         /**
          * The current page [index] shows [half] ([HALF_FIRST] or [HALF_SECOND]
-         * of a split wide page, or [HALF_WHOLE]). Fires after
-         * [onUpdateCurrentIndex] when a split page is reached, on every half
-         * turn (which does not change the index) and when a half gives way to
-         * a whole page.
+         * of a split wide page, or [HALF_WHOLE]). Fires just before
+         * [onUpdateCurrentIndex] when a split page is reached or a half gives
+         * way to a whole page, so [index] may be ahead of the last index
+         * reported; alone on every half turn (which does not change the index).
          */
         @RenderThread
         fun onUpdateCurrentSplit(index: Int, half: Int) {
