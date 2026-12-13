@@ -5,6 +5,7 @@ import android.content.DialogInterface
 import android.graphics.drawable.ColorDrawable
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.widget.ImageView
 import androidx.appcompat.app.AlertDialog
 import com.lanraragi.reader.R
@@ -20,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 
@@ -61,6 +63,7 @@ class SearchBarClearHistoryTest {
     private lateinit var bar: SearchBar
     private lateinit var helper: ClearingHelper
     private val cross = ColorDrawable()
+    private val plus = ColorDrawable()
 
     private val action: ImageView get() = bar.findViewById(R.id.search_action)
     private val clearHistoryLabel get() = activity.getString(R.string.settings_privacy_clear_search_history)
@@ -81,6 +84,9 @@ class SearchBarClearHistoryTest {
                 if (newState != SearchBar.STATE_NORMAL) {
                     searchBar.setRightDrawable(cross)
                     searchBar.setRightIconContentDescription(R.string.cd_clear_search)
+                } else {
+                    searchBar.setRightDrawable(plus)
+                    searchBar.setRightIconContentDescription(R.string.search)
                 }
             }
         })
@@ -218,6 +224,45 @@ class SearchBarClearHistoryTest {
         bar.refreshSuggestions()
 
         assertClearHistoryIcon()
+    }
+
+    @Test
+    fun `closing the bar from the mode shows the scene's normal icon`() {
+        open(FakeStore("b", "a"))
+        assertClearHistoryIcon()
+
+        bar.setState(SearchBar.STATE_NORMAL, false)
+
+        assertSame(plus, action.drawable)
+        assertEquals(activity.getString(R.string.search), action.contentDescription)
+    }
+
+    @Test
+    fun `a switch pending at detach does not fire while detached and resumes on reattach`() {
+        open(FakeStore("abc", "x"), text = "a")
+        action.performClick()
+        val parent = bar.parent as ViewGroup
+
+        parent.removeView(bar)
+        idle(SearchBar.CLEAR_HISTORY_SWITCH_DELAY_MS * 2)
+        assertCross()
+
+        parent.addView(bar)
+        assertClearHistoryIcon()
+    }
+
+    @Test
+    fun `with TalkBack, emptying the field via the cross moves focus to the field`() {
+        val am = activity.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        shadowOf(am).setEnabled(true)
+        shadowOf(am).setTouchExplorationEnabled(true)
+        open(FakeStore("abc", "x"), text = "a")
+        val edit = bar.findViewById<android.view.View>(R.id.search_edit_text)
+        assertFalse(edit.createAccessibilityNodeInfo().isAccessibilityFocused)
+
+        action.performClick()
+
+        assertTrue(edit.createAccessibilityNodeInfo().isAccessibilityFocused)
     }
 
     @Test

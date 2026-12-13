@@ -11,6 +11,7 @@ import com.lanraragi.framework.util.attrColor
 import com.lanraragi.framework.drawable.AddDeleteDrawable
 import com.lanraragi.framework.drawable.DrawerArrowDrawable
 import com.lanraragi.framework.widget.SearchBarMover
+import com.lanraragi.reader.widget.SearchBar
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.server.ServerSession
@@ -55,7 +56,10 @@ object GalleryListChrome {
                 scene.viewLifecycleOwner.lifecycleScope,
                 ServiceRegistry.dataModule.searchHistoryRepository,
             )
-            historyStore.onRefreshed = { searchBar.refreshSuggestions() }
+            historyStore.onRefreshed = {
+                // Only an open list shows history; resume refreshes run often.
+                if (searchBar.getState() == SearchBar.STATE_SEARCH_LIST) searchBar.refreshSuggestions()
+            }
             scene.mHistoryStore = historyStore
             searchBar.setHistoryStore(historyStore)
             historyStore.refresh()

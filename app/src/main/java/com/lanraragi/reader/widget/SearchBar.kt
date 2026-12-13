@@ -232,7 +232,7 @@ class SearchBar : MaterialCardView,
     }
     private val enterClearHistoryMode = Runnable {
         clearHistoryPending = false
-        setClearHistoryMode(true)
+        updateRightAction()
     }
 
     /**
@@ -283,6 +283,12 @@ class SearchBar : MaterialCardView,
                 }
             }
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // A switch still pending at the last detach was dropped there.
+        updateRightAction()
     }
 
     override fun onDetachedFromWindow() {
