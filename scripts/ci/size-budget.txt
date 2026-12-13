@@ -78,10 +78,14 @@
 # two page views per page) grew the local arm64 release by dex +4108 B and
 # moved apk.file across one alignment step (5417483 -> 5433867 vs the
 # 5425174 limit). The rest is headroom for PR 3 (setting, strings, menu).
+# 2026-12-13 (owner-approved): dex +8192 B (3876384 -> 3884576) for #285,
+# clear search history from the search bar's right icon. main had 397 B of
+# dex headroom left (CI 3934132 vs the 3934529 limit); #285 grows the local
+# arm64 release by dex +1800 B (3935932). Only dex moves.
 tolerance.percent 1.5
 apk.file        5377768
 apk.download    2572384
-dex             3876384
+dex             3884576
 lib                6400
 res             1374000
 assets            14512

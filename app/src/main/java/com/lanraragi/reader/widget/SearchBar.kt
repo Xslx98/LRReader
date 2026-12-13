@@ -52,7 +52,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.TooltipCompat
+import androidx.core.content.ContextCompat
 import com.google.android.material.card.MaterialCardView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
@@ -82,6 +87,14 @@ class SearchBar : MaterialCardView,
 
         private const val ANIMATE_TIME = 300L
         private const val LRR_SUGGEST_DEBOUNCE_MS = 150L
+
+        /**
+         * After the query goes from text to empty, the right icon waits this
+         * long before it turns into "clear search history": a quick second
+         * tap on the ✕ (clear the text, tap again) still lands on the
+         * harmless ✕. Opening the bar on an empty query switches at once.
+         */
+        internal const val CLEAR_HISTORY_SWITCH_DELAY_MS = 300L
 
         const val STATE_NORMAL = 0
         const val STATE_SEARCH = 1
@@ -203,6 +216,25 @@ class SearchBar : MaterialCardView,
 
     private var lrrSuggestJob: Job? = null
 
+    // Right-icon "clear search history" mode. While it is on, the bar owns the
+    // action button's icon, description and click; what the scene showed, and
+    // anything it sets in the meantime, is put back when the mode ends.
+    private var sceneRightDrawable: Drawable? = null
+    private var sceneRightDescription: CharSequence? = null
+    private var clearHistoryMode = false
+    private var clearHistoryPending = false
+    private var lastQueryEmpty = true
+    private var clearHistoryDialog: AlertDialog? = null
+    private val clearHistoryIcon: Drawable? by lazy {
+        ContextCompat.getDrawable(context, R.drawable.v_history_delete_x24)?.mutate()?.also {
+            it.setTint(context.attrColor(R.attr.drawableColorPrimary))
+        }
+    }
+    private val enterClearHistoryMode = Runnable {
+        clearHistoryPending = false
+        updateRightAction()
+    }
+
     /**
      * Tag suggestions — the translation dataset ([translationKeyword], when
      * set) first, then the server's tags — are linear scans over tens of
@@ -253,8 +285,20 @@ class SearchBar : MaterialCardView,
         }
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // A switch still pending at the last detach was dropped there.
+        updateRightAction()
+    }
+
     override fun onDetachedFromWindow() {
         lrrSuggestJob?.cancel()
+        removeCallbacks(enterClearHistoryMode)
+        clearHistoryPending = false
+        // An OK after the screen is gone would clear only the snapshot: the
+        // store's scope ends with the view.
+        clearHistoryDialog?.dismiss()
+        clearHistoryDialog = null
         super.onDetachedFromWindow()
     }
 
@@ -312,6 +356,67 @@ class SearchBar : MaterialCardView,
         if (scrollToTop) {
             mListView.setSelection(0)
         }
+        updateRightAction()
+    }
+
+    /**
+     * The right icon clears the search history while the recent-history list
+     * is on screen: the list is showing, the query is empty and there is
+     * history. Otherwise it is whatever the scene set (the ✕ clears the text).
+     */
+    private fun updateRightAction() {
+        val store = mHistoryStore
+        val empty = mEditText.text.isNullOrEmpty()
+        val justEmptied = empty && !lastQueryEmpty
+        lastQueryEmpty = empty
+        val wanted = store != null && mState == STATE_SEARCH_LIST && empty &&
+            store.recent(1).isNotEmpty()
+        if (!wanted) {
+            removeCallbacks(enterClearHistoryMode)
+            clearHistoryPending = false
+            setClearHistoryMode(false)
+            return
+        }
+        if (clearHistoryMode || clearHistoryPending) return
+        if (justEmptied) {
+            clearHistoryPending = true
+            postDelayed(enterClearHistoryMode, CLEAR_HISTORY_SWITCH_DELAY_MS)
+        } else {
+            setClearHistoryMode(true)
+        }
+    }
+
+    private fun setClearHistoryMode(on: Boolean) {
+        if (clearHistoryMode == on) return
+        clearHistoryMode = on
+        if (on) {
+            // Outside the mode the button shows exactly what the scene set.
+            sceneRightDrawable = mActionButton.drawable
+            sceneRightDescription = mActionButton.contentDescription
+            val label = context.getString(R.string.settings_privacy_clear_search_history)
+            mActionButton.setImageDrawable(clearHistoryIcon)
+            mActionButton.contentDescription = label
+            TooltipCompat.setTooltipText(mActionButton, label)
+        } else {
+            mActionButton.setImageDrawable(sceneRightDrawable)
+            mActionButton.contentDescription = sceneRightDescription
+            TooltipCompat.setTooltipText(mActionButton, null)
+        }
+    }
+
+    /** Same scope and wording as Settings > Privacy > Clear search history. */
+    private fun confirmClearHistory() {
+        if (clearHistoryDialog?.isShowing == true) return
+        clearHistoryDialog = AlertDialog.Builder(context)
+            .setTitle(R.string.settings_privacy_clear_search_history)
+            .setMessage(R.string.clear_search_history_confirm)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                mHistoryStore?.clear()
+                updateSuggestions(false)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener { clearHistoryDialog = null }
+            .show()
     }
 
     fun setAllowEmptySearch(allowEmptySearch: Boolean) {
@@ -343,6 +448,7 @@ class SearchBar : MaterialCardView,
 
     fun setHistoryStore(historyStore: HistoryStore?) {
         mHistoryStore = historyStore
+        updateRightAction()
     }
 
     fun setText(text: String?) {
@@ -400,7 +506,7 @@ class SearchBar : MaterialCardView,
     }
 
     fun setRightDrawable(drawable: Drawable?) {
-        mActionButton.setImageDrawable(drawable)
+        if (clearHistoryMode) sceneRightDrawable = drawable else mActionButton.setImageDrawable(drawable)
     }
 
     fun setLeftIconContentDescription(@StringRes resId: Int) {
@@ -408,7 +514,8 @@ class SearchBar : MaterialCardView,
     }
 
     fun setRightIconContentDescription(@StringRes resId: Int) {
-        mActionButton.contentDescription = context.getString(resId)
+        val description = context.getString(resId)
+        if (clearHistoryMode) sceneRightDescription = description else mActionButton.contentDescription = description
     }
 
     fun setLeftIconDecorative() {
@@ -467,9 +574,28 @@ class SearchBar : MaterialCardView,
         when (v) {
             mTitleTextView -> mHelper?.onClickTitle()
             mMenuButton -> mHelper?.onClickLeftIcon()
-            mActionButton -> mHelper?.onClickRightIcon()
+            mActionButton -> onClickRightAction()
         }
     }
+
+    private fun onClickRightAction() {
+        if (clearHistoryMode) {
+            confirmClearHistory()
+            return
+        }
+        val hadText = !mEditText.text.isNullOrEmpty()
+        mHelper?.onClickRightIcon()
+        // A TalkBack user stays on this button after the ✕ empties the field,
+        // and the button may then turn into "clear search history" under
+        // them: move their focus to the field they will type in next.
+        if (hadText && mEditText.text.isNullOrEmpty() && isTouchExploring()) {
+            mEditText.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        }
+    }
+
+    private fun isTouchExploring(): Boolean =
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+            ?.isTouchExplorationEnabled == true
 
     override fun onEditorAction(v: TextView, actionId: Int, event: KeyEvent?): Boolean {
         if (v !== mEditText) return false
@@ -536,6 +662,9 @@ class SearchBar : MaterialCardView,
                     mOnStateChangeListener?.onStateChange(this, state, oldState, animation)
                 }
             }
+            // Leaving the list (e.g. back from the advanced search's list)
+            // does not rebuild the suggestions, so re-check the icon here.
+            updateRightAction()
         }
     }
 
@@ -687,6 +816,7 @@ class SearchBar : MaterialCardView,
         fun matching(prefix: String, limit: Int): List<String>
         fun record(query: String)
         fun delete(query: String)
+        fun clear()
     }
 
     abstract class Suggestion {
