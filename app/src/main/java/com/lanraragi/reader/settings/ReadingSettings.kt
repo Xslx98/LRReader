@@ -128,6 +128,26 @@ object ReadingSettings {
         cachedSplitWidePages = value
     }
 
+    const val KEY_STRAIGHTEN_SIDEWAYS = "straighten_sideways_spreads"
+    private const val DEFAULT_STRAIGHTEN_SIDEWAYS = true
+
+    @Volatile
+    private var cachedStraightenSideways: Boolean = DEFAULT_STRAIGHTEN_SIDEWAYS
+
+    /**
+     * The setting under split wide pages: turn a two-page spread stored
+     * sideways upright before splitting it (owner ruling D3: on by default).
+     * Acts only while split is in effect.
+     */
+    @JvmStatic
+    fun getStraightenSideways(): Boolean = cachedStraightenSideways
+
+    @JvmStatic
+    fun putStraightenSideways(value: Boolean) {
+        Settings.putBoolean(KEY_STRAIGHTEN_SIDEWAYS, value)
+        cachedStraightenSideways = value
+    }
+
     /**
      * Whether the reader may split wide pages at all: the setting, in a pager
      * layout (the long strip shows pages whole), with spreads not shown
@@ -379,6 +399,8 @@ object ReadingSettings {
                 KEY_SPREAD_READING -> cachedSpreadReading = readSpreadReading()
                 KEY_SPLIT_WIDE_PAGES -> cachedSplitWidePages =
                     Settings.getBoolean(KEY_SPLIT_WIDE_PAGES, DEFAULT_SPLIT_WIDE_PAGES)
+                KEY_STRAIGHTEN_SIDEWAYS -> cachedStraightenSideways =
+                    Settings.getBoolean(KEY_STRAIGHTEN_SIDEWAYS, DEFAULT_STRAIGHTEN_SIDEWAYS)
                 KEY_KEEP_SCREEN_ON -> cachedKeepScreenOn =
                     Settings.getBoolean(KEY_KEEP_SCREEN_ON, DEFAULT_KEEP_SCREEN_ON)
                 KEY_READER_CONTINUATION -> cachedReaderContinuation =
@@ -425,6 +447,7 @@ object ReadingSettings {
         )
         cachedKeepScreenOn = Settings.getBoolean(KEY_KEEP_SCREEN_ON, DEFAULT_KEEP_SCREEN_ON)
         cachedSplitWidePages = Settings.getBoolean(KEY_SPLIT_WIDE_PAGES, DEFAULT_SPLIT_WIDE_PAGES)
+        cachedStraightenSideways = Settings.getBoolean(KEY_STRAIGHTEN_SIDEWAYS, DEFAULT_STRAIGHTEN_SIDEWAYS)
         cachedSpreadReading = readSpreadReading()
         cachedReaderContinuation = Settings.getBoolean(
             KEY_READER_CONTINUATION, DEFAULT_READER_CONTINUATION

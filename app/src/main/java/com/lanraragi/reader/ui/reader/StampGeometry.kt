@@ -31,6 +31,32 @@ object StampGeometry {
     fun normToScreen(norm: Float, rectStart: Float, rectSize: Float): Float =
         rectStart + norm / 100f * rectSize
 
+    /**
+     * A point of the page as stored, as norms, to where it shows on the page
+     * turned [rotation] degrees clockwise (0, 90, 180 or 270), as norms of the
+     * turned page. Screen y grows downwards, so a clockwise quarter turn takes
+     * the stored top-left corner to the turned top-right one.
+     */
+    fun toShown(normX: Float, normY: Float, rotation: Int): Pair<Float, Float> = when (rotation) {
+        QUARTER -> (FULL - normY) to normX
+        HALF -> (FULL - normX) to (FULL - normY)
+        THREE_QUARTERS -> normY to (FULL - normX)
+        else -> normX to normY
+    }
+
+    /** The inverse of [toShown]: a point of the turned page back on the page as stored. */
+    fun fromShown(normX: Float, normY: Float, rotation: Int): Pair<Float, Float> = when (rotation) {
+        QUARTER -> normY to (FULL - normX)
+        HALF -> (FULL - normX) to (FULL - normY)
+        THREE_QUARTERS -> (FULL - normY) to normX
+        else -> normX to normY
+    }
+
+    private const val FULL = 100f
+    private const val QUARTER = 90
+    private const val HALF = 180
+    private const val THREE_QUARTERS = 270
+
     /** screen -> norm (0-100), clamped into the image rect (drag semantics). */
     fun screenToNorm(screen: Float, rectStart: Float, rectSize: Float): Float {
         // !(x > 0f) is intentionally NaN-safe: catches NaN, 0, and negatives

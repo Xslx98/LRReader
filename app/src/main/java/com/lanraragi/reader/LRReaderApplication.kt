@@ -34,6 +34,7 @@ import android.util.Log
 import com.lanraragi.reader.util.LocaleContext
 import com.lanraragi.framework.scene.SceneApplication
 import com.lanraragi.reader.reading.ReaderPageCache
+import com.lanraragi.reader.reading.PageOrientationStore
 import com.lanraragi.reader.reading.SpreadPairingStore
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
@@ -555,6 +556,7 @@ class LRReaderApplication : SceneApplication() {
             ReaderPageCache.primeCacheRoot(this@LRReaderApplication)
             // Likewise the two-page pairing store the reader reads as it opens.
             SpreadPairingStore.prime(this@LRReaderApplication)
+            PageOrientationStore.prime(this@LRReaderApplication)
 
             // Check no media file
             try {

@@ -293,6 +293,8 @@
     <string name="page_menu_save_to">儲存至 …</string>
     <string name="page_menu_show_whole">顯示整頁</string>
     <string name="page_menu_split_page">切分此頁</string>
+    <string name="page_menu_rotate_clockwise">順時針旋轉</string>
+    <string name="page_menu_rotate_counterclockwise">逆時針旋轉</string>
     <string name="page_menu_set_tank_cover">設為合訂本封面</string>
     <string name="page_menu_set_cover">設為封面</string>
     <string name="gallery_menu_title">選單</string>
@@ -565,6 +567,7 @@
     <string name="settings_read_two_page_always">一律</string>
     <string name="settings_read_first_page_alone">首頁單獨顯示</string>
     <string name="settings_read_split_wide_pages">直向時切分寬頁</string>
+    <string name="settings_read_straighten_sideways">轉正橫放的跨頁</string>
     <string name="reader_shift_pairing">配對錯開一頁</string>
     <string name="settings_read_two_page_summary">%s\n頁面縮放和開始位置只對單頁生效。</string>
     <string name="settings_read_start_position_top_left">左上角</string>

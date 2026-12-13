@@ -115,6 +115,20 @@ class TankGalleryProvider(
     private val chapterStore = ChapterStore.of(appContext)
     private val chapterProfileId = LocalReadingProgress.sourceProfile(seed.profileId)
 
+    // Page turns are kept with each member archive, so a page shows the same
+    // read alone or in any tank (plan-straighten-sideways-spreads-2026-12 §8).
+    private val orientationStore = PageOrientationStore.of(appContext)
+
+    override fun orientationHomeOf(index: Int): PageHome? =
+        locateMember(index)?.let { (arcid, page0) -> PageHome(chapterProfileId, arcid, page0) }
+
+    // Under the current map: after the start and after every remap.
+    private fun restoreMemberOrientations() {
+        for (arcid in memberArcids()) {
+            restorePageOrientations(orientationStore, chapterProfileId, arcid) { globalPageOf(arcid, it) }
+        }
+    }
+
     private val tankChapters = TankChapters(
         snapshot = { tocs ->
             synchronized(slotsLock) { ChapterIndex.forTank(slots.map { it.seed }, pageMap, tocs) }
@@ -141,6 +155,7 @@ class TankGalleryProvider(
 
     override fun start() {
         super.start()
+        keepPageOrientations(orientationStore)
         // A page saved while offline is pushed by TankProgressOutbox (it first
         // checks the server did not move on); the page this session shows is
         // reported by onPageRead as soon as it is on screen.
@@ -179,6 +194,7 @@ class TankGalleryProvider(
         // reader lays out instantly; the entry member's real file list warms
         // in the background and corrects the map if needed.
         markReady(pageMap.total)
+        restoreMemberOrientations()
         notifyDataChanged()
         scope.launch {
             if (pageMap.total <= 0) {
@@ -531,6 +547,8 @@ class TankGalleryProvider(
         for (i in 0 until ceiling) {
             removeCache(i)
         }
+        // The pages' turns, at their new indices, before the reader re-plans.
+        restoreMemberOrientations()
         notifyDataChanged()
         tankChapters.refresh()
     }
@@ -554,9 +572,13 @@ class TankGalleryProvider(
 
     /** (arcid, member-local page0) of a global page, or null out of range. */
     fun locateMember(global0: Int): Pair<String, Int>? {
-        val (member, local) = pageMap.locate(global0) ?: return null
-        val arcid = slotAt(member)?.seed?.arcid ?: return null
-        return arcid to local
+        // One lock hold: a remap between the two lookups would pair a page
+        // of the old map with a member of the new one.
+        synchronized(slotsLock) {
+            val (member, local) = pageMap.locate(global0) ?: return null
+            val arcid = slots.getOrNull(member)?.seed?.arcid ?: return null
+            return arcid to local
+        }
     }
 
     /** Global 0-indexed page of ([arcid], local [page0]), or null when unmapped. */

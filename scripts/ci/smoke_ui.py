@@ -29,6 +29,8 @@ mode cuts it off (`adb reverse` would not be cut off). The `spreads` journey (tw
 landscape) runs only when named, on a fresh install whose two-page setting is still
 off, against a mock started with MOCK_SEED=1 MOCK_BIG_PAGES=40 MOCK_TOC=1
 MOCK_SPREAD=1 MOCK_SPREAD_FILES_DELAY=20; it ends with the setting off and in portrait.
+The `sideways` journey (sideways spreads straightened under split) runs only when named, on a
+mock started with MOCK_SIDEWAYS=1.
 The `splits` journey (wide pages read as halves in portrait) runs only when named, on an
 install whose split setting is still off, against a mock started with MOCK_SPREAD=1; it
 ends with the setting off, right to left, in portrait.
@@ -1024,6 +1026,134 @@ class Widgets:
             shell("settings", "put", "system", "user_rotation", user or "0")
         self.check("splits: back to portrait, split off")
 
+    # -- sideways spreads straightened under split --
+    MOCK_COLOURS = {"red": (200, 80, 80), "green": (80, 200, 80), "blue": (80, 80, 200),
+                    "yellow": (200, 200, 80), "grey": (200, 200, 200)}
+
+    def colours_across(self, n=4):
+        """The colour names at n points across the middle row of the screen, left to right."""
+        raw = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True).stdout
+        row = self.w * 4
+        header = len(raw) - row * self.h
+        y = self.h // 2
+        names = []
+        for i in range(n):
+            x = self.w * (2 * i + 1) // (2 * n)
+            r, g, b = raw[header + y * row + x * 4:header + y * row + x * 4 + 3]
+            name = min(self.MOCK_COLOURS, key=lambda k: sum(
+                (a - c) ** 2 for a, c in zip(self.MOCK_COLOURS[k], (r, g, b))))
+            names.append(name)
+        return names
+
+    def colours_down(self, n=4):
+        """The colour names at n points down the middle column of the shown page."""
+        raw = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True).stdout
+        row = self.w * 4
+        header = len(raw) - row * self.h
+        x = self.w // 2
+        names = []
+        # The page fits the width: sample inside its height, not the bars.
+        for i in range(n):
+            y = self.h // 2 + int(self.w * 1.4 * ((2 * i + 1) / (2 * n) - 0.5))
+            r, g, b = raw[header + y * row + x * 4:header + y * row + x * 4 + 3]
+            names.append(min(self.MOCK_COLOURS, key=lambda k: sum(
+                (a - c) ** 2 for a, c in zip(self.MOCK_COLOURS[k], (r, g, b)))))
+        return names
+
+    def expect_colours(self, want, step, down=False):
+        deadline = time.monotonic() + 15
+        got = None
+        while time.monotonic() < deadline:
+            got = self.colours_down() if down else self.colours_across()
+            if got == want:
+                self.check(f"sideways: {step}")
+                return
+            time.sleep(0.7)
+        raise SmokeFailure(f"sideways: {step}: want {want}, got {got}")
+
+    def sideways(self):
+        """Sideways spreads under split, against MOCK_SIDEWAYS=1 ("Mock
+        Sideways": spreads at 2, 3, 8 of four columns red, green, blue,
+        yellow; the same spread turned clockwise at 4 and 7): a sideways
+        spread stands upright and splits in reading order both ways, the
+        page menu turns it from how it shows, the turn survives an app
+        restart, and the setting off shows it as stored."""
+        auto = shell("settings", "get", "system", "accelerometer_rotation").stdout.strip()
+        user = shell("settings", "get", "system", "user_rotation").stdout.strip()
+        try:
+            self.open_titled("Mock Sideways")
+            self.orient(False)
+            self.split_switch()
+            self.turn_to("1/8", forward=False)
+            self.turn_to("3/8 · 1/2")
+            self.turn(True)
+            self.turn(True)
+            self.expect_shown("4/8 · 1/2", "a sideways spread splits")
+            self.expect_colours(["blue", "blue", "yellow", "yellow"], "upright, right half first")
+            self.turn(True)
+            self.expect_shown("4/8 · 2/2", "then its left half")
+            self.expect_colours(["red", "red", "green", "green"], "the left half upright")
+            self.turn(True)
+            self.expect_shown("5/8", "a cover of the same width stays whole")
+            self.turn(False)
+            self.turn(False)
+            self.expect_shown("4/8 · 1/2", "back on the first half")
+            self.page_menu("Rotate clockwise")
+            self.expect_shown("4/8", "a clockwise turn from upright shows it as stored")
+            self.expect_colours(["red", "green", "blue", "yellow"], "as stored, bands top to bottom", down=True)
+            self.page_menu("Rotate clockwise")
+            self.expect_shown("4/8 · 1/2", "another clockwise turn splits it upside down")
+            self.expect_colours(["green", "green", "red", "red"], "upside down, right half first")
+            # A restart of the app, not only of the reader.
+            shell("am", "force-stop", self.pkg)
+            self.relaunch()
+            self.open_titled("Mock Sideways")
+            self.orient(False)
+            self.close_reader_menu()
+            self.turn_to("4/8 · 1/2")
+            self.expect_shown("4/8 · 1/2", "the restarted app comes back to the turned page")
+            self.expect_colours(["green", "green", "red", "red"], "the turn is kept with the archive")
+            self.page_menu("Rotate counter-clockwise")
+            self.page_menu("Rotate counter-clockwise")
+            self.expect_shown("4/8 · 1/2", "two counter-clockwise turns: upright again")
+            self.expect_colours(["blue", "blue", "yellow", "yellow"], "upright again")
+            self.page_menu("Show whole page")
+            self.expect_shown("4/8", "shown whole on request")
+            self.page_menu("Split page")
+            self.expect_shown("4/8 · 1/2", "split again, still upright")
+            self.set_direction("Left to right")
+            self.close_reader_menu()
+            self.expect_shown("4/8 · 1/2", "left to right keeps the page")
+            self.expect_colours(["red", "red", "green", "green"], "left to right: left half first")
+            self.set_direction("Right to left")
+            self.close_reader_menu()
+            self.orient(True)
+            self.expect_shown("4/8", "landscape shows the page as stored")
+            self.orient(False)
+            self.expect_shown("4/8 · 1/2", "portrait straightens it again")
+            self.tap_menu_button("reader_top_bar_settings")
+            self.tap_id("straighten_sideways", 10)
+            time.sleep(1.5)
+            self.back(2)
+            self.close_reader_menu()
+            self.expect_shown("4/8", "straightening off: as stored")
+            self.expect_colours(["red", "green", "blue", "yellow"], "straightening off, bands", down=True)
+            self.tap_menu_button("reader_top_bar_settings")
+            self.tap_id("straighten_sideways", 10)
+            time.sleep(1.5)
+            self.back(2)
+            self.close_reader_menu()
+            self.expect_shown("4/8 · 1/2", "straightening on again")
+            self.split_switch()
+            self.expect_shown("4/8", "split off: as stored")
+            self.leave_to_detail()
+            self.back()
+        finally:
+            self.orient(False)
+            shell("settings", "put", "system", "accelerometer_rotation", auto or "1")
+            shell("settings", "put", "system", "user_rotation", user or "0")
+        self.check("sideways: back to portrait, split off")
+
     def mock_request(self, method, path):
         url = os.environ.get("SMOKE_MOCK_URL", "http://127.0.0.1:3939") + path
         request = urllib.request.Request(url, method=method, data=b"" if method == "PUT" else None)
@@ -1391,7 +1521,7 @@ class Widgets:
 WIDGET_JOURNEYS = ["home", "drawer", "reader", "downloads", "history", "favourites",
                    "tanks", "settings", "lock"]
 # Run only when named: these need more of the mock (see the module docstring).
-NAMED_ONLY_JOURNEYS = ["chapters", "chapters_offline", "spreads", "splits"]
+NAMED_ONLY_JOURNEYS = ["chapters", "chapters_offline", "spreads", "splits", "sideways"]
 
 
 class Shots(Widgets):

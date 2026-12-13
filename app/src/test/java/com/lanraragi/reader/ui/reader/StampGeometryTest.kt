@@ -64,4 +64,19 @@ class StampGeometryTest {
     fun formatPosition_nan_fallsBackToCenter() {
         assertEquals("50.00,34.00", StampGeometry.formatPosition(Float.NaN, 34f))
     }
+
+    @Test
+    fun `a stored point turns with the page and comes back unchanged`() {
+        // The stored top-left corner, by each clockwise turn.
+        assertEquals(0f to 0f, StampGeometry.toShown(0f, 0f, 0))
+        assertEquals(100f to 0f, StampGeometry.toShown(0f, 0f, 90))
+        assertEquals(100f to 100f, StampGeometry.toShown(0f, 0f, 180))
+        assertEquals(0f to 100f, StampGeometry.toShown(0f, 0f, 270))
+        // A point near the stored top edge's middle: on the right after a clockwise turn.
+        assertEquals(90f to 50f, StampGeometry.toShown(50f, 10f, 90))
+        for (rotation in listOf(0, 90, 180, 270)) {
+            val (x, y) = StampGeometry.toShown(20f, 70f, rotation)
+            assertEquals("turn $rotation", 20f to 70f, StampGeometry.fromShown(x, y, rotation))
+        }
+    }
 }

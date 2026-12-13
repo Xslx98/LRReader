@@ -27,6 +27,7 @@ import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRTankoubonApi
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.domain.ReaderChapterList
+import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.storage.StorageFile
 import kotlinx.coroutines.CancellationException
@@ -224,9 +225,62 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     }
 
     override fun start() {
+        // Before the first decode: a recognised sideways spread is sampled turned.
+        setStraightenSideways(ReadingSettings.getStraightenSideways())
         super.start()
         lifecycleRef.updateAndGet { it.started() }
         updateRestore { it.started() }
+    }
+
+    // ==================== Page orientations ====================
+
+    /**
+     * The archive page [index] belongs to, for [PageOrientationStore]: its
+     * source profile, arcid and page there; null keeps what the reader asks
+     * for the page for this session only (a bare directory).
+     */
+    protected open fun orientationHomeOf(index: Int): PageHome? = null
+
+    /** A page in its own archive: see [orientationHomeOf]. */
+    data class PageHome(val profileId: Long, val arcid: String, val page0: Int)
+
+    /**
+     * Keeps what the reader asks for each page in [store] from now on, under
+     * [orientationHomeOf]. Written in place, on the render thread: the store
+     * applies to memory at once and to disk in the background, so a restore
+     * right after (a tank remap) already reads the new state.
+     */
+    protected fun keepPageOrientations(store: PageOrientationStore) {
+        orientationListener = OrientationListener { index, rotation, unsplit ->
+            val home = orientationHomeOf(index) ?: return@OrientationListener
+            store.put(home.profileId, home.arcid, home.page0, rotation, unsplit)
+        }
+    }
+
+    /**
+     * For a provider over one archive, page for page: restores its pages
+     * from the store, then keeps what the reader asks for them.
+     */
+    protected fun keepArchiveOrientations(context: Context, profileId: Long, arcid: String) {
+        val store = PageOrientationStore.of(context)
+        restorePageOrientations(store, profileId, arcid) { it }
+        keepPageOrientations(store)
+    }
+
+    /**
+     * Restores the pages of ([profileId], [arcid]) kept in [store], at the
+     * index [indexOf] gives each of its pages (null: not in this session).
+     */
+    protected fun restorePageOrientations(
+        store: PageOrientationStore,
+        profileId: Long,
+        arcid: String,
+        indexOf: (Int) -> Int?,
+    ) {
+        for ((page0, state) in store.read(profileId, arcid)) {
+            val index = indexOf(page0) ?: continue
+            setPageOrientation(index, state.rotation, state.unsplit)
+        }
     }
 
     private val chapterList = MutableStateFlow(ReaderChapterList())

@@ -658,9 +658,19 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     internal fun areStampsAvailable(): Boolean = mStampsCoordinator.isAvailable()
 
-    /** The page menu's "Show whole page" / "Split page": for this reader session only. */
+    /** The page menu's "Show whole page" / "Split page", kept with the archive. */
     internal fun togglePageSplit(page: Int) {
         mGalleryView?.togglePageSplit(page)
+    }
+
+    /**
+     * The page menu's "Rotate clockwise" / "counter-clockwise": [delta] degrees
+     * from how the page shows now, kept with the archive. The stamp card of
+     * the page closes: its markers move with the turn.
+     */
+    internal fun rotatePage(page: Int, delta: Int) {
+        mStampsCoordinator.dismissCard()
+        mGalleryView?.rotatePage(page, delta)
     }
 
     internal fun startStampPlacement() {

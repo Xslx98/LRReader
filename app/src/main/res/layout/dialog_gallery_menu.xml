@@ -164,6 +164,15 @@
             android:text="@string/settings_read_split_wide_pages"
             android:textColor="?android:attr/textColorPrimary" />
 
+        <!-- Under split: enabled only while split is on and can act; GalleryMenuHelper. -->
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/straighten_sideways"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:text="@string/settings_read_straighten_sideways"
+            android:textColor="?android:attr/textColorPrimary" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

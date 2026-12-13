@@ -205,6 +205,8 @@ class DirGalleryProvider : GalleryProvider2 {
         )
     }
 
+    override fun orientationHomeOf(index: Int): PageHome? = arcId?.let { PageHome(progressProfileId, it, index) }
+
     override fun writeLocalProgress(page: Int) {
         val ctx = context
         val id = arcId
@@ -218,6 +220,10 @@ class DirGalleryProvider : GalleryProvider2 {
 
     override fun start() {
         super.start()
+        // A directory read as an archive keeps its pages' turns; a bare one only for the session.
+        val ctx = context
+        val id = arcId
+        if (ctx != null && id != null) keepArchiveOrientations(ctx, progressProfileId, id)
 
         // Each start cycle gets a fresh notify-enqueued signal — we
         // can't reuse a completed Deferred across re-opens.

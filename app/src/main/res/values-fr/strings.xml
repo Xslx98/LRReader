@@ -595,6 +595,7 @@
     <string name="settings_read_two_page_always">Toujours</string>
     <string name="settings_read_first_page_alone">Première page seule</string>
     <string name="settings_read_split_wide_pages">Couper les pages larges en portrait</string>
+    <string name="settings_read_straighten_sideways">Redresser les doubles pages couchées</string>
     <string name="reader_shift_pairing">Décaler les paires d\'une page</string>
     <string name="settings_read_two_page_summary">%s\nL\'échelle et la position de début ne s\'appliquent qu\'aux pages seules.</string>
     <string name="settings_read_start_position_top_left">En haut à gauche</string>
@@ -715,6 +716,8 @@
     <string name="page_menu_save_to">Enregistrer sous…</string>
     <string name="page_menu_show_whole">Afficher la page entière</string>
     <string name="page_menu_split_page">Couper la page</string>
+    <string name="page_menu_rotate_clockwise">Pivoter dans le sens horaire</string>
+    <string name="page_menu_rotate_counterclockwise">Pivoter dans le sens antihoraire</string>
     <string name="page_menu_set_tank_cover">Définir comme couverture du tankoubon</string>
     <string name="page_menu_set_cover">Définir comme couverture</string>
     <string name="settings_advanced_app_language_title">Langue de l\'app (Language)</string>

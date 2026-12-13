@@ -102,6 +102,11 @@ class ReaderPageHost(private val activity: Activity) {
         // Splitting changes the fit a wide page is sampled for (FW-1), and
         // leaving the long strip can flip it with the same fit.
         val splitWide = ReadingSettings.isSplitWideEffective()
+        // Straightening changes which pages are sampled turned: the provider
+        // drops its cached pages itself, the ones on screen reload below.
+        val straighten = ReadingSettings.getStraightenSideways()
+        val straightenChanged = provider != null && provider.straightenSideways != straighten
+        if (straightenChanged) provider?.setStraightenSideways(straighten)
         val fitChanged = pageFit != this.pageFit || splitWide != this.splitWide
         if (fitChanged) {
             // Decoded pages are sampled for the old fit (a FIT-sampled wide
@@ -123,7 +128,7 @@ class ReaderPageHost(private val activity: Activity) {
         }
         gv.setScaleMode(scaleMode)
         gv.setStartPosition(startPosition)
-        if (fitChanged) {
+        if (fitChanged || straightenChanged) {
             gv.reloadPages()
         }
 

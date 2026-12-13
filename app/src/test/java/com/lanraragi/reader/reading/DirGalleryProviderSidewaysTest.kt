@@ -101,11 +101,12 @@ class DirGalleryProviderSidewaysTest {
     /** The decoded width of page 2 after pages 0 and 1, with straightening [on]. */
     private fun sidewaysPageWidth(on: Boolean): Int {
         val provider = DirGalleryProvider(StorageFile(tmp.root), ctx, "sideways-arc-$on")
-        provider.setStraightenSideways(on)
         val listener = RecordingListener()
         provider.setListener(listener)
         provider.setGLRoot(immediateGlRoot())
         provider.start()
+        // After start, which seeds it from the setting.
+        provider.setStraightenSideways(on)
         try {
             assertTrue("pages listed", listener.dataChanged.await(10, TimeUnit.SECONDS))
             listener.latch = CountDownLatch(2)

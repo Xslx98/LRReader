@@ -82,6 +82,7 @@ class StampOverlayView @JvmOverloads constructor(
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+    private var touchRotation = 0
     private var dragX = 0f
     private var dragY = 0f
 
@@ -91,7 +92,7 @@ class StampOverlayView @JvmOverloads constructor(
         for (t in transforms) {
             for (stamp in provider(t.index)) {
                 if (dragging && stamp.id == touchStamp?.id) continue
-                val (cx, cy) = markerCenter(stamp, t.imageRect)
+                val (cx, cy) = markerCenter(stamp, t)
                 // A half of a split page: the other half's markers stay hidden.
                 if (shows(t, cx, cy)) drawMarker(canvas, cx, cy)
             }
@@ -104,12 +105,23 @@ class StampOverlayView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, markerRadius - ringWidth, fillPaint)
     }
 
-    private fun markerCenter(stamp: ReaderStamp, rect: RectF): Pair<Float, Float> {
-        val norm = StampGeometry.parsePosition(stamp.position)
+    // Positions are kept on the page as stored; t.imageRect is the page as shown (turned).
+    private fun markerCenter(stamp: ReaderStamp, t: PageTransform): Pair<Float, Float> {
+        val stored = StampGeometry.parsePosition(stamp.position)
             ?: (StampGeometry.FALLBACK_NORM to StampGeometry.FALLBACK_NORM)
-        return StampGeometry.normToScreen(norm.first, rect.left, rect.width()) to
-            StampGeometry.normToScreen(norm.second, rect.top, rect.height())
+        val (x, y) = StampGeometry.toShown(stored.first, stored.second, t.rotation)
+        val rect = t.imageRect
+        return StampGeometry.normToScreen(x, rect.left, rect.width()) to
+            StampGeometry.normToScreen(y, rect.top, rect.height())
     }
+
+    /** A point on screen inside [rect], the page shown turned by [rotation], as norms of the page as stored. */
+    private fun storedNorm(x: Float, y: Float, rect: RectF, rotation: Int): Pair<Float, Float> =
+        StampGeometry.fromShown(
+            StampGeometry.screenToNorm(x, rect.left, rect.width()),
+            StampGeometry.screenToNorm(y, rect.top, rect.height()),
+            rotation,
+        )
 
     @SuppressLint("ClickableViewAccessibility") // performClick IS called on the tap path (onTouchUp)
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -130,6 +142,7 @@ class StampOverlayView @JvmOverloads constructor(
                 // (norms are relative and self-correct next render).
                 touchRect = hit.second.clip ?: hit.second.imageRect
                 touchPageRect = hit.second.imageRect
+                touchRotation = hit.second.rotation
                 dragging = false
                 return true
             }
@@ -167,11 +180,8 @@ class StampOverlayView @JvmOverloads constructor(
         if (placing) {
             val t = transforms.firstOrNull { (it.clip ?: it.imageRect).contains(event.x, event.y) }
             if (t != null) {
-                cb.onPlaceRequested(
-                    t.index,
-                    StampGeometry.screenToNorm(event.x, t.imageRect.left, t.imageRect.width()),
-                    StampGeometry.screenToNorm(event.y, t.imageRect.top, t.imageRect.height()),
-                )
+                val (x, y) = storedNorm(event.x, event.y, t.imageRect, t.rotation)
+                cb.onPlaceRequested(t.index, x, y)
             }
             return true
         }
@@ -181,11 +191,8 @@ class StampOverlayView @JvmOverloads constructor(
             val page = touchPageRect
             if (rect != null && page != null) {
                 // Dragged within the shown rect (a half's clip), stored against the whole page.
-                cb.onStampDropped(
-                    stamp, touchPage0,
-                    StampGeometry.screenToNorm(dragX, page.left, page.width()),
-                    StampGeometry.screenToNorm(dragY, page.top, page.height()),
-                )
+                val (x, y) = storedNorm(dragX, dragY, page, touchRotation)
+                cb.onStampDropped(stamp, touchPage0, x, y)
             }
         } else {
             performClick()
@@ -217,7 +224,7 @@ class StampOverlayView @JvmOverloads constructor(
         // Last transform drawn last = topmost; iterate in reverse for hits.
         for (t in transforms.asReversed()) {
             for (stamp in provider(t.index).asReversed()) {
-                val (cx, cy) = markerCenter(stamp, t.imageRect)
+                val (cx, cy) = markerCenter(stamp, t)
                 if (shows(t, cx, cy) && hypot(x - cx, y - cy) <= hitRadius) return stamp to t
             }
         }

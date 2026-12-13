@@ -8,6 +8,7 @@ import com.lanraragi.reader.reading.ArchiveProgressOutbox
 import com.lanraragi.reader.reading.ChapterStore
 import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.reading.ReaderPageCache
+import com.lanraragi.reader.reading.PageOrientationStore
 import com.lanraragi.reader.reading.SpreadPairingStore
 import com.lanraragi.reader.reading.TankProgress
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
@@ -37,6 +38,7 @@ object ProfilePurgeRegistrations {
             ProfilePurgeListener { LocalReadingProgress.removeProfile(app, it.id) },
             ProfilePurgeListener { ChapterStore.of(app).removeProfile(it.id) },
             ProfilePurgeListener { SpreadPairingStore.of(app).removeProfile(it.id) },
+            ProfilePurgeListener { PageOrientationStore.of(app).removeProfile(it.id) },
             ProfilePurgeListener { TankCoverChoiceStore.default.removeProfile(it.id) },
             ProfilePurgeListener { TankRecentStore.default.removeProfile(it.id) },
             ProfilePurgeListener { CoverCropStore.default.removeProfile(it.id) },

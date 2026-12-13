@@ -298,6 +298,8 @@
     <string name="page_menu_save_to">다른 이름으로 저장</string>
     <string name="page_menu_show_whole">페이지 전체 보기</string>
     <string name="page_menu_split_page">페이지 나누기</string>
+    <string name="page_menu_rotate_clockwise">시계 방향으로 회전</string>
+    <string name="page_menu_rotate_counterclockwise">시계 반대 방향으로 회전</string>
     <string name="page_menu_set_tank_cover">단행본 표지로 설정</string>
     <string name="page_menu_set_cover">표지로 설정</string>
     <string name="gallery_menu_title">메뉴</string>
@@ -567,6 +569,7 @@
     <string name="settings_read_two_page_always">항상</string>
     <string name="settings_read_first_page_alone">첫 페이지 단독 표시</string>
     <string name="settings_read_split_wide_pages">세로 화면에서 가로로 긴 페이지 나누기</string>
+    <string name="settings_read_straighten_sideways">옆으로 누운 펼침면 바로 세우기</string>
     <string name="reader_shift_pairing">짝을 한 쪽 밀기</string>
     <string name="settings_read_two_page_summary">%s\n페이지 표시와 시작 위치는 한 쪽 보기에만 적용됩니다.</string>
     <string name="settings_read_start_position_top_left">왼쪽 상단</string>
