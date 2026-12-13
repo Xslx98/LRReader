@@ -26,15 +26,19 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.format.Formatter
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.download.DownloadLoadState
 import com.lanraragi.reader.download.DownloadManager
 import com.lanraragi.reader.download.DownloadStorageUsage
 import com.lanraragi.reader.download.InvalidDownloadCleaner
@@ -95,11 +99,35 @@ class DownloadFragment : PreferenceFragmentCompat(),
         cleanInvalidDownload?.onPreferenceClickListener = this
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Downloads may have finished or been deleted while away: measure on every
-        // return. Finished downloads are cached, so a repeat walks only unfinished ones.
-        updateStorageUsage()
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val manager = ServiceRegistry.dataModule.downloadManager
+        // Measure once the download list has loaded, again when a download changes
+        // state while the screen is open, and on every return (downloads may have
+        // finished or been deleted while away). Finished downloads are cached, so a
+        // repeat walks only unfinished ones.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DownloadStorageUsage.measureTriggers(manager.loadState, manager.observeDownloadStates())
+                    .collect(::onDownloadsChanged)
+            }
+        }
+    }
+
+    private fun onDownloadsChanged(state: DownloadLoadState) {
+        val pref = mStorageUsage ?: return
+        when (state) {
+            DownloadLoadState.Loading -> {
+                storageUsageJob?.cancel()
+                pref.setSummary(R.string.settings_download_storage_usage_calculating)
+            }
+            // A failed load must not look like "no downloads": show nothing.
+            is DownloadLoadState.Failed -> {
+                storageUsageJob?.cancel()
+                pref.summary = null
+            }
+            DownloadLoadState.Loaded -> updateStorageUsage()
+        }
     }
 
     override fun onDestroy() {
@@ -110,8 +138,11 @@ class DownloadFragment : PreferenceFragmentCompat(),
 
     private fun updateStorageUsage() {
         val pref = mStorageUsage ?: return
+        val manager = ServiceRegistry.dataModule.downloadManager
+        // Before the load ends the list is empty; onDownloadsChanged measures then.
+        if (manager.loadState.value != DownloadLoadState.Loaded) return
         // Snapshot on main (DownloadManager and its rows are main-thread confined), measure on IO.
-        val targets = DownloadStorageUsage.snapshot(ServiceRegistry.dataModule.downloadManager.downloadInfoList)
+        val targets = DownloadStorageUsage.snapshot(manager.downloadInfoList)
         if (targets.isEmpty()) {
             storageUsageJob?.cancel()
             pref.setSummary(R.string.settings_download_storage_usage_none)
