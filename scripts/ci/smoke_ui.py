@@ -1075,9 +1075,9 @@ class Widgets:
         """Sideways spreads under split, against MOCK_SIDEWAYS=1 ("Mock
         Sideways": spreads at 2, 3, 8 of four columns red, green, blue,
         yellow; the same spread turned clockwise at 4 and 7): a sideways
-        spread stands upright and splits in reading order, the page menu
-        turns it from how it shows, the turn is kept with the archive, and
-        the setting off shows it as stored."""
+        spread stands upright and splits in reading order both ways, the
+        page menu turns it from how it shows, the turn survives an app
+        restart, and the setting off shows it as stored."""
         auto = shell("settings", "get", "system", "accelerometer_rotation").stdout.strip()
         user = shell("settings", "get", "system", "user_rotation").stdout.strip()
         try:
@@ -1104,12 +1104,14 @@ class Widgets:
             self.page_menu("Rotate clockwise")
             self.expect_shown("4/8 · 1/2", "another clockwise turn splits it upside down")
             self.expect_colours(["green", "green", "red", "red"], "upside down, right half first")
-            self.leave_to_detail()
-            self.tap_id("read", 20)
-            self.need("progress", 20)
-            time.sleep(3)
+            # A restart of the app, not only of the reader.
+            shell("am", "force-stop", self.pkg)
+            self.relaunch()
+            self.open_titled("Mock Sideways")
+            self.orient(False)
             self.close_reader_menu()
-            self.expect_shown("4/8 · 1/2", "the reader comes back to the turned page")
+            self.turn_to("4/8 · 1/2")
+            self.expect_shown("4/8 · 1/2", "the restarted app comes back to the turned page")
             self.expect_colours(["green", "green", "red", "red"], "the turn is kept with the archive")
             self.page_menu("Rotate counter-clockwise")
             self.page_menu("Rotate counter-clockwise")
@@ -1119,6 +1121,12 @@ class Widgets:
             self.expect_shown("4/8", "shown whole on request")
             self.page_menu("Split page")
             self.expect_shown("4/8 · 1/2", "split again, still upright")
+            self.set_direction("Left to right")
+            self.close_reader_menu()
+            self.expect_shown("4/8 · 1/2", "left to right keeps the page")
+            self.expect_colours(["red", "red", "green", "green"], "left to right: left half first")
+            self.set_direction("Right to left")
+            self.close_reader_menu()
             self.orient(True)
             self.expect_shown("4/8", "landscape shows the page as stored")
             self.orient(False)
