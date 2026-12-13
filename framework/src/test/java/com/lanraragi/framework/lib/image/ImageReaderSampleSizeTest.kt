@@ -220,6 +220,43 @@ class ImageReaderSampleSizeTest {
     }
 
     @Test
+    fun `a sideways spread keeps each half of the turned page at its portrait fit`() {
+        // 3000x4199 (a 4199x3000 spread stored sideways): 2 as a portrait page
+        // (the turned half would reach 1049 px on a 1080 px screen), 1 turned.
+        assertEquals(2, Image.readerSampleSize(3000, 4199, w, h, PageFit.FIT, splitWide = true))
+        assertEquals(1, Image.readerSampleSize(3000, 4199, w, h, PageFit.FIT, splitWide = true, rotated = true))
+        // 4500x6480: 4 as a portrait page, 3 turned (half 1080 px).
+        assertEquals(3, Image.readerSampleSize(4500, 6480, w, h, PageFit.FIT, splitWide = true, rotated = true))
+    }
+
+    @Test
+    fun `a sideways spread keeps its unturned 1x fit too (landscape shows it as stored)`() {
+        // 4200x6000 in fit width: the turned halves alone would allow 2, but
+        // shown unturned in landscape the page needs its 2400 px width.
+        assertEquals(1, Image.readerSampleSize(4200, 6000, w, h, PageFit.FIT_WIDTH, splitWide = true, rotated = true))
+        for ((sw, sh) in listOf(3000 to 4199, 4500 to 6480, 4200 to 6000, 2000 to 2800, 6000 to 9000)) {
+            for (fit in listOf(PageFit.FIT, PageFit.FIT_WIDTH, PageFit.FIT_HEIGHT, PageFit.ORIGIN)) {
+                val turned = Image.readerSampleSize(sw, sh, w, h, fit, splitWide = true, rotated = true)
+                assertTrue("$sw x $sh $fit", turned <= Image.readerSampleSize(sw, sh, w, h, fit))
+                assertTrue("$sw x $sh $fit", turned <= Image.readerSampleSize(sh, sw, w, h, fit, splitWide = true))
+            }
+        }
+    }
+
+    @Test
+    fun `turning applies only to split sideways pages`() {
+        // Without split, or when the turned page would not be wide, nothing changes.
+        assertEquals(
+            Image.readerSampleSize(3000, 4199, w, h, PageFit.FIT),
+            Image.readerSampleSize(3000, 4199, w, h, PageFit.FIT, rotated = true)
+        )
+        assertEquals(
+            Image.readerSampleSize(4000, 4400, w, h, PageFit.FIT, splitWide = true),
+            Image.readerSampleSize(4000, 4400, w, h, PageFit.FIT, splitWide = true, rotated = true)
+        )
+    }
+
+    @Test
     fun `split wide is strictly above the threshold`() {
         assertTrue(Image.isSplitWide(4199, 3000))
         assertFalse(Image.isSplitWide(4600, 4000))
