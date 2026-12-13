@@ -350,7 +350,7 @@ class DownloadManager(
         val info = archive.toDownloadInfoView().apply {
             this.label = label
             state = DownloadState.WAIT
-            time = System.currentTimeMillis()
+            time = repo.nextDownloadTime()
             downloadRootUri = DownloadSettings.getCurrentDownloadRootUri()
         }
         val list = repo.getInfoListForLabel(info.label)

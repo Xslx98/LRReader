@@ -106,6 +106,21 @@ class DownloadRepository(
     // Thread helpers
     // ═══════════════════════════════════════════════════════════
 
+    private var lastDownloadTime = 0L
+
+    /**
+     * DOWNLOAD_TIME for a new row: now, but always after the last time handed
+     * out, so rows added in one millisecond ("download selected") keep
+     * distinct times. The list orders by this time alone, and a drag rotates
+     * the times of the rows it spans; equal times made such a drag a no-op.
+     * Main thread.
+     */
+    internal fun nextDownloadTime(): Long {
+        val time = maxOf(System.currentTimeMillis(), lastDownloadTime + 1)
+        lastDownloadTime = time
+        return time
+    }
+
     internal fun assertMainThread() {
         check(Looper.myLooper() == Looper.getMainLooper()) {
             "DownloadRepository method must be called on the main thread, current: ${Thread.currentThread().name}"
@@ -478,7 +493,7 @@ class DownloadRepository(
         val info = archive.toDownloadInfoView()
         info.label = label
         info.state = state
-        info.time = System.currentTimeMillis()
+        info.time = nextDownloadTime()
         info.downloadRootUri = com.lanraragi.reader.settings.DownloadSettings.getCurrentDownloadRootUri()
 
         val list = getInfoListForLabel(info.label)
@@ -502,7 +517,7 @@ class DownloadRepository(
         val info = archive.toDownloadInfoView()
         info.label = label
         info.state = DownloadState.NONE
-        if (info.time == 0L) info.time = System.currentTimeMillis()
+        if (info.time == 0L) info.time = nextDownloadTime()
         if (info.downloadRootUri == null) {
             info.downloadRootUri = com.lanraragi.reader.settings.DownloadSettings.getCurrentDownloadRootUri()
         }
