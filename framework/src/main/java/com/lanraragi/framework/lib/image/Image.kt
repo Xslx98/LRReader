@@ -26,7 +26,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 
-class Image private constructor(
+// The reader's sampling inputs (fit, split, sideways) are read once per decode
+// and kept on the image, so a stale decode can be told apart.
+class Image @Suppress("LongParameterList") private constructor(
     source: FileInputStream?,
     drawable: Drawable? = null,
     val hardware: Boolean = false,
@@ -48,6 +50,13 @@ class Image private constructor(
      * sampled under the other value.
      */
     val readerSplitWide: Boolean = false,
+    /**
+     * Asked once per decode with the page's source size: true when the reader
+     * shows this page turned sideways and split ([readerRotated]). Only asked
+     * for a reader page ([readerFit] set) sampled for split wide pages
+     * ([readerSplitWide]) whose size, turned, is wide enough to split.
+     */
+    sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
     val release: () -> Unit? = {},
 ) {
     private val mDrawableRef = AtomicReference<Drawable?>(null)
@@ -69,6 +78,21 @@ class Image private constructor(
     val height: Int
 
     /**
+     * The page's size in its file, before sampling (the decoder's header, or
+     * the bitmap's own size for an image built from a drawable). The
+     * reader matches pages by it; [width] / [height] are what was decoded.
+     */
+    val sourceWidth: Int
+    val sourceHeight: Int
+
+    /**
+     * Whether this reader page was sampled to be shown turned sideways and
+     * split ([sideways] said so at its header): each half of the turned page
+     * then keeps its own 1x fit ([readerSampleSize]).
+     */
+    val readerRotated: Boolean
+
+    /**
      * Native bytes this page keeps resident, for the reader cache budget (audit
      * PERF-07): the decoded bitmap plus the ARGB_8888 upload copy [texImage]
      * makes for other configs (an RGBA_F16 page holds 8 + 4 bytes per pixel).
@@ -79,6 +103,9 @@ class Image private constructor(
     init {
         // Decodes without a target outside the reader keep the screen rule.
         val pageFit = readerFit ?: PageFit.ORIGIN
+        var headerWidth = 0
+        var headerHeight = 0
+        var rotated = false
         source?.let {
             val fileSize = source.channel.size()
             // Sampling depends on the pixel size and the target only (audit
@@ -99,16 +126,20 @@ class Image private constructor(
                         // Idk it will cause how much performance regression
                         // Thumbnail loads pass an explicit target; the reader
                         // passes none and samples by its scale mode.
+                        headerWidth = info.size.width
+                        headerHeight = info.size.height
+                        rotated = turnsForReader(readerFit, readerSplitWide, headerWidth, headerHeight, sideways)
                         val sampleSize = computeDecodeSampleSize(
-                            info.size.width, info.size.height,
-                            targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide
+                            headerWidth, headerHeight,
+                            targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide, rotated
                         )
                         if (Log.isLoggable(TAG, Log.DEBUG)) {
                             Log.d(
                                 TAG,
                                 "decode ${info.size.width}x${info.size.height}" +
                                     " sample=$sampleSize" +
-                                    " target=${targetWidth}x$targetHeight fit=$pageFit split=$readerSplitWide"
+                                    " target=${targetWidth}x$targetHeight fit=$pageFit split=$readerSplitWide" +
+                                    " rotated=$rotated"
                             )
                         }
                         decoder.setTargetSampleSize(sampleSize)
@@ -120,8 +151,15 @@ class Image private constructor(
                 try {
                     // 重置流位置以便重新读取
                     source.channel.position(0)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeStream(source, null, bounds)
+                    source.channel.position(0)
+                    headerWidth = bounds.outWidth
+                    headerHeight = bounds.outHeight
+                    rotated = turnsForReader(readerFit, readerSplitWide, headerWidth, headerHeight, sideways)
                     val bitmap = decodeSampledBitmap(
-                        source, targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide
+                        source, headerWidth, headerHeight,
+                        targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide, rotated
                     )
                     mDrawableRef.set(bitmap?.toDrawable(Resources.getSystem()))
                 } catch (fallbackException: Exception) {
@@ -148,6 +186,17 @@ class Image private constructor(
             ?: initDrawable.intrinsicWidth
         height = (initDrawable as? BitmapDrawable)?.bitmap?.height
             ?: initDrawable.intrinsicHeight
+        if (headerWidth > 0 && headerHeight > 0) {
+            // A header taken before an EXIF turn the decoder applied lies the
+            // other way round from the bitmap: report the size as decoded.
+            val turnedByDecoder = (headerWidth > headerHeight) != (width > height) && width != height
+            sourceWidth = if (turnedByDecoder) headerHeight else headerWidth
+            sourceHeight = if (turnedByDecoder) headerWidth else headerHeight
+        } else {
+            sourceWidth = width
+            sourceHeight = height
+        }
+        readerRotated = rotated
         val bitmap = (initDrawable as? BitmapDrawable)?.bitmap
         byteCount = if (bitmap == null) {
             width * height * ARGB_8888_BYTES
@@ -447,6 +496,24 @@ class Image private constructor(
         const val SPLIT_WIDE_ASPECT = 1.15f
 
         /**
+         * Whether a reader page of source size [width] x [height] is sampled
+         * turned ([readerRotated]): only when split is on, the size is known,
+         * the turned page is wide enough to split, and [sideways] agrees.
+         */
+        private fun turnsForReader(
+            fit: PageFit?,
+            splitWide: Boolean,
+            width: Int,
+            height: Int,
+            sideways: (Int, Int) -> Boolean,
+        ): Boolean = fit != null && splitWide && width > 0 && height > 0 &&
+            isSplitWide(height, width) && sideways(width, height)
+
+        /** No page is shown sideways: the [decode] default. */
+        @JvmField
+        val NEVER_SIDEWAYS: (Int, Int) -> Boolean = { _, _ -> false }
+
+        /**
          * Reader page sample by scale mode (owner decision 2026-10-06, audits
          * R1 / PERF-02): the decoded page is never smaller than what [fit]
          * shows at 1x zoom, in EITHER orientation of the screen, so a rotation
@@ -472,6 +539,12 @@ class Image private constructor(
          * own 1x portrait fit ([halfSampleSize]): the whole-page rules above let
          * a 4199x3000 scan's half reach only 1049 px on a 1080 px screen
          * (FW-1, owner decision 2026-12-11, D3).
+         * With [rotated] (and [splitWide]) the page is a two-page spread stored
+         * sideways, shown turned a quarter and split: the turned page
+         * ([srcHeight] x [srcWidth]) keeps its whole and half 1x fits the same
+         * way, and the whole-page sample of the page as stored still holds for
+         * where it is shown unturned (landscape), so the smallest wins
+         * (plan-straighten-sideways-spreads-2026-12 §6).
          * A non-positive screen size disables sampling.
          */
         @JvmStatic
@@ -482,10 +555,21 @@ class Image private constructor(
             screenH: Int,
             fit: PageFit,
             splitWide: Boolean = false,
+            rotated: Boolean = false,
         ): Int {
             if (screenW <= 0 || screenH <= 0) return 1
             val whole = wholeSampleSize(srcWidth, srcHeight, screenW, screenH, fit)
-            if (!splitWide || !isSplitWide(srcWidth, srcHeight)) return whole
+            if (!splitWide) return whole
+            if (rotated && isSplitWide(srcHeight, srcWidth)) {
+                // The turned page by every rule (whole and halves), and the
+                // page as stored for where it shows unturned.
+                val turned = min(
+                    wholeSampleSize(srcHeight, srcWidth, screenW, screenH, fit),
+                    halfSampleSize(srcHeight, srcWidth, screenW, screenH, fit)
+                )
+                return min(whole, turned)
+            }
+            if (!isSplitWide(srcWidth, srcHeight)) return whole
             return min(whole, halfSampleSize(srcWidth, srcHeight, screenW, screenH, fit))
         }
 
@@ -551,6 +635,7 @@ class Image private constructor(
          * the OOM retry bound memory.
          */
         @JvmStatic
+        @Suppress("LongParameterList")
         internal fun computeDecodeSampleSize(
             srcWidth: Int,
             srcHeight: Int,
@@ -559,49 +644,60 @@ class Image private constructor(
             sampleMultiplier: Int,
             fit: PageFit = pageFitSource(),
             splitWide: Boolean = false,
+            rotated: Boolean = false,
         ): Int {
             val sample = if (targetWidth > 0 && targetHeight > 0) {
                 computeSampleSize(srcWidth, srcHeight, targetWidth, targetHeight)
             } else {
-                readerSampleSize(srcWidth, srcHeight, screenWidth, screenHeight, fit, splitWide)
+                readerSampleSize(srcWidth, srcHeight, screenWidth, screenHeight, fit, splitWide, rotated)
             }
             return sample * sampleMultiplier.coerceAtLeast(1)
         }
 
         /**
-         * BitmapFactory decode (ImageDecoder fallback) with the same sampling as
-         * the main path: bounds first, then [computeDecodeSampleSize].
+         * BitmapFactory decode (ImageDecoder fallback) of a [srcWidth] x
+         * [srcHeight] page (its bounds, read by the caller) with the same
+         * sampling as the main path ([computeDecodeSampleSize]).
          */
+        @Suppress("LongParameterList")
         private fun decodeSampledBitmap(
             source: FileInputStream,
+            srcWidth: Int,
+            srcHeight: Int,
             targetWidth: Int,
             targetHeight: Int,
             sampleMultiplier: Int,
             pageFit: PageFit,
             splitWide: Boolean,
+            rotated: Boolean,
         ): Bitmap? {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeStream(source, null, bounds)
-            source.channel.position(0)
             val option = BitmapFactory.Options().apply {
                 inSampleSize = computeDecodeSampleSize(
-                    bounds.outWidth, bounds.outHeight,
-                    targetWidth, targetHeight, sampleMultiplier, pageFit, splitWide
+                    srcWidth, srcHeight,
+                    targetWidth, targetHeight, sampleMultiplier, pageFit, splitWide, rotated
                 )
             }
             return BitmapFactory.decodeStream(source, null, option)
         }
 
-        /** Reader page decode: sampled by the reader's scale mode ([pageFitSource]). */
+        /**
+         * Reader page decode: sampled by the reader's scale mode
+         * ([pageFitSource]); [sideways] says, from the page's source size,
+         * whether it is shown turned and split ([readerRotated]).
+         */
         @JvmStatic
-        fun decode(stream: FileInputStream, hardware: Boolean = true): Image? {
+        fun decode(
+            stream: FileInputStream,
+            hardware: Boolean = true,
+            sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
+        ): Image? {
             val fit = pageFitSource()
             val split = splitWideSource()
             return traceSection(TraceSections.READER_DECODE) {
                 retryOnOutOfMemory(rewind = { stream.channel.position(0) }) { multiplier ->
                     Image(
                         stream, hardware = hardware, sampleMultiplier = multiplier,
-                        readerFit = fit, readerSplitWide = split,
+                        readerFit = fit, readerSplitWide = split, sideways = sideways,
                     )
                 }
             }
@@ -649,7 +745,11 @@ class Image private constructor(
          * the device cannot show is not mistaken for a damaged file (audit
          * 2026-10-06d PERF-01).
          */
-        fun decodeResult(stream: FileInputStream, hardware: Boolean = true): DecodeResult<Image> {
+        fun decodeResult(
+            stream: FileInputStream,
+            hardware: Boolean = true,
+            sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
+        ): DecodeResult<Image> {
             // Sampled by the reader's scale mode, read once, like [decode].
             val fit = pageFitSource()
             val split = splitWideSource()
@@ -657,7 +757,7 @@ class Image private constructor(
                 decodeWithOomRetry(rewind = { stream.channel.position(0) }) { multiplier ->
                     Image(
                         stream, hardware = hardware, sampleMultiplier = multiplier,
-                        readerFit = fit, readerSplitWide = split,
+                        readerFit = fit, readerSplitWide = split, sideways = sideways,
                     )
                 }
             }

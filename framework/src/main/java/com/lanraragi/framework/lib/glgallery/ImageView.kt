@@ -30,6 +30,7 @@ import java.util.Arrays
 import kotlin.math.max
 import kotlin.math.min
 
+@Suppress("LargeClass") // fit, zoom, pan, crop and turn share one page geometry (dstRect); the turned draw lives in PageTurn
 internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
 
     var imageTexture: ImageTexture? = null
@@ -48,16 +49,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
 
             if (imageTexture != null) {
                 imageTexture.callback = this
-                fullTextureWidth = imageTexture.getWidth()
-                textureHeight = imageTexture.getHeight()
-                // Avoid zero and negative
-                if (fullTextureWidth <= 0) {
-                    fullTextureWidth = 1
-                }
-                if (textureHeight <= 0) {
-                    textureHeight = 1
-                }
-                updateCropTexels()
+                updateShownSize(imageTexture)
 
                 // Start alpha animation, do not show animation for image has no valid rect
                 getValidRect(validRect)
@@ -68,9 +60,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
                     imageTexture.start()
                 }
             } else {
-                fullTextureWidth = 1
-                textureHeight = 1
-                updateCropTexels()
+                updateShownSize(null)
             }
             spread?.setPage(spreadSide, spreadTextureWidth(), spreadTextureHeight())
 
@@ -82,23 +72,77 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
             }
         }
 
-    // The width of what this view shows: the texture's, or its cropped
+    // The width of what this view shows: the page's, or its cropped
     // columns' (cropLeftTexel..cropRightTexel). Layout, fit, zoom and pan all
-    // work on it, so a cropped half behaves as an image of its own.
+    // work on it, so a cropped half behaves as an image of its own. All three
+    // are the page as shown, after any turn (rotation): a quarter turn swaps
+    // the texture's width and height.
     private var textureWidth = 0
     private var textureHeight = 0
     private var fullTextureWidth = 0
 
-    // Horizontal crop as fractions of the texture width (one half of a split
-    // wide page); 0..1 shows the whole texture. Never combined with a spread.
+    // The turn the page is shown at (PageRotation); the texture stays as
+    // decoded and only the draw turns it.
+    private val turn = PageTurn()
+
+    /**
+     * Shows the page turned by [degrees] clockwise (a multiple of 90). Like
+     * [setHorizontalCrop], the page view sets this before it binds a page;
+     * the crop applies to the page as turned. Never combined with a spread:
+     * pages turn only while split, and split never shows spreads.
+     */
+    fun setPageRotation(degrees: Int) {
+        if (!turn.set(degrees)) {
+            return
+        }
+        val oldWidth = textureWidth
+        val oldHeight = textureHeight
+        updateShownSize(imageTexture)
+        onShownSizeChanged(oldWidth, oldHeight)
+    }
+
+    // The crop or the turn changed what is shown: refit, and lay out again
+    // when the shown size moved.
+    private fun onShownSizeChanged(oldWidth: Int, oldHeight: Int) {
+        scaleOffsetDirty = true
+        positionInRootDirty = true
+        if (oldWidth != textureWidth || oldHeight != textureHeight) {
+            requestLayout()
+        }
+        invalidate()
+    }
+
+    /** Degrees clockwise the page is shown turned (see [setPageRotation]). */
+    val pageRotation: Int
+        get() = turn.degrees
+
+    // The page as shown: the texture's size, swapped by a quarter turn, at
+    // least 1 x 1, then the crop.
+    private fun updateShownSize(texture: ImageTexture?) {
+        if (texture == null) {
+            fullTextureWidth = 1
+            textureHeight = 1
+        } else {
+            val w = texture.getWidth()
+            val h = texture.getHeight()
+            fullTextureWidth = PageRotation.shownWidth(w, h, turn.degrees).coerceAtLeast(1)
+            textureHeight = PageRotation.shownHeight(w, h, turn.degrees).coerceAtLeast(1)
+        }
+        updateCropTexels()
+    }
+
+    // Horizontal crop as fractions of the page's width as shown, after any
+    // turn (one half of a split wide page); 0..1 shows the whole page. Never
+    // combined with a spread.
     private var cropLeft = 0f
     private var cropRight = 1f
     private var cropLeftTexel = 0
     private var cropRightTexel = 0
 
     /**
-     * Shows only the texture columns between [left] and [right] (fractions
-     * of its width, `0..1`); `0, 1` shows all of it. The page view sets this
+     * Shows only the columns of the page as shown (after any turn) between
+     * [left] and [right] (fractions of its width, `0..1`); `0, 1` shows all
+     * of it. The page view sets this
      * before it binds a page, so the first layout already sees the cropped
      * width.
      */
@@ -112,12 +156,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         cropRight = r
         val oldWidth = textureWidth
         updateCropTexels()
-        scaleOffsetDirty = true
-        positionInRootDirty = true
-        if (oldWidth != textureWidth) {
-            requestLayout()
-        }
-        invalidate()
+        onShownSizeChanged(oldWidth, textureHeight)
     }
 
     /** Whether [setHorizontalCrop] narrowed the image. */
@@ -126,7 +165,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
 
     /**
      * Widens [rect], where the cropped columns are drawn, to where the whole
-     * texture would be at the same scale (see [getImageRect]).
+     * page as shown (after any turn) would be at the same scale (see [getImageRect]).
      */
     internal fun projectToFullImage(rect: RectF) {
         val shown = textureWidth
@@ -662,7 +701,9 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         // those columns only, so nothing outside a crop is ever drawn.
         val srcLeft = cropLeftTexel
         val srcRight = cropRightTexel
-        val height = texture.getHeight()
+        // The page as shown (turned): the source rects below are in its
+        // coordinates and mapped to the texture's at the end.
+        val height = textureHeight
         val dst = dstRect
         val dstActual = dstActualRect
         val srcActual = srcActualRect
@@ -718,7 +759,11 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         } else {
             screenInTexture.setEmpty()
         }
-        texture.setScreenRegion(screenInTexture, srcLeft.toFloat(), srcRight.toFloat())
+        if (turn.degrees == PageRotation.ROTATION_0) {
+            texture.setScreenRegion(screenInTexture, srcLeft.toFloat(), srcRight.toFloat())
+        } else {
+            turn.place(texture, srcActual, dstActual, screenInTexture, srcLeft, srcRight, height)
+        }
 
         positionInRootDirty = false
     }
@@ -740,8 +785,13 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
             applyPositionInRoot(texture)
         }
 
-        if (!srcActualRect.isEmpty) {
+        if (srcActualRect.isEmpty) {
+            return
+        }
+        if (turn.degrees == PageRotation.ROTATION_0) {
             texture.draw(canvas, srcActualRect, dstActualRect)
+        } else {
+            turn.draw(canvas, texture, dstActualRect)
         }
     }
 

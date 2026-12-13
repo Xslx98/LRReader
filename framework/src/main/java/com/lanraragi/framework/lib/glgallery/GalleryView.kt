@@ -1521,15 +1521,16 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                 return
             }
             dst.offset(imageBounds.left.toFloat(), imageBounds.top.toFloat())
+            val rotation = image.pageRotation
             if (!image.isCropped) {
-                out.add(PageTransform(index, dst))
+                out.add(PageTransform(index, dst, rotation = rotation))
                 return
             }
             // A half: stamps are placed on the whole page, and drawn only
             // where this half shows it.
             val full = RectF(dst)
             image.projectToFullImage(full)
-            out.add(PageTransform(index, full, dst))
+            out.add(PageTransform(index, full, dst, rotation))
         }
     }
 
