@@ -23,6 +23,11 @@
         app:allowDividerAbove="true"
         app:iconSpaceReserved="false" />
 
+    <Preference
+        android:key="download_storage_usage"
+        android:title="@string/settings_download_storage_usage"
+        app:iconSpaceReserved="false" />
+
     <com.lanraragi.framework.preference.SwitchPreference
         android:defaultValue="false"
         android:key="media_scan"

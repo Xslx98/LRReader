@@ -25,6 +25,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -35,6 +36,7 @@ import androidx.preference.PreferenceFragmentCompat
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.download.DownloadManager
+import com.lanraragi.reader.download.DownloadStorageUsage
 import com.lanraragi.reader.download.InvalidDownloadCleaner
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.backup.readDownloadCsv
@@ -43,6 +45,7 @@ import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.framework.util.ExceptionUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -58,6 +61,8 @@ class DownloadFragment : PreferenceFragmentCompat(),
     Preference.OnPreferenceClickListener {
 
     private var mDownloadLocation: Preference? = null
+    private var mStorageUsage: Preference? = null
+    private var storageUsageJob: Job? = null
 
     private val importFileLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -72,6 +77,8 @@ class DownloadFragment : PreferenceFragmentCompat(),
 
         val mediaScan = findPreference<Preference>(DownloadSettings.KEY_MEDIA_SCAN)
         mDownloadLocation = findPreference(KEY_DOWNLOAD_LOCATION)
+        mStorageUsage = findPreference(KEY_DOWNLOAD_STORAGE_USAGE)
+        mStorageUsage?.isSelectable = false
         val exportDownloadItems = findPreference<Preference>(KEY_EXPORT_DOWNLOAD_ITEMS)
         val importDownloadItems = findPreference<Preference>(KEY_IMPORT_DOWNLOAD_ITEMS)
         val cleanInvalidDownload = findPreference<Preference>(KEY_CLEAN_INVALID_DOWNLOAD)
@@ -88,9 +95,41 @@ class DownloadFragment : PreferenceFragmentCompat(),
         cleanInvalidDownload?.onPreferenceClickListener = this
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Downloads may have finished or been deleted while away: measure on every
+        // return. Per-archive sizes are cached, so a repeat walks only changed ones.
+        updateStorageUsage()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         mDownloadLocation = null
+        mStorageUsage = null
+    }
+
+    private fun updateStorageUsage() {
+        val pref = mStorageUsage ?: return
+        // Snapshot on main (DownloadManager is main-thread confined), measure on IO.
+        val infos = ServiceRegistry.dataModule.downloadManager.downloadInfoList
+        if (infos.isEmpty()) {
+            storageUsageJob?.cancel()
+            pref.setSummary(R.string.settings_download_storage_usage_none)
+            return
+        }
+        if (pref.summary == null) pref.setSummary(R.string.settings_download_storage_usage_calculating)
+        storageUsageJob?.cancel()
+        storageUsageJob = viewLifecycleOwner.lifecycleScope.launch {
+            val bytes = withContext(Dispatchers.IO) { DownloadStorageUsage.total(infos) }
+            val context = context ?: return@launch
+            // Formatter picks B / kB / MB / GB to fit the size, in the user's locale.
+            pref.summary = resources.getQuantityString(
+                R.plurals.settings_download_storage_usage_summary,
+                infos.size,
+                Formatter.formatFileSize(context, bytes),
+                infos.size,
+            )
+        }
     }
 
     fun onUpdateDownloadLocation() {
@@ -415,6 +454,7 @@ class DownloadFragment : PreferenceFragmentCompat(),
         private const val TAG = "DownloadFragment"
 
         const val KEY_DOWNLOAD_LOCATION = "download_location"
+        const val KEY_DOWNLOAD_STORAGE_USAGE = "download_storage_usage"
         const val KEY_EXPORT_DOWNLOAD_ITEMS = "export_download_items"
         const val KEY_IMPORT_DOWNLOAD_ITEMS = "import_download_items"
         const val KEY_CLEAN_INVALID_DOWNLOAD = "clean_invalid_download"

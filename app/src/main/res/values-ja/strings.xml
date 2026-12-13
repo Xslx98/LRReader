@@ -547,6 +547,12 @@
     <string name="settings_download">ダウンロード</string>
     <string name="settings_download_download_location">ダウンロードパス</string>
     <string name="settings_download_invalid_download_location">無効なダウンロードパス</string>
+    <string name="settings_download_storage_usage">ダウンロード済みアーカイブの使用容量</string>
+    <string name="settings_download_storage_usage_calculating">計算中…</string>
+    <string name="settings_download_storage_usage_none">ダウンロード済みのアーカイブはありません</string>
+    <plurals name="settings_download_storage_usage_summary">
+        <item quantity="other">%1$s · %2$d 件のアーカイブ</item>
+    </plurals>
     <string name="settings_download_media_scan">メディアスキャンを許可する</string>
     <string name="settings_download_media_scan_summary_on">ギャラリーアプリを他人に見せないでください</string>
     <string name="settings_download_media_scan_summary_off">ほとんどのギャラリーアプリはダウンロードパスの内容を表示しません</string>

@@ -103,6 +103,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 - **Offline downloads**: whole archives download in the background and resume where they left off. After a network drop the app waits for the connection to come back and carries on, without holding a wake lock while it waits. Failure reasons show on the card and in the notification; the whole queue pauses when storage runs out; and downloads step aside while you're reading.
 - **Read while downloading**: open an archive (or a tankoubon member) that's still downloading. Pages already on disk open instantly, and pages the reader fetches itself are saved to the download folder so the downloader doesn't fetch them again. Offline, pages that haven't arrived yet show as errors rather than cutting the book short.
+- **Storage used**: **Settings → Download** shows how much space your downloaded archives take and how many there are, in units that fit the size (KB, MB, GB).
 
 ### Batch selection
 
