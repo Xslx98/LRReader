@@ -250,13 +250,15 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
     }
 
     /**
-     * The long strip shows pages whole, so splitting is off there (the choice
-     * is kept). Straightening sideways spreads acts only on split pages: it
-     * follows the split switch.
+     * The long strip shows pages whole, and two-page reading "always" shows
+     * spreads, so splitting is off there (the choice is kept), as
+     * [ReadingSettings.isSplitWideEffective] says. Straightening sideways
+     * spreads acts only on split pages: it follows the split switch.
      */
     private fun updateSplitEnabled() {
         mSplitWidePages.isEnabled =
-            mReadingDirection.selectedItemPosition != com.lanraragi.framework.lib.glgallery.GalleryView.LAYOUT_TOP_TO_BOTTOM
+            mReadingDirection.selectedItemPosition != com.lanraragi.framework.lib.glgallery.GalleryView.LAYOUT_TOP_TO_BOTTOM &&
+            mTwoPage.selectedItemPosition != com.lanraragi.framework.lib.glgallery.GalleryView.SPREAD_ALWAYS
         mStraightenSideways.isEnabled = mSplitWidePages.isEnabled && mSplitWidePages.isChecked
     }
 
