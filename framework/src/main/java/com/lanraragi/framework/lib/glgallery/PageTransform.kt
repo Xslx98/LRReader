@@ -27,6 +27,12 @@ class PageTransform(
      * outside it belongs to the other half, which may be attached too.
      */
     @JvmField val clip: RectF? = null,
+    /**
+     * Degrees clockwise the page is shown turned ([PageRotation]):
+     * [imageRect] is the turned page, so a point of the page as stored maps
+     * into it through this turn.
+     */
+    @JvmField val rotation: Int = PageRotation.ROTATION_0,
 ) {
 
     override fun equals(other: Any?): Boolean {
@@ -36,8 +42,9 @@ class PageTransform(
         val clip = this.clip
         val otherClip = other.clip
         val sameClip = if (clip == null) otherClip == null else clip.equals(otherClip)
-        return index == other.index && imageRect.equals(other.imageRect) && sameClip
+        return index == other.index && imageRect.equals(other.imageRect) && sameClip && rotation == other.rotation
     }
 
-    override fun hashCode(): Int = 31 * (31 * index + imageRect.hashCode()) + (clip?.hashCode() ?: 0)
+    override fun hashCode(): Int =
+        31 * (31 * (31 * index + imageRect.hashCode()) + (clip?.hashCode() ?: 0)) + rotation
 }
