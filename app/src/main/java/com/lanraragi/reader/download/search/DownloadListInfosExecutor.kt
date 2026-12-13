@@ -70,7 +70,7 @@ class DownloadListInfosExecutor {
         // If sorting by file size, calculate all file sizes first
         if (type == R.id.sort_by_file_size_asc || type == R.id.sort_by_file_size_desc) {
             for (info in arr) {
-                info.fileSize = DownloadStorageUsage.sizeOf(info)
+                info.fileSize = DownloadStorageUsage.sizeOf(DownloadStorageUsage.Target.of(info))
             }
         }
 

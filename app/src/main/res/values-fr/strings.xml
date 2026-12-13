@@ -624,10 +624,11 @@
     <string name="settings_download_invalid_download_location">Destination de téléchargement invalide</string>
     <string name="settings_download_storage_usage">Espace utilisé par les téléchargements</string>
     <string name="settings_download_storage_usage_calculating">Calcul en cours…</string>
-    <string name="settings_download_storage_usage_none">Aucune archive téléchargée</string>
+    <string name="settings_download_storage_usage_none">Aucun téléchargement</string>
     <plurals name="settings_download_storage_usage_summary">
-        <item quantity="one">%1$s · %2$d archive</item>
-        <item quantity="other">%1$s · %2$d archives</item>
+        <item quantity="one">%1$s · %2$d téléchargement</item>
+        <item quantity="other">%1$s · %2$d téléchargements</item>
+        <item quantity="many">%1$s · %2$d téléchargements</item>
     </plurals>
     <string name="settings_download_media_scan">Permettre le scannage multimédia</string>
     <string name="settings_download_media_scan_summary_on">Ne montrez jamais vos applications galerie à personne</string>

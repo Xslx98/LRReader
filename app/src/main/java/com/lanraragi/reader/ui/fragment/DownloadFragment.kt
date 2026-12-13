@@ -98,7 +98,7 @@ class DownloadFragment : PreferenceFragmentCompat(),
     override fun onResume() {
         super.onResume()
         // Downloads may have finished or been deleted while away: measure on every
-        // return. Per-archive sizes are cached, so a repeat walks only changed ones.
+        // return. Finished downloads are cached, so a repeat walks only unfinished ones.
         updateStorageUsage()
     }
 
@@ -110,9 +110,9 @@ class DownloadFragment : PreferenceFragmentCompat(),
 
     private fun updateStorageUsage() {
         val pref = mStorageUsage ?: return
-        // Snapshot on main (DownloadManager is main-thread confined), measure on IO.
-        val infos = ServiceRegistry.dataModule.downloadManager.downloadInfoList
-        if (infos.isEmpty()) {
+        // Snapshot on main (DownloadManager and its rows are main-thread confined), measure on IO.
+        val targets = DownloadStorageUsage.snapshot(ServiceRegistry.dataModule.downloadManager.downloadInfoList)
+        if (targets.isEmpty()) {
             storageUsageJob?.cancel()
             pref.setSummary(R.string.settings_download_storage_usage_none)
             return
@@ -120,14 +120,14 @@ class DownloadFragment : PreferenceFragmentCompat(),
         if (pref.summary == null) pref.setSummary(R.string.settings_download_storage_usage_calculating)
         storageUsageJob?.cancel()
         storageUsageJob = viewLifecycleOwner.lifecycleScope.launch {
-            val bytes = withContext(Dispatchers.IO) { DownloadStorageUsage.total(infos) }
+            val bytes = withContext(Dispatchers.IO) { DownloadStorageUsage.total(targets) }
             val context = context ?: return@launch
             // Formatter picks B / kB / MB / GB to fit the size, in the user's locale.
             pref.summary = resources.getQuantityString(
                 R.plurals.settings_download_storage_usage_summary,
-                infos.size,
+                targets.size,
                 Formatter.formatFileSize(context, bytes),
-                infos.size,
+                targets.size,
             )
         }
     }
@@ -318,6 +318,7 @@ class DownloadFragment : PreferenceFragmentCompat(),
         }
         if (isAdded && activity != null) {
             if (result > 0) {
+                updateStorageUsage()
                 Toast.makeText(
                     activity,
                     resources.getQuantityString(
@@ -383,6 +384,7 @@ class DownloadFragment : PreferenceFragmentCompat(),
             }
         }
         if (result > 0) {
+            if (view != null) updateStorageUsage()
             Toast.makeText(
                 appContext,
                 appContext.resources.getQuantityString(

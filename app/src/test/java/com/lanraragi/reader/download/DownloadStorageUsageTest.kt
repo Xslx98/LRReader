@@ -1,6 +1,7 @@
 package com.lanraragi.reader.download
 
 import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -8,7 +9,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** Tests for [DownloadStorageUsage]: the directory walk and the per-list total. */
+/** Tests for [DownloadStorageUsage]: the directory walk, the main-thread snapshot and the total. */
 class DownloadStorageUsageTest {
 
     @get:Rule
@@ -39,16 +40,31 @@ class DownloadStorageUsageTest {
     }
 
     @Test
-    fun total_addsEachArcidOnceAndIgnoresNegativeSizes() = runTest {
-        val sizes = mapOf("a" to 100L, "b" to 2_000L, "c" to -1L)
-        val measured = mutableListOf<String>()
+    fun snapshot_keepsOneTargetPerArcidWithRootAndFinishedFlag() {
+        val rows = listOf(
+            info("a").apply { state = DownloadState.FINISH; downloadRootUri = "file:///old" },
+            info("b").apply { state = DownloadState.DOWNLOAD },
+            info("a").apply { state = DownloadState.FAILED },
+        )
 
-        val total = DownloadStorageUsage.total(
-            listOf(info("a"), info("b"), info("a"), info("c")),
-        ) { measured += it.arcid; sizes.getValue(it.arcid) }
+        assertEquals(
+            listOf(
+                DownloadStorageUsage.Target("a", "file:///old", finished = true),
+                DownloadStorageUsage.Target("b", null, finished = false),
+            ),
+            DownloadStorageUsage.snapshot(rows),
+        )
+    }
 
-        assertEquals(2_100L, total)
-        assertEquals(listOf("a", "b", "c"), measured)
+    @Test
+    fun total_sumsEveryTarget() = runTest {
+        val targets = listOf(
+            DownloadStorageUsage.Target("a", null, finished = true),
+            DownloadStorageUsage.Target("b", null, finished = false),
+        )
+        val sizes = mapOf("a" to 100L, "b" to 2_000L)
+
+        assertEquals(2_100L, DownloadStorageUsage.total(targets) { sizes.getValue(it.arcid) })
     }
 
     @Test

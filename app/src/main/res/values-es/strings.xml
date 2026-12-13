@@ -634,10 +634,11 @@
     <string name="settings_download_invalid_download_location">Ruta de descarga invalida</string>
     <string name="settings_download_storage_usage">Espacio usado por las descargas</string>
     <string name="settings_download_storage_usage_calculating">Calculando…</string>
-    <string name="settings_download_storage_usage_none">No hay archivos descargados</string>
+    <string name="settings_download_storage_usage_none">No hay descargas</string>
     <plurals name="settings_download_storage_usage_summary">
-        <item quantity="one">%1$s · %2$d archivo</item>
-        <item quantity="other">%1$s · %2$d archivos</item>
+        <item quantity="one">%1$s · %2$d descarga</item>
+        <item quantity="other">%1$s · %2$d descargas</item>
+        <item quantity="many">%1$s · %2$d descargas</item>
     </plurals>
     <string name="settings_download_media_scan">Permitir escaneo de medios</string>
     <string name="settings_download_media_scan_summary_on">Por favor oculte sus aplicaciones de galería de otras personas</string>

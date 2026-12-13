@@ -1,6 +1,7 @@
 package com.lanraragi.reader.download
 
 import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
 import kotlinx.coroutines.CancellationException
 import java.io.File
 
@@ -10,10 +11,27 @@ import java.io.File
  *
  * Each download is measured in its own directory, resolved through its
  * `DOWNLOAD_DIRNAME` pointer and root, so rows still under an older
- * download location count too, and stray files in the location do not.
- * Sizes are cached by arcid in [DownloadSizeCache]. Call off the main thread.
+ * download location count and stray files in the location do not.
+ * Finished downloads are cached by arcid in [DownloadSizeCache]; unfinished
+ * ones are still growing (worker, reader write-through) and are measured
+ * every time. Measuring runs off the main thread.
  */
 object DownloadStorageUsage {
+
+    /**
+     * What measuring one download needs, copied from the main-thread-owned
+     * [DownloadInfo] so the IO side never reads the shared row.
+     */
+    data class Target(val arcid: String, val rootUri: String?, val finished: Boolean) {
+        companion object {
+            fun of(info: DownloadInfo) =
+                Target(info.arcid, info.downloadRootUri, info.state == DownloadState.FINISH)
+        }
+    }
+
+    /** One [Target] per arcid in [infos]. Call on the thread that owns the rows. */
+    fun snapshot(infos: List<DownloadInfo>): List<Target> =
+        infos.distinctBy { it.arcid }.map(Target::of)
 
     /** Bytes in all files under [dir]; 0 when it is not a directory. */
     fun directorySize(dir: File): Long {
@@ -21,26 +39,25 @@ object DownloadStorageUsage {
         return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }
 
-    /** Cached size of [info]'s download directory; 0 when it has none. */
-    suspend fun sizeOf(info: DownloadInfo): Long =
-        DownloadSizeCache.get(info.arcid)
-            ?: measure(info).also { DownloadSizeCache.put(info.arcid, it) }
+    /** Size of [target]'s download directory; 0 when it has none. */
+    suspend fun sizeOf(target: Target): Long {
+        if (!target.finished) return measure(target)
+        return DownloadSizeCache.get(target.arcid)
+            ?: measure(target).also { DownloadSizeCache.put(target.arcid, it) }
+    }
 
-    /** Total size of [infos], each arcid counted once. */
+    /** Total size of [targets]; [measure] is the per-download size (a seam for tests). */
     suspend fun total(
-        infos: List<DownloadInfo>,
-        sizeOf: suspend (DownloadInfo) -> Long = ::sizeOf,
+        targets: List<Target>,
+        measure: suspend (Target) -> Long = ::sizeOf,
     ): Long {
         var sum = 0L
-        val seen = HashSet<String>()
-        for (info in infos) {
-            if (seen.add(info.arcid)) sum += sizeOf(info).coerceAtLeast(0L)
-        }
+        for (target in targets) sum += measure(target)
         return sum
     }
 
-    private suspend fun measure(info: DownloadInfo): Long = try {
-        val dir = DownloadDirs.findGalleryDownloadDir(info.arcid, info.downloadRootUri)
+    private suspend fun measure(target: Target): Long = try {
+        val dir = DownloadDirs.findGalleryDownloadDir(target.arcid, target.rootUri)
         if (dir == null) 0L else directorySize(dir.file)
     } catch (e: CancellationException) {
         throw e

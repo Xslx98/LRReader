@@ -591,11 +591,11 @@
     <string name="settings_download">下载</string>
     <string name="settings_download_download_location">下载路径</string>
     <string name="settings_download_invalid_download_location">无效的下载路径</string>
-    <string name="settings_download_storage_usage">已下载档案占用空间</string>
+    <string name="settings_download_storage_usage">下载占用空间</string>
     <string name="settings_download_storage_usage_calculating">正在计算…</string>
-    <string name="settings_download_storage_usage_none">暂无已下载档案</string>
+    <string name="settings_download_storage_usage_none">暂无下载</string>
     <plurals name="settings_download_storage_usage_summary">
-        <item quantity="other">%1$s · %2$d 个档案</item>
+        <item quantity="other">%1$s · %2$d 个下载项</item>
     </plurals>
     <string name="settings_download_media_scan">允许媒体扫描</string>
     <string name="settings_download_media_scan_summary_on">请避免他人翻看你的图库应用</string>
