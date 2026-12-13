@@ -556,6 +556,13 @@
     <string name="settings_download">Download</string>
     <string name="settings_download_download_location">Downloadziel</string>
     <string name="settings_download_invalid_download_location">Ungültiges Downloadziel</string>
+    <string name="settings_download_storage_usage">Belegter Speicher durch Downloads</string>
+    <string name="settings_download_storage_usage_calculating">Wird berechnet…</string>
+    <string name="settings_download_storage_usage_none">Keine Downloads</string>
+    <plurals name="settings_download_storage_usage_summary">
+        <item quantity="one">%1$s · %2$d Download</item>
+        <item quantity="other">%1$s · %2$d Downloads</item>
+    </plurals>
     <string name="settings_download_media_scan">Medienscan erlauben</string>
     <string name="settings_download_media_scan_summary_on">Du solltest deine Galerie-Apps verstecken</string>
     <string name="settings_download_media_scan_summary_off">Meisten Galerie-Apps ignorieren die Bilder im Downloadpfad</string>

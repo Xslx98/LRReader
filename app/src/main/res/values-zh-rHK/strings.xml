@@ -602,6 +602,12 @@
     <string name="settings_download">下載</string>
     <string name="settings_download_download_location">下載路徑</string>
     <string name="settings_download_invalid_download_location">無效的下載路徑</string>
+    <string name="settings_download_storage_usage">下載佔用空間</string>
+    <string name="settings_download_storage_usage_calculating">正在計算…</string>
+    <string name="settings_download_storage_usage_none">暫無下載</string>
+    <plurals name="settings_download_storage_usage_summary">
+        <item quantity="other">%1$s · %2$d 個下載項目</item>
+    </plurals>
     <string name="settings_download_media_scan">允許媒體掃描</string>
     <string name="settings_download_media_scan_summary_on">請避免他人翻看你的圖庫應用</string>
     <string name="settings_download_media_scan_summary_off">大多數圖庫應用將不會顯示下載目錄中的圖片</string>

@@ -3,7 +3,9 @@ package com.lanraragi.reader.download
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * On-disk size of each download's directory, for "sort by file size".
+ * On-disk size of each finished download's directory, for "sort by file
+ * size" and the storage total in Settings → Download; read and filled
+ * through [DownloadStorageUsage.sizeOf].
  *
  * The size used to live on the DownloadInfo instance, which the Room-driven
  * list replaces on every structural change, so each sort walked every

@@ -591,6 +591,12 @@
     <string name="settings_download">การดาวน์โหลด</string>
     <string name="settings_download_download_location">ตำแหน่งแหล่งดาวน์โหลด</string>
     <string name="settings_download_invalid_download_location">ตำแหน่งแหล่งดาวน์โหลดไม่ถูกต้อง</string>
+    <string name="settings_download_storage_usage">พื้นที่ที่ใช้โดยการดาวน์โหลด</string>
+    <string name="settings_download_storage_usage_calculating">กำลังคำนวณ…</string>
+    <string name="settings_download_storage_usage_none">ยังไม่มีการดาวน์โหลด</string>
+    <plurals name="settings_download_storage_usage_summary">
+        <item quantity="other">%1$s · ดาวน์โหลด %2$d รายการ</item>
+    </plurals>
     <string name="settings_download_media_scan">การอนุญาตให้สแกนสื่อ</string>
     <string name="settings_download_media_scan_summary_on">โปรดซ่อนแอปแกลเลอรี่หรือแอปดูรูปในเครื่องของคุณจากคนอื่นด้วย</string>
     <string name="settings_download_media_scan_summary_off">แอปแกลเลอรี่ส่วนใหญ่จะข้ามการสแกนรูปภาพในแหล่งดาวน์โหลด</string>

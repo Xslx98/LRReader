@@ -1,11 +1,10 @@
 package com.lanraragi.reader.download.search
 
-import com.lanraragi.reader.download.DownloadSizeCache
+import com.lanraragi.reader.download.DownloadStorageUsage
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.download.DownloadManager
-import com.lanraragi.reader.download.DownloadDirs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,8 +70,7 @@ class DownloadListInfosExecutor {
         // If sorting by file size, calculate all file sizes first
         if (type == R.id.sort_by_file_size_asc || type == R.id.sort_by_file_size_desc) {
             for (info in arr) {
-                info.fileSize = DownloadSizeCache.get(info.arcid)
-                    ?: calculateDownloadDirSize(info).also { DownloadSizeCache.put(info.arcid, it) }
+                info.fileSize = DownloadStorageUsage.sizeOf(DownloadStorageUsage.Target.of(info))
             }
         }
 
@@ -111,23 +109,6 @@ class DownloadListInfosExecutor {
             }
         }
         return list
-    }
-
-    /**
-     * Calculate the total size of the download directory
-     */
-    private suspend fun calculateDownloadDirSize(info: DownloadInfo): Long {
-        return try {
-            val downloadDir = DownloadDirs.findGalleryDownloadDir(info.arcid, info.downloadRootUri)
-            if (downloadDir == null || !downloadDir.isDirectory) {
-                return 0
-            }
-            downloadDir.file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            0
-        }
     }
 
     companion object {

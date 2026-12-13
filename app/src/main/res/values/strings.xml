@@ -692,6 +692,13 @@
     <string name="settings_download">Download</string>
     <string name="settings_download_download_location">Download location</string>
     <string name="settings_download_invalid_download_location">Invalid download location</string>
+    <string name="settings_download_storage_usage">Space used by downloads</string>
+    <string name="settings_download_storage_usage_calculating">Calculating…</string>
+    <string name="settings_download_storage_usage_none">No downloads</string>
+    <plurals name="settings_download_storage_usage_summary">
+        <item quantity="one">%1$s · %2$d download</item>
+        <item quantity="other">%1$s · %2$d downloads</item>
+    </plurals>
     <string name="settings_download_media_scan">Allow media scan</string>
     <string name="settings_download_media_scan_summary_on">Please hide your gallery apps away from other people</string>
     <string name="settings_download_media_scan_summary_off">Most gallery apps will ignore pictures in the download path</string>
