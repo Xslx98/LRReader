@@ -378,7 +378,7 @@ class TankGalleryProvider(
         }
         if (image == null) return false
         if (!notifyPageSucceed(global0, image, generation)) {
-            val undersampled = !retried && isRefusedAsUnderSampled(global0, image)
+            val undersampled = !retried && isRefusedAsUnderSampled(global0, image, generation)
             image.recycle()
             // Found to be shown turned while it decoded: decode it again, once (plan-straighten §6).
             if (undersampled) return publishGlobalPage(global0, source, local0, generation, retried = true)
