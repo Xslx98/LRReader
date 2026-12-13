@@ -53,6 +53,8 @@ class GalleryProviderSidewaysTest {
         fun header(index: Int, width: Int, height: Int) = recordPageBounds(index, width, height)
 
         fun remap() = forgetPageAspects()
+
+        val generation: Int get() = pageGeneration
     }
 
     private class CountingListener : GalleryProvider.Listener {
@@ -288,6 +290,20 @@ class GalleryProviderSidewaysTest {
         assertTrue(again.readerRotated)
         assertTrue(provider.notifyPageSucceed(5, again))
         assertTrue(provider.hasCache(5))
+    }
+
+    @Test
+    fun `a page decoded before a remap is never refused as under-sampled for the new page`() {
+        val generation = provider.generation
+        val early = readerPage(300, 420)
+        // The pages were remapped while it decoded; the new page 5 is sideways.
+        provider.remap()
+        headers(0, 2, 420, 300)
+        provider.header(5, 300, 420)
+
+        assertFalse(provider.notifyPageSucceed(5, early, generation))
+        assertFalse("a decode for another page: no retry", provider.isRefusedAsUnderSampled(5, early, generation))
+        early.recycle()
     }
 
     @Test

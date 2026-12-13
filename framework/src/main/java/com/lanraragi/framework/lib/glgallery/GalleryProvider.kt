@@ -568,10 +568,13 @@ abstract class GalleryProvider protected constructor(
     /**
      * After [notifyPageSucceed] refused [image]: true when it was refused as
      * sampled unturned for a page now shown turned and split. The caller then
-     * decodes the page again, once, with [sidewaysPredicate].
+     * decodes the page again, once, with [sidewaysPredicate]. False once the
+     * pages were remapped since [generation] (the decode was for another page;
+     * the rebind asks again).
      */
     @AnyThread
-    fun isRefusedAsUnderSampled(index: Int, image: Image): Boolean = isUnderSampled(index, image)
+    fun isRefusedAsUnderSampled(index: Int, image: Image, generation: Int = pageGeneration): Boolean =
+        generation == pageGeneration && isUnderSampled(index, image)
 
     /**
      * Tells the render thread, once per batch, that page sizes or turns
@@ -615,11 +618,13 @@ abstract class GalleryProvider protected constructor(
                 sizeChanged = recordPageSizeLocked(
                     index, image.sourceWidth, image.sourceHeight, generation, fromDecode = true,
                 )
+                // Before the under-sampled check: an animated page is never
+                // turned, so it must not be refused as sampled unturned.
+                if (image.animated) recordAnimated(index)
                 if (isUnderSampled(index, image)) {
                     // Sampled before the page was found to be shown turned.
                     return false
                 }
-                if (image.animated) recordAnimated(index)
                 imageWrapper = ImageWrapper(image)
                 if (stopped) {
                     // A decode completing after stop() must not repopulate the
