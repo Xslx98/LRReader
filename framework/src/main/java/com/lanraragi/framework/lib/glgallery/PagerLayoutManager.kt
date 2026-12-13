@@ -782,8 +782,8 @@ internal class PagerLayoutManager(
         if (isTurnStale(current)) {
             rebindCurrent()
             refill = true
-        } else {
-            updateCurrentHalf()
+        } else if (updateCurrentHalf()) {
+            refill = true
         }
         val segment = currentSegment
         val previous = this.previous
@@ -1438,15 +1438,34 @@ internal class PagerLayoutManager(
 
 
     // The page on screen splits on the side the reader came from, or shows
-    // whole again (found animated, or unsplit).
-    private fun updateCurrentHalf() {
+    // whole again (found animated, or unsplit). True when it was bound again.
+    private fun updateCurrentHalf(): Boolean {
         val split = splitPlanner.shouldSplit(splitPages, index)
         val half = current.half
         if (split && half == GalleryView.HALF_WHOLE) {
             setHalf(current, if (arrivedBackward) GalleryView.HALF_SECOND else GalleryView.HALF_FIRST)
         } else if (!split && half != GalleryView.HALF_WHOLE) {
+            // A half waiting while the other half shows the image never gets
+            // it: an animated page found mid-drag goes to one view only (one
+            // texture), and that half is dropped next. Bind it again, so it
+            // asks again.
+            if (isStranded(current)) {
+                rebindCurrent()
+                return true
+            }
             setHalf(current, GalleryView.HALF_WHOLE)
         }
+        return false
+    }
+
+    // The slot's view waits while a neighbour's view of the same page is loaded.
+    private fun isStranded(slot: PageSlot): Boolean {
+        val page = slot.first ?: return false
+        if (page.isLoaded) return false
+        val previous = this.previous.first
+        val next = this.next.first
+        return (previous != null && previous.index == page.index && previous.isLoaded) ||
+            (next != null && next.index == page.index && next.isLoaded)
     }
 
     override val isTapOrPressEnable: Boolean

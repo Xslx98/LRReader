@@ -2,6 +2,7 @@ package com.lanraragi.framework.lib.glgallery
 
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
@@ -25,7 +26,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemClock
+import java.nio.ByteBuffer
 import java.time.Duration
+import java.util.Base64
 
 /**
  * Wide pages read as two halves in portrait, as the reader sees them, in both
@@ -98,10 +101,16 @@ class SplitPagerTest(private val layoutMode: Int) {
         }
     }
 
+    // The provider learns a page animated only from a decode; the test says it.
+    private class TestAdapter(root: GLRootView, provider: GalleryProvider) : SimpleAdapter(root, provider) {
+        val animatedPages = mutableSetOf<Int>()
+        override fun isAnimatedPage(index: Int): Boolean = index in animatedPages || super.isAnimatedPage(index)
+    }
+
     private val canvas = NoOpCanvas()
     private val provider = TestProvider()
     private val listener = RecordingListener()
-    private lateinit var adapter: SimpleAdapter
+    private lateinit var adapter: TestAdapter
     private lateinit var view: GalleryView
 
     private val rtl get() = layoutMode == GalleryView.LAYOUT_RIGHT_TO_LEFT
@@ -112,7 +121,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         GalleryUtils.setRenderThread()
         for (p in WIDE_PAGES) provider.learn(p, WIDE_W, WIDE_H)
         val app = RuntimeEnvironment.getApplication()
-        adapter = SimpleAdapter(GLRootView(app), provider)
+        adapter = TestAdapter(GLRootView(app), provider)
         view = GalleryView.Builder(app, adapter)
             .setListener(listener)
             .setLayoutMode(layoutMode)
@@ -170,6 +179,15 @@ class SplitPagerTest(private val layoutMode: Int) {
             pageView.imageView.getMaxDx()
         }
         return image
+    }
+
+    // A two-frame GIF: Image.animated, never cached, one texture at a time.
+    private fun animatedImage(): ImageWrapper {
+        val bytes = Base64.getDecoder().decode(ANIMATED_GIF)
+        val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes)))
+        val image = Image.decode(drawable, hardware = false)!!
+        assertTrue("the test image is animated", image.animated)
+        return ImageWrapper(image)
     }
 
     /** The page view of the current slot (delivered to first). */
@@ -386,6 +404,33 @@ class SplitPagerTest(private val layoutMode: Int) {
         assertTrue(view.findPageByIndex(6, 0)!!.imageView.isCropped)
         keyNext()
         assertEquals("the next turn was re-planned too", "6.2", shown())
+    }
+
+    // The decode of a wide page lands mid-drag and finds it animated: only the
+    // half the drag left gets the image (one texture). Settled on the other
+    // half, the page shows whole there, and asks again for its image rather
+    // than wait for one that went to the half now dropped.
+    @Test
+    fun `an animated page found mid-drag still gets its image on the half the drag lands on`() {
+        jump(3)
+        assertEquals("3.1", shown())
+        val forward = if (rtl) -1f else 1f
+        view.onDown(WIDTH / 2f, HEIGHT / 2f)
+        render { view.onScroll(forward * 300f, 0f, forward * 300f, 0f, WIDTH / 2f, HEIGHT / 2f) }
+        render { view.onScroll(forward * 300f, 0f, forward * 600f, 0f, WIDTH / 2f, HEIGHT / 2f) }
+
+        val requests = provider.requests[3]
+        adapter.animatedPages += 3
+        deliver(3, animatedImage())
+        render { view.onPageAspectKnown(3) }
+
+        view.onUp()
+        settle()
+        assertEquals("shown whole once found animated", "3", shown())
+        assertTrue(
+            "the page is asked for again, or shows its image",
+            currentView(3).isLoaded || provider.requests[3] > requests,
+        )
     }
 
     private fun settle() {
@@ -729,6 +774,10 @@ class SplitPagerTest(private val layoutMode: Int) {
         private const val RUNS = 5
         private const val SETTLE_FRAMES = 4
         private const val SETTLE_FRAME_MS = 500L
+        private const val ANIMATED_GIF =
+            "R0lGODlhKAAeAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAKAAeAAAIOgABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgz" +
+                "atzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzAxBgQAIfkEAQoAAQAsAAAAACgAHgCBAAD/AAAAAAAAAAAACDoAAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rc" +
+                "yLGjx48gQ4ocSbKkyZMoU6pcybKly5cwMQYEADs="
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "layoutMode={0}")
