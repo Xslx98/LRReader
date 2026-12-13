@@ -633,11 +633,21 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
     /**
      * Shows wide page [page] whole although split mode would split it, or
-     * splits it again; for this view's lifetime only, and forgotten when the
-     * data changes. Lands on the page.
+     * splits it again. The adapter keeps the choice ([Adapter.togglePageSplit]).
+     * Lands on the page.
      */
     fun togglePageSplit(page: Int) {
         postMethod(METHOD_TOGGLE_PAGE_SPLIT, page)
+    }
+
+    /**
+     * Turns page [page] by [delta] degrees (±90) from how it is shown, while
+     * split is in effect and the adapter lets pages turn
+     * ([Adapter.canRotatePages]); the adapter keeps the turn. Lands on the
+     * page.
+     */
+    fun rotatePage(page: Int, delta: Int) {
+        postMethod(METHOD_ROTATE_PAGE, page, delta)
     }
 
     fun setScrollInterval(interval: Int) {
@@ -796,6 +806,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
     /** A decode told page [index]'s size: the pager re-plans its spreads. */
     @RenderThread
+    internal fun onPageSizesChanged() {
+        layoutManager?.onPageSizesChanged()
+    }
+
     internal fun onPageAspectKnown(index: Int) {
         layoutManager?.onPageAspectKnown(index)
     }
@@ -880,7 +894,10 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
             ?: transforms.firstOrNull { it.index == index }
             ?: return null
         val rect = transform.imageRect
-        return PageShown.of(rect.top, rect.bottom, rect.width(), height, layoutManager.splitStateOf(index))
+        return PageShown.of(
+            rect.top, rect.bottom, rect.width(), height, layoutManager.splitStateOf(index),
+            layoutManager.canRotatePage(index), layoutManager.rotationOfPage(index),
+        )
     }
 
     private fun onScrollInternal(dx: Float, dy: Float, totalX: Float, totalY: Float, x: Float, y: Float) {
@@ -1099,6 +1116,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     METHOD_RELOAD_PAGES -> reloadPagesInternal()
                     METHOD_SET_SPLIT_MODE -> setSplitModeInternal(calls.intArg(i, 0))
                     METHOD_TOGGLE_PAGE_SPLIT -> pagerLayoutManager?.togglePageSplit(calls.intArg(i, 0))
+                    METHOD_ROTATE_PAGE -> pagerLayoutManager?.rotatePage(calls.intArg(i, 0), calls.intArg(i, 1))
                 }
             }
         } finally {
@@ -1375,6 +1393,26 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
         /** True when page [index] is known to be animated; such a page is never split. */
         open fun isAnimatedPage(index: Int): Boolean = false
+
+        /** Whether pages may be turned while split ([pageRotation], [rotatePage]). */
+        open val canRotatePages: Boolean
+            get() = false
+
+        /** The turn page [index] is shown at while split ([PageRotation] degrees). Cheap, allocation-free. */
+        open fun pageRotation(index: Int): Int = PageRotation.ROTATION_0
+
+        /** True when the reader asked to see wide page [index] whole. Cheap, allocation-free. */
+        open fun isUnsplitPage(index: Int): Boolean = false
+
+        /** The reader turned page [index] by [delta] degrees (±90) from how it is shown. */
+        open fun rotatePage(index: Int, delta: Int) {
+            // Pages do not turn
+        }
+
+        /** The reader asked to see wide page [index] whole, or split again. */
+        open fun togglePageSplit(index: Int) {
+            // No page is kept whole
+        }
     }
 
     abstract class LayoutManager(@JvmField protected val galleryView: GalleryView) {
@@ -1442,6 +1480,12 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         /** [PageShown.split] for page [index]. */
         internal open fun splitStateOf(index: Int): Int = PageShown.SPLIT_NONE
 
+        /** [PageShown.canRotate] for page [index]. */
+        internal open fun canRotatePage(index: Int): Boolean = false
+
+        /** [PageShown.rotation] for page [index]. */
+        internal open fun rotationOfPage(index: Int): Int = PageRotation.ROTATION_0
+
         /**
          * @return [GalleryPageView.INVALID_INDEX] for error
          */
@@ -1464,6 +1508,11 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         /** Page [index]'s aspect became known; only spreads care. */
         internal open fun onPageAspectKnown(index: Int) {
             // Single pages do not depend on it
+        }
+
+        /** Page sizes or turns changed; only split pages care. */
+        internal open fun onPageSizesChanged() {
+            // Pages shown as they are do not depend on it
         }
 
         /**
@@ -1664,6 +1713,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         private const val METHOD_JUMP_TO_PAGE = 27
         private const val METHOD_SET_SPLIT_MODE = 28
         private const val METHOD_TOGGLE_PAGE_SPLIT = 29
+        private const val METHOD_ROTATE_PAGE = 30
 
         /** No jumpToPage landing is waiting to be reported. */
         private const val NO_LANDING_TOKEN = 0
