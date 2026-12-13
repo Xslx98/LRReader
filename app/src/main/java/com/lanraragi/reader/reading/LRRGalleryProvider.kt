@@ -136,9 +136,7 @@ class LRRGalleryProvider(
 
     override fun start() {
         super.start()
-        val orientations = PageOrientationStore.of(context)
-        restorePageOrientations(orientations, progressProfileId, arcId) { it }
-        keepPageOrientations(orientations)
+        keepArchiveOrientations(context, progressProfileId, arcId)
 
         // Resolve the archive's source-profile base URL once, app-scoped so a
         // stop() that cancels providerScope can't strand the progress syncer

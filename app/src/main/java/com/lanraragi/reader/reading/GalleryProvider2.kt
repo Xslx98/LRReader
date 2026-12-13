@@ -32,11 +32,9 @@ import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.storage.StorageFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicReference
@@ -248,16 +246,25 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
 
     /**
      * Keeps what the reader asks for each page in [store] from now on, under
-     * [orientationHomeOf]. Writes run one at a time in the order asked, off
-     * the render thread.
+     * [orientationHomeOf]. Written in place, on the render thread: the store
+     * applies to memory at once and to disk in the background, so a restore
+     * right after (a tank remap) already reads the new state.
      */
     protected fun keepPageOrientations(store: PageOrientationStore) {
         orientationListener = OrientationListener { index, rotation, unsplit ->
             val home = orientationHomeOf(index) ?: return@OrientationListener
-            ServiceRegistry.coroutineModule.ioScope.launch(orientationWrites) {
-                store.put(home.profileId, home.arcid, home.page0, rotation, unsplit)
-            }
+            store.put(home.profileId, home.arcid, home.page0, rotation, unsplit)
         }
+    }
+
+    /**
+     * For a provider over one archive, page for page: restores its pages
+     * from the store, then keeps what the reader asks for them.
+     */
+    protected fun keepArchiveOrientations(context: Context, profileId: Long, arcid: String) {
+        val store = PageOrientationStore.of(context)
+        restorePageOrientations(store, profileId, arcid) { it }
+        keepPageOrientations(store)
     }
 
     /**
@@ -413,9 +420,6 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     abstract fun save(index: Int, dir: StorageFile, filename: String): StorageFile?
 
     companion object {
-        // One lane for page-orientation writes, so they land in the order asked.
-        private val orientationWrites = Dispatchers.IO.limitedParallelism(1)
-
         /** How long a start-position jump waits for the reader to attach its GalleryView. */
         private const val GALLERY_VIEW_ATTACH_TIMEOUT_MS = 5_000L
 

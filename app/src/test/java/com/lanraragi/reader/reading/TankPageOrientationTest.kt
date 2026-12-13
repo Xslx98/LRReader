@@ -66,24 +66,12 @@ class TankPageOrientationTest {
         provider.rotatePage(3, 90)
         provider.togglePageSplit(1)
 
-        assertEquals(mapOf(0 to Orientation(90, false)), awaitPages("m2", 1))
-        assertEquals(mapOf(1 to Orientation(ROTATION_UNSET, true)), awaitPages("m1", 1))
-    }
-
-    // Writes run off the calling thread, one at a time in order.
-    private fun awaitPages(arcid: String, count: Int): Map<Int, Orientation> {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            val pages = store.read(PROFILE, arcid)
-            if (pages.size >= count) return pages
-            Thread.sleep(POLL_MS)
-        }
-        return store.read(PROFILE, arcid)
+        // At once: a restore right after (a remap) must already read it.
+        assertEquals(mapOf(0 to Orientation(90, false)), store.read(PROFILE, "m2"))
+        assertEquals(mapOf(1 to Orientation(ROTATION_UNSET, true)), store.read(PROFILE, "m1"))
     }
 
     private companion object {
         const val PROFILE = 4L
-        const val TIMEOUT_MS = 5_000L
-        const val POLL_MS = 20L
     }
 }
