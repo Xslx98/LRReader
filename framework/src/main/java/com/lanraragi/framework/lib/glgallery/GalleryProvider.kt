@@ -29,6 +29,8 @@ import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.util.MemoryTrim
 import com.lanraragi.framework.util.MemoryTrimmable
 import com.lanraragi.framework.util.OSUtils
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
 /**
  * @param cacheMaxBytes budget of the decoded-page memory cache. The app-side
@@ -68,6 +70,39 @@ abstract class GalleryProvider protected constructor(
     // Pages a decode found animated (see isAnimatedPage); kept like aspects.
     @Volatile
     private var animated = BooleanArray(0)
+
+    // Page sizes in their files (packSize), kept like aspects; 0 = unknown.
+    // A size from a decode is final (decodedSizes): a later header read,
+    // which ignores EXIF orientation, never overwrites it.
+    @Volatile
+    private var sizes = LongArray(0)
+
+    @Volatile
+    private var decodedSizes = BooleanArray(0)
+
+    // What the reader asked for each page (see pageRotation, isUnsplitPage):
+    // bits 0..2 the turn it set (0 = none, else 1 + quarter turns), bit 3
+    // shown whole. Kept like aspects; never cleared by a data change, only
+    // by a remap (forgetPageAspects) and by clearPageOrientations.
+    @Volatile
+    private var orientations = ByteArray(0)
+
+    // One page-sizes notification at a time (notifyPageSizesChanged).
+    private val sizesNotifyPending = AtomicBoolean(false)
+
+    /**
+     * Whether split reading turns a two-page spread stored sideways upright
+     * (plan-straighten-sideways-spreads-2026-12). Set by the app before
+     * [start] and from its settings; a change drops every decoded page, as
+     * [onPageFitChanged] does, and the caller reloads the pages.
+     */
+    @Volatile
+    var straightenSideways = false
+        private set
+
+    /** Told when the reader turns a page or shows it whole ([rotatePage], [togglePageSplit]); any thread. */
+    @Volatile
+    var orientationListener: OrientationListener? = null
 
     /**
      * Bumped by [forgetPageAspects]: a page size or decode taken under an
@@ -137,6 +172,17 @@ abstract class GalleryProvider protected constructor(
         }
     }
 
+    /** See [straightenSideways]. */
+    @UiThread
+    fun setStraightenSideways(on: Boolean) {
+        OSUtils.checkMainLoop()
+        if (straightenSideways == on) return
+        synchronized(aspectsLock) {
+            straightenSideways = on
+            imageCache.evictAll()
+        }
+    }
+
     fun setGLRoot(glRoot: GLRoot?) {
         this.glRoot = glRoot
     }
@@ -176,9 +222,12 @@ abstract class GalleryProvider protected constructor(
 
     fun request(index: Int) {
         val imageWrapper = imageCache.get(index)
-        if (imageWrapper != null) {
+        if (imageWrapper != null && !isUnderSampled(index, imageWrapper.image)) {
             notifyPageSucceed(index, imageWrapper)
         } else {
+            // A page sampled before it was found to be shown turned is too
+            // small for its turned halves: decode it again.
+            if (imageWrapper != null) imageCache.remove(index)
             onRequest(index)
         }
     }
@@ -263,51 +312,276 @@ abstract class GalleryProvider protected constructor(
     /**
      * Learn page [index]'s size from a header-only bounds read of its file,
      * so pairing knows a wide page before it is decoded. A decode records the
-     * decoded size again, which wins if the header disagreed. Ignored when
-     * the file was located under an older [generation].
+     * size again, which wins if the header disagreed, and a later header
+     * read never overwrites it. Ignored when the file was located under an
+     * older [generation].
      */
     @AnyThread
     protected fun recordPageBounds(index: Int, width: Int, height: Int, generation: Int = pageGeneration) {
+        recordPageSize(index, width, height, generation, fromDecode = false)
+    }
+
+    private fun recordPageSize(index: Int, width: Int, height: Int, generation: Int, fromDecode: Boolean) {
         if (index < 0 || width <= 0 || height <= 0) return
+        val changed: Boolean
         synchronized(aspectsLock) {
             if (generation != pageGeneration) return
+            val decoded = decodedSizes
+            if (!fromDecode && index < decoded.size && decoded[index]) return
             var a = aspects
             if (index >= a.size) {
-                a = a.copyOf(maxOf(index + 1, a.size * 2, MIN_ASPECTS))
+                a = a.copyOf(grownSize(index, a.size))
             }
             a[index] = width.toFloat() / height
             // Re-publish through the volatile field so the render thread sees
             // the element written into an array it may already hold.
             aspects = a
+            var s = sizes
+            if (index >= s.size) {
+                s = s.copyOf(grownSize(index, s.size))
+            }
+            val packed = packSize(width, height)
+            changed = s[index] != packed
+            s[index] = packed
+            sizes = s
+            if (fromDecode) {
+                var d = decoded
+                if (index >= d.size) {
+                    d = d.copyOf(grownSize(index, d.size))
+                }
+                d[index] = true
+                decodedSizes = d
+            }
         }
+        // A new size can turn this page or the pages it matches.
+        if (changed && straightenSideways) notifyPageSizesChanged()
     }
 
     // Under aspectsLock.
     private fun recordAnimated(index: Int) {
         var a = animated
         if (index >= a.size) {
-            a = a.copyOf(maxOf(index + 1, a.size * 2, MIN_ASPECTS))
+            a = a.copyOf(grownSize(index, a.size))
         }
         a[index] = true
         animated = a
     }
 
-    /** Drop every learnt aspect: page indices now mean other pages (a tank remap). */
+    /**
+     * Drop every learnt aspect and size, and what the reader asked for each
+     * page: page indices now mean other pages (a tank remap). The app sets
+     * the orientations again for the new map ([setPageOrientation]).
+     */
     @AnyThread
     protected fun forgetPageAspects() {
         synchronized(aspectsLock) {
             aspects = FloatArray(0)
             animated = BooleanArray(0)
+            sizes = LongArray(0)
+            decodedSizes = BooleanArray(0)
+            orientations = ByteArray(0)
             pageGeneration++
+        }
+    }
+
+    // ---- Sideways spreads and the reader's page orientations ----
+
+    /**
+     * The size of page [index] in its file, packed (see [packSize]), or 0
+     * while not known. Lock-free.
+     */
+    private fun sourceSize(index: Int): Long {
+        val s = sizes
+        return if (index >= 0 && index < s.size) s[index] else 0L
+    }
+
+    /**
+     * Whether page [index] is a two-page spread stored sideways: portrait,
+     * its size turned matches wide pages of its book (3% on each side), and
+     * more wide pages match it than portrait pages share its size, itself
+     * included (plan §3). The book is the run of pages between two
+     * [isPairBreak]s, so a tank's members never match each other. Never an
+     * animated page. Lock-free and allocation-free, for the render thread.
+     */
+    fun isSidewaysSpread(index: Int): Boolean {
+        val packed = sourceSize(index)
+        if (packed == 0L) return false
+        return isSidewaysSize(index, unpackWidth(packed), unpackHeight(packed))
+    }
+
+    // isSidewaysSpread for page [index] if it were [width] x [height]: a
+    // decode asks with the size its header just gave.
+    private fun isSidewaysSize(index: Int, width: Int, height: Int): Boolean {
+        if (!Image.isSplitWide(height, width) || isAnimatedPage(index)) return false
+        val s = sizes
+        var start = minOf(index, s.size)
+        while (start > 0 && !isPairBreak(start)) start--
+        var end = index + 1
+        while (end < s.size && !isPairBreak(end)) end++
+        var wide = 0
+        // The page itself is the first portrait page of its size.
+        var portrait = 1
+        for (i in start until minOf(end, s.size)) {
+            val packed = s[i]
+            if (i == index || packed == 0L) continue
+            val w = unpackWidth(packed)
+            val h = unpackHeight(packed)
+            if (Image.isSplitWide(w, h)) {
+                if (near(w, height) && near(h, width)) wide++
+            } else if (near(w, width) && near(h, height)) {
+                portrait++
+            }
+        }
+        return wide > portrait
+    }
+
+    /**
+     * The turn the reader set for page [index] ([PageRotation] degrees), or
+     * [ROTATION_UNSET] when it set none. Lock-free.
+     */
+    fun userRotation(index: Int): Int {
+        val o = orientations
+        if (index < 0 || index >= o.size) return ROTATION_UNSET
+        val code = o[index].toInt() and ORIENTATION_TURN_MASK
+        return if (code == 0) ROTATION_UNSET else (code - 1) * PageRotation.ROTATION_90
+    }
+
+    /** The turn page [index] gets without one set by the reader: 270 (counter-clockwise) for a sideways spread. */
+    fun autoRotation(index: Int): Int =
+        if (straightenSideways && isSidewaysSpread(index)) PageRotation.ROTATION_270 else PageRotation.ROTATION_0
+
+    /**
+     * The turn page [index] is shown at while split is in effect: the
+     * reader's, else [autoRotation]; always 0 while [straightenSideways] is
+     * off. Lock-free and allocation-free, for the render thread.
+     */
+    fun pageRotation(index: Int): Int {
+        if (!straightenSideways) return PageRotation.ROTATION_0
+        val user = userRotation(index)
+        return if (user != ROTATION_UNSET) user else autoRotation(index)
+    }
+
+    /** True when the reader asked to see wide page [index] whole. Lock-free. */
+    fun isUnsplitPage(index: Int): Boolean {
+        val o = orientations
+        return index >= 0 && index < o.size && (o[index].toInt() and ORIENTATION_UNSPLIT) != 0
+    }
+
+    /**
+     * Turns page [index] by [delta] degrees (±90) from how it is shown, and
+     * shows it split again (owner ruling D4). A turn back to [autoRotation]
+     * forgets the reader's turn, so the page follows recognition again.
+     */
+    @AnyThread
+    fun rotatePage(index: Int, delta: Int) {
+        if (index < 0) return
+        val turned = PageRotation.normalize(pageRotation(index) + delta)
+        val user = if (turned == autoRotation(index)) ROTATION_UNSET else turned
+        setPageOrientation(index, user, unsplit = false)
+        orientationListener?.onPageOrientationChanged(index, user, false)
+    }
+
+    /** Shows wide page [index] whole, or split again; keeps its turn. */
+    @AnyThread
+    fun togglePageSplit(index: Int) {
+        if (index < 0) return
+        val unsplit = !isUnsplitPage(index)
+        val user = userRotation(index)
+        setPageOrientation(index, user, unsplit)
+        orientationListener?.onPageOrientationChanged(index, user, unsplit)
+    }
+
+    /**
+     * Sets what the reader asked for page [index]: its turn ([ROTATION_UNSET]
+     * for none) and whether it is shown whole. For the app restoring saved
+     * orientations; tells no [orientationListener].
+     */
+    @AnyThread
+    fun setPageOrientation(index: Int, rotation: Int, unsplit: Boolean) {
+        if (index < 0) return
+        val turn = if (rotation == ROTATION_UNSET) 0 else 1 + PageRotation.normalize(rotation) / PageRotation.ROTATION_90
+        val code = (turn or if (unsplit) ORIENTATION_UNSPLIT else 0).toByte()
+        synchronized(aspectsLock) {
+            var o = orientations
+            if (index >= o.size) {
+                if (code.toInt() == 0) return
+                o = o.copyOf(grownSize(index, o.size))
+            }
+            o[index] = code
+            orientations = o
+        }
+        // A turn can call for a finer decode; the slots catch up at rest.
+        if (straightenSideways) notifyPageSizesChanged()
+    }
+
+    /** Forgets what the reader asked for every page. */
+    @AnyThread
+    fun clearPageOrientations() {
+        synchronized(aspectsLock) {
+            orientations = ByteArray(0)
+        }
+    }
+
+    /**
+     * Whether a reader decode of page [index], [width] x [height] in its
+     * file, is sampled turned: the page will be shown at a quarter turn.
+     * Pass it to [Image.decode] as the sideways predicate, through
+     * [sidewaysPredicate].
+     */
+    @AnyThread
+    fun turnsForDecode(index: Int, width: Int, height: Int): Boolean {
+        if (!straightenSideways) return false
+        val user = userRotation(index)
+        if (user != ROTATION_UNSET) return PageRotation.isQuarter(user)
+        return isSidewaysSize(index, width, height)
+    }
+
+    /** [turnsForDecode] for page [index], as [Image.decode]'s sideways predicate. */
+    @AnyThread
+    fun sidewaysPredicate(index: Int): (Int, Int) -> Boolean = { width, height -> turnsForDecode(index, width, height) }
+
+    // A page sampled unturned that is now shown turned and split needs a
+    // finer decode. A page sampled turned is always fine (plan §6): a turn
+    // back or the switch off never decodes again.
+    private fun isUnderSampled(index: Int, image: Image?): Boolean {
+        if (image == null || image.readerFit == null || !image.readerSplitWide || image.readerRotated) return false
+        val w = image.sourceWidth
+        val h = image.sourceHeight
+        return Image.isSplitWide(h, w) && turnsForDecode(index, w, h)
+    }
+
+    /**
+     * After [notifyPageSucceed] refused [image]: true when it was refused as
+     * sampled unturned for a page now shown turned and split. The caller then
+     * decodes the page again, once, with [sidewaysPredicate].
+     */
+    @AnyThread
+    fun isRefusedAsUnderSampled(index: Int, image: Image): Boolean = isUnderSampled(index, image)
+
+    /**
+     * Tells the render thread, once per batch, that page sizes or turns
+     * changed (see [Listener.onPageSizesChanged]): the pages on screen may
+     * now be turned differently. Dropped with no GLRoot or once stopped.
+     */
+    private fun notifyPageSizesChanged() {
+        val listener = this.listener ?: return
+        val glRoot = this.glRoot ?: return
+        if (stopped || !sizesNotifyPending.compareAndSet(false, true)) return
+        glRoot.addOnGLIdleListener { _, _ ->
+            sizesNotifyPending.set(false)
+            listener.onPageSizesChanged()
+            false
         }
     }
 
     /**
      * Publish page [index]'s decoded [image]. Returns false, and leaves
      * [image] to the caller, when the page was located under an older
-     * [generation] ([index] now means another page), or when it was sampled
+     * [generation] ([index] now means another page), when it was sampled
      * for a reader fit or split setting that is no longer the reader's
-     * ([Image.readerFit], [Image.readerSplitWide]): the
+     * ([Image.readerFit], [Image.readerSplitWide]), or when it was sampled
+     * unturned for a page now shown turned and split ([isRefusedAsUnderSampled]
+     * tells this case apart, so the caller can decode it again): the
      * caller treats it as a cancelled job, so a page bound meanwhile is asked
      * for again. The checks and the cache entry share one lock hold with
      * [forgetPageAspects] and [onPageFitChanged], so a remap or a fit change
@@ -321,7 +595,11 @@ abstract class GalleryProvider protected constructor(
             if (fit != null && (fit != Image.pageFitSource() || image.readerSplitWide != Image.splitWideSource())) {
                 return false
             }
-            recordPageBounds(index, image.width, image.height)
+            recordPageSize(index, image.sourceWidth, image.sourceHeight, generation, fromDecode = true)
+            if (isUnderSampled(index, image)) {
+                // Sampled before the page was found to be shown turned.
+                return false
+            }
             if (image.animated) recordAnimated(index)
             imageWrapper = ImageWrapper(image)
             if (stopped) {
@@ -462,9 +740,21 @@ abstract class GalleryProvider protected constructor(
         }
     }
 
+    /** Told what the reader asked for a page; see [orientationListener]. */
+    fun interface OrientationListener {
+        /** [rotation] is [ROTATION_UNSET] when the page follows recognition again. */
+        fun onPageOrientationChanged(index: Int, rotation: Int, unsplit: Boolean)
+    }
+
     interface Listener {
 
         fun onDataChanged()
+
+        /**
+         * Page sizes or the reader's turns changed: pages on screen may now
+         * be turned or split differently. Coalesced; on the render thread.
+         */
+        fun onPageSizesChanged() {}
 
         fun onPageWait(index: Int)
 
@@ -481,7 +771,28 @@ abstract class GalleryProvider protected constructor(
         const val STATE_WAIT = -1
         const val STATE_ERROR = -2
 
+        /** [userRotation]: the reader set no turn for the page. */
+        const val ROTATION_UNSET = -1
+
         private const val MIN_ASPECTS = 64
         private const val NOTIFY_TASK_POOL_SIZE = 5
+
+        private const val ORIENTATION_TURN_MASK = 0x7
+        private const val ORIENTATION_UNSPLIT = 0x8
+
+        // Sizes match within 3% on each side (owner ruling D2).
+        private const val SIZE_TOLERANCE_PERCENT = 3
+
+        private fun grownSize(index: Int, size: Int): Int = maxOf(index + 1, size * 2, MIN_ASPECTS)
+
+        private fun packSize(width: Int, height: Int): Long =
+            (width.toLong() shl 32) or (height.toLong() and 0xFFFFFFFFL)
+
+        private fun unpackWidth(packed: Long): Int = (packed ushr 32).toInt()
+
+        private fun unpackHeight(packed: Long): Int = packed.toInt()
+
+        private fun near(value: Int, target: Int): Boolean =
+            abs(value - target) * 100L <= SIZE_TOLERANCE_PERCENT.toLong() * target
     }
 }

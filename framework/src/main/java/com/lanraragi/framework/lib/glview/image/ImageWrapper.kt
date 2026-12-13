@@ -26,7 +26,7 @@ import com.lanraragi.framework.lib.image.Image
  *
  * @param image the image should not be obtained or recycled.
  */
-class ImageWrapper(private val image: Image) {
+class ImageWrapper(internal val image: Image) {
 
     private val cut: Rect = Rect(0, 0, image.width, image.height)
     private var references = 0

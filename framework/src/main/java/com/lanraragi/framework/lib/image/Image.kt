@@ -187,11 +187,12 @@ class Image @Suppress("LongParameterList") private constructor(
         height = (initDrawable as? BitmapDrawable)?.bitmap?.height
             ?: initDrawable.intrinsicHeight
         if (headerWidth > 0 && headerHeight > 0) {
-            // A header taken before an EXIF turn the decoder applied lies the
-            // other way round from the bitmap: report the size as decoded.
-            val turnedByDecoder = (headerWidth > headerHeight) != (width > height) && width != height
-            sourceWidth = if (turnedByDecoder) headerHeight else headerWidth
-            sourceHeight = if (turnedByDecoder) headerWidth else headerHeight
+            // The size the sideways predicate was asked with: the provider's
+            // staleness check must see the same one, or a page could be
+            // refused forever. ImageDecoder's header size already follows the
+            // EXIF orientation it applies; BitmapFactory applies none.
+            sourceWidth = headerWidth
+            sourceHeight = headerHeight
         } else {
             sourceWidth = width
             sourceHeight = height
