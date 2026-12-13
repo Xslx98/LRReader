@@ -98,6 +98,9 @@ class DownloadAdapter(
         /** The list is in download order, the one a drag rewrites (see DownloadsFilter.keepsDownloadOrder). */
         val canReorder: Boolean
 
+        /** A drag moved a row in [list] itself, from [from] to [to] (list positions). */
+        fun onRowMoved(from: Int, to: Int)
+
         /**
          * VM-cached download-dir resolution for [info]'s thumbnail, shared
          * across rebinds of the same archive (DL-12). See
@@ -553,6 +556,9 @@ class DownloadAdapter(
             if (mutableList != null) {
                 val item = mutableList.removeAt(fromPosInList)
                 mutableList.add(toPosInList, item)
+                // The list's next emission must diff against the moved rows, or
+                // it would move them a second time.
+                mCallback.onRowMoved(fromPosInList, toPosInList)
             } else {
                 Log.w(TAG, "onMoveItem: list is unmodifiable, only DB order updated")
             }

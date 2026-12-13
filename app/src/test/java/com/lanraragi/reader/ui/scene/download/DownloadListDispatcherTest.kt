@@ -48,4 +48,29 @@ class DownloadListDispatcherTest {
         DownloadListDispatcher.dispatchTo(whole, rows("a", "b", "c"), rows("a", "c"), paged = false)
         assertEquals(listOf("removed 1"), whole.events)
     }
+
+    @Test
+    fun aDraggedRowMovedInTheSnapshotIsNotMovedAgainByTheNextList() {
+        val shown = rows("a", "b", "c")
+        // The drag moved "a" below "c" on screen; the new download times then
+        // list the same rows in that order.
+        val emitted = listOf(shown[1], shown[2], shown[0])
+
+        val stale = Recorder()
+        DownloadListDispatcher.dispatchTo(stale, shown, emitted, paged = false)
+        assertEquals("without the move, the rows move a second time", listOf("moved"), stale.events)
+
+        val moved = DownloadListDispatcher.movedRow(shown, 0, 2)
+        assertEquals(emitted, moved)
+        val synced = Recorder()
+        DownloadListDispatcher.dispatchTo(synced, moved, emitted, paged = false)
+        assertEquals(emptyList<String>(), synced.events)
+    }
+
+    @Test
+    fun aMoveOutOfRangeLeavesTheSnapshot() {
+        val shown = rows("a", "b")
+        assertEquals(shown, DownloadListDispatcher.movedRow(shown, 0, 2))
+        assertEquals(shown, DownloadListDispatcher.movedRow(shown, -1, 1))
+    }
 }
