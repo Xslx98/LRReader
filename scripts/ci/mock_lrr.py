@@ -115,6 +115,22 @@ if WIDE:
         "progress": 0, "pagecount": 3, "isnew": "false", "extension": "zip",
         "filename": "wide.zip", "size": 7000, "summary": ""})
 
+#   MOCK_SIDEWAYS=1    -> sideways-spread smokes: adds "Mock Sideways" (arcid 0093dddd…, 8 pages as
+#                         a scanned volume is: covers 1750x2500 at 1 and 5, a 983x2500 spine at 6,
+#                         spreads 4199x3000 at 2, 3 and 8, and the same spread stored sideways,
+#                         3000x4199, at 4 and 7). A spread is four columns, left to right red,
+#                         green, blue, yellow; a sideways one is those bands top to bottom, the
+#                         spread turned clockwise, so a counter-clockwise turn stands it upright.
+SIDEWAYS = bool(os.environ.get("MOCK_SIDEWAYS"))
+SIDEWAYS_ARCID = "0093" + "d" * 36
+SIDEWAYS_LAYOUT = {1: "cover", 2: "spread", 3: "spread", 4: "sideways", 5: "cover", 6: "spine",
+                   7: "sideways", 8: "spread"}
+if SIDEWAYS:
+    ARCHIVES.append({
+        "arcid": SIDEWAYS_ARCID, "title": "Mock Sideways", "tags": "artist:mocksideways", "lastreadtime": 0,
+        "progress": 0, "pagecount": len(SIDEWAYS_LAYOUT), "isnew": "false", "extension": "zip",
+        "filename": "sideways.zip", "size": 88888, "summary": "", "toc": []})
+
 #   MOCK_METADATA_FAIL=<title> -> GET /metadata of that archive answers 500: a download
 #                         must still finish without the chapter fetch it tries there.
 METADATA_FAIL_TITLE = os.environ.get("MOCK_METADATA_FAIL")
@@ -192,6 +208,22 @@ WIDE_THUMB = png_columns(640, 360, COLORS) if WIDE else None
 
 # MOCK_SPREAD pages, built on first use (a 4960x7016 page takes a second).
 SPREAD_PAGES = {}
+
+
+# MOCK_SIDEWAYS pages, built on first use.
+SIDEWAYS_PAGES = {}
+
+
+def sideways_page(n):
+    kind = SIDEWAYS_LAYOUT.get(n, "cover")
+    if kind not in SIDEWAYS_PAGES:
+        SIDEWAYS_PAGES[kind] = {
+            "cover": lambda: png(1750, 2500, (200, 200, 200)),
+            "spine": lambda: png(983, 2500, (90, 90, 90)),
+            "spread": lambda: png_columns(4199, 3000, COLORS),
+            "sideways": lambda: png_bands(3000, 4199, COLORS),
+        }[kind]()
+    return SIDEWAYS_PAGES[kind]
 
 
 def spread_page(n):
@@ -613,6 +645,9 @@ class H(BaseHTTPRequestHandler):
                     return
                 if arcid == LONGSTRIP_ARCID:
                     self._img(LONG_PAGE)
+                    return
+                if arcid == SIDEWAYS_ARCID:
+                    self._img(sideways_page(n))
                     return
                 self._img(PAGES[n % 4])
             else:
