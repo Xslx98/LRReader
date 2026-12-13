@@ -127,12 +127,12 @@ internal object DirImageFiles {
      * Decode a single image file. Hops through a temp file when the
      * source isn't a [FileInputStream] (e.g. SAF `content://` URIs)
      * so the native decoder can mmap it. Caller should run on the
-     * decoder dispatcher.
+     * decoder dispatcher. [sideways]: see [Image.decode].
      */
-    fun decode(context: Context, file: StorageFile): Image? {
+    fun decode(context: Context, file: StorageFile, sideways: (Int, Int) -> Boolean = Image.NEVER_SIDEWAYS): Image? {
         val inputStream = file.openInputStream()
         return if (inputStream is FileInputStream) {
-            inputStream.use { Image.decode(it, false) }
+            inputStream.use { Image.decode(it, false, sideways) }
         } else {
             val tmpFile = File.createTempFile(
                 "dir_img_", ".tmp", context.applicationContext.cacheDir
@@ -141,7 +141,7 @@ internal object DirImageFiles {
                 inputStream.use { inp ->
                     FileOutputStream(tmpFile).use { fos -> inp.copyTo(fos) }
                 }
-                FileInputStream(tmpFile).use { fis -> Image.decode(fis, false) }
+                FileInputStream(tmpFile).use { fis -> Image.decode(fis, false, sideways) }
             } finally {
                 tmpFile.delete()
             }

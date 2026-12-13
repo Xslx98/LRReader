@@ -659,8 +659,9 @@ class LRRGalleryProvider(
         return paths.getOrNull(index) ?: throw IOException("Page index $index out of bounds (size=${paths.size})")
     }
 
+    /** [retried]: the second decode after one refused as sampled too small for its turn. */
     @Throws(IOException::class)
-    private suspend fun downloadAndDecodePage(index: Int) {
+    private suspend fun downloadAndDecodePage(index: Int, retried: Boolean = false) {
         // Fetch -> validate -> decode with one retry for a BAD FILE only; a
         // valid page this device cannot decode fails at once and is kept, and
         // a download-dir page (hybrid) is never deleted for a decode failure
@@ -673,7 +674,7 @@ class LRRGalleryProvider(
             // simultaneous BitmapFactory work.
             decode = { file ->
                 withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-                    FileInputStream(file).use { fis -> Image.decodeResult(fis, false) }
+                    FileInputStream(file).use { fis -> Image.decodeResult(fis, false, sidewaysPredicate(index)) }
                 }
             },
             ownedByDownload = { file -> file.parentFile != cacheDir },
@@ -689,9 +690,13 @@ class LRRGalleryProvider(
         ).run()
         when (result) {
             is PageLoadResult.Loaded -> if (!notifyPageSucceed(index, result.value)) {
+                val undersampled = !retried && isRefusedAsUnderSampled(index, result.value)
+                result.value.recycle()
+                // Found to be shown turned while it decoded: decode it again,
+                // once, from the page now on disk (plan-straighten §6).
+                if (undersampled) return downloadAndDecodePage(index, retried = true)
                 // Sampled for a page fit the reader left while it decoded:
                 // a quiet cancel, so a page bound meanwhile asks again.
-                result.value.recycle()
                 throw PageCancelledException(IOException("page fit changed"))
             }
             is PageLoadResult.Failed -> notifyPageFailed(index, result.failure.message(context))

@@ -339,18 +339,29 @@ class TankGalleryProvider(
             return
         }
 
-        val image = source.obtainImage(located.second) { pct ->
-            notifyPagePercent(global0, pct)
-        }
-        if (isStopped) {
-            image?.recycle()
-            return
-        }
-        if (image != null) {
+        var retried = false
+        while (true) {
+            val image = source.obtainImage(
+                located.second,
+                { pct -> notifyPagePercent(global0, pct) },
+                sidewaysPredicate(global0),
+            )
+            if (isStopped) {
+                image?.recycle()
+                return
+            }
+            if (image == null) break
             if (!notifyPageSucceed(global0, image, generation)) {
+                val undersampled = !retried && isRefusedAsUnderSampled(global0, image)
+                image.recycle()
+                // Found to be shown turned while it decoded: decode it again,
+                // once (plan-straighten §6).
+                if (undersampled) {
+                    retried = true
+                    continue
+                }
                 // The map moved, or the page fit changed, while decoding: the
                 // rebind that follows either asks again.
-                image.recycle()
                 throw TankPageCancelledException(IOException("remapped"))
             }
             prefetchAround(global0)
