@@ -107,6 +107,8 @@ class LRRGalleryProvider(
 
     override val progressTarget: ProgressTarget get() = ProgressTarget.Archive(arcId)
 
+    override fun orientationHomeOf(index: Int): PageHome = PageHome(progressProfileId, arcId, index)
+
     override suspend fun progressServerUrl(): String? = serverUrlDeferred.await()
 
     // Cache directory for downloaded pages
@@ -134,6 +136,9 @@ class LRRGalleryProvider(
 
     override fun start() {
         super.start()
+        val orientations = PageOrientationStore.of(context)
+        restorePageOrientations(orientations, progressProfileId, arcId) { it }
+        keepPageOrientations(orientations)
 
         // Resolve the archive's source-profile base URL once, app-scoped so a
         // stop() that cancels providerScope can't strand the progress syncer

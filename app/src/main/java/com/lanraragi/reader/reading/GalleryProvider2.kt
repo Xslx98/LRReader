@@ -32,9 +32,11 @@ import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.storage.StorageFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicReference
@@ -232,6 +234,48 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         updateRestore { it.started() }
     }
 
+    // ==================== Page orientations ====================
+
+    /**
+     * The archive page [index] belongs to, for [PageOrientationStore]: its
+     * source profile, arcid and page there; null keeps what the reader asks
+     * for the page for this session only (a bare directory).
+     */
+    protected open fun orientationHomeOf(index: Int): PageHome? = null
+
+    /** A page in its own archive: see [orientationHomeOf]. */
+    data class PageHome(val profileId: Long, val arcid: String, val page0: Int)
+
+    /**
+     * Keeps what the reader asks for each page in [store] from now on, under
+     * [orientationHomeOf]. Writes run one at a time in the order asked, off
+     * the render thread.
+     */
+    protected fun keepPageOrientations(store: PageOrientationStore) {
+        orientationListener = OrientationListener { index, rotation, unsplit ->
+            val home = orientationHomeOf(index) ?: return@OrientationListener
+            ServiceRegistry.coroutineModule.ioScope.launch(orientationWrites) {
+                store.put(home.profileId, home.arcid, home.page0, rotation, unsplit)
+            }
+        }
+    }
+
+    /**
+     * Restores the pages of ([profileId], [arcid]) kept in [store], at the
+     * index [indexOf] gives each of its pages (null: not in this session).
+     */
+    protected fun restorePageOrientations(
+        store: PageOrientationStore,
+        profileId: Long,
+        arcid: String,
+        indexOf: (Int) -> Int?,
+    ) {
+        for ((page0, state) in store.read(profileId, arcid)) {
+            val index = indexOf(page0) ?: continue
+            setPageOrientation(index, state.rotation, state.unsplit)
+        }
+    }
+
     private val chapterList = MutableStateFlow(ReaderChapterList())
 
     /** The session's chapters; empty (no entry point) unless the provider publishes some. */
@@ -369,6 +413,9 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     abstract fun save(index: Int, dir: StorageFile, filename: String): StorageFile?
 
     companion object {
+        // One lane for page-orientation writes, so they land in the order asked.
+        private val orientationWrites = Dispatchers.IO.limitedParallelism(1)
+
         /** How long a start-position jump waits for the reader to attach its GalleryView. */
         private const val GALLERY_VIEW_ATTACH_TIMEOUT_MS = 5_000L
 
