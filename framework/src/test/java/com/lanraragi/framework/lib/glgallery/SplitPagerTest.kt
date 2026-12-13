@@ -575,6 +575,27 @@ class SplitPagerTest(private val layoutMode: Int) {
     }
 
     @Test
+    fun `a page found sideways under a still finger turns only once it lifts`() {
+        provider.setStraightenSideways(true)
+        provider.learn(6, 2000, 2800)
+        jump(6)
+        val requests = provider.requests[6]
+        // A finger down at rest, as at the start of a pinch or a pan.
+        render { view.onDown(WIDTH / 2f, HEIGHT / 2f) }
+
+        provider.learn(7, 2800, 2000)
+        provider.learn(8, 2800, 2000)
+        render { view.onPageSizesChanged() }
+        assertEquals("unturned under the finger", PageRotation.ROTATION_0, rotationOf(6))
+        assertEquals("not bound again under the finger", requests, provider.requests[6])
+
+        view.onUp()
+        settle()
+        assertEquals("6.1", shown())
+        assertEquals("turned once lifted", PageRotation.ROTATION_270, rotationOf(6))
+    }
+
+    @Test
     fun `a long press tells whether the page can turn and its turn`() {
         provider.setStraightenSideways(true)
         learnSideways(6)

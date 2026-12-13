@@ -804,12 +804,14 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         }
     }
 
-    /** A decode told page [index]'s size: the pager re-plans its spreads. */
+    /** A page size or turn changed: the pager re-checks the turn of the slots it shows. */
     @RenderThread
     internal fun onPageSizesChanged() {
         layoutManager?.onPageSizesChanged()
     }
 
+    /** A decode told page [index]'s size: the pager re-plans its spreads. */
+    @RenderThread
     internal fun onPageAspectKnown(index: Int) {
         layoutManager?.onPageAspectKnown(index)
     }

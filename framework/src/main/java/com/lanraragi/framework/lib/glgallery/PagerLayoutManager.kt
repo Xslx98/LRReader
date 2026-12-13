@@ -759,12 +759,20 @@ internal class PagerLayoutManager(
      * ending now; SmoothScroller, PageFling and SmoothScaler onFinish, onUp)
      * or a key turns.
      */
+    // Between onDown and onUp: the slots under the finger stay as bound.
+    private var fingerDown = false
+
     // onFinish runs while the animation still reports running.
     private fun stillRuns(animation: Animation, finishing: Animation?): Boolean =
         animation.isRunning && animation !== finishing
 
-    private fun recheckSplitSlots(finishing: Animation? = null) {
-        if (!splitActive || current.first == null || offset != 0) {
+    private fun recheckSplitSlots(finishing: Animation? = null, keyTurn: Boolean = false) {
+        // A pinch or a pan keeps offset at 0: never rebind under a finger
+        // (onUp rechecks), unless a key turns the page from under it.
+        if (!splitActive || current.first == null) {
+            return
+        }
+        if (offset != 0 || (fingerDown && !keyTurn)) {
             return
         }
         if (stillRuns(pageFling, finishing) || stillRuns(smoothScaler, finishing)) {
@@ -853,6 +861,7 @@ internal class PagerLayoutManager(
     }
 
     override fun onDown() {
+        fingerDown = true
         deltaX = 0
         deltaY = 0
         endPull = 0
@@ -860,6 +869,7 @@ internal class PagerLayoutManager(
     }
 
     override fun onUp() {
+        fingerDown = false
         galleryView.edgeView.onRelease()
 
         if (current.first == null) {
@@ -1412,7 +1422,7 @@ internal class PagerLayoutManager(
         // no half is skipped (and the book does not end before its last half).
         cancelAllAnimations()
         resetParameters()
-        recheckSplitSlots()
+        recheckSplitSlots(keyTurn = true)
         fillSplitPages()
         val target = if (forward) next else previous
         if (target.first == null) {

@@ -322,12 +322,20 @@ abstract class GalleryProvider protected constructor(
     }
 
     private fun recordPageSize(index: Int, width: Int, height: Int, generation: Int, fromDecode: Boolean) {
-        if (index < 0 || width <= 0 || height <= 0) return
+        // A new size can turn this page or the pages it matches.
+        if (recordPageSizeLocked(index, width, height, generation, fromDecode) && straightenSideways) {
+            notifyPageSizesChanged()
+        }
+    }
+
+    /** True when the size changed; the caller notifies once out of the lock. */
+    private fun recordPageSizeLocked(index: Int, width: Int, height: Int, generation: Int, fromDecode: Boolean): Boolean {
+        if (index < 0 || width <= 0 || height <= 0) return false
         val changed: Boolean
         synchronized(aspectsLock) {
-            if (generation != pageGeneration) return
+            if (generation != pageGeneration) return false
             val decoded = decodedSizes
-            if (!fromDecode && index < decoded.size && decoded[index]) return
+            if (!fromDecode && index < decoded.size && decoded[index]) return false
             var a = aspects
             if (index >= a.size) {
                 a = a.copyOf(grownSize(index, a.size))
@@ -353,8 +361,7 @@ abstract class GalleryProvider protected constructor(
                 decodedSizes = d
             }
         }
-        // A new size can turn this page or the pages it matches.
-        if (changed && straightenSideways) notifyPageSizesChanged()
+        return changed
     }
 
     // Under aspectsLock.
@@ -414,7 +421,9 @@ abstract class GalleryProvider protected constructor(
     private fun isSidewaysSize(index: Int, width: Int, height: Int): Boolean {
         if (!Image.isSplitWide(height, width) || isAnimatedPage(index)) return false
         val s = sizes
-        var start = minOf(index, s.size)
+        // From the page itself, even past the sizes known: a break between
+        // them and the page still bounds its book.
+        var start = index
         while (start > 0 && !isPairBreak(start)) start--
         var end = index + 1
         while (end < s.size && !isPairBreak(end)) end++
@@ -475,9 +484,14 @@ abstract class GalleryProvider protected constructor(
     @AnyThread
     fun rotatePage(index: Int, delta: Int) {
         if (index < 0) return
-        val turned = PageRotation.normalize(pageRotation(index) + delta)
-        val user = if (turned == autoRotation(index)) ROTATION_UNSET else turned
-        setPageOrientation(index, user, unsplit = false)
+        // Read and write in one hold: a restore on another thread is not lost.
+        val user = synchronized(aspectsLock) {
+            val turned = PageRotation.normalize(pageRotation(index) + delta)
+            val user = if (turned == autoRotation(index)) ROTATION_UNSET else turned
+            writeOrientation(index, user, unsplit = false)
+            user
+        }
+        if (straightenSideways) notifyPageSizesChanged()
         orientationListener?.onPageOrientationChanged(index, user, false)
     }
 
@@ -485,9 +499,13 @@ abstract class GalleryProvider protected constructor(
     @AnyThread
     fun togglePageSplit(index: Int) {
         if (index < 0) return
-        val unsplit = !isUnsplitPage(index)
-        val user = userRotation(index)
-        setPageOrientation(index, user, unsplit)
+        var unsplit = false
+        val user = synchronized(aspectsLock) {
+            unsplit = !isUnsplitPage(index)
+            val user = userRotation(index)
+            writeOrientation(index, user, unsplit)
+            user
+        }
         orientationListener?.onPageOrientationChanged(index, user, unsplit)
     }
 
@@ -499,27 +517,22 @@ abstract class GalleryProvider protected constructor(
     @AnyThread
     fun setPageOrientation(index: Int, rotation: Int, unsplit: Boolean) {
         if (index < 0) return
-        val turn = if (rotation == ROTATION_UNSET) 0 else 1 + PageRotation.normalize(rotation) / PageRotation.ROTATION_90
-        val code = (turn or if (unsplit) ORIENTATION_UNSPLIT else 0).toByte()
-        synchronized(aspectsLock) {
-            var o = orientations
-            if (index >= o.size) {
-                if (code.toInt() == 0) return
-                o = o.copyOf(grownSize(index, o.size))
-            }
-            o[index] = code
-            orientations = o
-        }
+        synchronized(aspectsLock) { writeOrientation(index, rotation, unsplit) }
         // A turn can call for a finer decode; the slots catch up at rest.
         if (straightenSideways) notifyPageSizesChanged()
     }
 
-    /** Forgets what the reader asked for every page. */
-    @AnyThread
-    fun clearPageOrientations() {
-        synchronized(aspectsLock) {
-            orientations = ByteArray(0)
+    // Under aspectsLock.
+    private fun writeOrientation(index: Int, rotation: Int, unsplit: Boolean) {
+        val turn = if (rotation == ROTATION_UNSET) 0 else 1 + PageRotation.normalize(rotation) / PageRotation.ROTATION_90
+        val code = (turn or if (unsplit) ORIENTATION_UNSPLIT else 0).toByte()
+        var o = orientations
+        if (index >= o.size) {
+            if (code.toInt() == 0) return
+            o = o.copyOf(grownSize(index, o.size))
         }
+        o[index] = code
+        orientations = o
     }
 
     /**
@@ -544,7 +557,8 @@ abstract class GalleryProvider protected constructor(
     // finer decode. A page sampled turned is always fine (plan §6): a turn
     // back or the switch off never decodes again.
     private fun isUnderSampled(index: Int, image: Image?): Boolean {
-        if (image == null || image.readerRotated) return false
+        // Without a header size the predicate was never asked: refusing would never end.
+        if (image == null || image.readerRotated || !image.sourceFromHeader) return false
         if (image.readerFit == null || !image.readerSplitWide) return false
         val w = image.sourceWidth
         val h = image.sourceHeight
@@ -590,29 +604,37 @@ abstract class GalleryProvider protected constructor(
      */
     fun notifyPageSucceed(index: Int, image: Image, generation: Int = pageGeneration): Boolean {
         val imageWrapper: ImageWrapper
-        synchronized(aspectsLock) {
-            if (generation != pageGeneration) return false
-            val fit = image.readerFit
-            if (fit != null && (fit != Image.pageFitSource() || image.readerSplitWide != Image.splitWideSource())) {
-                return false
+        var sizeChanged = false
+        try {
+            synchronized(aspectsLock) {
+                if (generation != pageGeneration) return false
+                val fit = image.readerFit
+                if (fit != null && (fit != Image.pageFitSource() || image.readerSplitWide != Image.splitWideSource())) {
+                    return false
+                }
+                sizeChanged = recordPageSizeLocked(
+                    index, image.sourceWidth, image.sourceHeight, generation, fromDecode = true,
+                )
+                if (isUnderSampled(index, image)) {
+                    // Sampled before the page was found to be shown turned.
+                    return false
+                }
+                if (image.animated) recordAnimated(index)
+                imageWrapper = ImageWrapper(image)
+                if (stopped) {
+                    // A decode completing after stop() must not repopulate the
+                    // already-evicted cache — nothing would evict the entry again and
+                    // the page would be retained until the provider graph is GC'd.
+                    // Recycle it instead (release at zero references recycles the
+                    // underlying Image, animated or not).
+                    imageWrapper.release()
+                    return true
+                }
+                imageCache.add(index, imageWrapper)
             }
-            recordPageSize(index, image.sourceWidth, image.sourceHeight, generation, fromDecode = true)
-            if (isUnderSampled(index, image)) {
-                // Sampled before the page was found to be shown turned.
-                return false
-            }
-            if (image.animated) recordAnimated(index)
-            imageWrapper = ImageWrapper(image)
-            if (stopped) {
-                // A decode completing after stop() must not repopulate the
-                // already-evicted cache — nothing would evict the entry again and
-                // the page would be retained until the provider graph is GC'd.
-                // Recycle it instead (release at zero references recycles the
-                // underlying Image, animated or not).
-                imageWrapper.release()
-                return true
-            }
-            imageCache.add(index, imageWrapper)
+        } finally {
+            // Out of the lock: it posts to the render thread.
+            if (sizeChanged && straightenSideways) notifyPageSizesChanged()
         }
         notifyPageSucceed(index, imageWrapper)
         return true

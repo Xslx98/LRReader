@@ -167,6 +167,15 @@ class GalleryProviderSidewaysTest {
     }
 
     @Test
+    fun `a page asked for before any size near it is bounded by the breaks before it`() {
+        // Member A (0..9) holds upright spreads; member B starts at 100, past
+        // every size kept so far, and its page 120 is decoded first.
+        provider.breaks += 100
+        headers(0, 10, 4199, 3000)
+        assertFalse("member A's spreads are not page 120's book", provider.turnsForDecode(120, 3000, 4199))
+    }
+
+    @Test
     fun `nothing turns while straightening is off`() {
         headers(0, 3, 4199, 3000)
         provider.header(3, 3000, 4199)
