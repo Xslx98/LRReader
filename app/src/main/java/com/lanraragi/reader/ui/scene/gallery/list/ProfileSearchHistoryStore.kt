@@ -19,7 +19,9 @@ import kotlinx.coroutines.launch
  * suggestion data.
  *
  * Call [refresh] when the backing truth may have changed underneath the
- * snapshot (view creation, resume after a possible profile switch).
+ * snapshot (view creation, resume after a possible profile switch). The
+ * snapshot fills in asynchronously, so [onRefreshed] lets the host repaint
+ * what it drew from the old one (suggestion rows, the clear-history icon).
  */
 class ProfileSearchHistoryStore(
     private val scope: CoroutineScope,
@@ -29,6 +31,9 @@ class ProfileSearchHistoryStore(
 
     private var cache: List<String> = emptyList()
 
+    /** Runs on [scope] after each successful [refresh]. */
+    var onRefreshed: (() -> Unit)? = null
+
     fun refresh() {
         val profileId = activeProfileId()
         scope.launch {
@@ -36,7 +41,9 @@ class ProfileSearchHistoryStore(
                 cache = repository.recentSearches(profileId, SearchHistoryRepository.MAX_ENTRIES)
             } catch (e: Exception) {
                 Log.w(TAG, "history refresh failed")
+                return@launch
             }
+            onRefreshed?.invoke()
         }
     }
 

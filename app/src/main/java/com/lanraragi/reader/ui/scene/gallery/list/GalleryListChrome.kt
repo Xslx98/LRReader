@@ -55,6 +55,7 @@ object GalleryListChrome {
                 scene.viewLifecycleOwner.lifecycleScope,
                 ServiceRegistry.dataModule.searchHistoryRepository,
             )
+            historyStore.onRefreshed = { searchBar.refreshSuggestions() }
             scene.mHistoryStore = historyStore
             searchBar.setHistoryStore(historyStore)
             historyStore.refresh()

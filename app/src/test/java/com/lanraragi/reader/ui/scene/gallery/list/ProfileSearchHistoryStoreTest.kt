@@ -66,6 +66,17 @@ class ProfileSearchHistoryStoreTest {
     }
 
     @Test
+    fun refresh_notifiesAfterTheSnapshotIsFilled() = runBlocking {
+        repo.recordSearch(1L, "stored")
+        var seen: List<String>? = null
+        store.onRefreshed = { seen = store.recent(10) }
+
+        store.refresh()
+
+        assertEquals(listOf("stored"), seen)
+    }
+
+    @Test
     fun record_promotesInCacheSynchronously_andPersists(): Unit = runBlocking {
         store.refresh()
         store.record("first")
