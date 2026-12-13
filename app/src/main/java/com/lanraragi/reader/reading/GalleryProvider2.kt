@@ -27,6 +27,7 @@ import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRTankoubonApi
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.domain.ReaderChapterList
+import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.storage.StorageFile
 import kotlinx.coroutines.CancellationException
@@ -224,6 +225,8 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
     }
 
     override fun start() {
+        // Before the first decode: a recognised sideways spread is sampled turned.
+        setStraightenSideways(ReadingSettings.getStraightenSideways())
         super.start()
         lifecycleRef.updateAndGet { it.started() }
         updateRestore { it.started() }

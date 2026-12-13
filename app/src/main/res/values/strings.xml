@@ -364,6 +364,8 @@
     <string name="page_menu_save_to">Save to …</string>
     <string name="page_menu_show_whole">Show whole page</string>
     <string name="page_menu_split_page">Split page</string>
+    <string name="page_menu_rotate_clockwise">Rotate clockwise</string>
+    <string name="page_menu_rotate_counterclockwise">Rotate counter-clockwise</string>
     <string name="page_menu_set_tank_cover">Set as tankoubon cover</string>
     <string name="page_menu_set_cover">Set as cover</string>
     <string name="gallery_menu_title">Menu</string>
@@ -663,6 +665,7 @@
     <string name="settings_read_two_page_always">Always</string>
     <string name="settings_read_first_page_alone">First page alone</string>
     <string name="settings_read_split_wide_pages">Split wide pages in portrait</string>
+    <string name="settings_read_straighten_sideways">Straighten sideways spreads</string>
     <string name="reader_shift_pairing">Shift pairing by one</string>
     <string name="settings_read_two_page_summary">%s\nPage scaling and start position apply to single pages only.</string>
     <string name="settings_read_start_position_top_left">Top left</string>

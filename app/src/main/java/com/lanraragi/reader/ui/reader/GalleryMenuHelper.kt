@@ -89,6 +89,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
     private val mTwoPage: Spinner
     private val mFirstPageAlone: SwitchCompat
     private val mSplitWidePages: SwitchCompat
+    private val mStraightenSideways: SwitchCompat
     private val mStartTransferTime: SeekBar
     private val mKeepScreenOn: SwitchCompat
     private val mReaderContinuation: SwitchCompat
@@ -120,6 +121,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         mTwoPage = view.findViewById(R.id.two_page)
         mFirstPageAlone = view.findViewById(R.id.first_page_alone)
         mSplitWidePages = view.findViewById(R.id.split_wide_pages)
+        mStraightenSideways = view.findViewById(R.id.straighten_sideways)
         // The settings screen's summary is "<choice>\n<note>"; the dialog shows the choice in its spinner.
         view.findViewById<TextView>(R.id.two_page_note).text =
             context.getString(R.string.settings_read_two_page_summary, "").trim()
@@ -148,6 +150,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         mTwoPage.setSelection(ReadingSettings.getSpreadReading())
         mFirstPageAlone.isChecked = ReadingSettings.getSpreadFirstPageAlone()
         mSplitWidePages.isChecked = ReadingSettings.getSplitWidePages()
+        mStraightenSideways.isChecked = ReadingSettings.getStraightenSideways()
         updateSplitEnabled()
         mStartTransferTime.progress = ReadingSettings.getStartTransferTime()
         mKeepScreenOn.isChecked = ReadingSettings.getKeepScreenOn()
@@ -210,7 +213,11 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         }
         mKeepScreenOn.setOnCheckedChangeListener(switchListener)
         mFirstPageAlone.setOnCheckedChangeListener(switchListener)
-        mSplitWidePages.setOnCheckedChangeListener(switchListener)
+        mSplitWidePages.setOnCheckedChangeListener { _, _ ->
+            updateSplitEnabled()
+            if (initialized) applyCurrentSettings()
+        }
+        mStraightenSideways.setOnCheckedChangeListener(switchListener)
         mReaderContinuation.setOnCheckedChangeListener(switchListener)
         mReaderContinuationSwipe.setOnCheckedChangeListener(switchListener)
         mReaderStamps.setOnCheckedChangeListener(switchListener)
@@ -242,10 +249,15 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         initialized = true
     }
 
-    /** The long strip shows pages whole, so splitting is off there (the choice is kept). */
+    /**
+     * The long strip shows pages whole, so splitting is off there (the choice
+     * is kept). Straightening sideways spreads acts only on split pages: it
+     * follows the split switch.
+     */
     private fun updateSplitEnabled() {
         mSplitWidePages.isEnabled =
             mReadingDirection.selectedItemPosition != com.lanraragi.framework.lib.glgallery.GalleryView.LAYOUT_TOP_TO_BOTTOM
+        mStraightenSideways.isEnabled = mSplitWidePages.isEnabled && mSplitWidePages.isChecked
     }
 
     private fun applyCurrentSettings() {
@@ -286,6 +298,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
         ReadingSettings.putSpreadReading(mTwoPage.selectedItemPosition)
         ReadingSettings.putSpreadFirstPageAlone(mFirstPageAlone.isChecked)
         ReadingSettings.putSplitWidePages(mSplitWidePages.isChecked)
+        ReadingSettings.putStraightenSideways(mStraightenSideways.isChecked)
         ReadingSettings.putStartTransferTime(transferTime)
         ReadingSettings.putKeepScreenOn(keepScreenOn)
         ReadingSettings.putReaderContinuation(readerContinuation)

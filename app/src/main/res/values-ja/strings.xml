@@ -252,6 +252,8 @@
     <string name="page_menu_save_to">名前を付けて保存</string>
     <string name="page_menu_show_whole">ページ全体を表示</string>
     <string name="page_menu_split_page">ページを分割</string>
+    <string name="page_menu_rotate_clockwise">時計回りに回転</string>
+    <string name="page_menu_rotate_counterclockwise">反時計回りに回転</string>
     <string name="page_menu_set_tank_cover">単行本の表紙に設定</string>
     <string name="page_menu_set_cover">表紙に設定</string>
     <string name="gallery_menu_title">メニュー</string>
@@ -519,6 +521,7 @@
     <string name="settings_read_two_page_always">常に</string>
     <string name="settings_read_first_page_alone">最初のページを単独で表示</string>
     <string name="settings_read_split_wide_pages">縦向きで横長ページを分割</string>
+    <string name="settings_read_straighten_sideways">横倒しの見開きを起こす</string>
     <string name="reader_shift_pairing">ペアを1ページずらす</string>
     <string name="settings_read_two_page_summary">%s\n拡大と開く位置は1ページ表示のみ有効です。</string>
     <string name="settings_read_start_position_top_left">左上隅</string>
