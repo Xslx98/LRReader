@@ -544,7 +544,8 @@ abstract class GalleryProvider protected constructor(
     // finer decode. A page sampled turned is always fine (plan §6): a turn
     // back or the switch off never decodes again.
     private fun isUnderSampled(index: Int, image: Image?): Boolean {
-        if (image == null || image.readerFit == null || !image.readerSplitWide || image.readerRotated) return false
+        if (image == null || image.readerRotated) return false
+        if (image.readerFit == null || !image.readerSplitWide) return false
         val w = image.sourceWidth
         val h = image.sourceHeight
         return Image.isSplitWide(h, w) && turnsForDecode(index, w, h)

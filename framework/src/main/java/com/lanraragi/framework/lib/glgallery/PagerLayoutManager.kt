@@ -759,13 +759,15 @@ internal class PagerLayoutManager(
      * ending now; SmoothScroller, PageFling and SmoothScaler onFinish, onUp)
      * or a key turns.
      */
+    // onFinish runs while the animation still reports running.
+    private fun stillRuns(animation: Animation, finishing: Animation?): Boolean =
+        animation.isRunning && animation !== finishing
+
     private fun recheckSplitSlots(finishing: Animation? = null) {
         if (!splitActive || current.first == null || offset != 0) {
             return
         }
-        if ((pageFling.isRunning && pageFling !== finishing) ||
-            (smoothScaler.isRunning && smoothScaler !== finishing)
-        ) {
+        if (stillRuns(pageFling, finishing) || stillRuns(smoothScaler, finishing)) {
             return
         }
         var refill = false

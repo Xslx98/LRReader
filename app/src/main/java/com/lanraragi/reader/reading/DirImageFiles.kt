@@ -17,6 +17,7 @@ import com.lanraragi.reader.util.NaturalComparator
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 
 /**
  * Shared helpers for directory-backed gallery sources
@@ -134,17 +135,21 @@ internal object DirImageFiles {
         return if (inputStream is FileInputStream) {
             inputStream.use { Image.decode(it, false, sideways) }
         } else {
-            val tmpFile = File.createTempFile(
-                "dir_img_", ".tmp", context.applicationContext.cacheDir
-            )
-            try {
-                inputStream.use { inp ->
-                    FileOutputStream(tmpFile).use { fos -> inp.copyTo(fos) }
-                }
-                FileInputStream(tmpFile).use { fis -> Image.decode(fis, false, sideways) }
-            } finally {
-                tmpFile.delete()
+            decodeViaTempFile(context, inputStream, sideways)
+        }
+    }
+
+    private fun decodeViaTempFile(context: Context, inputStream: InputStream, sideways: (Int, Int) -> Boolean): Image? {
+        val tmpFile = File.createTempFile(
+            "dir_img_", ".tmp", context.applicationContext.cacheDir
+        )
+        try {
+            inputStream.use { inp ->
+                FileOutputStream(tmpFile).use { fos -> inp.copyTo(fos) }
             }
+            return FileInputStream(tmpFile).use { fis -> Image.decode(fis, false, sideways) }
+        } finally {
+            tmpFile.delete()
         }
     }
 }
