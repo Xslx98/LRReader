@@ -54,6 +54,8 @@ class SplitPagerTest(private val layoutMode: Int) {
         override fun getError(): String? = null
 
         fun learn(index: Int, width: Int, height: Int) = recordPageBounds(index, width, height)
+
+        fun remap() = forgetPageAspects()
     }
 
     private class RecordingListener : GalleryView.Listener {
@@ -431,14 +433,188 @@ class SplitPagerTest(private val layoutMode: Int) {
     }
 
     @Test
-    fun `a data change forgets the pages shown whole`() {
+    fun `a data change keeps the pages shown whole, a remap forgets them`() {
         jump(3)
         render { view.togglePageSplit(3) }
         assertEquals("3", shown())
 
+        // The provider keeps the choice: a tank fires data changes as it opens.
+        render { adapter.onDataChanged() }
+        assertEquals("3", shown())
+
         // A tank remap: page 3 may be another page now.
+        provider.remap()
+        for (p in WIDE_PAGES) provider.learn(p, WIDE_W, WIDE_H)
         render { adapter.onDataChanged() }
         assertEquals("3.1", shown())
+    }
+
+    // -- sideways spreads straightened (plan-straighten-sideways-spreads-2026-12) --
+
+    /** Page [page] is a spread stored sideways: the book's wide pages turned. */
+    private fun learnSideways(page: Int) = provider.learn(page, WIDE_H, WIDE_W)
+
+    private fun rotationOf(page: Int, occurrence: Int = 0): Int =
+        view.findPageByIndex(page, occurrence)!!.imageView.pageRotation
+
+    @Test
+    fun `a spread stored sideways is turned upright and read as two halves`() {
+        provider.setStraightenSideways(true)
+        learnSideways(6)
+        jump(5)
+        keyNext()
+        assertEquals("6.1", shown())
+        assertEquals(PageRotation.ROTATION_270, rotationOf(6))
+        assertEquals("both halves turn", PageRotation.ROTATION_270, rotationOf(6, 1))
+        keyNext()
+        assertEquals("6.2", shown())
+        keyNext()
+        assertEquals("7", shown())
+        assertEquals(PageRotation.ROTATION_0, rotationOf(7))
+        keyPrevious()
+        assertEquals("6.2", shown())
+    }
+
+    @Test
+    fun `without straightening a sideways spread stays a whole portrait page`() {
+        learnSideways(6)
+        jump(6)
+        assertEquals("6", shown())
+        assertEquals(PageRotation.ROTATION_0, rotationOf(6))
+        render { view.rotatePage(6, PageRotation.ROTATION_90) }
+        assertEquals("pages do not turn", PageRotation.ROTATION_0, rotationOf(6))
+    }
+
+    @Test
+    fun `landscape shows a sideways spread as stored, portrait turns it again`() {
+        provider.setStraightenSideways(true)
+        learnSideways(6)
+        jump(6)
+        resize(HEIGHT, WIDTH)
+        assertEquals("6", shown())
+        assertEquals(PageRotation.ROTATION_0, rotationOf(6))
+        resize(WIDTH, HEIGHT)
+        assertEquals("6.1", shown())
+        assertEquals(PageRotation.ROTATION_270, rotationOf(6))
+    }
+
+    @Test
+    fun `the reader turns a page from how it is shown`() {
+        provider.setStraightenSideways(true)
+        learnSideways(6)
+        jump(6)
+        // Clockwise from 270: sideways as stored, a whole portrait page.
+        render { view.rotatePage(6, PageRotation.ROTATION_90) }
+        assertEquals("6", shown())
+        assertEquals(PageRotation.ROTATION_0, rotationOf(6))
+        // Again: upright the other way, split.
+        render { view.rotatePage(6, PageRotation.ROTATION_90) }
+        assertEquals("6.1", shown())
+        assertEquals(PageRotation.ROTATION_90, rotationOf(6))
+
+        // An upright wide page turned a quarter is a tall page: whole.
+        jump(3)
+        render { view.rotatePage(3, -PageRotation.ROTATION_90) }
+        assertEquals("3", shown())
+        assertEquals(PageRotation.ROTATION_270, rotationOf(3))
+    }
+
+    @Test
+    fun `showing a turned page whole keeps its turn`() {
+        provider.setStraightenSideways(true)
+        learnSideways(6)
+        jump(6)
+        render { view.togglePageSplit(6) }
+        assertEquals("6", shown())
+        assertEquals(PageRotation.ROTATION_270, rotationOf(6))
+        render { view.togglePageSplit(6) }
+        assertEquals("6.1", shown())
+    }
+
+    @Test
+    fun `a page found sideways on screen is turned and bound again`() {
+        provider.setStraightenSideways(true)
+        // A size no wide page of the book matches yet.
+        provider.learn(6, 2000, 2800)
+        jump(6)
+        assertEquals("6", shown())
+        assertEquals(PageRotation.ROTATION_0, rotationOf(6))
+        val requests = provider.requests[6]
+
+        provider.learn(7, 2800, 2000)
+        provider.learn(8, 2800, 2000)
+        render { view.onPageSizesChanged() }
+        assertEquals("6.1", shown())
+        assertEquals(PageRotation.ROTATION_270, rotationOf(6))
+        assertTrue("asked again, for a decode at its turn", provider.requests[6] > requests)
+        keyNext()
+        assertEquals("the next turn was re-planned too", "6.2", shown())
+    }
+
+    @Test
+    fun `a page found sideways during a drag turns only once the pages are at rest`() {
+        provider.setStraightenSideways(true)
+        provider.learn(6, 2000, 2800)
+        jump(6)
+        val forward = if (rtl) -1f else 1f
+        view.onDown(WIDTH / 2f, HEIGHT / 2f)
+        // The drag carries on to page 7.
+        render { view.onScroll(forward * 50f, 0f, forward * 50f, 0f, WIDTH / 2f, HEIGHT / 2f) }
+
+        provider.learn(7, 2800, 2000)
+        provider.learn(8, 2800, 2000)
+        render { view.onPageSizesChanged() }
+        assertEquals("unturned under the finger", PageRotation.ROTATION_0, rotationOf(6))
+
+        view.onUp()
+        settle()
+        assertEquals("7.1", shown())
+        assertEquals("turned once at rest", PageRotation.ROTATION_270, rotationOf(6))
+        keyPrevious()
+        assertEquals("and re-planned: back lands on its second half", "6.2", shown())
+    }
+
+    @Test
+    fun `a page found sideways under a still finger turns only once it lifts`() {
+        provider.setStraightenSideways(true)
+        provider.learn(6, 2000, 2800)
+        jump(6)
+        val requests = provider.requests[6]
+        // A finger down at rest, as at the start of a pinch or a pan.
+        render { view.onDown(WIDTH / 2f, HEIGHT / 2f) }
+
+        provider.learn(7, 2800, 2000)
+        provider.learn(8, 2800, 2000)
+        render { view.onPageSizesChanged() }
+        assertEquals("unturned under the finger", PageRotation.ROTATION_0, rotationOf(6))
+        assertEquals("not bound again under the finger", requests, provider.requests[6])
+
+        view.onUp()
+        settle()
+        assertEquals("6.1", shown())
+        assertEquals("turned once lifted", PageRotation.ROTATION_270, rotationOf(6))
+    }
+
+    @Test
+    fun `a long press tells whether the page can turn and its turn`() {
+        provider.setStraightenSideways(true)
+        learnSideways(6)
+        jump(6)
+        deliver(6, image(IMAGE_H, IMAGE_W))
+        render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
+        val shown = listener.shown!!
+        assertTrue(shown.canRotate)
+        assertEquals(PageRotation.ROTATION_270, shown.rotation)
+        assertEquals(PageShown.SPLIT_HALF, shown.split)
+
+        // Landscape: shown as stored, and the menu offers no turn.
+        resize(HEIGHT, WIDTH)
+        adapter.onPageSucceed(6, image(IMAGE_H, IMAGE_W))
+        resize(HEIGHT, WIDTH)
+        view.findPageByIndex(6, 0)!!.imageView.getMaxDx()
+        render { view.onLongPress(HEIGHT / 2f, WIDTH / 2f) }
+        assertFalse("no turn outside split", listener.shown!!.canRotate)
+        assertEquals(PageRotation.ROTATION_0, listener.shown!!.rotation)
     }
 
     @Test

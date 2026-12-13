@@ -60,10 +60,14 @@ internal class DirTankMemberSource(
         }
     }
 
-    override suspend fun obtainImage(page0: Int, onPercent: ((Float) -> Unit)?): Image? {
+    override suspend fun obtainImage(
+        page0: Int,
+        onPercent: ((Float) -> Unit)?,
+        sideways: (Int, Int) -> Boolean,
+    ): Image? {
         val file = fileAt(page0) ?: throw IOException("Page $page0 missing in dir for $arcid")
         return withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-            DirImageFiles.decode(appContext, file)
+            DirImageFiles.decode(appContext, file, sideways)
         }
     }
 

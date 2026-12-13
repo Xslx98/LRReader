@@ -339,24 +339,39 @@ class TankGalleryProvider(
             return
         }
 
-        val image = source.obtainImage(located.second) { pct ->
-            notifyPagePercent(global0, pct)
+        if (!publishGlobalPage(global0, source, located.second, generation)) {
+            notifyPageFailed(global0, GetText.getString(R.string.error_decoding_failed))
         }
+    }
+
+    /**
+     * Decodes member page [local0] of [source] and publishes it as [global0];
+     * false when the source has no image for it.
+     */
+    private suspend fun publishGlobalPage(
+        global0: Int,
+        source: TankMemberSource,
+        local0: Int,
+        generation: Int,
+        retried: Boolean = false,
+    ): Boolean {
+        val image = source.obtainImage(local0, { pct -> notifyPagePercent(global0, pct) }, sidewaysPredicate(global0))
         if (isStopped) {
             image?.recycle()
-            return
+            return true
         }
-        if (image != null) {
-            if (!notifyPageSucceed(global0, image, generation)) {
-                // The map moved, or the page fit changed, while decoding: the
-                // rebind that follows either asks again.
-                image.recycle()
-                throw TankPageCancelledException(IOException("remapped"))
-            }
-            prefetchAround(global0)
-            return
+        if (image == null) return false
+        if (!notifyPageSucceed(global0, image, generation)) {
+            val undersampled = !retried && isRefusedAsUnderSampled(global0, image)
+            image.recycle()
+            // Found to be shown turned while it decoded: decode it again, once (plan-straighten §6).
+            if (undersampled) return publishGlobalPage(global0, source, local0, generation, retried = true)
+            // The map moved, or the page fit changed, while decoding: the
+            // rebind that follows either asks again.
+            throw TankPageCancelledException(IOException("remapped"))
         }
-        notifyPageFailed(global0, GetText.getString(R.string.error_decoding_failed))
+        prefetchAround(global0)
+        return true
     }
 
     /**

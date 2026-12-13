@@ -55,9 +55,15 @@ internal interface TankMemberSource {
      *   when the failure is a deliberate cancel (quiet path).
      * @throws PageDecodeException when a source can say WHY the page did not
      *   decode (unsupported format, too large, damaged) instead of null.
+     * [sideways] is the reader's predicate for a page shown turned and split
+     * ([Image.decode]).
      */
     @Throws(IOException::class)
-    suspend fun obtainImage(page0: Int, onPercent: ((Float) -> Unit)? = null): Image?
+    suspend fun obtainImage(
+        page0: Int,
+        onPercent: ((Float) -> Unit)? = null,
+        sideways: (Int, Int) -> Boolean = Image.NEVER_SIDEWAYS,
+    ): Image?
 
     /** Download-only warm of [page0] (no decode). Best-effort; never throws. */
     suspend fun prefetchPage(page0: Int)
@@ -141,7 +147,11 @@ internal class LrrTankMemberSource(
         }
     }
 
-    override suspend fun obtainImage(page0: Int, onPercent: ((Float) -> Unit)?): Image? {
+    override suspend fun obtainImage(
+        page0: Int,
+        onPercent: ((Float) -> Unit)?,
+        sideways: (Int, Int) -> Boolean,
+    ): Image? {
         // One file for this attempt (see PageLoadLoop): fetch and decode agree on it.
         val file = cacheFile(page0)
         downloadPage(page0, file, onPercent)
@@ -149,7 +159,7 @@ internal class LrrTankMemberSource(
             throw IOException("Cached page $page0 missing or too small for $arcid")
         }
         val decoded = withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-            FileInputStream(file).use { fis -> Image.decodeResult(fis, false) }
+            FileInputStream(file).use { fis -> Image.decodeResult(fis, false, sideways) }
         }
         if (decoded is DecodeResult.Ok) return decoded.value
         // Audit 2026-10-06d PERF-01: only damaged bytes in the reader cache
@@ -161,7 +171,7 @@ internal class LrrTankMemberSource(
         // P4-d). The hand-over happens once per page, so this recurses once.
         val failure = PageFailure.ofDecode(decoded, ImageMagic.detect(file), Build.VERSION.SDK_INT)
         if (failure is PageFailure.Corrupt) {
-            if (store?.handOverDamagedPage(page0, file) == true) return obtainImage(page0, onPercent)
+            if (store?.handOverDamagedPage(page0, file) == true) return obtainImage(page0, onPercent, sideways)
             if (file.parentFile != store?.downloadDir) file.delete()
         }
         throw PageDecodeException(failure)

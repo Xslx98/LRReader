@@ -17,6 +17,7 @@ import com.lanraragi.reader.util.NaturalComparator
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 
 /**
  * Shared helpers for directory-backed gallery sources
@@ -127,24 +128,28 @@ internal object DirImageFiles {
      * Decode a single image file. Hops through a temp file when the
      * source isn't a [FileInputStream] (e.g. SAF `content://` URIs)
      * so the native decoder can mmap it. Caller should run on the
-     * decoder dispatcher.
+     * decoder dispatcher. [sideways]: see [Image.decode].
      */
-    fun decode(context: Context, file: StorageFile): Image? {
+    fun decode(context: Context, file: StorageFile, sideways: (Int, Int) -> Boolean = Image.NEVER_SIDEWAYS): Image? {
         val inputStream = file.openInputStream()
         return if (inputStream is FileInputStream) {
-            inputStream.use { Image.decode(it, false) }
+            inputStream.use { Image.decode(it, false, sideways) }
         } else {
-            val tmpFile = File.createTempFile(
-                "dir_img_", ".tmp", context.applicationContext.cacheDir
-            )
-            try {
-                inputStream.use { inp ->
-                    FileOutputStream(tmpFile).use { fos -> inp.copyTo(fos) }
-                }
-                FileInputStream(tmpFile).use { fis -> Image.decode(fis, false) }
-            } finally {
-                tmpFile.delete()
+            decodeViaTempFile(context, inputStream, sideways)
+        }
+    }
+
+    private fun decodeViaTempFile(context: Context, inputStream: InputStream, sideways: (Int, Int) -> Boolean): Image? {
+        val tmpFile = File.createTempFile(
+            "dir_img_", ".tmp", context.applicationContext.cacheDir
+        )
+        try {
+            inputStream.use { inp ->
+                FileOutputStream(tmpFile).use { fos -> inp.copyTo(fos) }
             }
+            return FileInputStream(tmpFile).use { fis -> Image.decode(fis, false, sideways) }
+        } finally {
+            tmpFile.delete()
         }
     }
 }

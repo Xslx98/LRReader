@@ -705,7 +705,7 @@ class DirGalleryProvider : GalleryProvider2 {
     /** Decodes [file] as page [index]. @return true when the page must be decoded again (sampled for a page fit the reader left). */
     private suspend fun decodeAndPublish(index: Int, file: StorageFile, priority: Int, totalPages: Int): Boolean {
         try {
-            val image = decodePage(file)
+            val image = decodePage(index, file)
             if (image == null) {
                 notifyPageFailed(index, GetText.getString(R.string.error_decoding_failed))
             } else if (!notifyPageSucceed(index, image)) {
@@ -742,10 +742,10 @@ class DirGalleryProvider : GalleryProvider2 {
      * itself lives in [DirImageFiles.decode] and is shared with the
      * detail-page warmup path in [ReaderPageCache].
      */
-    private suspend fun decodePage(file: StorageFile): Image? {
+    private suspend fun decodePage(index: Int, file: StorageFile): Image? {
         val ctx = context ?: return null
         return withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-            DirImageFiles.decode(ctx, file)
+            DirImageFiles.decode(ctx, file, sidewaysPredicate(index))
         }
     }
 

@@ -16,6 +16,13 @@ class PageShown(
      * shown whole at the reader's request, [SPLIT_NONE] otherwise.
      */
     @JvmField val split: Int = SPLIT_NONE,
+    /**
+     * Whether the reader may turn the page by a quarter (split in effect and
+     * sideways spreads straightened); [rotation] is the turn it is shown at
+     * ([PageRotation] degrees).
+     */
+    @JvmField val canRotate: Boolean = false,
+    @JvmField val rotation: Int = PageRotation.ROTATION_0,
 ) {
 
     /** True when the whole height of the image is on screen. */
@@ -39,13 +46,21 @@ class PageShown(
          */
         @JvmStatic
         @JvmOverloads
-        fun of(imageTop: Float, imageBottom: Float, imageWidth: Float, viewHeight: Int, split: Int = SPLIT_NONE): PageShown? {
+        fun of(
+            imageTop: Float,
+            imageBottom: Float,
+            imageWidth: Float,
+            viewHeight: Int,
+            split: Int = SPLIT_NONE,
+            canRotate: Boolean = false,
+            rotation: Int = PageRotation.ROTATION_0,
+        ): PageShown? {
             val height = imageBottom - imageTop
             if (height <= 0f || imageWidth <= 0f) return null
             val top = ((0f - imageTop) / height).coerceIn(0f, 1f)
             val bottom = ((viewHeight - imageTop) / height).coerceIn(0f, 1f)
             if (bottom <= top) return null
-            return PageShown(top, bottom, height / imageWidth, split)
+            return PageShown(top, bottom, height / imageWidth, split, canRotate, rotation)
         }
     }
 }

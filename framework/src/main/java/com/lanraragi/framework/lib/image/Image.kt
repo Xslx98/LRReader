@@ -86,6 +86,13 @@ class Image @Suppress("LongParameterList") private constructor(
     val sourceHeight: Int
 
     /**
+     * Whether [sourceWidth] / [sourceHeight] came from the decoder's header,
+     * the size the sideways predicate is asked with; otherwise it was never
+     * asked, and the provider takes the page as it is.
+     */
+    internal val sourceFromHeader: Boolean
+
+    /**
      * Whether this reader page was sampled to be shown turned sideways and
      * split ([sideways] said so at its header): each half of the turned page
      * then keeps its own 1x fit ([readerSampleSize]).
@@ -187,14 +194,17 @@ class Image @Suppress("LongParameterList") private constructor(
         height = (initDrawable as? BitmapDrawable)?.bitmap?.height
             ?: initDrawable.intrinsicHeight
         if (headerWidth > 0 && headerHeight > 0) {
-            // A header taken before an EXIF turn the decoder applied lies the
-            // other way round from the bitmap: report the size as decoded.
-            val turnedByDecoder = (headerWidth > headerHeight) != (width > height) && width != height
-            sourceWidth = if (turnedByDecoder) headerHeight else headerWidth
-            sourceHeight = if (turnedByDecoder) headerWidth else headerHeight
+            // The size the sideways predicate was asked with: the provider's
+            // staleness check must see the same one, or a page could be
+            // refused forever. ImageDecoder's header size already follows the
+            // EXIF orientation it applies; BitmapFactory applies none.
+            sourceWidth = headerWidth
+            sourceHeight = headerHeight
+            sourceFromHeader = true
         } else {
             sourceWidth = width
             sourceHeight = height
+            sourceFromHeader = false
         }
         readerRotated = rotated
         val bitmap = (initDrawable as? BitmapDrawable)?.bitmap

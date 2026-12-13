@@ -86,6 +86,21 @@ open class SimpleAdapter(
 
     override fun isAnimatedPage(index: Int): Boolean = provider.isAnimatedPage(index)
 
+    override val canRotatePages: Boolean
+        get() = provider.straightenSideways
+
+    override fun pageRotation(index: Int): Int = provider.pageRotation(index)
+
+    override fun isUnsplitPage(index: Int): Boolean = provider.isUnsplitPage(index)
+
+    override fun rotatePage(index: Int, delta: Int) = provider.rotatePage(index, delta)
+
+    override fun togglePageSplit(index: Int) = provider.togglePageSplit(index)
+
+    override fun onPageSizesChanged() {
+        galleryView?.onPageSizesChanged()
+    }
+
     override fun onDataChanged() {
         galleryView?.onDataChanged()
     }
