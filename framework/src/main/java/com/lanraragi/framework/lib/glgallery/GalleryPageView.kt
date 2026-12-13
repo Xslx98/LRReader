@@ -147,12 +147,13 @@ class GalleryPageView(
         if (message != null && galleryView != null) setError(message, galleryView) else clearError()
     }
 
-    /** The cell leaves its page (unbind): no image, no error, waiting, uncropped. */
+    /** The cell leaves its page (unbind): no image, no error, waiting, uncropped, unturned. */
     internal fun reset() {
         state = PageCellState.Wait
         setImage(null)
         clearError()
         imageView.setHorizontalCrop(0f, 1f)
+        imageView.setPageRotation(PageRotation.ROTATION_0)
     }
 
     private fun showImage() {

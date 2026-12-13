@@ -75,31 +75,65 @@ class TileRegionsTest {
     }
 
     @Test
-    fun clipX_keepsOnlyTheCroppedColumns() {
+    fun clip_keepsOnlyTheCroppedColumns() {
         val region = RectF(-400f, 200f, 800f, 2600f)
 
-        TileRegions.clipX(region, 200f, 400f)
+        TileRegions.clip(region, 200f, Float.NEGATIVE_INFINITY, 400f, Float.POSITIVE_INFINITY)
 
         assertEquals(RectF(200f, 200f, 400f, 2600f), region)
     }
 
     @Test
-    fun clipX_isEmptyWhenTheRegionMissesTheColumns() {
+    fun clip_keepsOnlyTheCroppedRowsOfATurnedHalf() {
+        // A sideways spread turned a quarter: its first half is the bottom
+        // rows of the texture.
+        val region = RectF(-400f, -200f, 3400f, 5000f)
+
+        TileRegions.clip(region, 0f, 2100f, 3000f, 4199f)
+
+        assertEquals(RectF(0f, 2100f, 3000f, 4199f), region)
+    }
+
+    @Test
+    fun clip_isEmptyWhenTheRegionMissesTheColumns() {
         // Empty: it then overlaps no tile, so nothing is uploaded or kept.
         val region = RectF(0f, 0f, 100f, 800f)
 
-        TileRegions.clipX(region, 200f, 400f)
+        TileRegions.clip(region, 200f, Float.NEGATIVE_INFINITY, 400f, Float.POSITIVE_INFINITY)
 
         assertTrue(region.isEmpty)
         assertFalse(region.intersects(200f, 0f, 254f, 254f))
     }
 
     @Test
-    fun clipX_withUnboundedColumnsChangesNothing() {
+    fun clip_isEmptyWhenTheRegionMissesTheRows() {
+        val region = RectF(0f, 0f, 3000f, 2000f)
+
+        TileRegions.clip(region, 0f, 2100f, 3000f, 4199f)
+
+        assertTrue(region.isEmpty)
+    }
+
+    @Test
+    fun clip_withUnboundedSidesChangesNothing() {
         val region = RectF(-400f, 200f, 800f, 2600f)
 
-        TileRegions.clipX(region, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY)
+        TileRegions.clip(
+            region, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY
+        )
 
         assertEquals(RectF(-400f, 200f, 800f, 2600f), region)
+    }
+
+    @Test
+    fun clip_allocatesNothing() {
+        val region = RectF()
+        val bytes = minAllocatedBytes(5) {
+            repeat(1000) {
+                region.set(-400f, -200f, 3400f, 5000f)
+                TileRegions.clip(region, 0f, 2100f, 3000f, 4199f)
+            }
+        }
+        assertEquals(0L, bytes)
     }
 }

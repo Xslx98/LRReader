@@ -65,20 +65,22 @@ internal object TileRegions {
     }
 
     /**
-     * Cuts [region] to the columns [left]..[right]; empty when nothing is
-     * left. An empty rect overlaps no tile, so a cropped page view neither
-     * uploads nor keeps the columns it never draws.
+     * Cuts [region] to the rect ([left], [top], [right], [bottom]); empty when
+     * nothing is left. An empty rect overlaps no tile, so a cropped page view
+     * (one half of a split page: a band of columns, or of rows when the page
+     * is shown turned) neither uploads nor keeps the texels it never draws.
      */
     @JvmStatic
-    fun clipX(region: RectF, left: Float, right: Float) {
+    fun clip(region: RectF, left: Float, top: Float, right: Float, bottom: Float) {
         if (region.isEmpty) return
         val l = if (region.left > left) region.left else left
         val r = if (region.right < right) region.right else right
-        if (l >= r) {
+        val t = if (region.top > top) region.top else top
+        val b = if (region.bottom < bottom) region.bottom else bottom
+        if (l >= r || t >= b) {
             region.setEmpty()
         } else {
-            region.left = l
-            region.right = r
+            region.set(l, t, r, b)
         }
     }
 
