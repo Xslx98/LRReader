@@ -88,6 +88,19 @@ class ProfileSearchHistoryStoreTest {
     }
 
     @Test
+    fun clear_emptiesCacheSynchronously_andPersists_forActiveProfileOnly(): Unit = runBlocking {
+        repo.recordSearch(2L, "other profile")
+        store.record("a")
+        store.record("b")
+
+        store.clear()
+
+        assertEquals(emptyList<String>(), store.recent(10))
+        assertEquals(emptyList<String>(), repo.recentSearches(1L))
+        assertEquals(listOf("other profile"), repo.recentSearches(2L))
+    }
+
+    @Test
     fun matching_prefixFilters_caseInsensitive_excludingExactInput() {
         store.record("Touhou fumo")
         store.record("touhou")

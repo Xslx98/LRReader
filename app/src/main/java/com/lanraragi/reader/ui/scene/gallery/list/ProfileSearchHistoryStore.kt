@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
  * Reads serve from an in-memory snapshot of the profile's full retained
  * history (cap [SearchHistoryRepository.MAX_ENTRIES]); mutations update the
  * snapshot synchronously — the suggestion list repaints immediately after a
- * record/delete — and persist fire-and-forget on [scope]. DB failures leave
+ * record/delete/clear — and persist fire-and-forget on [scope]. DB failures leave
  * the snapshot ahead of disk until the next [refresh]; acceptable for
  * suggestion data.
  *
@@ -70,6 +70,18 @@ class ProfileSearchHistoryStore(
                 repository.deleteEntry(profileId, query)
             } catch (e: Exception) {
                 Log.w(TAG, "history delete failed")
+            }
+        }
+    }
+
+    override fun clear() {
+        cache = emptyList()
+        val profileId = activeProfileId()
+        scope.launch {
+            try {
+                repository.clearAll(profileId)
+            } catch (e: Exception) {
+                Log.w(TAG, "history clear failed")
             }
         }
     }

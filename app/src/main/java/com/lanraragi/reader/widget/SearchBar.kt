@@ -53,6 +53,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.card.MaterialCardView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
@@ -291,6 +292,11 @@ class SearchBar : MaterialCardView,
             }
             for (keyword in keywords) {
                 mSuggestionList.add(HistorySuggestion(keyword))
+            }
+            // One-tap clear-all under the recent list. Only on an empty query:
+            // it clears every entry, not just the ones matching a prefix.
+            if (text.isEmpty() && keywords.isNotEmpty()) {
+                mSuggestionList.add(ClearHistorySuggestion())
             }
         }
 
@@ -687,6 +693,7 @@ class SearchBar : MaterialCardView,
         fun matching(prefix: String, limit: Int): List<String>
         fun record(query: String)
         fun delete(query: String)
+        fun clear()
     }
 
     abstract class Suggestion {
@@ -727,6 +734,14 @@ class SearchBar : MaterialCardView,
             val text = suggestion.getText(textView) as? String
 
             hintView.text = hint
+            // The clear-all row reads as an action, not a query; reset on recycled rows.
+            hintView.setTextColor(
+                if (suggestion is ClearHistorySuggestion) {
+                    context.attrColor(androidx.appcompat.R.attr.colorPrimary)
+                } else {
+                    context.attrColor(android.R.attr.textColorPrimary)
+                }
+            )
             // Clock icon distinguishes history rows from tag suggestions
             // (triage decision, issue #13). Cleared on recycled rows.
             if (suggestion.isHistory) {
@@ -740,6 +755,16 @@ class SearchBar : MaterialCardView,
                     ColorStateList.valueOf(
                         context.attrColor(R.attr.drawableColorPrimary)
                     )
+                )
+            } else if (suggestion is ClearHistorySuggestion) {
+                hintView.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    R.drawable.v_clear_all_x24, 0, 0, 0
+                )
+                hintView.compoundDrawablePadding =
+                    resources.getDimensionPixelOffset(R.dimen.search_history_icon_padding)
+                TextViewCompat.setCompoundDrawableTintList(
+                    hintView,
+                    ColorStateList.valueOf(context.attrColor(androidx.appcompat.R.attr.colorPrimary))
                 )
             } else {
                 hintView.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
@@ -889,5 +914,37 @@ class SearchBar : MaterialCardView,
             mHistoryStore?.delete(mQuery)
             updateSuggestions(false)
         }
+    }
+
+    /**
+     * Last row of the recent-history list: clears the profile's whole search
+     * history after a confirmation (same scope and wording as Settings >
+     * Privacy > Clear search history).
+     */
+    private inner class ClearHistorySuggestion : Suggestion() {
+
+        override fun getText(textSize: Float): CharSequence? = null
+
+        override fun getText(textView: TextView): CharSequence? {
+            return if (textView.id == R.id.hintView) {
+                context.getString(R.string.settings_privacy_clear_search_history)
+            } else {
+                null
+            }
+        }
+
+        override fun onClick() {
+            AlertDialog.Builder(context)
+                .setTitle(R.string.settings_privacy_clear_search_history)
+                .setMessage(R.string.clear_search_history_confirm)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    mHistoryStore?.clear()
+                    updateSuggestions(false)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        override fun onLongClick() = Unit
     }
 }
