@@ -52,8 +52,9 @@ class Image @Suppress("LongParameterList") private constructor(
     val readerSplitWide: Boolean = false,
     /**
      * Asked once per decode with the page's source size: true when the reader
-     * shows this page turned sideways and split ([readerRotated]). Only read
-     * while [readerSplitWide] holds.
+     * shows this page turned sideways and split ([readerRotated]). Only asked
+     * for a reader page ([readerFit] set) sampled for split wide pages
+     * ([readerSplitWide]) whose size, turned, is wide enough to split.
      */
     sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
     val release: () -> Unit? = {},
@@ -127,7 +128,7 @@ class Image @Suppress("LongParameterList") private constructor(
                         // passes none and samples by its scale mode.
                         headerWidth = info.size.width
                         headerHeight = info.size.height
-                        rotated = readerFit != null && readerSplitWide && sideways(headerWidth, headerHeight)
+                        rotated = turnsForReader(readerFit, readerSplitWide, headerWidth, headerHeight, sideways)
                         val sampleSize = computeDecodeSampleSize(
                             headerWidth, headerHeight,
                             targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide, rotated
@@ -155,7 +156,7 @@ class Image @Suppress("LongParameterList") private constructor(
                     source.channel.position(0)
                     headerWidth = bounds.outWidth
                     headerHeight = bounds.outHeight
-                    rotated = readerFit != null && readerSplitWide && sideways(headerWidth, headerHeight)
+                    rotated = turnsForReader(readerFit, readerSplitWide, headerWidth, headerHeight, sideways)
                     val bitmap = decodeSampledBitmap(
                         source, headerWidth, headerHeight,
                         targetWidth, targetHeight, sampleMultiplier, pageFit, readerSplitWide, rotated
@@ -186,8 +187,11 @@ class Image @Suppress("LongParameterList") private constructor(
         height = (initDrawable as? BitmapDrawable)?.bitmap?.height
             ?: initDrawable.intrinsicHeight
         if (headerWidth > 0 && headerHeight > 0) {
-            sourceWidth = headerWidth
-            sourceHeight = headerHeight
+            // A header taken before an EXIF turn the decoder applied lies the
+            // other way round from the bitmap: report the size as decoded.
+            val turnedByDecoder = (headerWidth > headerHeight) != (width > height) && width != height
+            sourceWidth = if (turnedByDecoder) headerHeight else headerWidth
+            sourceHeight = if (turnedByDecoder) headerWidth else headerHeight
         } else {
             sourceWidth = width
             sourceHeight = height
@@ -491,6 +495,20 @@ class Image @Suppress("LongParameterList") private constructor(
          */
         const val SPLIT_WIDE_ASPECT = 1.15f
 
+        /**
+         * Whether a reader page of source size [width] x [height] is sampled
+         * turned ([readerRotated]): only when split is on, the size is known,
+         * the turned page is wide enough to split, and [sideways] agrees.
+         */
+        private fun turnsForReader(
+            fit: PageFit?,
+            splitWide: Boolean,
+            width: Int,
+            height: Int,
+            sideways: (Int, Int) -> Boolean,
+        ): Boolean = fit != null && splitWide && width > 0 && height > 0 &&
+            isSplitWide(height, width) && sideways(width, height)
+
         /** No page is shown sideways: the [decode] default. */
         @JvmField
         val NEVER_SIDEWAYS: (Int, Int) -> Boolean = { _, _ -> false }
@@ -530,7 +548,6 @@ class Image @Suppress("LongParameterList") private constructor(
          * A non-positive screen size disables sampling.
          */
         @JvmStatic
-        @Suppress("LongParameterList")
         internal fun readerSampleSize(
             srcWidth: Int,
             srcHeight: Int,

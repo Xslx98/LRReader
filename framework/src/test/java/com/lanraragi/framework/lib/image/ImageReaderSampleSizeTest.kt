@@ -234,13 +234,24 @@ class ImageReaderSampleSizeTest {
         // 4200x6000 in fit width: the turned halves alone would allow 2, but
         // shown unturned in landscape the page needs its 2400 px width.
         assertEquals(1, Image.readerSampleSize(4200, 6000, w, h, PageFit.FIT_WIDTH, splitWide = true, rotated = true))
-        for ((sw, sh) in listOf(3000 to 4199, 4500 to 6480, 4200 to 6000, 2000 to 2800, 6000 to 9000)) {
-            for (fit in listOf(PageFit.FIT, PageFit.FIT_WIDTH, PageFit.FIT_HEIGHT, PageFit.ORIGIN)) {
-                val turned = Image.readerSampleSize(sw, sh, w, h, fit, splitWide = true, rotated = true)
-                assertTrue("$sw x $sh $fit", turned <= Image.readerSampleSize(sw, sh, w, h, fit))
-                assertTrue("$sw x $sh $fit", turned <= Image.readerSampleSize(sh, sw, w, h, fit, splitWide = true))
+        val pages = listOf(3000 to 4199, 4500 to 6480, 4200 to 6000, 2000 to 2800, 6000 to 9000)
+        for ((screenW, screenH) in listOf(w to h, 1440 to 3200)) {
+            for ((sw, sh) in pages) {
+                for (fit in PageFit.entries) {
+                    val label = "$sw x $sh $fit on $screenW x $screenH"
+                    val turned = Image.readerSampleSize(sw, sh, screenW, screenH, fit, splitWide = true, rotated = true)
+                    // Never coarser than the page shown as stored (landscape) ...
+                    assertTrue(label, turned <= Image.readerSampleSize(sw, sh, screenW, screenH, fit))
+                    // ... nor than the turned page split in portrait.
+                    assertTrue(
+                        label,
+                        turned <= Image.readerSampleSize(sh, sw, screenW, screenH, fit, splitWide = true)
+                    )
+                }
             }
         }
+        // 1440x3200 FIT: a turned half of 3000x4199 needs 1440 px of its 2100.
+        assertEquals(1, Image.readerSampleSize(3000, 4199, 1440, 3200, PageFit.FIT, splitWide = true, rotated = true))
     }
 
     @Test

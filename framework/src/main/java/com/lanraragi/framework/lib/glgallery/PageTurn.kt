@@ -36,7 +36,6 @@ internal class PageTurn {
      * ([screen] is mapped in place), [cropLeft]..[cropRight] its shown
      * columns, [shownHeight] its height, and [dst] where [src] goes.
      */
-    @Suppress("LongParameterList")
     fun place(
         texture: ImageTexture,
         src: RectF,

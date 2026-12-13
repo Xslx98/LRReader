@@ -45,9 +45,11 @@ class ImageSidewaysDecodeTest {
     }
 
     /** A 300 x 420 page: a 420 x 300 spread stored sideways. */
-    private fun sidewaysPng(): File {
-        val file = tmp.newFile("sideways.png")
-        val bitmap = Bitmap.createBitmap(300, 420, Bitmap.Config.ARGB_8888)
+    private fun sidewaysPng(): File = png(300, 420)
+
+    private fun png(width: Int, height: Int): File {
+        val file = tmp.newFile("page-${width}x$height.png")
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         try {
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {
@@ -92,6 +94,24 @@ class ImageSidewaysDecodeTest {
         assertNotNull(image)
         assertFalse(image!!.readerRotated)
         assertEquals(150, image.width)
+        image.recycle()
+    }
+
+    @Test
+    fun `a page not wide enough once turned is never sampled turned`() {
+        Image.splitWideSource = { true }
+        // 300 x 330 turned is 330 x 300 (1.1): it would not split, so the
+        // predicate is not asked and the page is not marked turned.
+        var asked = false
+        val image = FileInputStream(png(300, 330)).use { stream ->
+            Image.decode(stream, false) { _, _ ->
+                asked = true
+                true
+            }
+        }
+        assertNotNull(image)
+        assertFalse(asked)
+        assertFalse(image!!.readerRotated)
         image.recycle()
     }
 }

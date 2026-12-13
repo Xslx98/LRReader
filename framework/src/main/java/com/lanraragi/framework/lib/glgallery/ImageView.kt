@@ -88,7 +88,8 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
     /**
      * Shows the page turned by [degrees] clockwise (a multiple of 90). Like
      * [setHorizontalCrop], the page view sets this before it binds a page;
-     * the crop applies to the page as turned.
+     * the crop applies to the page as turned. Never combined with a spread:
+     * pages turn only while split, and split never shows spreads.
      */
     fun setPageRotation(degrees: Int) {
         if (!turn.set(degrees)) {
@@ -97,6 +98,12 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         val oldWidth = textureWidth
         val oldHeight = textureHeight
         updateShownSize(imageTexture)
+        onShownSizeChanged(oldWidth, oldHeight)
+    }
+
+    // The crop or the turn changed what is shown: refit, and lay out again
+    // when the shown size moved.
+    private fun onShownSizeChanged(oldWidth: Int, oldHeight: Int) {
         scaleOffsetDirty = true
         positionInRootDirty = true
         if (oldWidth != textureWidth || oldHeight != textureHeight) {
@@ -124,16 +131,18 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         updateCropTexels()
     }
 
-    // Horizontal crop as fractions of the texture width (one half of a split
-    // wide page); 0..1 shows the whole texture. Never combined with a spread.
+    // Horizontal crop as fractions of the page's width as shown, after any
+    // turn (one half of a split wide page); 0..1 shows the whole page. Never
+    // combined with a spread.
     private var cropLeft = 0f
     private var cropRight = 1f
     private var cropLeftTexel = 0
     private var cropRightTexel = 0
 
     /**
-     * Shows only the texture columns between [left] and [right] (fractions
-     * of its width, `0..1`); `0, 1` shows all of it. The page view sets this
+     * Shows only the columns of the page as shown (after any turn) between
+     * [left] and [right] (fractions of its width, `0..1`); `0, 1` shows all
+     * of it. The page view sets this
      * before it binds a page, so the first layout already sees the cropped
      * width.
      */
@@ -147,12 +156,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         cropRight = r
         val oldWidth = textureWidth
         updateCropTexels()
-        scaleOffsetDirty = true
-        positionInRootDirty = true
-        if (oldWidth != textureWidth) {
-            requestLayout()
-        }
-        invalidate()
+        onShownSizeChanged(oldWidth, textureHeight)
     }
 
     /** Whether [setHorizontalCrop] narrowed the image. */
@@ -161,7 +165,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
 
     /**
      * Widens [rect], where the cropped columns are drawn, to where the whole
-     * texture would be at the same scale (see [getImageRect]).
+     * page as shown (after any turn) would be at the same scale (see [getImageRect]).
      */
     internal fun projectToFullImage(rect: RectF) {
         val shown = textureWidth
