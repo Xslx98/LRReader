@@ -38,6 +38,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.lanraragi.reader.AppConfig
 import com.lanraragi.reader.R
+import com.lanraragi.framework.lib.glgallery.PageRotation
 import com.lanraragi.framework.lib.glgallery.PageShown
 import com.lanraragi.reader.cover.CoverCrop
 import com.lanraragi.reader.cover.CoverWriter
@@ -365,7 +366,7 @@ class GalleryImageOperations(private val mActivity: Activity) {
             mActivity.getString(R.string.page_menu_save) to { saveImage(page) },
             mActivity.getString(R.string.page_menu_save_to) to { saveImageTo(page) },
         )
-        // A wide page read as halves can be shown whole for this session, and back.
+        // A wide page read as halves can be shown whole, and back; kept with the archive.
         val splitToggle = when (shown?.split) {
             PageShown.SPLIT_HALF -> R.string.page_menu_show_whole
             PageShown.SPLIT_UNSPLIT -> R.string.page_menu_split_page
@@ -374,6 +375,16 @@ class GalleryImageOperations(private val mActivity: Activity) {
         val reader = mActivity as? GalleryActivity
         if (splitToggle != null && reader != null) {
             actions.add(1, mActivity.getString(splitToggle) to { reader.togglePageSplit(page) })
+        }
+        // A quarter turn from how the page shows now (plan-straighten-sideways-spreads-2026-12 §8).
+        if (shown?.canRotate == true && reader != null) {
+            val at = if (splitToggle != null) 2 else 1
+            actions.add(at, mActivity.getString(R.string.page_menu_rotate_clockwise) to {
+                reader.rotatePage(page, PageRotation.ROTATION_90)
+            })
+            actions.add(at + 1, mActivity.getString(R.string.page_menu_rotate_counterclockwise) to {
+                reader.rotatePage(page, -PageRotation.ROTATION_90)
+            })
         }
         (mActivity as? GalleryActivity)?.takeIf { it.areStampsAvailable() }?.let { ga ->
             actions.add(mActivity.getString(R.string.stamps_menu_add) to { ga.startStampPlacement() })
@@ -409,7 +420,8 @@ class GalleryImageOperations(private val mActivity: Activity) {
     private fun setCoverFromPage(page: Int, shown: PageShown?) {
         val target = coverTarget ?: return
         val provider = galleryProvider
-        val topFraction = shown?.takeUnless { it.isWhole }
+        // A turned page's span is not its stored page's: such a cover starts at the top.
+        val topFraction = shown?.takeUnless { it.isWhole || it.rotation != PageRotation.ROTATION_0 }
             ?.let { CoverCrop.topFraction(it.top, it.bottom, it.aspect) } ?: 0f
         (mActivity as ComponentActivity).lifecycleScope.launch {
             try {
