@@ -204,6 +204,8 @@ class SearchBar : MaterialCardView,
 
     private var lrrSuggestJob: Job? = null
 
+    private var clearHistoryDialog: AlertDialog? = null
+
     /**
      * Tag suggestions — the translation dataset ([translationKeyword], when
      * set) first, then the server's tags — are linear scans over tens of
@@ -256,6 +258,10 @@ class SearchBar : MaterialCardView,
 
     override fun onDetachedFromWindow() {
         lrrSuggestJob?.cancel()
+        // An OK after the screen is gone would clear only the snapshot: the
+        // store's scope ends with the view.
+        clearHistoryDialog?.dismiss()
+        clearHistoryDialog = null
         super.onDetachedFromWindow()
     }
 
@@ -744,30 +750,12 @@ class SearchBar : MaterialCardView,
             )
             // Clock icon distinguishes history rows from tag suggestions
             // (triage decision, issue #13). Cleared on recycled rows.
-            if (suggestion.isHistory) {
-                hintView.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    R.drawable.v_history_black_x24, 0, 0, 0
-                )
-                hintView.compoundDrawablePadding =
-                    resources.getDimensionPixelOffset(R.dimen.search_history_icon_padding)
-                TextViewCompat.setCompoundDrawableTintList(
-                    hintView,
-                    ColorStateList.valueOf(
-                        context.attrColor(R.attr.drawableColorPrimary)
-                    )
-                )
-            } else if (suggestion is ClearHistorySuggestion) {
-                hintView.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    R.drawable.v_clear_all_x24, 0, 0, 0
-                )
-                hintView.compoundDrawablePadding =
-                    resources.getDimensionPixelOffset(R.dimen.search_history_icon_padding)
-                TextViewCompat.setCompoundDrawableTintList(
-                    hintView,
-                    ColorStateList.valueOf(context.attrColor(androidx.appcompat.R.attr.colorPrimary))
-                )
-            } else {
-                hintView.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+            when {
+                suggestion.isHistory ->
+                    setRowIcon(hintView, R.drawable.v_history_black_x24, R.attr.drawableColorPrimary)
+                suggestion is ClearHistorySuggestion ->
+                    setRowIcon(hintView, R.drawable.v_clear_all_x24, androidx.appcompat.R.attr.colorPrimary)
+                else -> hintView.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
             }
 
             // Dedicated per-row delete for history entries (triage decision,
@@ -793,6 +781,16 @@ class SearchBar : MaterialCardView,
             }
 
             return linearLayout
+        }
+
+        private fun setRowIcon(hintView: TextView, drawableRes: Int, tintAttr: Int) {
+            hintView.setCompoundDrawablesRelativeWithIntrinsicBounds(drawableRes, 0, 0, 0)
+            hintView.compoundDrawablePadding =
+                resources.getDimensionPixelOffset(R.dimen.search_history_icon_padding)
+            TextViewCompat.setCompoundDrawableTintList(
+                hintView,
+                ColorStateList.valueOf(context.attrColor(tintAttr))
+            )
         }
     }
 
@@ -934,7 +932,7 @@ class SearchBar : MaterialCardView,
         }
 
         override fun onClick() {
-            AlertDialog.Builder(context)
+            clearHistoryDialog = AlertDialog.Builder(context)
                 .setTitle(R.string.settings_privacy_clear_search_history)
                 .setMessage(R.string.clear_search_history_confirm)
                 .setPositiveButton(android.R.string.ok) { _, _ ->

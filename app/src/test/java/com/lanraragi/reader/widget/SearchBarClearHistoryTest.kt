@@ -1,7 +1,9 @@
 package com.lanraragi.reader.widget
 
+import android.app.Activity
 import android.content.DialogInterface
 import android.view.ContextThemeWrapper
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -10,10 +12,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
@@ -97,6 +102,24 @@ class SearchBarClearHistoryTest {
 
         assertEquals(1, store.clears)
         assertEquals(emptyList<String>(), bar.rowTexts())
+    }
+
+    @Test
+    fun `leaving the screen dismisses an open dialog without clearing`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val store = FakeStore("b", "a")
+        val bar = SearchBar(ContextThemeWrapper(activity, R.style.AppTheme_Main))
+        activity.setContentView(bar)
+        bar.setHistoryStore(store)
+        bar.refreshSuggestions()
+
+        bar.list().performItemClick(null, 2, 2L)
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        assertTrue(dialog.isShowing)
+        (bar.parent as ViewGroup).removeView(bar)
+
+        assertFalse(dialog.isShowing)
+        assertEquals(0, store.clears)
     }
 
     @Test
