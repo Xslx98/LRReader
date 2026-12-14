@@ -2,6 +2,10 @@ package com.lanraragi.reader.download
 
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -70,5 +74,26 @@ class DownloadStorageUsageTest {
     @Test
     fun total_ofEmptyListIsZero() = runTest {
         assertEquals(0L, DownloadStorageUsage.total(emptyList()) { error("not called") })
+    }
+
+    @Test
+    fun measureTriggers_waitsForTheLoadThenFollowsDownloadStateChanges() = runTest {
+        val load = MutableStateFlow<DownloadLoadState>(DownloadLoadState.Loading)
+        val states = MutableStateFlow(emptyMap<String, DownloadState>())
+        val seen = mutableListOf<DownloadLoadState>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            DownloadStorageUsage.measureTriggers(load, states).toList(seen)
+        }
+
+        assertEquals("nothing to measure while the list loads", listOf(DownloadLoadState.Loading), seen)
+        load.value = DownloadLoadState.Loaded
+        states.value = mapOf("a" to DownloadState.DOWNLOAD)
+        states.value = mapOf("a" to DownloadState.FINISH)
+        assertEquals(
+            "measured after the load and after each state change",
+            listOf(DownloadLoadState.Loading, DownloadLoadState.Loaded, DownloadLoadState.Loaded, DownloadLoadState.Loaded),
+            seen,
+        )
+        job.cancel()
     }
 }

@@ -155,9 +155,16 @@ object ReadingSettings {
      */
     @JvmStatic
     fun isSplitWideEffective(): Boolean =
-        cachedSplitWidePages &&
-            cachedReadingDirection != GalleryView.LAYOUT_TOP_TO_BOTTOM &&
-            getSpreadReading() != GalleryView.SPREAD_ALWAYS
+        cachedSplitWidePages && splitWideAllowed(cachedReadingDirection, getSpreadReading())
+
+    /**
+     * Whether wide pages can split at all under [readingDirection] and
+     * [spreadReading]: not in the long strip (pages show whole) nor with
+     * spreads always on. The reader menu disables its switch by this too.
+     */
+    @JvmStatic
+    fun splitWideAllowed(readingDirection: Int, spreadReading: Int): Boolean =
+        readingDirection != GalleryView.LAYOUT_TOP_TO_BOTTOM && spreadReading != GalleryView.SPREAD_ALWAYS
 
     // --- Page Turn Transfer Time ---
     const val KEY_START_TRANSFER_TIME = "start_transfer_time"

@@ -515,6 +515,11 @@ class DownloadsScene : ToolbarScene(),
     override val isSelecting: Boolean
         get() = ::viewModel.isInitialized && viewModel.selection.isActive
 
+    override val canReorder: Boolean
+        get() = ::viewModel.isInitialized && viewModel.filter.value.keepsDownloadOrder
+
+    override fun onRowMoved(from: Int, to: Int) = listDispatcher.onRowMoved(from, to)
+
     /** The arcid of the row at page position [position], or null. */
     internal fun keyAt(position: Int): String? {
         if (position < 0 || recyclerView?.adapter?.let { position < it.itemCount } != true) return null

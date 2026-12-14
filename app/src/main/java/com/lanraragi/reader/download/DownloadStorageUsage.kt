@@ -3,6 +3,9 @@ package com.lanraragi.reader.download
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.io.File
 
 /**
@@ -32,6 +35,19 @@ object DownloadStorageUsage {
     /** One [Target] per arcid in [infos]. Call on the thread that owns the rows. */
     fun snapshot(infos: List<DownloadInfo>): List<Target> =
         infos.distinctBy { it.arcid }.map(Target::of)
+
+    /**
+     * When Settings → Download measures the total: each [loadState] change,
+     * and again whenever a download's state changes (started, finished,
+     * failed or removed). Measure only on [DownloadLoadState.Loaded]: before
+     * that the in-memory list is still empty (a process restored straight
+     * onto the screen), and "No downloads" would be wrong.
+     */
+    fun measureTriggers(
+        loadState: Flow<DownloadLoadState>,
+        downloadStates: Flow<Map<String, DownloadState>>,
+    ): Flow<DownloadLoadState> =
+        combine(loadState, downloadStates.distinctUntilChanged()) { load, _ -> load }
 
     /** Bytes in all files under [dir]; 0 when it is not a directory. */
     fun directorySize(dir: File): Long {

@@ -95,6 +95,12 @@ class DownloadAdapter(
         /** Multi-select is on: the row's own buttons stand down. */
         val isSelecting: Boolean
 
+        /** The list is in download order, the one a drag rewrites (see DownloadsFilter.keepsDownloadOrder). */
+        val canReorder: Boolean
+
+        /** A drag moved a row in [list] itself, from [from] to [to] (list positions). */
+        fun onRowMoved(from: Int, to: Int)
+
         /**
          * VM-cached download-dir resolution for [info]'s thumbnail, shared
          * across rebinds of the same archive (DL-12). See
@@ -506,7 +512,7 @@ class DownloadAdapter(
 
     // 拖拽排序相关方法实现
     override fun onCheckCanStartDrag(holder: DownloadHolder, position: Int, x: Int, y: Int): Boolean {
-        if (!DRAG_ENABLE) {
+        if (!DRAG_ENABLE || !mCallback.canReorder) {
             return false
         }
         // Tank cards are synthetic rows without a DOWNLOAD_TIME of their
@@ -525,7 +531,7 @@ class DownloadAdapter(
     }
 
     override fun onMoveItem(fromPosition: Int, toPosition: Int) {
-        if (fromPosition == toPosition) {
+        if (fromPosition == toPosition || !mCallback.canReorder) {
             return
         }
         val list = mCallback.list ?: return
@@ -550,6 +556,9 @@ class DownloadAdapter(
             if (mutableList != null) {
                 val item = mutableList.removeAt(fromPosInList)
                 mutableList.add(toPosInList, item)
+                // The list's next emission must diff against the moved rows, or
+                // it would move them a second time.
+                mCallback.onRowMoved(fromPosInList, toPosInList)
             } else {
                 Log.w(TAG, "onMoveItem: list is unmodifiable, only DB order updated")
             }

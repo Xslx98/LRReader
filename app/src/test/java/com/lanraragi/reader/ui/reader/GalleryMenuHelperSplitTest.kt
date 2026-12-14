@@ -61,6 +61,7 @@ class GalleryMenuHelperSplitTest {
         Settings.initialize(ApplicationProvider.getApplicationContext())
         ReadingSettings.putSplitWidePages(false)
         ReadingSettings.putReadingDirection(GalleryView.LAYOUT_RIGHT_TO_LEFT)
+        ReadingSettings.putSpreadReading(GalleryView.SPREAD_OFF)
         open()
     }
 
@@ -68,6 +69,7 @@ class GalleryMenuHelperSplitTest {
     fun tearDown() {
         ReadingSettings.putSplitWidePages(false)
         ReadingSettings.putReadingDirection(GalleryView.LAYOUT_RIGHT_TO_LEFT)
+        ReadingSettings.putSpreadReading(GalleryView.SPREAD_OFF)
     }
 
     private val split: SwitchCompat get() = helper.view.findViewById(R.id.split_wide_pages)
@@ -94,5 +96,21 @@ class GalleryMenuHelperSplitTest {
         ReadingSettings.putReadingDirection(GalleryView.LAYOUT_TOP_TO_BOTTOM)
         open()
         assertFalse("reopened in the long strip", split.isEnabled)
+    }
+
+    @Test
+    fun `two-page reading always disables both switches and keeps the choice`() {
+        split.isChecked = true
+        val straighten = helper.view.findViewById<SwitchCompat>(R.id.straighten_sideways)
+        helper.view.findViewById<Spinner>(R.id.two_page).setSelection(GalleryView.SPREAD_ALWAYS)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(split.isEnabled)
+        assertFalse("straightening follows the split switch", straighten.isEnabled)
+        assertTrue(split.isChecked)
+        assertFalse("spreads always split nothing", ReadingSettings.isSplitWideEffective())
+
+        helper.view.findViewById<Spinner>(R.id.two_page).setSelection(GalleryView.SPREAD_LANDSCAPE)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("spreads only in landscape leave portrait halves", split.isEnabled)
     }
 }

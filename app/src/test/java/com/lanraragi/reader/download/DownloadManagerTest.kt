@@ -273,6 +273,19 @@ class DownloadManagerTest {
         }
     }
 
+    // The list orders by DOWNLOAD_TIME alone and a drag rotates those times:
+    // rows staged in one millisecond must not share one, or no drag reorders them.
+    @Test
+    fun startDownloads_givesEachNewRowItsOwnLaterTime() {
+        val fresh = (1..20).map { i -> DownloadInfo().apply { arcid = "tok_23$i"; title = "Batch $i" } }
+
+        manager.startDownloads(fresh.map { it.toArchive() }, null)
+
+        val times = fresh.map { info -> manager.downloadInfoList.first { it.arcid == info.arcid }.time }
+        assertEquals("distinct times", times.size, times.toSet().size)
+        assertEquals("each staged after the one before", times.sorted(), times)
+    }
+
     @Test
     fun startDownload_existingDownload_restartsIt() {
         // Add a download first with STATE_NONE via addDownload

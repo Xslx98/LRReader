@@ -38,7 +38,24 @@ class DownloadListDispatcher(
         dispatchTo(adapter, old, newList, paged = viewModel.isPaginated(old.size) || viewModel.isPaginated(newList.size))
     }
 
+    /**
+     * A drag moved a row of the shown list itself and told the adapter: move
+     * it in the snapshot too, so the list's next emission (the new download
+     * times) diffs as no move rather than moving the rows back on screen.
+     */
+    fun onRowMoved(from: Int, to: Int) {
+        lastSnapshot = movedRow(lastSnapshot, from, to)
+    }
+
     companion object {
+        /** [rows] with the row at [from] moved to [to]; unchanged when either is out of range. */
+        internal fun movedRow(rows: List<DownloadInfo>, from: Int, to: Int): List<DownloadInfo> {
+            if (from !in rows.indices || to !in rows.indices) return rows
+            val moved = ArrayList(rows)
+            moved.add(to, moved.removeAt(from))
+            return moved
+        }
+
         /** Notifies [adapter] of [old] -> [new]; a [paged] adapter holds one page and rebinds. */
         @android.annotation.SuppressLint("NotifyDataSetChanged")
         internal fun dispatchTo(
