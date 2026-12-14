@@ -35,12 +35,25 @@ class DownloadOrderRotationTest {
     fun slotsSharingATime_arePulledApartSoTheNewOrderHolds() {
         val tied = listOf("x" to 500L, "a" to 300L, "b" to 300L, "c" to 300L, "d" to 100L)
         assertEquals(
-            mapOf("b" to 300L, "a" to 299L),
-            DownloadOrderRotation.rotatedTimes(tied, 1, 2),
-        )
-        assertEquals(
             mapOf("c" to 300L, "a" to 299L, "b" to 298L),
             DownloadOrderRotation.rotatedTimes(tied, 3, 1),
+        )
+    }
+
+    // A tied row just past the slice would keep its time and pass the row
+    // dragged down onto it; one just before it would tie the row dragged up.
+    @Test
+    fun tiedNeighboursOutsideTheSlice_arePulledApartToo() {
+        val tied = listOf("a" to 300L, "b" to 300L, "c" to 300L, "d" to 100L)
+        assertEquals(
+            "dragged down: c below the slice is lowered under a",
+            mapOf("b" to 300L, "a" to 299L, "c" to 298L),
+            DownloadOrderRotation.rotatedTimes(tied, 0, 1),
+        )
+        assertEquals(
+            "dragged up: a above the slice keeps its time, the rest go under it",
+            mapOf("c" to 299L, "b" to 298L),
+            DownloadOrderRotation.rotatedTimes(tied, 2, 1),
         )
     }
 }
