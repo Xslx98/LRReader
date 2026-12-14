@@ -51,6 +51,9 @@ class ReaderChaptersController(
         }
     }
 
+    /** The reader reported something, a page turn included: an open list marks the new place. */
+    fun onReaderChanged() = render(provider.chapters.value)
+
     fun clear() {
         dialog?.dismiss()
         dialog = null
@@ -93,9 +96,10 @@ class ReaderChaptersController(
 
     private fun render(list: ReaderChapterList) {
         val chapterAdapter = adapter ?: return
-        val current = ChapterIndex.currentIndex(list.entries, currentPage())
+        val page0 = currentPage()
+        val current = ChapterIndex.currentIndex(list.entries, page0)
         val rowsChanged = chapterAdapter.list.entries != list.entries
-        chapterAdapter.update(list, current)
+        chapterAdapter.update(list, current, page0)
         if (rowsChanged && !userScrolled && current >= 0) {
             dialog?.listView?.setSelection(current)
         }
@@ -106,12 +110,14 @@ class ReaderChaptersController(
         var list = ReaderChapterList()
             private set
         private var current = -1
+        private var page0 = 0
 
         private val hasStatusRow: Boolean get() = list.loading || list.failed
 
-        fun update(list: ReaderChapterList, current: Int) {
+        fun update(list: ReaderChapterList, current: Int, page0: Int) {
             this.list = list
             this.current = current
+            this.page0 = page0
             // ListView in an AlertDialog: the RecyclerView rule does not apply.
             notifyDataSetChanged()
         }
@@ -153,7 +159,14 @@ class ReaderChaptersController(
                 page.text = null
             } else {
                 title.text = chapter.title.ifBlank { activity.getString(R.string.reader_chapters_untitled) }
-                page.text = activity.getString(R.string.reader_chapter_page, chapter.page0 + 1)
+                // The member being read shows the place inside it, not where it starts in
+                // the tank. One call for both: the plain format ignores the second number.
+                val inside = chapter.pageInside(page0)
+                page.text = activity.getString(
+                    if (inside > 0) R.string.reader_chapter_member_page else R.string.reader_chapter_page,
+                    if (inside > 0) inside else chapter.page0 + 1,
+                    chapter.pageCount,
+                )
             }
             return row
         }

@@ -779,7 +779,11 @@ class Widgets:
         self.check("chapters: tank list shows members and nested chapters")
         self.tap(*centre(self.need_text("Three Middle")))
         self.expect_page(5, "tank jump into the second member")
-        self.jump_to_chapter("Mock Archive 2", 1, "tank jump back to the first member")
+        self.tap_menu_button("reader_top_bar_toc")
+        self.need_text("2 / 3")                 # global page 5 is the second member's page 2 of 3
+        self.check("chapters: the member being read shows the page inside it")
+        self.tap(*centre(self.need_text("Mock Archive 2")))
+        self.expect_page(1, "tank jump back to the first member")
         self.back(2)
         self.need("read", 10)
         self.back()
