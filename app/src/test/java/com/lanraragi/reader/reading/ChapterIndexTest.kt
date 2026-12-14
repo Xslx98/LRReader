@@ -57,8 +57,8 @@ class ChapterIndexTest {
         )
         assertEquals(
             listOf(
-                ReaderChapter("title-a", 0),
-                ReaderChapter("title-b", 10),
+                ReaderChapter("title-a", 0, pageCount = 10),
+                ReaderChapter("title-b", 10, pageCount = 20),
                 ReaderChapter("b1", 10, depth = 1),
                 ReaderChapter("b5", 14, depth = 1),
             ),
@@ -76,8 +76,8 @@ class ChapterIndexTest {
         map.correct(0, 6)
         assertEquals(
             listOf(
-                ReaderChapter("title-a", 0),
-                ReaderChapter("title-b", 6),
+                ReaderChapter("title-a", 0, pageCount = 6),
+                ReaderChapter("title-b", 6, pageCount = 20),
                 ReaderChapter("b2", 7, depth = 1),
             ),
             ChapterIndex.forTank(members("a", "b"), map, tocs),
@@ -91,8 +91,8 @@ class ChapterIndexTest {
         map.removeMember(1)
         assertEquals(
             listOf(
-                ReaderChapter("title-a", 0),
-                ReaderChapter("title-c", 10),
+                ReaderChapter("title-a", 0, pageCount = 10),
+                ReaderChapter("title-c", 10, pageCount = 5),
                 ReaderChapter("c3", 12, depth = 1),
             ),
             ChapterIndex.forTank(members("a", "c"), map, tocs),
@@ -105,7 +105,7 @@ class ChapterIndexTest {
         val members = members("a", "b")
         assertEquals(emptyList<ReaderChapter>(), ChapterIndex.forTank(members, map, emptyMap()))
         map.correct(1, 4)
-        assertEquals(listOf(ReaderChapter("title-b", 0)), ChapterIndex.forTank(members, map, emptyMap()))
+        assertEquals(listOf(ReaderChapter("title-b", 0, pageCount = 4)), ChapterIndex.forTank(members, map, emptyMap()))
     }
 
     // ── currentIndex ─────────────────────────────────────────────────

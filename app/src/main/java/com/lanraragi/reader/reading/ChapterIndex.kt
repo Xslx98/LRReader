@@ -33,7 +33,7 @@ object ChapterIndex {
             val count = map.pageCountOf(index)
             if (count <= 0) return@forEachIndexed
             val start = map.memberStart(index)
-            add(ReaderChapter(title = member.title, page0 = start))
+            add(ReaderChapter(title = member.title, page0 = start, pageCount = count))
             fromToc(tocs[member.arcid].orEmpty(), count).forEach { chapter ->
                 add(ReaderChapter(title = chapter.title, page0 = start + chapter.page0, depth = 1))
             }

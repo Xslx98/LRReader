@@ -1061,6 +1061,7 @@
     <string name="reader_chapters_loading">Loading chapters…</string>
     <string name="reader_chapters_failed">Couldn\'t load chapters. Tap to retry.</string>
     <string name="reader_chapter_page" translatable="false">%1$d</string>
+    <string name="reader_chapter_member_page" translatable="false">%1$d / %2$d</string>
     <string name="reader_top_bar_page">Page %1$d / %2$d</string>
     <string name="reader_top_bar_pages">Page %1$d-%2$d / %3$d</string>
     <string name="cd_reader_page">Page %1$d of %2$d</string>

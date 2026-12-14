@@ -82,10 +82,16 @@
 # clear search history from the search bar's right icon. main had 397 B of
 # dex headroom left (CI 3934132 vs the 3934529 limit); #285 grows the local
 # arm64 release by dex +1800 B (3935932). Only dex moves.
+# 2026-12-14 (owner-approved): dex +8192 B (3884576 -> 3892768) for the page
+# inside the tank member being read in the reader's chapter list. main had
+# 140 B of dex headroom left (local arm64 release 3942704 vs the 3942844
+# limit); the change grows it by 224 B after trimming from 904 B (3942928):
+# ReaderChapter's page count 88 B, the row text 54 B, the re-render under auto
+# page-turn 44 B. apk.download fits (2610823 vs 2610969). Only dex moves.
 tolerance.percent 1.5
 apk.file        5377768
 apk.download    2572384
-dex             3884576
+dex             3892768
 lib                6400
 res             1374000
 assets            14512

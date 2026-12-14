@@ -40,7 +40,7 @@ class TankChaptersTest {
         publish = { published = it },
     )
 
-    private val memberRows = listOf(ReaderChapter("A", 0), ReaderChapter("B", 10))
+    private val memberRows = listOf(ReaderChapter("A", 0, pageCount = 10), ReaderChapter("B", 10, pageCount = 20))
 
     @Test
     fun `members are listed without any fetch and the entry point is always offered`() {
@@ -137,9 +137,9 @@ class TankChaptersTest {
         scope.runCurrent()
         assertEquals(
             listOf(
-                ReaderChapter("A", 0),
+                ReaderChapter("A", 0, pageCount = 10),
                 ReaderChapter("edited", 1, depth = 1),
-                ReaderChapter("B", 10),
+                ReaderChapter("B", 10, pageCount = 20),
             ),
             published.entries,
         )
