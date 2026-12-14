@@ -29,4 +29,18 @@ class DownloadOrderRotationTest {
         assertEquals(emptyMap<String, Long>(), DownloadOrderRotation.rotatedTimes(rows, 0, 4))
         assertEquals(emptyMap<String, Long>(), DownloadOrderRotation.rotatedTimes(rows, -1, 2))
     }
+
+    // Legacy rows from one batch share a millisecond: the drag still holds.
+    @Test
+    fun slotsSharingATime_arePulledApartSoTheNewOrderHolds() {
+        val tied = listOf("x" to 500L, "a" to 300L, "b" to 300L, "c" to 300L, "d" to 100L)
+        assertEquals(
+            mapOf("b" to 300L, "a" to 299L),
+            DownloadOrderRotation.rotatedTimes(tied, 1, 2),
+        )
+        assertEquals(
+            mapOf("c" to 300L, "a" to 299L, "b" to 298L),
+            DownloadOrderRotation.rotatedTimes(tied, 3, 1),
+        )
+    }
 }
