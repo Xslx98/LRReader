@@ -51,6 +51,9 @@ class ReaderChaptersController(
         }
     }
 
+    /** The reader reported something, a page turn included: an open list marks the new place. */
+    fun onReaderChanged() = render(provider.chapters.value)
+
     fun clear() {
         dialog?.dismiss()
         dialog = null

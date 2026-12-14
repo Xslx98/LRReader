@@ -808,6 +808,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                 NOTIFY_KEY_TAP_ERROR_TEXT -> mGalleryProvider?.forceRequest(mValue)
                 NOTIFY_KEY_PAGE_TRANSFORMS -> mStampsCoordinator.onPageTransformsChanged()
             }
+            // Auto page-turn keeps turning under the open chapter list.
+            mChapters?.onReaderChanged()
             mNotifyTaskPool.release(this)
         }
     }
