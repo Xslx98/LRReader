@@ -27,6 +27,7 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.domain.TagGroup
+import com.lanraragi.reader.domain.tagText
 import com.lanraragi.reader.ui.scene.BaseScene
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListSceneDialog
 import com.lanraragi.framework.widget.AutoWrapLayout
@@ -68,7 +69,7 @@ object GalleryTagHelper {
     /**
      * Appends one namespace row per group to [tagsLayout] (below what it
      * already holds), the chips wired to [clickListener] /
-     * [longClickListener] with the `namespace:value` tag in [R.id.tag].
+     * [longClickListener] with the tag ([tagText]) in [R.id.tag].
      */
     fun appendTagGroups(
         context: Context,
@@ -111,7 +112,7 @@ object GalleryTagHelper {
 
                 tag.text = readableTag ?: tagStr
                 tag.background = RoundSideRectDrawable(colorTag)
-                tag.setTag(R.id.tag, tg.namespace + ":" + tagStr)
+                tag.setTag(R.id.tag, tagText(tg.namespace, tagStr))
                 tag.setOnClickListener(clickListener)
                 tag.setOnLongClickListener(longClickListener)
             }

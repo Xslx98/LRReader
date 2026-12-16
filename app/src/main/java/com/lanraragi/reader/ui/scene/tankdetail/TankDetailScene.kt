@@ -53,6 +53,7 @@ import com.lanraragi.reader.ui.GalleryOpenHelper
 import com.lanraragi.reader.ui.scene.BaseScene
 import com.lanraragi.reader.ui.scene.TankDialogs
 import com.lanraragi.reader.archive.ListUrlBuilder
+import com.lanraragi.reader.archive.TagQuery
 import com.lanraragi.reader.ui.scene.gallery.detail.CategoryDialogHelper
 import com.lanraragi.reader.domain.FavoriteState
 import com.lanraragi.reader.ui.scene.gallery.detail.GalleryDetailScene
@@ -839,7 +840,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
     private fun openTagSearch(tag: String) {
         val lub = ListUrlBuilder()
         lub.mode = ListUrlBuilder.MODE_TAG
-        lub.keyword = tag
+        lub.keyword = TagQuery.exact(tag)
         GalleryListScene.startScene(this, lub)
     }
 

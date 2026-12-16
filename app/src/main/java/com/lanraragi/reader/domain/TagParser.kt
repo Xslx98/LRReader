@@ -50,11 +50,17 @@ fun groupFlatTags(simpleTags: Array<String>?): Map<String, List<String>> {
  * would otherwise read back as a namespace.
  */
 fun flattenTagGroups(tags: Map<String, List<String>>): List<String> =
-    tags.flatMap { (namespace, values) ->
-        values.map { value ->
-            if (namespace == BARE_TAG_BUCKET && ':' !in value) value else "$namespace:$value"
-        }
-    }
+    tags.flatMap { (namespace, values) -> values.map { tagText(namespace, it) } }
+
+/**
+ * One grouped tag as the server stores it: `namespace:value`, or the value
+ * alone for the [BARE_TAG_BUCKET], a namespace only the app has, unless the
+ * value would then read back as a namespace of its own (a leading colon, as
+ * in `:d`, does not). The few tags really stored as `misc:value` group the
+ * same way and come out bare too.
+ */
+fun tagText(namespace: String, value: String): String =
+    if (namespace == BARE_TAG_BUCKET && value.indexOf(':') <= 0) value else "$namespace:$value"
 
 /**
  * Strip the namespace prefix from a `namespace:value` tag, returning the

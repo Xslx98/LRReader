@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import com.lanraragi.reader.domain.splitNamespace
+import com.lanraragi.reader.domain.tagText
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -35,6 +36,8 @@ class GalleryTagChipHelper(private val callback: Callback) {
         fun closeDrawer(gravity: Int)
         fun getUrlBuilder(): ListUrlBuilder?
         fun getContentHelper(): GalleryListDataHelper?
+        /** What a tapped tag searches here. */
+        fun tagKeyword(tag: String): String
         fun isFilterOpen(): Boolean
         fun buildFilterSearch(tagName: String): String
         fun updateFilterDisplay()
@@ -131,7 +134,7 @@ class GalleryTagChipHelper(private val callback: Callback) {
         }
         // Walk the namespace map rather than flatTags: the translation lookup
         // needs the namespace (`series:` vs `artist:` pick different dataset
-        // prefixes), while click/long-click keep passing the bare value as before.
+        // prefixes), and so does the tag search a tap starts.
         val translate = AppearanceSettings.getShowTagTranslations()
         if (translate) ensureEhTags()
         var index = 0
@@ -146,8 +149,9 @@ class GalleryTagChipHelper(private val callback: Callback) {
                 } else {
                     tagName
                 }
-                chip.setOnClickListener { onTagClick(tagName) }
-                chip.setOnLongClickListener { onTagLongClick(tagName) }
+                val tag = tagText(namespace, tagName)
+                chip.setOnClickListener { onTagClick(tag) }
+                chip.setOnLongClickListener { onTagLongClick(tag) }
                 tagFlowLayout.addView(chip, index++)
             }
         }
@@ -171,7 +175,7 @@ class GalleryTagChipHelper(private val callback: Callback) {
             urlBuilder.set(callback.buildFilterSearch(tagName), ListUrlBuilder.MODE_FILTER)
             callback.updateFilterDisplay()
         } else {
-            urlBuilder.set(tagName)
+            urlBuilder.set(callback.tagKeyword(tagName))
         }
 
         urlBuilder.pageIndex = 0

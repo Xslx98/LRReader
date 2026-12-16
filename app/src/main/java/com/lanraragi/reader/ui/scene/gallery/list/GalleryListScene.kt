@@ -381,13 +381,10 @@ open class GalleryListScene : BaseScene(),
             return
         }
 
-        var keyword = builder.keyword
+        val keyword = builder.keyword
         val category = builder.category
 
         if (!keyword.isNullOrEmpty() && ::searchBar.isInitialized) {
-            if (builder.mode == ListUrlBuilder.MODE_TAG) {
-                keyword = GallerySearchHelper.wrapTagKeyword(keyword)
-            }
             searchBar.setText(keyword)
             searchBar.cursorToEnd()
         }
