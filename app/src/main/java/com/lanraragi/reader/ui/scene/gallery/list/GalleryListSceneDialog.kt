@@ -22,7 +22,7 @@ class GalleryListSceneDialog(val baseScene: BaseScene) {
 
     fun showTagLongPressDialog(ehTags: TagTranslationDatabase?) {
         val title = if (AppearanceSettings.getShowTagTranslations()) {
-            TagTranslationUtil.getTagCN(tagName, ehTags) + "(" + tagName + ")"
+            TagTranslationUtil.withOriginal(tagName.orEmpty(), ehTags)
         } else {
             tagName
         }

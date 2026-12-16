@@ -29,6 +29,13 @@ object TagTranslationUtil {
         }
     }
 
+    /** The translated [tag] with the original behind it, or the original alone when nothing translates. */
+    fun withOriginal(tag: String, ehTags: TagTranslationDatabase?): String {
+        val parts = splitNamespace(tag)
+        val translated = if (parts.size == 2) getTagCN(parts, ehTags) else getTagCNBody(parts, ehTags)
+        return if (translated == tag) tag else "$translated($tag)"
+    }
+
     /** One tag value under [namespace]; the original [value] when there is no translation. */
     @JvmStatic
     fun translateValue(namespace: String?, value: String, ehTags: TagTranslationDatabase?): String {

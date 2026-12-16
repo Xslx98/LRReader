@@ -68,6 +68,14 @@ class TagTranslationUtilTest {
     }
 
     @Test
+    fun `withOriginal shows the original once when nothing translates`() {
+        assertEquals("艺术家:朝凪(artist:asanagi)", TagTranslationUtil.withOriginal("artist:asanagi", sample))
+        assertEquals("全彩(full color)", TagTranslationUtil.withOriginal("full color", sample))
+        assertEquals("group:nobody", TagTranslationUtil.withOriginal("group:nobody", sample))
+        assertEquals("full color", TagTranslationUtil.withOriginal("full color", null))
+    }
+
+    @Test
     fun `translateValue is the single-tag entry point for list chips`() {
         assertEquals("朝凪", TagTranslationUtil.translateValue("artist", "asanagi", sample))
         assertEquals("asanagi", TagTranslationUtil.translateValue("group", "asanagi", sample))
