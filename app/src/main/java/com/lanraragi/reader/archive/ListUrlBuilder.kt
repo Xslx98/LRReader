@@ -25,7 +25,7 @@ class ListUrlBuilder : Cloneable, Parcelable {
 
     @IntDef(
         MODE_NORMAL, MODE_UPLOADER, MODE_TAG, MODE_FILTER,
-        MODE_WHATS_HOT, MODE_SUBSCRIPTION, MODE_TOP_LIST
+        MODE_WHATS_HOT, MODE_SUBSCRIPTION, MODE_TOP_LIST, MODE_UNTAGGED
     )
     @Retention(AnnotationRetention.SOURCE)
     private annotation class Mode
@@ -259,6 +259,8 @@ class ListUrlBuilder : Cloneable, Parcelable {
         const val MODE_FILTER = 0x6
         const val MODE_TOP_LIST = 0x7
 
+        /** The archives the server calls untagged: without a content tag (`untaggedonly`). */
+        const val MODE_UNTAGGED = 0x8
 
         @JvmField
         val CREATOR: Parcelable.Creator<ListUrlBuilder> = object : Parcelable.Creator<ListUrlBuilder> {

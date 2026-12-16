@@ -90,8 +90,8 @@ class GalleryListLoader(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
-    /** The two `/api/search` inputs a [ListUrlBuilder] contributes. */
-    data class SearchInputs(val filter: String?, val categoryId: String?)
+    /** The `/api/search` inputs a [ListUrlBuilder] contributes. */
+    data class SearchInputs(val filter: String?, val categoryId: String?, val untaggedOnly: Boolean = false)
 
     /**
      * Dense-page-index → raw-offset mapping. The server decides how many rows
@@ -148,6 +148,7 @@ class GalleryListLoader(
             category = query.search.categoryId,
             sortby = query.sortBy,
             order = query.order,
+            untaggedonly = query.search.untaggedOnly,
         )
         // Every refresh restarts at page 0; a stale chain from the previous
         // result set must not leak into the new one.
@@ -162,6 +163,7 @@ class GalleryListLoader(
                         category = issued.category,
                         sortby = issued.sortby,
                         order = issued.order,
+                        untaggedonly = issued.untaggedonly,
                     ),
                     // The list counts dense page indexes (0,1,2,…) but the
                     // server is addressed by raw item offsets (NET-2).
@@ -250,7 +252,8 @@ class GalleryListLoader(
         @JvmStatic
         fun searchInputsFor(urlBuilder: ListUrlBuilder?): SearchInputs = SearchInputs(
             filter = urlBuilder?.keyword?.trim()?.takeIf { it.isNotEmpty() },
-            categoryId = urlBuilder?.categoryId?.takeIf { it.isNotBlank() }
+            categoryId = urlBuilder?.categoryId?.takeIf { it.isNotBlank() },
+            untaggedOnly = urlBuilder?.mode == ListUrlBuilder.MODE_UNTAGGED,
         )
     }
 }

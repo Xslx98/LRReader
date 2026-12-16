@@ -30,6 +30,10 @@ object LRRTagCache : Cacheable {
     @Volatile
     private var snapshot: CacheSnapshot = CacheSnapshot(emptyList(), emptyList())
 
+    /** Base URL [snapshot] came from: adding or editing a server makes another one active without [clear]. */
+    @Volatile
+    private var snapshotUrl: String? = null
+
     @Volatile
     private var lastFetchTime: Long = 0
 
@@ -74,21 +78,9 @@ object LRRTagCache : Cacheable {
             refreshMutex.withLock {
                 // Double-check after acquiring lock
                 if (needsRefresh()) {
-                    lastAttemptTime = System.currentTimeMillis()
-                    val startedIn = generation.get()
                     try {
-                        val baseUrl = activeBaseUrl()
-                            ?: throw IOException("No server configured")
-                        val fetched = LRRDatabaseApi.getTagStats(client, baseUrl)
-                        val keys = fetched.map { "${it.namespace ?: ""}:${it.text}".lowercase() }
-                        if (generation.get() == startedIn) {
-                            snapshot = CacheSnapshot(fetched, keys)
-                            lastFetchTime = System.currentTimeMillis()
-                        }
+                        fetch(client, activeBaseUrl)
                     } catch (e: CancellationException) {
-                        // A cancelled fetch (the screen that asked went away) did not
-                        // reach the server: the next open retries at once, not after RETRY_MS.
-                        lastAttemptTime = 0
                         throw e // never swallow cooperative cancellation
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to fetch tag stats: ${e.message}")
@@ -98,6 +90,52 @@ object LRRTagCache : Cacheable {
             }
         }
         return snapshot.tags
+    }
+
+    /**
+     * The tags for a screen that shows them, which [getTags] cannot serve: it
+     * hides a failed fetch and takes a server without tags for an empty
+     * cache. Throws when a fetch was needed and failed, except that an
+     * unforced call falls back to the tags of an earlier one from the same server.
+     */
+    suspend fun requireTags(
+        client: OkHttpClient,
+        force: Boolean,
+        activeBaseUrl: () -> String?,
+    ): List<LRRTagStat> = refreshMutex.withLock {
+        val loaded = lastFetchTime != 0L && snapshotUrl == activeBaseUrl()
+        if (!force && loaded && System.currentTimeMillis() - lastFetchTime <= TTL_MS) return@withLock snapshot.tags
+        try {
+            fetch(client, activeBaseUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (force || !loaded) throw e
+            Log.w(TAG, "Showing the earlier tag stats")
+            snapshot.tags
+        }
+    }
+
+    /** One fetch, published unless the server changed meanwhile. Call with [refreshMutex] held. */
+    private suspend fun fetch(client: OkHttpClient, activeBaseUrl: () -> String?): List<LRRTagStat> {
+        lastAttemptTime = System.currentTimeMillis()
+        val startedIn = generation.get()
+        try {
+            val baseUrl = activeBaseUrl() ?: throw IOException("No server configured")
+            val fetched = LRRDatabaseApi.getTagStats(client, baseUrl)
+            val keys = fetched.map { "${it.namespace ?: ""}:${it.text}".lowercase() }
+            if (generation.get() == startedIn) {
+                snapshot = CacheSnapshot(fetched, keys)
+                snapshotUrl = baseUrl
+                lastFetchTime = System.currentTimeMillis()
+            }
+            return fetched
+        } catch (e: CancellationException) {
+            // A cancelled fetch (the screen that asked went away) did not
+            // reach the server: the next open retries at once, not after RETRY_MS.
+            lastAttemptTime = 0
+            throw e
+        }
     }
 
     /**

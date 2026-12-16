@@ -64,6 +64,13 @@ class GallerySearchHelperTitleTest {
     }
 
     @Test
+    fun `the untagged list has a name of its own`() {
+        val builder = ListUrlBuilder().apply { mode = ListUrlBuilder.MODE_UNTAGGED }
+
+        assertEquals(resources.getString(R.string.stats_untagged_title), title(builder))
+    }
+
+    @Test
     fun `keyword without a category is unchanged`() {
         assertEquals("touhou", title(ListUrlBuilder().apply { keyword = "touhou" }))
     }

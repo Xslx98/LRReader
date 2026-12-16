@@ -8,9 +8,8 @@ import org.junit.Test
 
 /**
  * Tag-preference derivation (issue #19): each history archive contributes 1
- * count per tag (no weighting); the structural namespaces date_added /
- * timestamp / source / language are excluded; results group into top-5
- * artists, top-5 series+parody, top-10 namespace-less ("misc") tags.
+ * count per tag (no weighting), in the library's categories, without the
+ * bookkeeping namespaces and those that say nothing about taste.
  */
 class TagPreferenceCalculatorTest {
 
@@ -25,91 +24,67 @@ class TagPreferenceCalculatorTest {
         ),
     )
 
+    private fun compute(vararg tags: Map<String, List<String>>, excluded: Set<String> = emptySet()) =
+        TagPreferenceCalculator.compute(
+            tags.mapIndexed { i, map -> rowWithTags(i.toString().padStart(40, '0'), map) }, excluded,
+        ).associate { category -> category.namespace to category.tags.map { it.value to it.count } }
+
     @Test
     fun structuralNamespaces_neverAppear() {
-        val stats = TagPreferenceCalculator.compute(
-            listOf(
-                rowWithTags(
-                    "a".repeat(40),
-                    mapOf(
-                        "date_added" to listOf("2024-01-01"),
-                        "timestamp" to listOf("123"),
-                        "source" to listOf("site"),
-                        "language" to listOf("chinese"),
-                        "artist" to listOf("alice"),
-                    )
-                )
+        val stats = compute(
+            mapOf(
+                "date_added" to listOf("2024-01-01"),
+                "timestamp" to listOf("123"),
+                "source" to listOf("site"),
+                "language" to listOf("chinese"),
+                "category" to listOf("manga"),
+                "event" to listOf("c99"),
+                "artist" to listOf("alice"),
             )
         )
 
-        assertEquals(listOf("alice"), stats.artists.map { it.tag })
-        assertTrue(stats.misc.isEmpty())
-        assertTrue(stats.series.isEmpty())
+        assertEquals(mapOf("artist" to listOf("alice" to 1)), stats)
     }
 
     @Test
     fun serverExcludedNamespaces_alsoDropped_caseInsensitively() {
         // The admin excluded "artist" and "misc" server-side; the local stats
         // page must agree instead of surfacing namespaces the server hides.
-        val stats = TagPreferenceCalculator.compute(
-            listOf(
-                rowWithTags(
-                    "a".repeat(40),
-                    mapOf("artist" to listOf("alice"), "Misc" to listOf("full color"), "series" to listOf("touhou")),
-                )
-            ),
-            serverExcludedNamespaces = setOf("artist", "misc"),
+        val stats = compute(
+            mapOf("Artist" to listOf("alice"), "Misc" to listOf("full color"), "series" to listOf("touhou")),
+            excluded = setOf("artist", "misc"),
         )
 
-        assertTrue(stats.artists.isEmpty())
-        assertTrue(stats.misc.isEmpty())
-        assertEquals(listOf("touhou"), stats.series.map { it.tag })
+        assertEquals(mapOf("series" to listOf("touhou" to 1)), stats)
     }
 
     @Test
     fun countsOncePerArchive_groupsAndOrdersDeterministically() {
-        val rows = listOf(
-            rowWithTags("a".repeat(40), mapOf("artist" to listOf("alice"), "misc" to listOf("full color"))),
-            rowWithTags("b".repeat(40), mapOf("artist" to listOf("alice", "bob"), "series" to listOf("touhou"))),
-            rowWithTags("c".repeat(40), mapOf("parody" to listOf("touhou"), "misc" to listOf("full color"))),
+        val stats = compute(
+            mapOf("artist" to listOf("alice"), "misc" to listOf("full color")),
+            mapOf("artist" to listOf("alice", "bob"), "series" to listOf("touhou")),
+            mapOf("parody" to listOf("touhou"), "misc" to listOf("full color")),
         )
 
-        val stats = TagPreferenceCalculator.compute(rows)
-
-        assertEquals(listOf("alice" to 2, "bob" to 1), stats.artists.map { it.tag to it.count })
-        // series + parody merge into one group
-        assertEquals(listOf("touhou" to 2), stats.series.map { it.tag to it.count })
-        assertEquals(listOf("full color" to 2), stats.misc.map { it.tag to it.count })
+        assertEquals(listOf("artist", "parody", "series", ""), stats.keys.toList())
+        assertEquals(listOf("alice" to 2, "bob" to 1), stats["artist"])
+        // A tag without a namespace is a category of its own, not "misc".
+        assertEquals(listOf("full color" to 2), stats[""])
     }
 
+    /** The snapshots keep the case a tag was written in; the server counts in lowercase. */
     @Test
-    fun topN_limitsApply() {
-        val rows = (1..12).map { i ->
-            rowWithTags(
-                i.toString().padStart(40, '0'),
-                mapOf("misc" to (1..i).map { "tag-$it" })
-            )
-        }
-
-        val stats = TagPreferenceCalculator.compute(rows)
-
-        assertEquals(10, stats.misc.size)
-        // tag-1 appears in all 12 archives - it leads
-        assertEquals("tag-1", stats.misc.first().tag)
-        assertEquals(12, stats.misc.first().count)
-    }
-
-    @Test
-    fun duplicateValuesWithinOneArchive_countOnce() {
-        val stats = TagPreferenceCalculator.compute(
-            listOf(rowWithTags("a".repeat(40), mapOf("artist" to listOf("alice", "alice"))))
+    fun spellingsThatDifferInCase_areOneTag_countedOncePerArchive() {
+        val stats = compute(
+            mapOf("artist" to listOf("Alice", "alice"), "Artist" to listOf("ALICE")),
+            mapOf("artist" to listOf("alice")),
         )
-        assertEquals(listOf("alice" to 1), stats.artists.map { it.tag to it.count })
+
+        assertEquals(mapOf("artist" to listOf("alice" to 2)), stats)
     }
 
     @Test
-    fun emptyRows_produceEmptyGroups() {
-        val stats = TagPreferenceCalculator.compute(emptyList())
-        assertTrue(stats.artists.isEmpty() && stats.series.isEmpty() && stats.misc.isEmpty())
+    fun emptyRows_produceNoCategories() {
+        assertTrue(compute().isEmpty())
     }
 }

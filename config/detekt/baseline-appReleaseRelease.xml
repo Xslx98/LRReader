@@ -376,7 +376,6 @@
     <ID>UseCheckOrError:DownloadAdapter.kt$DownloadAdapter$throw IllegalStateException("Cannot get LayoutInflater: Fragment is not attached and Context/Activity is null")</ID>
     <ID>UseCheckOrError:DownloadService.kt$DownloadService$throw IllegalStateException("No bindService")</ID>
     <ID>UseIsNullOrEmpty:GalleryTagChipHelper.kt$GalleryTagChipHelper$tgList == null || tgList.isEmpty()</ID>
-    <ID>UseIsNullOrEmpty:ReadingStatsScene.kt$ReadingStatsScene$stats == null || stats.totalArchives == 0</ID>
     <ID>UseOrEmpty:Archive.kt$Archive$parcel.readString() ?: ""</ID>
     <ID>UseOrEmpty:Archive.kt$Archive.Companion$parcel.readString() ?: ""</ID>
     <ID>UseOrEmpty:CategoryDialogHelper.kt$CategoryDialogHelper$staticCats[i].name ?: ""</ID>

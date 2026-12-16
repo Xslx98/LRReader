@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -84,6 +85,64 @@ class LRRTagCacheFetchTest {
         fetch.join()
 
         assertTrue(LRRTagCache.suggest("jo").isEmpty())
+    }
+
+    @Test
+    fun requireTags_reportsAFailedFirstFetch_thenServesTheCache() = runBlocking {
+        activeUrl = server.url("/").toString()
+        server.enqueue(MockResponse().setResponseCode(500))
+        val failure = runCatching { LRRTagCache.requireTags(client, force = false, ::activeUrl) }
+        assertTrue(failure.exceptionOrNull() is IOException)
+
+        // No back-off: the user sees the error and asks again.
+        server.enqueue(MockResponse().setBody("[]"))
+        assertTrue(LRRTagCache.requireTags(client, force = false, ::activeUrl).isEmpty())
+        // A server without tags is an answer, not an empty cache.
+        assertTrue(LRRTagCache.requireTags(client, force = false, ::activeUrl).isEmpty())
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun requireTags_forced_asksAgain_andReportsTheFailure() = runBlocking {
+        activeUrl = server.url("/").toString()
+        server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
+        server.enqueue(MockResponse().setResponseCode(500))
+        LRRTagCache.requireTags(client, force = false, ::activeUrl)
+
+        val failure = runCatching { LRRTagCache.requireTags(client, force = true, ::activeUrl) }
+
+        assertTrue(failure.exceptionOrNull() is IOException)
+        // The failure costs the cache nothing.
+        assertEquals("john", LRRTagCache.requireTags(client, force = false, ::activeUrl).single().text)
+    }
+
+    /** Adding or editing a server makes it active without clearing the cache. */
+    @Test
+    fun requireTags_neverServesAnotherServersTags() = runBlocking {
+        activeUrl = server.url("/one").toString()
+        server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
+        LRRTagCache.requireTags(client, force = false, ::activeUrl)
+
+        activeUrl = server.url("/two").toString()
+        server.enqueue(MockResponse().setResponseCode(500))
+        val failure = runCatching { LRRTagCache.requireTags(client, force = false, ::activeUrl) }
+        assertTrue(failure.exceptionOrNull() is IOException)
+
+        server.enqueue(MockResponse().setBody("[]"))
+        assertTrue(LRRTagCache.requireTags(client, force = false, ::activeUrl).isEmpty())
+    }
+
+    /** Old tags beat none when the server is away. */
+    @Test
+    fun requireTags_unforced_fallsBackToExpiredTags() = runBlocking {
+        activeUrl = server.url("/").toString()
+        server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
+        LRRTagCache.requireTags(client, force = false, ::activeUrl)
+        LRRTagCache::class.java.getDeclaredField("lastFetchTime").apply { isAccessible = true }.set(LRRTagCache, 1L)
+        server.enqueue(MockResponse().setResponseCode(500))
+
+        assertEquals("john", LRRTagCache.requireTags(client, force = false, ::activeUrl).single().text)
+        assertEquals(2, server.requestCount)
     }
 
     /** A fetch cancelled with its screen does not hold off the next one for the retry window. */

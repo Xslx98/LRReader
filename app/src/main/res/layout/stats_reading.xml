@@ -1,26 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Reading statistics scene (issue #18): snapshot number tiles + per-server
-     breakdown + recently-completed list. Text-only, no chart widgets. -->
+<!-- The reading side of the statistics page (issue #18): number tiles, per-server
+     breakdown, recently completed, preferred tags. One slot per screen state
+     (StateListLayout.render). -->
 
-<LinearLayout
+<!-- Wrapped: an include replaces the id of its root, and the slots are found by id. -->
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:layout_height="match_parent">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/toolbarColor"
-        android:elevation="4dp"
-        android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
-        app:popupTheme="?attr/toolbarPopupTheme"
-        app:titleTextColor="?android:attr/textColorPrimary"
-        app:navigationIconTint="?attr/drawableColorPrimary" />
-
-    <!-- One slot per screen state (StateListLayout.render) -->
     <com.lanraragi.reader.widget.StateListLayout
         android:id="@+id/state_list"
         android:layout_width="match_parent"
@@ -56,11 +44,16 @@
         android:textColor="?android:attr/textColorSecondary"
         android:visibility="gone" />
 
-    <ScrollView
+    <FrameLayout
         android:id="@+id/state_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="gone">
+
+    <ScrollView
+        android:id="@+id/stats_reading_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -178,7 +171,15 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <!-- Tag-preference section lands with issue #19 -->
+            <TextView
+                android:id="@+id/section_tag_preference"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/tag_preference_container"
                 android:layout_width="match_parent"
@@ -189,6 +190,8 @@
 
     </ScrollView>
 
+    </FrameLayout>
+
     </com.lanraragi.reader.widget.StateListLayout>
 
-</LinearLayout>
+</FrameLayout>
