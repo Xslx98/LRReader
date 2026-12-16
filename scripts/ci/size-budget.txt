@@ -92,12 +92,18 @@
 # search fixes): apk.download +8192 B (2572384 -> 2580576). main had about
 # 150 B of download headroom left; the local arm64 release measures 2612448
 # with PR 1 and 2612652 with PR 2 vs the 2610969 limit. Only apk.download moves.
+# 2026-12-16 (same approval, PR 3: the library statistics page, 31 strings in
+# 10 locales): apk.file +65536 B (5377768 -> 5443304), apk.download +24576 B
+# (2580576 -> 2605152), dex +24576 B (3892768 -> 3917344) and res +24576 B
+# (1374000 -> 1398576). Local arm64 release, PR 2 -> PR 3: apk.file 5457799 ->
+# 5514383, apk.download 2612652 -> 2637368, dex 3943956 -> 3969056, res
+# 1392251 -> 1414950. The other budgets stay.
 tolerance.percent 1.5
-apk.file        5377768
-apk.download    2580576
-dex             3892768
+apk.file        5443304
+apk.download    2605152
+dex             3917344
 lib                6400
-res             1374000
+res             1398576
 assets            14512
 other              3600
 dex.method_refs   26456
