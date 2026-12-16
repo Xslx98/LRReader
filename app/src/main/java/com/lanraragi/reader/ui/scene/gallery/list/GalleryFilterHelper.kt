@@ -48,7 +48,7 @@ class GalleryFilterHelper(
         fab.setImageResource(resId)
     }
 
-    /** Adds a tag (namespace stripped) to the filter; @return the filter's search text */
+    /** Adds a tag to the filter; @return the filter's search text */
     fun searchTagBuild(tagName: String): String = filter.add(tagName)
 
     /** Removes the last tag; false if 0 or 1 tag remains. */
