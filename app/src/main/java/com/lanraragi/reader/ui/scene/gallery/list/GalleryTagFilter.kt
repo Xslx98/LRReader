@@ -1,11 +1,11 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import androidx.lifecycle.SavedStateHandle
-import com.lanraragi.reader.domain.splitNamespace
+import com.lanraragi.reader.archive.TagQuery
 
 /**
  * The list's multi-tag filter (first entry of the FAB menu): whether it is
- * open, and the tags picked so far (namespace stripped, in order). Saved
+ * open, and the tags picked so far (as the server stores them, in order). Saved
  * with the screen, so a rotation or a process-death restore keeps it next
  * to the filtered list the url builder restores; it used to live in a
  * helper rebuilt with each view and was lost.
@@ -26,10 +26,9 @@ class GalleryTagFilter(private val saved: SavedStateHandle = SavedStateHandle())
         }
     }
 
-    /** Adds [tagName] (without its namespace) once; @return the filter's search text */
-    fun add(tagName: String): String {
-        val key = splitNamespace(tagName).last()
-        if (key !in tags) saved[KEY_TAGS] = ArrayList(tags + key)
+    /** Adds [tag] once; @return the filter's search text */
+    fun add(tag: String): String {
+        if (tag !in tags) saved[KEY_TAGS] = ArrayList(tags + tag)
         return searchText()
     }
 
@@ -40,8 +39,8 @@ class GalleryTagFilter(private val saved: SavedStateHandle = SavedStateHandle())
         return true
     }
 
-    /** The tags as the search text of [ListUrlBuilder.MODE_FILTER]. */
-    fun searchText(): String = tags.joinToString("  ")
+    /** The search text of [ListUrlBuilder.MODE_FILTER]: the archives that carry every tag. */
+    fun searchText(): String = tags.joinToString(", ") { TagQuery.exact(it) }
 
     private companion object {
         const val KEY_OPEN = "tag_filter_open"

@@ -10,19 +10,20 @@ import org.junit.Test
 class GalleryTagFilterTest {
 
     @Test
-    fun `tags are added once without their namespace, and a re-created screen keeps them`() {
+    fun `tags are added once, the search asks for every one exactly, and a re-created screen keeps them`() {
         val saved = SavedStateHandle()
         val filter = GalleryTagFilter(saved)
         filter.toggle()
 
-        assertEquals("alice", filter.add("artist:alice"))
-        assertEquals("alice  english", filter.add("language:english"))
-        assertEquals("alice  english", filter.add("artist:alice"))
+        // LANraragi separates terms by commas only: "alice  english" is one term and finds nothing.
+        assertEquals("artist:alice$", filter.add("artist:alice"))
+        assertEquals("artist:alice$, full color$", filter.add("full color"))
+        assertEquals("artist:alice$, full color$", filter.add("artist:alice"))
 
         val restored = GalleryTagFilter(saved)
         assertTrue(restored.isOpen)
-        assertEquals(listOf("alice", "english"), restored.tags)
-        assertEquals("alice  english", restored.searchText())
+        assertEquals(listOf("artist:alice", "full color"), restored.tags)
+        assertEquals("artist:alice$, full color$", restored.searchText())
     }
 
     @Test

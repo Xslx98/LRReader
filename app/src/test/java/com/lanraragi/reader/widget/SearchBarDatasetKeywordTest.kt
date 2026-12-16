@@ -19,6 +19,13 @@ class SearchBarDatasetKeywordTest {
     }
 
     @Test
+    fun `only the term after the last comma feeds the dataset`() {
+        assertEquals("gl", SearchBar.datasetKeyword("female:stockings$, gl", enabled = true))
+        assertEquals("gl", SearchBar.datasetKeyword("touhou,gl", enabled = true))
+        assertNull(SearchBar.datasetKeyword("touhou,", enabled = true))
+    }
+
+    @Test
     fun `a query ending in a namespaced or quoted token has no dataset keyword`() {
         assertNull(SearchBar.datasetKeyword("artist:foo", enabled = true))
         assertNull(SearchBar.datasetKeyword("a\"foo$\"", enabled = true))

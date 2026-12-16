@@ -32,9 +32,7 @@ internal object QuickSearchNameReconciler {
         val changed = mutableListOf<QuickSearch>()
         for (qs in list) {
             val name = qs.name ?: continue
-            val parts = splitNamespace(name)
-            if (parts.size != 2) continue
-            val translated = translate(parts)
+            val translated = translateTerms(name, translate)
             if (translated != name) {
                 qs.name = translated
                 changed.add(qs)
@@ -42,4 +40,26 @@ internal object QuickSearchNameReconciler {
         }
         return changed
     }
+
+    /**
+     * [name] with each of its `namespace:tag` terms translated and joined by
+     * a comma, as the search itself is; [name] as it is when none translates.
+     * Names saved before the comma have their terms two spaces apart, and
+     * EhViewer's `"tag$"` marks around the tag.
+     */
+    fun translateTerms(name: String, translate: (Array<String>) -> String): String {
+        var changed = false
+        val terms = name.split(TERM_SEPARATOR).filter { it.isNotEmpty() }.map { term ->
+            val plain = term.replace("\"", "").replace("$", "")
+            val parts = splitNamespace(plain)
+            val translated = if (parts.size == 2) translate(parts) else plain
+            // Compared with the parts: the split drops the spaces around the colon.
+            if (translated == parts.joinToString(":")) return@map plain
+            changed = true
+            translated
+        }
+        return if (changed) terms.joinToString(", ") else name
+    }
+
+    private val TERM_SEPARATOR = Regex(" *, *| {2,}")
 }

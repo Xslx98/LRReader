@@ -22,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
-import com.lanraragi.reader.domain.splitNamespace
 import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.content.Context
@@ -60,8 +59,8 @@ import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.card.MaterialCardView
 import com.lanraragi.reader.R
+import com.lanraragi.reader.archive.TagQuery
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
-import com.lanraragi.reader.tagtranslation.TagTranslationDatabase.Companion.NAMESPACE_TO_PREFIX
 import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.settings.AppearanceSettings
 import kotlinx.coroutines.launch
@@ -108,9 +107,36 @@ class SearchBar : MaterialCardView,
          */
         internal fun datasetKeyword(text: String, enabled: Boolean): String? {
             if (!enabled) return null
-            val words = text.split(" ").dropLastWhile { it.isEmpty() }
+            val words = lastTerm(text).split(" ").dropLastWhile { it.isEmpty() }
             val free = words.takeLastWhile { !it.contains(":") && !it.contains("$") }
             return free.joinToString(" ").trim().ifEmpty { null }
+        }
+
+        /**
+         * The term of [text] being typed, which the server's tags are searched
+         * with: what follows the last comma, or the last `$` and a space (a
+         * picked tag followed by the next word).
+         */
+        internal fun lastTerm(text: String): String =
+            text.substring(text.lastIndexOfAny(listOf(",", "$ ")) + 1).trim()
+
+        /**
+         * [text] with its end, [typed], completed to [term]. Terms are joined
+         * by a comma, the only separator the server and the downloads search know.
+         */
+        internal fun completeQuery(text: String, typed: String, term: String): String {
+            val kept = text.trimEnd().removeSuffix(typed).trimEnd(' ', ',')
+            return if (kept.isEmpty()) term else "$kept, $term"
+        }
+
+        /**
+         * What a dataset [tag] found with the free words [keyword] replaces
+         * at the end of [text]: those words, or the whole last term when that
+         * is the beginning of the tag (`female:school swims`).
+         */
+        internal fun typedFor(tag: String, text: String, keyword: String): String {
+            val term = lastTerm(text)
+            return if (tag.startsWith(term, ignoreCase = true)) term else keyword
         }
 
         /** Max history rows shown in the suggestion list (triage decision, issue #12). */
@@ -160,7 +186,8 @@ class SearchBar : MaterialCardView,
 
     private var showTranslation: Boolean
 
-    private var isComeFromDownload = false
+    /** The list behind the bar is filtered in the app (downloads, tankoubons), by plain tags. */
+    var searchesLocally = false
 
     init {
         showTranslation = AppearanceSettings.getShowTagTranslations()
@@ -246,6 +273,7 @@ class SearchBar : MaterialCardView,
         if (text.isEmpty()) return
         // The view tree's lifecycle scope: the work ends with the screen.
         val scope = findViewTreeLifecycleOwner()?.lifecycleScope ?: return
+        val serverKeyword = lastTerm(text)
         val translationDb = if (translationKeyword != null) TagTranslationDatabase.getInstance(context) else null
         lrrSuggestJob = scope.launch {
             delay(LRR_SUGGEST_DEBOUNCE_MS)
@@ -255,7 +283,7 @@ class SearchBar : MaterialCardView,
                 } else {
                     emptyList()
                 }
-                hints to LRRTagCache.suggest(text)
+                hints to LRRTagCache.suggest(serverKeyword)
             }
             run {
                 // Typed on meanwhile: a newer run owns the list.
@@ -265,14 +293,16 @@ class SearchBar : MaterialCardView,
                 val exclude = HashSet<String>()
                 for (hint in hints) {
                     exclude.add(hint.second.lowercase())
-                    mSuggestionList.add(TagSuggestion(if (showTranslation) hint.first else null, hint.second))
+                    val translated = if (showTranslation) hint.first else null
+                    val typed = typedFor(hint.second, text, translationKeyword.orEmpty())
+                    mSuggestionList.add(TagSuggestion(translated, hint.second, typed))
                     added = true
                 }
                 for (tag in tags) {
                     val ns = tag.namespace
                     val fullTag = if (ns.isNullOrEmpty()) tag.text else "$ns:${tag.text}"
                     if (fullTag.lowercase() !in exclude) {
-                        mSuggestionList.add(TagSuggestion(null, fullTag))
+                        mSuggestionList.add(TagSuggestion(null, fullTag, serverKeyword))
                         added = true
                     }
                 }
@@ -536,10 +566,6 @@ class SearchBar : MaterialCardView,
         lp.leftMargin = left
         lp.rightMargin = right
         mEditText.layoutParams = lp
-    }
-
-    fun setIsComeFromDownload(isComeFromDownload: Boolean) {
-        this.isComeFromDownload = isComeFromDownload
     }
 
     private fun applySearch() {
@@ -901,9 +927,18 @@ class SearchBar : MaterialCardView,
         }
     }
 
+    /** Puts [tag] into the query in place of [typed]. */
+    internal fun pickTag(tag: String, typed: String) {
+        val term = if (searchesLocally) tag else TagQuery.exact(tag)
+        mEditText.setText(completeQuery(mEditText.text?.toString().orEmpty(), typed, term))
+        mEditText.setSelection(mEditText.length())
+    }
+
+    /** A tag to pick; [typed] is the end of the query it was found with, and what it replaces. */
     private inner class TagSuggestion(
         val show: String?,
-        val mKeyword: String
+        val mKeyword: String,
+        private val typed: String
     ) : Suggestion() {
 
         override fun getText(textSize: Float): CharSequence? = null
@@ -916,70 +951,8 @@ class SearchBar : MaterialCardView,
             }
         }
 
-        /**
-         * 无法替换中文
-         */
-        fun removeCommonSubstring(text1: String, text2: String): String {
-            val m = text1.length
-            var match = ""
-
-            for (i in m - 1 downTo 0) {
-                val tmp = text1.substring(i, m)
-                if (!text2.contains(tmp)) {
-                    break
-                } else {
-                    match = tmp
-                }
-            }
-
-            return text1.substring(0, m - match.length)
-        }
-
-        fun replaceCommonSubstring(tagKey: String, editable: Editable): String {
-            var key = tagKey
-            if (editable.toString().contains(" ")) {
-                val builder = StringBuilder(editable)
-                val c = ' '
-                while (builder[builder.length - 1] != c) {
-                    builder.deleteCharAt(builder.length - 1)
-                }
-
-                while (builder.isNotEmpty() && builder[builder.length - 1] == c) {
-                    builder.deleteCharAt(builder.length - 1)
-                }
-
-                builder.append("  ").append(tagKey)
-                key = builder.toString()
-            }
-            return key
-        }
-
         override fun onClick() {
-            val editable = mEditText.text
-            if (editable != null) {
-                val tagKey = rebuildKeyword(mKeyword)
-                val newText = replaceCommonSubstring(tagKey, editable)
-                mEditText.setText(newText)
-                mEditText.setSelection(mEditText.text!!.length)
-            }
-        }
-
-        private fun rebuildKeyword(key: String): String {
-            val strings = splitNamespace(key)
-            if (strings.size != 2) {
-                return key
-            }
-            val tagName = strings[1]
-            if (isComeFromDownload) {
-                val groupName = strings[0]
-                return "$groupName:$tagName"
-            }
-            if (NAMESPACE_TO_PREFIX.containsKey(strings[0])) {
-                val groupName = NAMESPACE_TO_PREFIX[strings[0]]
-                return "$groupName\"$tagName\$\""
-            } else {
-                return key
-            }
+            pickTag(mKeyword, typed)
         }
 
         override fun onLongClick() {

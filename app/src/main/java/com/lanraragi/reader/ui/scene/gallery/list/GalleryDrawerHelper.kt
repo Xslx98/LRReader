@@ -1,6 +1,5 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
-import com.lanraragi.reader.domain.splitNamespace
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -130,11 +129,14 @@ class GalleryDrawerHelper(private val callback: Callback) {
             }
         }
 
+        // A picked tag is searched as `artist:name$`; the name offered for it has no marks.
+        val named = ListUrlBuilder().apply {
+            set(urlBuilder)
+            keyword = keyword?.let(TagQuery::readable)
+        }
         val builder = EditTextDialogBuilder(
             context,
-            // A tag tap searches `artist:name$`; the name offered for it has no marks.
-            GallerySearchHelper.getSuitableTitleForUrlBuilder(context.resources, urlBuilder, false)
-                ?.let { if (urlBuilder.mode == ListUrlBuilder.MODE_TAG) TagQuery.readable(it) else it },
+            GallerySearchHelper.getSuitableTitleForUrlBuilder(context.resources, named, false),
             callback.getString(R.string.quick_search)
         )
         builder.setTitle(R.string.add_quick_search_dialog_title)
@@ -161,21 +163,9 @@ class GalleryDrawerHelper(private val callback: Callback) {
 
             if (translation) {
                 val ehTags = callback.getEhTags()
-                val parts = text.split("  ").dropLastWhile { it.isEmpty() }.toTypedArray()
-                val newText = StringBuilder()
-                for (part in parts) {
-                    val tags = splitNamespace(part)
-                    for (j in tags.indices) {
-                        tags[j] = tags[j].replace("\"", "").replace("$", "")
-                    }
-                    val trans = TagTranslationUtil.getTagCN(tags, ehTags)
-                    if (newText.isEmpty()) {
-                        newText.append(trans)
-                    } else {
-                        newText.append("  ").append(trans)
-                    }
+                quickSearch.name = QuickSearchNameReconciler.translateTerms(text) { parts ->
+                    TagTranslationUtil.getTagCN(parts, ehTags)
                 }
-                quickSearch.name = newText.toString()
             } else {
                 quickSearch.name = text
             }
