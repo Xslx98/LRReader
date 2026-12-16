@@ -88,9 +88,13 @@
 # limit); the change grows it by 224 B after trimming from 904 B (3942928):
 # ReaderChapter's page count 88 B, the row text 54 B, the re-render under auto
 # page-turn 44 B. apk.download fits (2610823 vs 2610969). Only dex moves.
+# 2026-12-16 (owner-approved, statistics page plan, PRs 1 and 2: the tag
+# search fixes): apk.download +8192 B (2572384 -> 2580576). main had about
+# 150 B of download headroom left; the local arm64 release measures 2612448
+# with PR 1 and 2612652 with PR 2 vs the 2610969 limit. Only apk.download moves.
 tolerance.percent 1.5
 apk.file        5377768
-apk.download    2572384
+apk.download    2580576
 dex             3892768
 lib                6400
 res             1374000
