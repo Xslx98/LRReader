@@ -120,9 +120,10 @@ object GalleryListChrome {
 
     /**
      * Tank mode searches the loaded tanks locally: its own hint, no search
-     * history and no server tag suggestions; the right icon sorts.
+     * history, and a picked tag suggestion stays a plain tag; the right icon sorts.
      */
     private fun bindTankModeSearchBar(scene: GalleryListScene) {
+        scene.searchBar.searchesLocally = true
         scene.searchBar.setEditTextHint(R.string.tank_picker_search_hint)
     }
 }

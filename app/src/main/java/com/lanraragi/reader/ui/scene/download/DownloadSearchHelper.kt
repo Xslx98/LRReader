@@ -65,7 +65,7 @@ internal class DownloadSearchHelper(private val callback: Callback) {
         searchBar = bar
         bar.setHelper(callback.searchBarHelper)
         bar.setOnStateChangeListener(callback.searchBarStateListener)
-        bar.setIsComeFromDownload(true)
+        bar.searchesLocally = true
         bar.setEditTextHint(R.string.download_search_hint)
         bar.setLeftDrawable(drawable)
         bar.setLeftIconDecorative()
