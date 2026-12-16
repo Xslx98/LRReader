@@ -94,6 +94,9 @@ internal object GalleryListHelperFactory {
                 scene.filterHelper?.searchTagBuild(tagName) ?: tagName
             override fun updateFilterDisplay() {
                 scene.filterHelper?.updateFilterIcon()
+                // The chip sits in a popup window: the stage, which re-reads
+                // who takes back after each touch of its own, never saw the tap.
+                scene.invalidateBack()
             }
             override fun onUpdateUrlBuilder() = scene.onUpdateUrlBuilder()
             override fun setChrome(chrome: SearchChrome) = scene.viewModel.setSearchChrome(chrome)
