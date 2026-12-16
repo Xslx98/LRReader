@@ -149,6 +149,23 @@ class TankPickerRowsTest {
         assertTrue(rows.all { it.section == Section.MATCH })
     }
 
+    /** Two tag suggestions picked one after the other. */
+    @Test
+    fun `terms separated by commas all have to match`() {
+        val tanks = listOf(
+            tank("T1", "Both", tags = "female:glasses,language:english,artist:alice"),
+            tank("T2", "One", tags = "artist:alice"),
+            tank("T3", "Alice, female:glasses"),
+        )
+
+        fun search(query: String) = TankPickerRows.build(tanks, emptyList(), emptyList(), query).ids()
+
+        assertEquals(listOf("T1"), search("artist:alice, female:glasses"))
+        assertEquals(listOf("T1", "T2"), search("artist:alice, "))
+        assertEquals("a name with a comma is found as typed, and first", listOf("T3", "T1"), search("alice, female"))
+        assertEquals("a lone comma is text, not two empty terms", listOf("T3"), search(", "))
+    }
+
     @Test
     fun `hasExactName ignores case and surrounding blanks`() {
         val tanks = listOf(tank("T1", "My Series"))

@@ -110,9 +110,16 @@ object TankPickerRows {
             name.startsWith(needle) -> RANK_PREFIX
             needle in name -> RANK_INFIX
             tank.summary?.lowercase()?.contains(needle) == true -> RANK_META
-            tank.tags?.lowercase()?.contains(needle) == true -> RANK_META
+            matchesTerms(tank, needle) -> RANK_META
             else -> null
         }
+    }
+
+    /** Picked tags are joined by commas: every term has to be somewhere in the tank. */
+    private fun matchesTerms(tank: Tankoubon, needle: String): Boolean {
+        val terms = needle.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val texts = listOfNotNull(tank.name, tank.summary, tank.tags).map { it.lowercase() }
+        return terms.isNotEmpty() && terms.all { term -> texts.any { term in it } }
     }
 
     /** Natural, case-insensitive tank-name order ([TankTitleSortKey.compareNatural] alone is case-sensitive). */
