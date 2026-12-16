@@ -490,7 +490,7 @@
     <string name="stats_coverage" tools:ignore="PluralsCandidate">%1$d archives · %2$d without content tags ›</string>
     <string name="stats_coverage_full" tools:ignore="PluralsCandidate">%1$d archives</string>
     <string name="stats_coverage_low">More than half of the archives have no content tags, so the counts below cover only a small part of the library.</string>
-    <string name="stats_hide_completed_note">Finished archives are hidden in the settings, so a search can find fewer than counted here.</string>
+    <string name="stats_hide_completed_note">Completed archives are hidden in the settings, so a search can find fewer than counted here.</string>
     <string name="stats_untagged_title">Without content tags</string>
     <string name="stats_no_tags">This library has no tags to analyse</string>
     <string name="stats_no_tags_help">Tags come from the server: run a metadata plugin there, or edit the tags of an archive, then refresh.</string>

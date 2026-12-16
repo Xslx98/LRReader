@@ -426,7 +426,7 @@
     <string name="stats_coverage">%1$d archivos · %2$d sin etiquetas de contenido ›</string>
     <string name="stats_coverage_full">%1$d archivos</string>
     <string name="stats_coverage_low">Más de la mitad de los archivos no tiene etiquetas de contenido, así que los recuentos de abajo solo cubren una pequeña parte de la biblioteca.</string>
-    <string name="stats_hide_completed_note">Los archivos terminados están ocultos en los ajustes, así que una búsqueda puede encontrar menos de los contados aquí.</string>
+    <string name="stats_hide_completed_note">Los archivos completados están ocultos en los ajustes, así que una búsqueda puede encontrar menos de los contados aquí.</string>
     <string name="stats_untagged_title">Sin etiquetas de contenido</string>
     <string name="stats_no_tags">Esta biblioteca no tiene etiquetas que analizar</string>
     <string name="stats_no_tags_help">Las etiquetas vienen del servidor: ejecuta allí un complemento de metadatos o edita las etiquetas de un archivo y actualiza.</string>

@@ -30,9 +30,9 @@ object LRRTagCache : Cacheable {
     @Volatile
     private var snapshot: CacheSnapshot = CacheSnapshot(emptyList(), emptyList())
 
-    /** Base URL [snapshot] came from: adding or editing a server makes another one active without [clear]. */
+    /** Base URL of the server this cache is about: see [startOverFor]. */
     @Volatile
-    private var snapshotUrl: String? = null
+    private var serverUrl: String? = null
 
     @Volatile
     private var lastFetchTime: Long = 0
@@ -74,8 +74,9 @@ object LRRTagCache : Cacheable {
      * @return the cached tag list (may be stale if the fetch fails)
      */
     suspend fun getTags(client: OkHttpClient, activeBaseUrl: () -> String?): List<LRRTagStat> {
-        if (needsRefresh()) {
+        if (serverUrl != activeBaseUrl() || needsRefresh()) {
             refreshMutex.withLock {
+                startOverFor(activeBaseUrl())
                 // Double-check after acquiring lock
                 if (needsRefresh()) {
                     try {
@@ -103,7 +104,8 @@ object LRRTagCache : Cacheable {
         force: Boolean,
         activeBaseUrl: () -> String?,
     ): List<LRRTagStat> = refreshMutex.withLock {
-        val loaded = lastFetchTime != 0L && snapshotUrl == activeBaseUrl()
+        startOverFor(activeBaseUrl())
+        val loaded = lastFetchTime != 0L
         if (!force && loaded && System.currentTimeMillis() - lastFetchTime <= TTL_MS) return@withLock snapshot.tags
         try {
             fetch(client, activeBaseUrl)
@@ -116,6 +118,16 @@ object LRRTagCache : Cacheable {
         }
     }
 
+    /**
+     * Drops another server's tags and its failed attempt: adding or editing a
+     * server makes another one active without a [clear]. Call with [refreshMutex] held.
+     */
+    private fun startOverFor(baseUrl: String?) {
+        if (serverUrl == baseUrl) return
+        clear()
+        serverUrl = baseUrl
+    }
+
     /** One fetch, published unless the server changed meanwhile. Call with [refreshMutex] held. */
     private suspend fun fetch(client: OkHttpClient, activeBaseUrl: () -> String?): List<LRRTagStat> {
         lastAttemptTime = System.currentTimeMillis()
@@ -126,7 +138,7 @@ object LRRTagCache : Cacheable {
             val keys = fetched.map { "${it.namespace ?: ""}:${it.text}".lowercase() }
             if (generation.get() == startedIn) {
                 snapshot = CacheSnapshot(fetched, keys)
-                snapshotUrl = baseUrl
+                serverUrl = baseUrl
                 lastFetchTime = System.currentTimeMillis()
             }
             return fetched
@@ -195,6 +207,7 @@ object LRRTagCache : Cacheable {
         generation.incrementAndGet()
         lastAttemptTime = 0
         snapshot = CacheSnapshot(emptyList(), emptyList())
+        serverUrl = null
         lastFetchTime = 0
     }
 

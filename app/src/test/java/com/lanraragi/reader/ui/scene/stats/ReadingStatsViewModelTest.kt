@@ -190,6 +190,8 @@ class ReadingStatsViewModelTest {
             archive(id.repeat(40), profile, pagecount = 9, progress = 1, tags = mapOf("artist" to listOf(artist)))
         historyRepo.putHistoryInfo(tagged("a", ids[0], "alice"))
         historyRepo.putHistoryInfo(tagged("b", ids[1], "bob"))
+        // Rows from before profiles have no server of their own: they count for the active one.
+        historyRepo.putHistoryInfo(tagged("c", 0, "carol"))
 
         val vm = viewModel(activeId = ids[0])
         vm.load()
@@ -197,7 +199,7 @@ class ReadingStatsViewModelTest {
 
         val preference = vm.tagPreference.value!!
         assertEquals("Home", preference.serverName)
-        assertEquals(listOf("alice"), preference.categories.single().tags.map { it.value })
-        assertEquals(2, vm.state.value.items.single().totalArchives)
+        assertEquals(listOf("alice", "carol"), preference.categories.single().tags.map { it.value })
+        assertEquals(3, vm.state.value.items.single().totalArchives)
     }
 }

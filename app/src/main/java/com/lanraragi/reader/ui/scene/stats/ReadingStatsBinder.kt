@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene.stats
 
+import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
@@ -72,7 +73,7 @@ internal class ReadingStatsBinder(private val root: View, onRetry: () -> Unit, p
         if (preference == null) return
         title.text = context.getString(R.string.stats_tag_preference_on, preference.serverName)
         if (preference.categories.isEmpty()) {
-            preferences.addView(singleLineRow(context.getString(R.string.stats_tag_preference_none)))
+            preferences.addView(textRow(context.getString(R.string.stats_tag_preference_none)))
             return
         }
         val translate = tagTranslator(context)
@@ -112,9 +113,13 @@ internal class ReadingStatsBinder(private val root: View, onRetry: () -> Unit, p
         })
     }
 
-    private fun singleLineRow(text: String): View = TextView(context).apply {
-        this.text = text
+    private fun singleLineRow(text: String): View = textRow(text).apply {
         maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun textRow(text: String): TextView = TextView(context).apply {
+        this.text = text
         val pad = dp(6)
         setPadding(0, pad, 0, pad)
         setTextColor(context.attrColor(android.R.attr.textColorSecondary))
