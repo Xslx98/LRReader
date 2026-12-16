@@ -7,6 +7,23 @@ This file is generated from `fastlane/metadata/android/en-US/changelogs/` by
 `scripts/changelog.py`; edit those files, not this one. Releases before 1.12.1
 have no entry.
 
+## 2.9.0
+
+Wide scans read well in portrait.
+
+New:
+
+- Split wide pages in portrait: one half at a time (off by default).
+- Sideways spreads are straightened; rotate any page from its menu.
+- Tankoubon contents show your page in the current volume.
+- Clear search history from the search bar.
+- Settings show the space downloads use.
+
+Fixed:
+
+- Downloads keep their order and label after a restart.
+- Lower memory use on some high-colour pages.
+
 ## 2.8.0
 
 Teal Ink theme, tighter cards, steadier reading.
