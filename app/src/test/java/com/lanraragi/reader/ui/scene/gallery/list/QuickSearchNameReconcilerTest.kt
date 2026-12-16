@@ -51,6 +51,31 @@ class QuickSearchNameReconcilerTest {
     }
 
     @Test
+    fun `every term of a name is translated, with or without the old separator and marks`() {
+        val several = qs("artist:two words, female:b")
+        val legacy = qs("f:\"b$\"  plain  artist:c")
+
+        QuickSearchNameReconciler.reconcile(listOf(several, legacy), true, upper)
+
+        assertEquals("ARTIST:TWO WORDS, FEMALE:B", several.name)
+        assertEquals("F:B, plain, ARTIST:C", legacy.name)
+    }
+
+    @Test
+    fun `a name nothing translates in keeps its exact spelling`() {
+        val name = qs("3:00,later  on$")
+
+        val changed = QuickSearchNameReconciler.reconcile(listOf(name), true) { it.joinToString(":") }
+
+        assertTrue(changed.isEmpty())
+        assertEquals("3:00,later  on$", name.name)
+
+        val spaced = qs("Top 10,000 pages : \"long\"")
+        assertTrue(QuickSearchNameReconciler.reconcile(listOf(spaced), true) { it.joinToString(":") }.isEmpty())
+        assertEquals("Top 10,000 pages : \"long\"", spaced.name)
+    }
+
+    @Test
     fun `null names are left alone`() {
         val broken = qs(null, keyword = null, categoryId = "SET_1")
 
