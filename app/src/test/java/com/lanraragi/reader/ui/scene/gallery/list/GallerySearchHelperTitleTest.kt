@@ -4,6 +4,8 @@ import android.content.res.Resources
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.archive.ListUrlBuilder
+import com.lanraragi.reader.domain.Tankoubon
+import com.lanraragi.reader.tankoubon.TankBrowse
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,5 +80,13 @@ class GallerySearchHelperTitleTest {
         }
 
         assertEquals("Favourites", title(builder))
+    }
+
+    @Test
+    fun `a tapped tag is one exact term on the server, plain text in the local tank list`() {
+        assertEquals("artist:two words$", GallerySearchHelper.tagKeyword("artist:two words", tankMode = false))
+        val tank = Tankoubon(id = "T1", name = "x", tags = "artist:two words")
+        val local = GallerySearchHelper.tagKeyword("artist:two words", tankMode = true)
+        assertEquals(listOf(tank), TankBrowse.order(listOf(tank), local, TankBrowse.Sort.NAME, emptyMap()))
     }
 }

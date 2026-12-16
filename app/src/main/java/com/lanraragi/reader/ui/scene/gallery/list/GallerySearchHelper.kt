@@ -8,13 +8,14 @@ import android.text.TextUtils
 import com.lanraragi.reader.R
 import com.lanraragi.reader.archive.LRRUtils
 import com.lanraragi.reader.archive.ListUrlBuilder
+import com.lanraragi.reader.archive.TagQuery
 import com.lanraragi.reader.widget.OpticalCenterImageSpan
 import com.lanraragi.reader.widget.SearchBar
 import androidx.core.content.ContextCompat
 
 /**
- * Stateless search helpers for GalleryListScene: list titles, tag keyword
- * quoting and the search bar hint.
+ * Stateless search helpers for GalleryListScene: list titles and the search
+ * bar hint.
  */
 object GallerySearchHelper {
     /**
@@ -73,29 +74,10 @@ object GallerySearchHelper {
     }
 
     /**
-     * Wrap a tag keyword with quotes if it contains a namespace and spaces.
-     * E.g. "artist:some name" becomes "artist:\"some name$\"".
+     * The keyword a tapped [tag] searches in the gallery list. The tankoubon
+     * list ([tankMode]) filters its tanks here, by plain text.
      */
-    fun wrapTagKeyword(keyword: String): String {
-        val trimmed = keyword.trim()
-
-        val index1 = trimmed.indexOf(':')
-        if (index1 == -1 || index1 >= trimmed.length - 1) {
-            // Can't find :, or : is the last char
-            return trimmed
-        }
-        if (trimmed[index1 + 1] == '"') {
-            // The char after : is ", the word must be quoted
-            return trimmed
-        }
-        val index2 = trimmed.indexOf(' ')
-        if (index2 <= index1) {
-            // Can't find space, or space is before :
-            return trimmed
-        }
-
-        return trimmed.substring(0, index1 + 1) + "\"" + trimmed.substring(index1 + 1) + "$\""
-    }
+    fun tagKeyword(tag: String, tankMode: Boolean): String = if (tankMode) tag else TagQuery.exact(tag)
 
     /**
      * Configure the search bar hint with the magnify icon and site-specific text.

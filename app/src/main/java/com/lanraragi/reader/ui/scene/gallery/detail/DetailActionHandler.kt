@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.archive.ListUrlBuilder
+import com.lanraragi.reader.archive.TagQuery
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.reading.TankSessionRouter
 import com.lanraragi.reader.ui.CommonOperations
@@ -185,7 +186,7 @@ internal class DetailActionHandler(
                 if (tag is String) {
                     val lub = ListUrlBuilder()
                     lub.mode = ListUrlBuilder.MODE_TAG
-                    lub.keyword = tag
+                    lub.keyword = TagQuery.exact(tag)
                     GalleryListScene.startScene(scene, lub)
                 }
             }

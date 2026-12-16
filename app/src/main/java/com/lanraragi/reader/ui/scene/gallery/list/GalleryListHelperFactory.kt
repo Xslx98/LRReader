@@ -88,6 +88,7 @@ internal object GalleryListHelperFactory {
             override fun closeDrawer(gravity: Int) = scene.closeDrawer(gravity)
             override fun getUrlBuilder(): ListUrlBuilder? = scene.mUrlBuilder
             override fun getContentHelper() = scene.mHelper
+            override fun tagKeyword(tag: String): String = GallerySearchHelper.tagKeyword(tag, scene.isTankMode)
             override fun isFilterOpen(): Boolean = scene.filterHelper?.filterOpen ?: false
             override fun buildFilterSearch(tagName: String): String =
                 scene.filterHelper?.searchTagBuild(tagName) ?: tagName

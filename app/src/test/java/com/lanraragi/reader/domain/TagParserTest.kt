@@ -144,4 +144,13 @@ class TagParserTest {
     fun mergeTagEdits_noEditIsANoOpOnTheServerString() {
         assertEquals("x, y, z", mergeTagEdits("x, y", "x, y", "x, y, z"))
     }
+
+    @Test
+    fun `tagText writes a grouped tag as the server stores it`() {
+        assertEquals("artist:re:zero", tagText("artist", "re:zero"))
+        assertEquals("full color", tagText("misc", "full color"))
+        // Both read back into the bucket they came from.
+        assertEquals(":d", tagText("misc", ":d"))
+        assertEquals("misc:a:b", tagText("misc", "a:b"))
+    }
 }

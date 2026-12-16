@@ -20,6 +20,7 @@ import com.lanraragi.reader.ui.dialog.EditTextDialogBuilder
 import com.lanraragi.reader.R
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
 import com.lanraragi.reader.archive.ListUrlBuilder
+import com.lanraragi.reader.archive.TagQuery
 import com.lanraragi.reader.dao.QuickSearch
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.settings.GuideSettings
@@ -131,7 +132,9 @@ class GalleryDrawerHelper(private val callback: Callback) {
 
         val builder = EditTextDialogBuilder(
             context,
-            GallerySearchHelper.getSuitableTitleForUrlBuilder(context.resources, urlBuilder, false),
+            // A tag tap searches `artist:name$`; the name offered for it has no marks.
+            GallerySearchHelper.getSuitableTitleForUrlBuilder(context.resources, urlBuilder, false)
+                ?.let { if (urlBuilder.mode == ListUrlBuilder.MODE_TAG) TagQuery.readable(it) else it },
             callback.getString(R.string.quick_search)
         )
         builder.setTitle(R.string.add_quick_search_dialog_title)
