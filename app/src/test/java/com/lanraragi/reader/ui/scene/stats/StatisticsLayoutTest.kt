@@ -6,9 +6,14 @@ import android.util.SparseArray
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
+import com.lanraragi.reader.stats.TagStat
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,5 +43,20 @@ class StatisticsLayoutTest {
         restored.restoreHierarchyState(state)
 
         assertNotNull(restored.findViewById(R.id.stats_rows))
+    }
+
+    /** Longer than a line in several languages; it used to lose its end. */
+    @Test
+    fun theNoteAboutMissingHistory_isShownInFull() {
+        val page = inflate()
+        val actions = object : TagActions {
+            override fun onTagClick(tag: TagStat) = Unit
+            override fun onTagLongClick(tag: TagStat) = Unit
+        }
+        ReadingStatsBinder(page, {}, actions).bindPreference(TagPreference("Home", emptyList()))
+
+        val note = page.findViewById<ViewGroup>(R.id.tag_preference_container).getChildAt(0) as TextView
+        assertEquals(note.context.getString(R.string.stats_tag_preference_none), note.text.toString())
+        assertTrue("at most ${note.maxLines} lines", note.maxLines > 5)
     }
 }
