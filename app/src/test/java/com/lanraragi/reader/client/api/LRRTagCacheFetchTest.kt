@@ -132,6 +132,23 @@ class LRRTagCacheFetchTest {
         assertTrue(LRRTagCache.requireTags(client, force = false, ::activeUrl).isEmpty())
     }
 
+    /** The search suggestions: another server's tags are wrong, none are better. */
+    @Test
+    fun getTags_dropsAnotherServersTags_evenWhenTheNewOneFails() = runBlocking {
+        activeUrl = server.url("/one").toString()
+        server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
+        LRRTagCache.getTags(client, ::activeUrl)
+
+        activeUrl = server.url("/two").toString()
+        server.enqueue(MockResponse().setResponseCode(500))
+        assertTrue(LRRTagCache.getTags(client, ::activeUrl).isEmpty())
+        assertTrue(LRRTagCache.suggest("john").isEmpty())
+
+        activeUrl = server.url("/three").toString()
+        server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"mary","weight":1}]"""))
+        assertEquals("mary", LRRTagCache.getTags(client, ::activeUrl).single().text)
+    }
+
     /** Old tags beat none when the server is away. */
     @Test
     fun requireTags_unforced_fallsBackToExpiredTags() = runBlocking {
