@@ -14,14 +14,17 @@ import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.ui.list.ListScreenState
 import com.lanraragi.reader.stubAppModule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,8 +37,8 @@ import org.robolectric.annotation.Config
 /**
  * [ReadingStatsViewModel] against a populated in-memory Room DB (issue #18
  * acceptance): totals, per-server breakdown with resolved names, fully
- * offline (repositories only — the server-exclusions provider is pinned so no
- * client is involved at all).
+ * offline (repositories only — the connection and the server's exclusions are
+ * pinned so no client is involved at all).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -93,6 +96,16 @@ class ReadingStatsViewModelTest {
         serverProfileId = profileId,
     )
 
+    private fun viewModel(
+        activeId: Long? = null,
+        cached: Set<String>? = emptySet(),
+        fetch: suspend () -> Set<String> = { emptySet() },
+    ) = ReadingStatsViewModel(
+        connection = { activeId?.let { ServerConnection(it, "http://127.0.0.1:1", OkHttpClient()) } },
+        cachedExcluded = { cached },
+        fetchExcluded = { fetch() },
+    )
+
     @Test
     fun load_derivesStatsFromPopulatedDb_withProfileNames() = runBlocking {
         val historyRepo = HistoryRepository(db.archiveLocalStateDao(), db)
@@ -102,7 +115,7 @@ class ReadingStatsViewModelTest {
         historyRepo.putHistoryInfo(archive("a".repeat(40), homeId, pagecount = 10, progress = 10))
         historyRepo.putHistoryInfo(archive("b".repeat(40), homeId, pagecount = 20, progress = 5))
 
-        val vm = ReadingStatsViewModel(serverExcludedNamespaces = { emptySet() })
+        val vm = viewModel()
         vm.load()
         // load() hops to Dispatchers.IO; wait until the Unconfined resume lands.
         // Wait on the exact asserted condition (the state settles AFTER the
@@ -120,7 +133,7 @@ class ReadingStatsViewModelTest {
     /** Nothing read yet is the empty screen, not a page of zeros. */
     @Test
     fun load_withNothingRead_isEmpty() {
-        val vm = ReadingStatsViewModel(serverExcludedNamespaces = { emptySet() })
+        val vm = viewModel()
         vm.load()
         awaitUntil { vm.state.value !is ListScreenState.Loading }
 
@@ -130,7 +143,8 @@ class ReadingStatsViewModelTest {
     /** A failed load is the error with its retry; it used to look like "nothing read yet". */
     @Test
     fun load_failure_isTheError() {
-        val vm = ReadingStatsViewModel(serverExcludedNamespaces = { throw java.io.IOException("unreachable") })
+        db.openHelper.writableDatabase.execSQL("DROP TABLE SERVER_PROFILES")
+        val vm = viewModel()
         vm.load()
         awaitUntil { vm.state.value !is ListScreenState.Loading }
 
@@ -152,12 +166,38 @@ class ReadingStatsViewModelTest {
             )
         )
 
-        val vm = ReadingStatsViewModel(serverExcludedNamespaces = { setOf("artist") })
+        // Never observed: the page does not wait for the answer, then follows it.
+        val answer = CompletableDeferred<Set<String>>()
+        val vm = viewModel(homeId, cached = null, fetch = { answer.await() })
         vm.load()
-        awaitUntil { vm.tagPreference.value != null && vm.state.value !is ListScreenState.Loading }
+        awaitUntil { vm.tagPreference.value != null }
+        assertTrue(vm.state.value is ListScreenState.Content)
+        assertEquals(listOf("artist", "series"), vm.tagPreference.value!!.categories.map { it.namespace })
 
-        val pref = vm.tagPreference.value!!
-        assertEquals(emptyList<String>(), pref.artists.map { it.tag })
-        assertEquals(listOf("touhou"), pref.series.map { it.tag })
+        answer.complete(setOf("artist"))
+        awaitUntil { vm.tagPreference.value!!.categories.size == 1 }
+        assertEquals("series", vm.tagPreference.value!!.categories.single().namespace)
+    }
+
+    /** A tap on a preferred tag searches the active server: another server's history has no say. */
+    @Test
+    fun preferredTags_countTheActiveServerOnly_andName_it() = runBlocking {
+        val historyRepo = HistoryRepository(db.archiveLocalStateDao(), db)
+        val ids = listOf("Home", "Office").map {
+            db.miscDao().insertServerProfile(ServerProfile(name = it, url = "https://$it.example", isActive = it == "Home"))
+        }
+        fun tagged(id: String, profile: Long, artist: String) =
+            archive(id.repeat(40), profile, pagecount = 9, progress = 1, tags = mapOf("artist" to listOf(artist)))
+        historyRepo.putHistoryInfo(tagged("a", ids[0], "alice"))
+        historyRepo.putHistoryInfo(tagged("b", ids[1], "bob"))
+
+        val vm = viewModel(activeId = ids[0])
+        vm.load()
+        awaitUntil { vm.tagPreference.value != null }
+
+        val preference = vm.tagPreference.value!!
+        assertEquals("Home", preference.serverName)
+        assertEquals(listOf("alice"), preference.categories.single().tags.map { it.value })
+        assertEquals(2, vm.state.value.items.single().totalArchives)
     }
 }

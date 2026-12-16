@@ -387,6 +387,9 @@ open class GalleryListScene : BaseScene(),
         if (!keyword.isNullOrEmpty() && ::searchBar.isInitialized) {
             searchBar.setText(keyword)
             searchBar.cursorToEnd()
+        } else if (builder.mode == ListUrlBuilder.MODE_UNTAGGED && ::searchBar.isInitialized) {
+            // No words of its own: an earlier search's would be taken for it.
+            searchBar.setText("")
         }
 
         var title = if (isTankMode) {

@@ -14300,7 +14300,7 @@ Lcom/lanraragi/reader/ui/scene/gallery/list/ShownSearchState$Companion;
 HSPLcom/lanraragi/reader/ui/scene/gallery/list/ShownSearchState$Companion;-><init>()V
 HSPLcom/lanraragi/reader/ui/scene/gallery/list/ShownSearchState$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 Lcom/lanraragi/reader/ui/scene/history/HistoryScene;
-Lcom/lanraragi/reader/ui/scene/stats/ReadingStatsScene;
+Lcom/lanraragi/reader/ui/scene/stats/StatisticsScene;
 Lcom/lanraragi/reader/ui/scene/tankdetail/TankDetailScene;
 Lcom/lanraragi/reader/ui/scene/tankdetail/TankMembersScene;
 PLcom/lanraragi/reader/updater/Advisory$$serializer;-><clinit>()V

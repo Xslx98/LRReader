@@ -114,6 +114,22 @@ class GalleryListViewModelLoadTest {
         return results.first()
     }
 
+    /** The list without content tags: every page has to ask for it, or the whole library comes back. */
+    @Test
+    fun `the untagged list asks for untagged archives on every page`() {
+        server.enqueue(MockResponse().setBody(searchJson(count = 20, total = 100)))
+        server.enqueue(MockResponse().setBody(searchJson(count = 20, total = 100, from = 21)))
+        val vm = GalleryListViewModel()
+        val inputs = GalleryListLoader.SearchInputs(filter = null, categoryId = null, untaggedOnly = true)
+        val query = GalleryListQuery(inputs, "title", "asc")
+
+        val first = vm.loadAndAwait(query, 0) as GalleryListLoad.Page
+        vm.loadAndAwait(query, 1)
+
+        repeat(2) { assertEquals("true", server.awaitRequest().requestUrl!!.queryParameter("untaggedonly")) }
+        assertEquals("the reading context follows the list", true, first.issued?.untaggedonly)
+    }
+
     @Test
     fun `a short server page chains the next page from the rows it returned`() {
         server.enqueue(MockResponse().setBody(searchJson(count = 20, total = 100)))

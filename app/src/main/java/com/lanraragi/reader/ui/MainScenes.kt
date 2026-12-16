@@ -15,7 +15,7 @@ import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryTankListScene
 import com.lanraragi.reader.ui.scene.gallery.list.QuickSearchScene
 import com.lanraragi.reader.ui.scene.history.HistoryScene
-import com.lanraragi.reader.ui.scene.stats.ReadingStatsScene
+import com.lanraragi.reader.ui.scene.stats.StatisticsScene
 import com.lanraragi.reader.ui.scene.tankdetail.TankDetailScene
 
 /** The scenes MainActivity hosts: their launch modes and factories. */
@@ -38,7 +38,7 @@ object MainScenes {
         StageActivity.registerLaunchMode(TankMembersScene::class.java, SceneFragment.LAUNCH_MODE_STANDARD)
         StageActivity.registerLaunchMode(TankDetailScene::class.java, SceneFragment.LAUNCH_MODE_STANDARD)
         StageActivity.registerLaunchMode(HistoryScene::class.java, SceneFragment.LAUNCH_MODE_SINGLE_TOP)
-        StageActivity.registerLaunchMode(ReadingStatsScene::class.java, SceneFragment.LAUNCH_MODE_SINGLE_TASK)
+        StageActivity.registerLaunchMode(StatisticsScene::class.java, SceneFragment.LAUNCH_MODE_SINGLE_TASK)
 
         // Scene factory registrations (replaces reflection-based newInstance())
         SceneFactory.register(SecurityScene::class.java.name) { SecurityScene() }
@@ -54,6 +54,6 @@ object MainScenes {
         SceneFactory.register(TankMembersScene::class.java.name) { TankMembersScene() }
         SceneFactory.register(TankDetailScene::class.java.name) { TankDetailScene() }
         SceneFactory.register(HistoryScene::class.java.name) { HistoryScene() }
-        SceneFactory.register(ReadingStatsScene::class.java.name) { ReadingStatsScene() }
+        SceneFactory.register(StatisticsScene::class.java.name) { StatisticsScene() }
     }
 }

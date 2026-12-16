@@ -65,6 +65,9 @@ object GallerySearchHelper {
             urlBuilder.mode == ListUrlBuilder.MODE_WHATS_HOT ->
                 resources.getString(R.string.whats_hot)
 
+            urlBuilder.mode == ListUrlBuilder.MODE_UNTAGGED ->
+                resources.getString(R.string.stats_untagged_title)
+
             !TextUtils.isEmpty(keyword) -> keyword
 
             category.countOneBits() == 1 -> LRRUtils.getCategory(category)

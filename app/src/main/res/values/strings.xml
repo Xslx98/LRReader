@@ -471,7 +471,7 @@
     <string name="clear_search_history_done">Search history cleared</string>
     <string name="shortcut_continue_reading">Continue reading</string>
     <string name="continue_reading_unavailable">Continue-reading target no longer exists</string>
-    <string name="nav_stats">Reading statistics</string>
+    <string name="nav_stats">Statistics &amp; analysis</string>
     <string name="stats_total_archives">Archives read</string>
     <string name="stats_completed">Completed</string>
     <string name="stats_pages_read">Pages read</string>
@@ -480,11 +480,38 @@
     <string name="stats_empty">No reading history yet</string>
     <string name="stats_server_line" tools:ignore="PluralsCandidate">%1$d archives · %2$d completed · %3$d pages</string>
     <string name="stats_deleted_server">Deleted server #%1$d</string>
-    <string name="stats_tag_preference">Tag preferences</string>
-    <string name="stats_tag_artists">Top artists</string>
-    <string name="stats_tag_series">Top series</string>
-    <string name="stats_tag_misc">Top tags</string>
     <string name="stats_tag_chip">%1$s · %2$d</string>
+    <string name="stats_page_reading">Reading</string>
+    <string name="stats_page_library">Library</string>
+    <string name="stats_overview">Overview</string>
+    <string name="stats_filter_hint">Filter tags</string>
+    <string name="stats_filter_clear">Clear filter</string>
+    <string name="stats_no_match">No matching tags</string>
+    <string name="stats_coverage" tools:ignore="PluralsCandidate">%1$d archives · %2$d without content tags ›</string>
+    <string name="stats_coverage_full" tools:ignore="PluralsCandidate">%1$d archives</string>
+    <string name="stats_coverage_low">More than half of the archives have no content tags, so the counts below cover only a small part of the library.</string>
+    <string name="stats_hide_completed_note">Finished archives are hidden in the settings, so a search can find fewer than counted here.</string>
+    <string name="stats_untagged_title">Without content tags</string>
+    <string name="stats_no_tags">This library has no tags to analyse</string>
+    <string name="stats_no_tags_help">Tags come from the server: run a metadata plugin there, or edit the tags of an archive, then refresh.</string>
+    <string name="stats_no_archives">The library is empty, or the server is still indexing it</string>
+    <string name="stats_tag_preference_on">Tag preferences · %1$s</string>
+    <string name="stats_tag_preference_none">No reading history with tags on this server yet</string>
+    <string name="stats_ns_female">Female</string>
+    <string name="stats_ns_male">Male</string>
+    <string name="stats_ns_mixed">Mixed</string>
+    <string name="stats_ns_artist">Artist</string>
+    <string name="stats_ns_group">Group</string>
+    <string name="stats_ns_parody">Parody</string>
+    <string name="stats_ns_series">Series</string>
+    <string name="stats_ns_character">Character</string>
+    <string name="stats_ns_other">Other</string>
+    <string name="stats_ns_location">Location</string>
+    <string name="stats_ns_none">No namespace</string>
+    <string name="stats_ns_category">Category</string>
+    <string name="stats_ns_language">Language</string>
+    <string name="stats_ns_event">Event</string>
+    <string name="stats_section_more" translatable="false">%1$d ›</string>
     <!-- Search-bar title while browsing inside a category: "<category name> · <keyword>". Punctuation only. -->
     <string name="search_title_in_category" translatable="false">%1$s · %2$s</string>
     <string name="detail_tankoubons_label">Tankoubons</string>

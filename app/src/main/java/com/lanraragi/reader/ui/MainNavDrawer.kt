@@ -33,7 +33,7 @@ import com.lanraragi.reader.ui.scene.gallery.list.GalleryTankListScene
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import com.lanraragi.reader.ui.scene.history.HistoryScene
-import com.lanraragi.reader.ui.scene.stats.ReadingStatsScene
+import com.lanraragi.reader.ui.scene.stats.StatisticsScene
 import com.lanraragi.reader.widget.AppDrawerLayout
 import com.lanraragi.reader.widget.drawer.DrawerLayout
 import kotlinx.coroutines.CoroutineDispatcher
@@ -182,7 +182,7 @@ class MainNavDrawer(
             R.id.nav_tankoubons -> activity.startScene(Announcer(GalleryTankListScene::class.java))
             R.id.nav_history -> activity.startScene(Announcer(HistoryScene::class.java))
             R.id.nav_downloads -> activity.startScene(Announcer(DownloadsScene::class.java))
-            R.id.nav_stats -> activity.startScene(Announcer(ReadingStatsScene::class.java))
+            R.id.nav_stats -> activity.startScene(Announcer(StatisticsScene::class.java))
             R.id.nav_settings -> openSettings(null)
             R.id.nav_server_config -> {
                 // Show server list if profiles exist, otherwise direct to config

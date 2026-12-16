@@ -209,6 +209,13 @@ object AppearanceSettings {
     @JvmStatic
     fun putHideCompleted(value: Boolean) = Settings.putBoolean(KEY_HIDE_COMPLETED, value)
 
+    // --- Statistics page: the side shown last (reading or library) ---
+    private const val KEY_STATS_SHOW_LIBRARY = "stats_show_library"
+
+    fun getStatsShowLibrary(): Boolean = Settings.getBoolean(KEY_STATS_SHOW_LIBRARY, false)
+
+    fun putStatsShowLibrary(value: Boolean) = Settings.putBoolean(KEY_STATS_SHOW_LIBRARY, value)
+
     // --- Show Tag Translations ---
     const val KEY_SHOW_TAG_TRANSLATIONS = "show_tag_translations"
 

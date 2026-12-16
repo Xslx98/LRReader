@@ -63,6 +63,15 @@ class GalleryListLoaderSearchInputsTest {
     }
 
     @Test
+    fun `the untagged list asks for untagged archives only, a search in it does not`() {
+        val builder = ListUrlBuilder().apply { mode = ListUrlBuilder.MODE_UNTAGGED }
+        assertEquals(true, GalleryListLoader.searchInputsFor(builder).untaggedOnly)
+
+        builder.setKeywordKeepingCategory("touhou")
+        assertEquals(false, GalleryListLoader.searchInputsFor(builder).untaggedOnly)
+    }
+
+    @Test
     fun `null builder sends nothing`() {
         val inputs = GalleryListLoader.searchInputsFor(null)
 
