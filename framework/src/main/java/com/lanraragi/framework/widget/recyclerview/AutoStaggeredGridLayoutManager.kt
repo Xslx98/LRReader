@@ -46,8 +46,8 @@ class AutoStaggeredGridLayoutManager(columnSize: Int, orientation: Int) : Stagge
 
     private val listeners: MutableList<OnUpdateSpanCountListener> = ArrayList()
 
-    /** The layout pass running now starts with the list's first child removed. */
-    private var headRemoved = false
+    /** A layout pass of the new rows (not the pre-layout of the old ones) is running. */
+    private var layingOutNewRows = false
 
     init {
         this.columnSize = columnSize
@@ -83,27 +83,29 @@ class AutoStaggeredGridLayoutManager(columnSize: Int, orientation: Int) : Stagge
     }
 
     override fun onLayoutChildren(recycler: RecyclerView.Recycler, state: RecyclerView.State) {
-        val head = getChildAt(0)
-        headRemoved = !state.isPreLayout && head != null &&
-            (head.layoutParams as RecyclerView.LayoutParams).isItemRemoved
+        layingOutNewRows = !state.isPreLayout
         try {
             super.onLayoutChildren(recycler, state)
         } finally {
-            headRemoved = false
+            layingOutNewRows = false
         }
     }
 
     /**
      * For a scroll to a row that is on screen, StaggeredGridLayoutManager
-     * (recyclerview 1.4.0) lays the list out from its first child's position.
-     * When that child is a removed row the position is no longer one of the
-     * list's (-1 for a removed head), and no row is laid out: a reload that
-     * drops the first rows, keeps a later one on screen and scrolls to the
-     * top left the list blank. Saying the row is not on screen makes it start
-     * from the requested row instead.
+     * (recyclerview 1.4.0) lays the list out from its first child, taking that
+     * child for a row before the requested one. A reload breaks that: a removed
+     * first child has no position (-1), and no row was laid out, so the list was
+     * blank; a first child moved down left the rows above it off the top.
+     * Saying the row is not on screen makes it start from the requested row.
      */
     override fun findViewByPosition(position: Int): View? =
-        if (headRemoved) null else super.findViewByPosition(position)
+        if (layingOutNewRows && firstChildNoLongerLeadsTo(position)) null else super.findViewByPosition(position)
+
+    private fun firstChildNoLongerLeadsTo(position: Int): Boolean {
+        val params = getChildAt(0)?.layoutParams as? RecyclerView.LayoutParams ?: return false
+        return params.isItemRemoved || params.viewLayoutPosition > position
+    }
 
     fun addOnUpdateSpanCountListener(listener: OnUpdateSpanCountListener) {
         listeners.add(listener)

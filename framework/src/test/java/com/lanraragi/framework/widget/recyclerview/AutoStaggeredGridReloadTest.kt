@@ -18,8 +18,8 @@ import org.robolectric.annotation.LooperMode
 import java.time.Duration
 
 /**
- * A reload that scrolls back to the top while rows at the head of the list go
- * and a row already on screen becomes the first one.
+ * A reload that scrolls back to the top while a row already on screen becomes
+ * the first one, because the rows before it went or moved down.
  */
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -44,6 +44,11 @@ class AutoStaggeredGridReloadTest {
                 shown.removeAt(i)
                 notifyItemRemoved(i)
             }
+        }
+
+        fun move(from: Int, to: Int) {
+            shown.add(to, shown.removeAt(from))
+            notifyItemMoved(from, to)
         }
     }
 
@@ -80,7 +85,7 @@ class AutoStaggeredGridReloadTest {
     }
 
     @Test
-    fun theSameInTwoColumns() {
+    fun aRowOnScreenBecomesTheFirst_inTwoColumns() {
         val list = list(columnSize = 500)
         rows.keepOnly(setOf(3, 5, 6))
         list.scrollTo(0)
@@ -88,13 +93,31 @@ class AutoStaggeredGridReloadTest {
     }
 
     @Test
-    fun theSameFromTheMiddleOfTheList() {
+    fun aRowOnScreenBecomesTheFirst_fromTheMiddleOfTheList() {
         val list = list(columnSize = 1000)
         list.scrollTo(20)
         idle()
         rows.keepOnly(setOf(22, 24))
         list.scrollTo(0)
         assertEquals(mapOf(22 to (0 to 0), 24 to (0 to ROW)), list.settled())
+    }
+
+    @Test
+    fun theFirstRowMovesDownOne_theListStartsWithTheNewFirst() {
+        val list = list(columnSize = 1000)
+        rows.move(0, 1)
+        list.scrollTo(0)
+        val shown = list.settled()
+        assertEquals(listOf(0 to 0, 0 to ROW, 0 to 2 * ROW), listOf(shown[1], shown[0], shown[2]))
+    }
+
+    @Test
+    fun theFirstRowMovesFarDown_theListStartsWithTheNewFirst() {
+        val list = list(columnSize = 1000)
+        rows.move(0, 40)
+        list.scrollTo(0)
+        val shown = list.settled()
+        assertEquals(listOf(0 to 0, 0 to ROW, null), listOf(shown[1], shown[2], shown[0]))
     }
 
     private companion object {
