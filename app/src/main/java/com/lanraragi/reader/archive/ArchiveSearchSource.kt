@@ -56,18 +56,21 @@ class ArchiveSearchSource(
      */
     suspend fun load(conn: ServerConnection, query: Query, offset: Int): Page {
         val fold = includeTanks(conn.baseUrl)
-        val result = LRRSearchApi.searchArchives(
-            conn.client, conn.baseUrl,
-            filter = query.filter,
-            category = query.category,
-            start = offset,
-            sortby = query.sortby,
-            order = query.order,
-            newonly = query.newonly,
-            untaggedonly = query.untaggedonly,
-            groupbyTanks = fold,
-            hideCompleted = hideCompleted(),
-        )
+        val hide = hideCompleted()
+        val result = LastReadSearch.search(conn.baseUrl, query.filter, query.sortby) { filter ->
+            LRRSearchApi.searchArchives(
+                conn.client, conn.baseUrl,
+                filter = filter,
+                category = query.category,
+                start = offset,
+                sortby = query.sortby,
+                order = query.order,
+                newonly = query.newonly,
+                untaggedonly = query.untaggedonly,
+                groupbyTanks = fold,
+                hideCompleted = hide,
+            )
+        }
         // Tank entries become display-only pseudo-Archives when folding is on,
         // and are dropped otherwise. The next offset advances by the raw
         // (pre-mapping) count so a dropped entry still consumes its slot.

@@ -22,6 +22,9 @@ import java.util.concurrent.ConcurrentHashMap
  * - `has_password`: whether the server asks for a key at all, which decides
  *   if a key-only feature can run on a profile without one. In-memory only:
  *   unknown means "try it", and a 401 answers that.
+ * - the `lastread:` search filter: not from `/api/info` but from a search
+ *   result that only a server with it can send (archive.LastReadSearch).
+ *   In-memory only.
  *
  * Keyed by base URL so multi-server setups stay correct; populated by the
  * server-side callers of `GET /api/info` ([ServerConnector] on connect,
@@ -42,6 +45,7 @@ object ServerCapabilityCache {
     private val hasPassword = ConcurrentHashMap<String, Boolean>()
     private val excludedNamespaces = ConcurrentHashMap<String, Set<String>>()
     private val serverSummaries = ConcurrentHashMap<String, String>()
+    private val lastReadFilter: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var store: Store? = null
@@ -89,6 +93,14 @@ object ServerCapabilityCache {
      */
     fun hasPassword(baseUrl: String): Boolean? = hasPassword[baseUrl]
 
+    /** A search result proved that [baseUrl] has the `lastread:` filter. */
+    fun setHasLastReadFilter(baseUrl: String) {
+        lastReadFilter.add(baseUrl)
+    }
+
+    /** @return whether the server at [baseUrl] is known to have the `lastread:` filter. */
+    fun hasLastReadFilter(baseUrl: String): Boolean = baseUrl in lastReadFilter
+
     /** Normalizes to trimmed lowercase (LANraragi tag namespaces are lowercase). */
     fun setExcludedNamespaces(baseUrl: String, namespaces: Collection<String>) {
         val normalized = namespaces.mapTo(LinkedHashSet()) { it.trim().lowercase() }
@@ -112,6 +124,7 @@ object ServerCapabilityCache {
         hasPassword.remove(baseUrl)
         serverSummaries.remove(baseUrl)
         excludedNamespaces.remove(baseUrl)
+        lastReadFilter.remove(baseUrl)
         store?.forget(baseUrl)
     }
 
@@ -121,5 +134,6 @@ object ServerCapabilityCache {
         hasPassword.clear()
         serverSummaries.clear()
         excludedNamespaces.clear()
+        lastReadFilter.clear()
     }
 }
