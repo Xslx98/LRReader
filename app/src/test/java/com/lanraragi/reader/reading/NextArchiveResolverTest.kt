@@ -2,6 +2,7 @@ package com.lanraragi.reader.reading
 
 import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.server.ServerCapabilityCache
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -37,6 +38,7 @@ class NextArchiveResolverTest {
     @After
     fun tearDown() {
         try { server.shutdown() } catch (ignored: Exception) { }
+        ServerCapabilityCache.clear()
     }
 
     private fun id(c: Char) = c.toString().repeat(40)
@@ -116,6 +118,20 @@ class NextArchiveResolverTest {
         ReadingContextStore.publish(onlineCtx(id('a'), 5))
         val r = resolver.resolve(id('a')) as NextArchiveResolver.NextResult.Next
         assertEquals(id('c'), r.archive.arcid)
+    }
+
+    @Test
+    fun `last read list ends before the unread archives`() = runTest {
+        // The server sends unread archive b after the last read one; the
+        // filtered window holds the anchor only.
+        server.enqueue(MockResponse().setBody(searchBody(id('a'), id('b'), filtered = 10)))
+        server.enqueue(MockResponse().setBody(searchBody(id('a'), filtered = 1)))
+        ReadingContextStore.publish(onlineCtx(id('a'), 0).copy(sortby = "lastread", order = "desc"))
+
+        assertEquals(NextArchiveResolver.NextResult.EndOfList, resolver.resolve(id('a')))
+
+        assertEquals(null, server.awaitRequest().requestUrl!!.queryParameter("filter"))
+        assertEquals("lastread:>0", server.awaitRequest().requestUrl!!.queryParameter("filter"))
     }
 
     @Test

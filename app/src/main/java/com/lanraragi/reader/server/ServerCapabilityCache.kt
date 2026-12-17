@@ -4,9 +4,9 @@ import com.lanraragi.reader.client.api.data.LRRServerInfo
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Per-server cache of facts learned from `GET /api/info`, so calls the spec
- * says to gate on those facts can avoid firing doomed requests and offline
- * features can honor server configuration.
+ * Per-server cache of facts learned from the server, nearly all from
+ * `GET /api/info`, so calls the spec says to gate on those facts can avoid
+ * firing doomed requests and offline features can honor server configuration.
  *
  * Tracks:
  * - `server_tracks_progress`: when false the server uses clientside progress
@@ -22,10 +22,13 @@ import java.util.concurrent.ConcurrentHashMap
  * - `has_password`: whether the server asks for a key at all, which decides
  *   if a key-only feature can run on a profile without one. In-memory only:
  *   unknown means "try it", and a 401 answers that.
+ * - the `lastread:` search filter: not from `/api/info` but from a search
+ *   the server answered with it (archive.LastReadSearch).
+ *   In-memory only.
  *
- * Keyed by base URL so multi-server setups stay correct; populated by the
- * server-side callers of `GET /api/info` ([ServerConnector] on connect,
- * excludedNamespaces, tracksProgress).
+ * Keyed by base URL so multi-server setups stay correct; the `/api/info`
+ * facts are recorded by its server-side callers ([ServerConnector] on
+ * connect, excludedNamespaces, tracksProgress).
  */
 object ServerCapabilityCache {
 
@@ -42,6 +45,7 @@ object ServerCapabilityCache {
     private val hasPassword = ConcurrentHashMap<String, Boolean>()
     private val excludedNamespaces = ConcurrentHashMap<String, Set<String>>()
     private val serverSummaries = ConcurrentHashMap<String, String>()
+    private val lastReadFilter: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var store: Store? = null
@@ -89,6 +93,14 @@ object ServerCapabilityCache {
      */
     fun hasPassword(baseUrl: String): Boolean? = hasPassword[baseUrl]
 
+    /** A search result proved that [baseUrl] has the `lastread:` filter. */
+    fun setHasLastReadFilter(baseUrl: String) {
+        lastReadFilter.add(baseUrl)
+    }
+
+    /** @return whether the server at [baseUrl] is known to have the `lastread:` filter. */
+    fun hasLastReadFilter(baseUrl: String): Boolean = baseUrl in lastReadFilter
+
     /** Normalizes to trimmed lowercase (LANraragi tag namespaces are lowercase). */
     fun setExcludedNamespaces(baseUrl: String, namespaces: Collection<String>) {
         val normalized = namespaces.mapTo(LinkedHashSet()) { it.trim().lowercase() }
@@ -112,6 +124,7 @@ object ServerCapabilityCache {
         hasPassword.remove(baseUrl)
         serverSummaries.remove(baseUrl)
         excludedNamespaces.remove(baseUrl)
+        lastReadFilter.remove(baseUrl)
         store?.forget(baseUrl)
     }
 
@@ -121,5 +134,6 @@ object ServerCapabilityCache {
         hasPassword.clear()
         serverSummaries.clear()
         excludedNamespaces.clear()
+        lastReadFilter.clear()
     }
 }

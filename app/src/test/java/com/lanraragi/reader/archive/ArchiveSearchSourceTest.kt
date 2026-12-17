@@ -1,6 +1,7 @@
 package com.lanraragi.reader.archive
 
 import com.lanraragi.reader.awaitRequest
+import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.ServerConnection
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -41,6 +42,7 @@ class ArchiveSearchSourceTest {
     @After
     fun tearDown() {
         server.shutdown()
+        ServerCapabilityCache.clear()
     }
 
     // Tests MUST inject the fold and hide-completed decisions: the production
@@ -268,6 +270,26 @@ class ArchiveSearchSourceTest {
 
         assertTrue(server.awaitRequest().path!!.contains("hidecompleted=true"))
         assertFalse(server.awaitRequest().path!!.contains("hidecompleted"))
+    }
+
+    @Test
+    fun lastReadPageWithAnUnreadRow_isReplacedByTheFilteredPageAtTheSameOffset() = runTest {
+        // The fixture rows have lastreadtime 0; the filtered answer ends the list.
+        enqueue(count = 2, total = 500)
+        enqueue(count = 0, total = 100)
+
+        val page = load(ArchiveSearchSource.Query(filter = "x", sortby = "lastread", order = "desc"), offset = 100)
+
+        assertTrue(page.items.isEmpty())
+        assertNull(page.nextOffset)
+        val plain = server.awaitRequest().requestUrl!!
+        val filtered = server.awaitRequest().requestUrl!!
+        assertEquals("x", plain.queryParameter("filter"))
+        assertEquals("lastread:>0,x", filtered.queryParameter("filter"))
+        listOf(plain, filtered).forEach {
+            assertEquals("100", it.queryParameter("start"))
+            assertEquals("lastread", it.queryParameter("sortby"))
+        }
     }
 
     // ---- failures ----

@@ -1,5 +1,6 @@
 package com.lanraragi.reader.reading
 
+import com.lanraragi.reader.archive.LastReadSearch
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRSearchApi
 import com.lanraragi.reader.client.api.LRRTankoubonApi
@@ -96,7 +97,7 @@ class NextArchiveResolver(private val client: OkHttpClient) {
         }
     }
 
-    /** Walk forward window-by-window for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] fetches). */
+    /** Walk forward window-by-window for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] windows). */
     private suspend fun scanForward(
         ctx: ReadingContext.OnlineSearch,
         firstStart: Int,
@@ -115,18 +116,20 @@ class NextArchiveResolver(private val client: OkHttpClient) {
     }
 
     private suspend fun searchWindow(ctx: ReadingContext.OnlineSearch, start: Int): Window {
-        val result = LRRSearchApi.searchArchives(
-            client = client,
-            baseUrl = ctx.sourceBaseUrl,
-            filter = ctx.filter,
-            category = ctx.category,
-            start = start,
-            sortby = ctx.sortby,
-            order = ctx.order,
-            newonly = ctx.newonly,
-            untaggedonly = ctx.untaggedonly,
-            groupbyTanks = ctx.groupbyTanks,
-        )
+        val result = LastReadSearch.search(ctx.sourceBaseUrl, ctx.filter, ctx.sortby) { filter ->
+            LRRSearchApi.searchArchives(
+                client = client,
+                baseUrl = ctx.sourceBaseUrl,
+                filter = filter,
+                category = ctx.category,
+                start = start,
+                sortby = ctx.sortby,
+                order = ctx.order,
+                newonly = ctx.newonly,
+                untaggedonly = ctx.untaggedonly,
+                groupbyTanks = ctx.groupbyTanks,
+            )
+        }
         return Window(result.data, result.recordsFiltered) // RAW: tanks stay in for indexing
     }
 

@@ -1,5 +1,7 @@
 package com.lanraragi.reader.contract
 
+import com.lanraragi.reader.archive.LastReadSearch
+import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRDatabaseApi
 import com.lanraragi.reader.client.api.LRRSearchApi
 import com.lanraragi.reader.client.api.LRRServerApi
@@ -88,6 +90,19 @@ class SearchContractTest {
         assertEquals(ascending.sortedBy { it.lowercase() }, ascending)
         assertEquals(ascending.reversed(), search(sortby = "title", order = "desc").data.map { it.title })
         assertEquals(ascending.drop(1), search(sortby = "title", order = "asc", start = 1).data.map { it.title })
+    }
+
+    @Test
+    fun lastReadSort_listsOnlyReadArchives_whicheverWayTheServerTreatsUnreadOnes() = contractTest {
+        LRRArchiveApi.updateProgress(client, url, seed.bravo.id, 2, serverTracksProgress = true)
+
+        val result = LastReadSearch.search(url, filter = null, sortby = "lastread") { filter ->
+            search(filter = filter, sortby = "lastread", order = "desc")
+        }
+
+        assertTrue(result.ids().toString(), seed.bravo.id in result.ids())
+        assertTrue(result.data.joinToString { "${it.title}=${it.lastreadtime}" }, result.data.all { it.lastreadtime > 0 })
+        assertEquals(result.data.size, result.recordsFiltered)
     }
 
     @Test
