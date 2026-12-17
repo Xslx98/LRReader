@@ -13,10 +13,9 @@ import com.lanraragi.reader.download.DownloadManager
  * RecyclerView adapter, and drag-drop manager. The ViewModel owns
  * the label list state and all DownloadManager interactions.
  */
-class DownloadLabelsViewModel : ViewModel() {
-
-    private val downloadManager: DownloadManager =
-        ServiceRegistry.dataModule.downloadManager
+class DownloadLabelsViewModel(
+    private val downloadManager: DownloadManager = ServiceRegistry.dataModule.downloadManager,
+) : ViewModel() {
 
     /** The current label list. Backed by DownloadManager's mutable list. */
     val labels: List<DownloadLabel>

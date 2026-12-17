@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.SavedStateHandle
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.client.api.LRRTagCache
+import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.server.ServerConnections
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.download.search.DownloadSearchCallback
@@ -63,16 +65,17 @@ class DownloadsViewModel @JvmOverloads constructor(
     // First, so the ViewModel factory finds the (SavedStateHandle) constructor.
     saved: SavedStateHandle = SavedStateHandle(),
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
-) : ViewModel(), DownloadInfoListener {
-
-    /** The list's multi-select, by arcid (tank cards by TANK_ id); saved with the screen. */
-    val selection = SelectionModel(saved)
-
     /**
      * The app's [DownloadManager] singleton. Exposed so [DownloadsScene]
      * does not need to reference [ServiceRegistry] directly.
      */
-    val downloadManager: DownloadManager = ServiceRegistry.dataModule.downloadManager
+    val downloadManager: DownloadManager = ServiceRegistry.dataModule.downloadManager,
+    private val downloadDb: DownloadDbRepository = ServiceRegistry.dataModule.downloadDbRepository,
+    private val tagCache: () -> LRRTagCache = { ServiceRegistry.clientModule.tagCache },
+) : ViewModel(), DownloadInfoListener {
+
+    /** The list's multi-select, by arcid (tank cards by TANK_ id); saved with the screen. */
+    val selection = SelectionModel(saved)
 
     /**
      * Room flow of the persisted download list. Emits on every structural
@@ -80,8 +83,7 @@ class DownloadsViewModel @JvmOverloads constructor(
      * (speed / downloaded / total / remaining) is not carried here — it lives
      * on [progressMap] below. Split architecture per ADR-001 Option D.
      */
-    val downloadsFlow: Flow<List<DownloadInfo>> =
-        ServiceRegistry.dataModule.downloadDbRepository.observeDownloads()
+    val downloadsFlow: Flow<List<DownloadInfo>> = downloadDb.observeDownloads()
 
     /**
      * Live per-archive progress map, pass-through from
@@ -135,7 +137,7 @@ class DownloadsViewModel @JvmOverloads constructor(
             // list while tagged).
             combine(
                 downloadsFlow,
-                ServiceRegistry.dataModule.downloadDbRepository.observeTankGroups(),
+                downloadDb.observeTankGroups(),
             ) { allDownloads, groups ->
                 forgetDirsOfRemoved(allDownloads)
                 TankDownloadGrouping.group(allDownloads, groups)
@@ -222,7 +224,7 @@ class DownloadsViewModel @JvmOverloads constructor(
         // The fetch runs on IO by itself; the cache's key building is list
         // work, like the grouping.
         withContext(computeDispatcher) {
-            ServiceRegistry.clientModule.tagCache.getTags { ServerConnections.active()?.baseUrl }
+            tagCache().getTags { ServerConnections.active()?.baseUrl }
         }
     }
 

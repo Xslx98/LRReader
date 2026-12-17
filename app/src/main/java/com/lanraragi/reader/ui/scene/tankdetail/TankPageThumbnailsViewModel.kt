@@ -10,6 +10,7 @@ import com.lanraragi.reader.reading.TankPageMap
 import com.lanraragi.reader.tankoubon.TankPageGridLayout
 import com.lanraragi.reader.ui.scene.gallery.detail.PageFetchJobs
 import com.lanraragi.reader.ui.scene.gallery.detail.PageThumbnailsViewModel.PageState
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,9 @@ import kotlinx.coroutines.launch
  * never call [requestPage] from RecyclerView layout / bind / scroll
  * callbacks without posting first.
  */
-class TankPageThumbnailsViewModel : ViewModel() {
+class TankPageThumbnailsViewModel(
+    private val exceptionHandler: CoroutineExceptionHandler = ServiceRegistry.coroutineModule.exceptionHandler,
+) : ViewModel() {
 
     /** Grid layout of the current members; null before [start]. */
     private val _layout = MutableStateFlow<TankPageGridLayout.Layout?>(null)
@@ -80,7 +83,7 @@ class TankPageThumbnailsViewModel : ViewModel() {
         _pageStates.update { it + (global0 to PageState.Loading) }
         val key = sourceKey
         val job = viewModelScope.launch(
-            Dispatchers.IO + ServiceRegistry.coroutineModule.exceptionHandler,
+            Dispatchers.IO + exceptionHandler,
             start = CoroutineStart.LAZY,
         ) {
             val result = PageThumbnailRepository.loadThumbnail(member.arcid, page0, url)

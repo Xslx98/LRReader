@@ -20,6 +20,7 @@ import com.lanraragi.reader.cover.PageThumbnailCache
 import com.lanraragi.reader.cover.PageThumbnailRepository
 import com.lanraragi.reader.server.probeSourceHealthy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,7 +51,10 @@ import java.io.IOException
  * **Scene-scoped:** each detail scene owns its instance. [start] resets
  * the per-entry state itself when it is pointed at a different arcid.
  */
-class PageThumbnailsViewModel : ViewModel() {
+class PageThumbnailsViewModel(
+    private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
+    private val exceptionHandler: CoroutineExceptionHandler = ServiceRegistry.coroutineModule.exceptionHandler,
+) : ViewModel() {
 
     /** Top-level state of the page-thumbnail list. */
     sealed class State {
@@ -119,10 +123,9 @@ class PageThumbnailsViewModel : ViewModel() {
         currentArcid = arcid
 
         initJob = viewModelScope.launch(
-            Dispatchers.IO + ServiceRegistry.coroutineModule.exceptionHandler
+            Dispatchers.IO + exceptionHandler
         ) {
             _state.value = State.Loading
-            val client = ServiceRegistry.networkModule.okHttpClient
             try {
                 val conn = ServerConnections.forProfile(sourceProfileId)
                 currentBaseUrl = conn.baseUrl
@@ -139,7 +142,7 @@ class PageThumbnailsViewModel : ViewModel() {
                 throw e
             } catch (e: Exception) {
                 if (currentArcid == arcid) {
-                    _state.value = classifyError(e, currentBaseUrl, client)
+                    _state.value = classifyError(e, currentBaseUrl)
                 }
             }
         }
@@ -173,7 +176,7 @@ class PageThumbnailsViewModel : ViewModel() {
 
         _pageStates.update { it + (page to PageState.Loading) }
         val job = viewModelScope.launch(
-            Dispatchers.IO + ServiceRegistry.coroutineModule.exceptionHandler,
+            Dispatchers.IO + exceptionHandler,
             start = CoroutineStart.LAZY,
         ) {
             val result = PageThumbnailRepository.loadThumbnail(arcid, page, baseUrl)
@@ -231,17 +234,13 @@ class PageThumbnailsViewModel : ViewModel() {
         _pageStates.value = emptyMap()
     }
 
-    private suspend fun classifyError(
-        e: Exception,
-        baseUrl: String?,
-        client: OkHttpClient,
-    ): State.Error {
+    private suspend fun classifyError(e: Exception, baseUrl: String?): State.Error {
         if (e is OrphanProfileException) {
             return State.Error(ErrorTier.UNREACHABLE)
         }
         if (e is LRRHttpException && (e.code == HTTP_BAD_REQUEST || e.code == HTTP_NOT_FOUND)) {
             val healthy = baseUrl?.takeIf { it.isNotEmpty() }
-                ?.let { probeSourceHealthy(client, it) }
+                ?.let { probeSourceHealthy(client(), it) }
                 ?: false
             return if (healthy) State.Error(ErrorTier.DELETED)
             else State.Error(ErrorTier.UNREACHABLE)

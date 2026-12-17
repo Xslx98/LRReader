@@ -1,27 +1,19 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
-import androidx.collection.LruCache
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.dao.FavouriteStatusRouter
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
 import com.lanraragi.reader.collectInto
-import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.dao.FavoritesRepository
-import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.QuickSearch
 import com.lanraragi.reader.dao.QuickSearchRepository
-import com.lanraragi.reader.download.DownloadManager
-import com.lanraragi.reader.module.CoroutineModule
-import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,15 +38,14 @@ import java.util.concurrent.TimeUnit
 /**
  * Unit tests for [QuickSearchViewModel].
  *
- * Uses Robolectric + in-memory Room database. ServiceRegistry is set up with
- * a test IDataModule that provides a QuickSearchRepository backed by the
- * in-memory database.
+ * Uses Robolectric + a QuickSearchRepository over an in-memory Room database.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = android.app.Application::class)
 class QuickSearchViewModelTest {
 
+    private lateinit var ctx: Context
     private lateinit var db: AppDatabase
     private lateinit var eventScope: CoroutineScope
 
@@ -70,36 +61,12 @@ class QuickSearchViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
 
-        val ctx: Context = ApplicationProvider.getApplicationContext()
+        ctx = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor(gate)
             .setTransactionExecutor(gate)
             .build()
-
-        // Set up ServiceRegistry with a test DataModule providing the repository
-        ServiceRegistry.initializeForTest(
-            coroutine = CoroutineModule(),
-            data = object : IDataModule {
-                override val searchHistoryRepository get() = throw UnsupportedOperationException("Not needed for these tests")
-                override val quickSearchRepository get() =
-                    QuickSearchRepository(db.browsingDao())
-                override val favoritesRepository get() =
-                    FavoritesRepository(db.archiveLocalStateDao(), db)
-                override val historyRepository get() =
-                    HistoryRepository(db.archiveLocalStateDao(), db)
-                override val profileRepository get() =
-                    ProfileRepository(db.miscDao())
-                override val profileLookupCache get() = throw UnsupportedOperationException("not needed")
-                override val downloadDbRepository get() =
-                    throw UnsupportedOperationException("Not needed for QuickSearchViewModel tests")
-                override val downloadManager: DownloadManager
-                    get() = throw UnsupportedOperationException("Not needed for QuickSearchViewModel tests")
-                override val favouriteStatusRouter get() = FavouriteStatusRouter()
-                override val archiveDetailCache get() = LruCache<String, ArchiveDetail>(10)
-                override fun clearArchiveDetailCache() {}
-            }
-        )
 
         eventScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     }
@@ -110,6 +77,8 @@ class QuickSearchViewModelTest {
         Dispatchers.resetMain()
         db.close()
     }
+
+    private fun newVm() = QuickSearchViewModel({ QuickSearchRepository(db.browsingDao()) }, { ctx })
 
     private fun insertQuickSearch(name: String, time: Long): QuickSearch {
         return runBlocking {
@@ -129,11 +98,29 @@ class QuickSearchViewModelTest {
         insertQuickSearch("Search A", time = 100)
         insertQuickSearch("Search B", time = 200)
 
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         vm.loadQuickSearches()
 
         awaitUntil { vm.state.value.items.size == 2 }
         assertEquals(2, vm.state.value.items.size)
+    }
+
+    @Test
+    fun aFailedLoad_isTheScreensError_andDropsNoShownRow() {
+        insertQuickSearch("Kept", time = 100)
+        var broken = false
+        val vm = QuickSearchViewModel(
+            repository = { if (broken) error("database is gone") else QuickSearchRepository(db.browsingDao()) },
+            appContext = { ctx },
+        )
+        vm.loadQuickSearches()
+        awaitUntil { vm.state.value.items.size == 1 }
+
+        broken = true
+        vm.loadQuickSearches()
+
+        awaitUntil { vm.state.value is ListScreenState.Error }
+        assertEquals(listOf("Kept"), vm.state.value.items.map { it.name })
     }
 
     // ── deleteQuickSearch ──────────────────────────────────────────
@@ -143,7 +130,7 @@ class QuickSearchViewModelTest {
         insertQuickSearch("Keep", time = 100)
         val qs2 = insertQuickSearch("Delete Me", time = 200)
 
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         vm.loadQuickSearches()
         awaitUntil { vm.state.value.items.size == 2 }
 
@@ -161,7 +148,7 @@ class QuickSearchViewModelTest {
     @Test
     fun deleteQuickSearch_withNoCollector_keepsTheEventForTheNextView() {
         val qs = insertQuickSearch("Delete Me", time = 100)
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         vm.loadQuickSearches()
         awaitUntil { vm.state.value.items.size == 1 }
 
@@ -194,7 +181,7 @@ class QuickSearchViewModelTest {
     }
 
     private fun scoped(store: ViewModelStore): QuickSearchViewModel =
-        ViewModelProvider(object : ViewModelStoreOwner { override val viewModelStore = store })[QuickSearchViewModel::class.java]
+        ViewModelProvider(store, viewModelFactory { initializer { newVm() } })[QuickSearchViewModel::class.java]
 
     /** The write has reached Room; the scene is popped (ViewModel cleared) before Room runs it. */
     private fun closeScreenMidWrite(store: ViewModelStore) {
@@ -213,7 +200,7 @@ class QuickSearchViewModelTest {
         insertQuickSearch("B", time = 200)
         insertQuickSearch("C", time = 300)
 
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         vm.loadQuickSearches()
         awaitUntil { vm.state.value.items.size == 3 }
 
@@ -230,7 +217,7 @@ class QuickSearchViewModelTest {
         insertQuickSearch("A", time = 100)
         insertQuickSearch("B", time = 200)
 
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         vm.loadQuickSearches()
         awaitUntil { vm.state.value.items.size == 2 }
 
@@ -245,7 +232,7 @@ class QuickSearchViewModelTest {
     fun moveQuickSearch_outOfBounds_noChange() {
         insertQuickSearch("A", time = 100)
 
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         vm.loadQuickSearches()
         awaitUntil { vm.state.value.items.size == 1 }
 
@@ -263,7 +250,7 @@ class QuickSearchViewModelTest {
         insertQuickSearch("artist:foo", time = 100)
         insertQuickSearch("plain", time = 200)
 
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         var loaded: List<QuickSearch>? = null
         vm.loadForDrawer(showTranslations = true, translate = { "T-" + it[1] }) { loaded = it }
 
@@ -277,7 +264,7 @@ class QuickSearchViewModelTest {
     fun loadForDrawer_withoutTranslations_rewritesNothing() {
         insertQuickSearch("artist:foo", time = 100)
 
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         var loaded: List<QuickSearch>? = null
         vm.loadForDrawer(showTranslations = false, translate = { "T-" + it[1] }) { loaded = it }
 
@@ -291,7 +278,7 @@ class QuickSearchViewModelTest {
 
     @Test
     fun addQuickSearch_insertsThenCallsBack() {
-        val vm = QuickSearchViewModel()
+        val vm = newVm()
         var added = false
         vm.addQuickSearch(QuickSearch().apply { name = "New" }) { added = true }
 

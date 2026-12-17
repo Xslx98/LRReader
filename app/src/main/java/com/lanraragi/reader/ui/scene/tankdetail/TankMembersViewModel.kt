@@ -50,7 +50,17 @@ import okhttp3.OkHttpClient
  * for state and [uiEvent] for one-shot messages. View construction,
  * adapter, and navigation remain in the Scene.
  */
-class TankMembersViewModel : ViewModel() {
+class TankMembersViewModel(
+    /** The base URL of the server that owns the tank, by profile id. */
+    private val baseUrlResolver: suspend (Long) -> String = { id ->
+        resolveSourceBaseUrl(id, ServiceRegistry.dataModule.profileLookupCache)
+    },
+    /** Downloaded-tank grouping follow-up of a member's removal (ADR-004): tank id, arcid. */
+    private val untagDownloadMember: (String, String) -> Unit =
+        { id, arcid -> ServiceRegistry.dataModule.downloadManager.untagTankMemberAsync(id, arcid) },
+    private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
+) : ViewModel() {
 
     // -------------------------------------------------------------------------
     // Identity (set once by init)
@@ -197,7 +207,6 @@ class TankMembersViewModel : ViewModel() {
      */
     internal var membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely()
 
-    /** Source base-URL resolution seam (production = [resolveSourceBaseUrl]); replaceable for tests. */
     /** Remembered cover choice (spec 2026-09-22-tank-cover §4); injectable for tests. */
     internal var coverChoices: TankCoverChoiceStore = TankCoverChoiceStore.default
 
@@ -215,14 +224,6 @@ class TankMembersViewModel : ViewModel() {
     internal var categorySyncAfterRemove: suspend (OkHttpClient, String, TankSnapshot, List<String>) -> Boolean =
         { client, url, snap, removed -> TankCategorySyncer.afterRemove(client, url, snap, removed) }
 
-    /** Downloaded-tank grouping follow-ups (ADR-004); replaceable for tests. */
-    internal var untagDownloadMember: (String, String) -> Unit =
-        { id, arcid -> ServiceRegistry.dataModule.downloadManager.untagTankMemberAsync(id, arcid) }
-
-    internal var baseUrlResolver: suspend (Long) -> String = { id ->
-        resolveSourceBaseUrl(id, ServiceRegistry.dataModule.profileLookupCache)
-    }
-
     /** The tank's server reads and writes, and its delete sequence. Its list-load membership sync is unused here. */
     internal var tanks = TankRepository(TankMembershipSyncFactory.runnerSafely()::sync)
 
@@ -231,7 +232,7 @@ class TankMembersViewModel : ViewModel() {
      * [baseUrlResolver] result rather than `ServerConnections.forProfile`,
      * so tests can point the resolver at a mock.
      */
-    private fun connection(url: String) = ServerConnection(profileId, url, ServiceRegistry.networkModule.okHttpClient)
+    private fun connection(url: String) = ServerConnection(profileId, url, client())
 
     private fun syncMembership(url: String, name: String, memberIds: List<String>, progress: Int, pagecount: Int) {
         val truth = listOf(TankMembershipSync.TankTruth(tankId, name, memberIds, progress, pagecount))
@@ -290,7 +291,7 @@ class TankMembersViewModel : ViewModel() {
                 syncMembership(url, tank.name, tank.archives, progress, mapped.sumOf { it.pagecount })
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                val ctx = ServiceRegistry.appModule.getContext()
+                val ctx = appContext()
                 val url = baseUrl
                 val message = if (url != null && TankoubonSupportGate.markFrom(url, e)) {
                     ctx.getString(R.string.tankoubons_unsupported)
@@ -496,7 +497,7 @@ class TankMembersViewModel : ViewModel() {
                 syncMembership(url, _tankName.value, ids, _progress.value, reordered.sumOf { it.pagecount })
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                val ctx = ServiceRegistry.appModule.getContext()
+                val ctx = appContext()
                 val message = if (e is LRRHttpException && e.code == HTTP_LOCKED) {
                     errorMessage(ctx, e)
                 } else {
@@ -567,14 +568,14 @@ class TankMembersViewModel : ViewModel() {
     private fun requireBaseUrl(): String? {
         val url = baseUrl
         if (url == null) {
-            val ctx = ServiceRegistry.appModule.getContext()
+            val ctx = appContext()
             _uiEvent.trySend(TankDetailUiEvent.ShowError(ctx.getString(R.string.error_unknown)))
         }
         return url
     }
 
     private fun emitError(e: Exception) {
-        val ctx = ServiceRegistry.appModule.getContext()
+        val ctx = appContext()
         _uiEvent.trySend(TankDetailUiEvent.ShowError(errorMessage(ctx, e)))
     }
 

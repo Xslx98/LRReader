@@ -105,6 +105,12 @@ locally against the app (not part of CI):
   (`ViewModelProvider(this)`); scenes observe `StateFlow` state and
   one-shot events from a buffered `Channel` (`receiveAsFlow()`, see
   `ServerListViewModel`), and hold no business logic.
+- A ViewModel takes what it needs from `ServiceRegistry` as constructor
+  parameters with defaults, and does not read the registry in its body; tests
+  pass their own. Use a `() -> T` parameter for what must not be created with
+  the screen. A `SavedStateHandle` comes first, with `@JvmOverloads`: the
+  default factory finds the constructor by reflection
+  (`ViewModelFactoryConstructorsTest`).
 - UI code reaches persistence through the repositories on
   `ServiceRegistry.dataModule`, not through `LegacyDb` directly.
 - Network and database work that is not screen state (membership changes,

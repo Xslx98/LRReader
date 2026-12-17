@@ -4,12 +4,14 @@ import com.lanraragi.reader.archive.ArchiveDetailLoader
 import com.lanraragi.reader.archive.ArchiveRatingWriter
 import com.lanraragi.reader.domain.Tankoubon
 import com.lanraragi.reader.tankoubon.TankRepository
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.toDegradedArchiveDetail
 import com.lanraragi.reader.event.AppEventBus
+import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.server.ServerConnections
 import com.lanraragi.reader.server.TankoubonSupportGate
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.domain.FavoriteState
 
@@ -53,7 +56,11 @@ import com.lanraragi.reader.domain.FavoriteState
  * The Scene observes [StateFlow] properties and updates the UI accordingly.
  * View references, dialog display, helpers, and navigation remain in the Scene.
  */
-class GalleryDetailViewModel : ViewModel() {
+class GalleryDetailViewModel(
+    private val data: () -> IDataModule = { ServiceRegistry.dataModule },
+    private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
+) : ViewModel() {
 
     // -------------------------------------------------------------------------
     // State constants
@@ -253,7 +260,7 @@ class GalleryDetailViewModel : ViewModel() {
                 archive = previousAd.archive.copy(rating = rating)
             )
             _archiveDetail.value = updatedAd
-            ServiceRegistry.dataModule.archiveDetailCache.put(key, updatedAd)
+            data().archiveDetailCache.put(key, updatedAd)
         }
 
         // The write runs in ArchiveRatingWriter's process scope, keyed by
@@ -266,7 +273,7 @@ class GalleryDetailViewModel : ViewModel() {
                 // always, this screen's state only if it still shows
                 // the same archive.
                 if (previousAd != null) {
-                    ServiceRegistry.dataModule.archiveDetailCache.put(key, previousAd)
+                    data().archiveDetailCache.put(key, previousAd)
                 }
                 if (getEffectiveArcid() == arcid) {
                     _currentRating.value = previousRating
@@ -326,7 +333,7 @@ class GalleryDetailViewModel : ViewModel() {
     fun displayedReadPage1(): Int? {
         val archive = getEffectiveArchive() ?: return null
         return ReadingProgressReconciler.resolveOffline(
-            ServiceRegistry.appModule.getContext(),
+            appContext(),
             archive.arcid, archive.progress, archive.lastreadtime, getSourceProfileId(),
         ) + 1
     }
@@ -343,8 +350,7 @@ class GalleryDetailViewModel : ViewModel() {
      *         exists (deleted) and there is no active-profile fallback.
      */
     private suspend fun resolveSourceServerUrl(): String {
-        val cache = ServiceRegistry.dataModule.profileLookupCache
-        return resolveSourceBaseUrl(getSourceProfileId(), cache)
+        return resolveSourceBaseUrl(getSourceProfileId(), data().profileLookupCache)
     }
 
     /** The reverse lookup (it never calls [TankRepository.loadAll]). */
@@ -448,7 +454,7 @@ class GalleryDetailViewModel : ViewModel() {
     private fun triggerReadingPreload(arcId: String, archive: Archive) {
         detailPreloadJob?.cancel()
         if (readingPreloadSuppressed) return
-        val context = ServiceRegistry.appModule.getContext()
+        val context = appContext()
 
         // Same offline-reconcile math as GalleryOpenHelper and the Dir seed
         // (the old timestamp-blind maxOf heuristic could warm a page the
@@ -520,7 +526,7 @@ class GalleryDetailViewModel : ViewModel() {
      * the heart icon instead of momentarily showing "no category" until
      * the next categories request lands.
      */
-    private val favoriteStateCache get() = ServiceRegistry.dataModule.archiveFavoriteCache
+    private val favoriteStateCache get() = data().archiveFavoriteCache
 
     // -------------------------------------------------------------------------
     // Download state tracking
@@ -562,13 +568,12 @@ class GalleryDetailViewModel : ViewModel() {
     }
 
     // -------------------------------------------------------------------------
-    // Service accessors (read-through to ServiceRegistry so the Scene does not
-    // need to import ServiceRegistry directly)
+    // Service accessors, so the Scene does not need to import ServiceRegistry
     // -------------------------------------------------------------------------
 
     /** The app's [DownloadManager] singleton. */
     val downloadManager: DownloadManager
-        get() = ServiceRegistry.dataModule.downloadManager
+        get() = data().downloadManager
 
     // -------------------------------------------------------------------------
     // Data operations (all dispatched on viewModelScope so they outlive the Scene)
@@ -590,7 +595,7 @@ class GalleryDetailViewModel : ViewModel() {
      */
     suspend fun isLocalFavorite(arcid: String?): Boolean = withContext(Dispatchers.IO) {
         if (arcid != null) {
-            ServiceRegistry.dataModule.favoritesRepository.containsLocalFavorite(arcid, getSourceProfileId())
+            data().favoritesRepository.containsLocalFavorite(arcid, getSourceProfileId())
         } else {
             false
         }
@@ -627,8 +632,6 @@ class GalleryDetailViewModel : ViewModel() {
             return false
         }
         readingPreloadSuppressed = false
-
-        val client = ServiceRegistry.networkModule.okHttpClient
 
         // Cancel any previous in-flight fetch so its late response cannot
         // overwrite the freshly issued one's result.
@@ -691,7 +694,7 @@ class GalleryDetailViewModel : ViewModel() {
                 }
 
                 // Cache the detail
-                ServiceRegistry.dataModule.archiveDetailCache.put(cacheKey(arcid), ad)
+                data().archiveDetailCache.put(cacheKey(arcid), ad)
 
                 _archiveDetail.value = ad
                 _currentRating.value = ad.archive.rating
@@ -706,7 +709,7 @@ class GalleryDetailViewModel : ViewModel() {
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 android.util.Log.e(TAG, "LRR metadata fetch failed", e)
-                emitDetailFailure(disambiguateSourceFailure(e, client))
+                emitDetailFailure(disambiguateSourceFailure(e))
             }
         }
         return true
@@ -724,15 +727,12 @@ class GalleryDetailViewModel : ViewModel() {
      * unaffected; on any other exception type (including the
      * connect/timeout cases) we return the original unchanged.
      */
-    private suspend fun disambiguateSourceFailure(
-        e: Exception,
-        client: okhttp3.OkHttpClient,
-    ): Exception {
+    private suspend fun disambiguateSourceFailure(e: Exception): Exception {
         if (e !is LRRHttpException) return e
         if (e.code != HTTP_BAD_REQUEST && e.code != HTTP_NOT_FOUND) return e
         val baseUrl = suspendRunCatching { resolveSourceServerUrl() }
             .getOrElse { return e }
-        val healthy = probeSourceHealthy(client, baseUrl)
+        val healthy = probeSourceHealthy(client(), baseUrl)
         return if (healthy) {
             // Server answered /api/info → the original 4xx really was
             // about this archive; keep the original exception so the
@@ -822,7 +822,7 @@ class GalleryDetailViewModel : ViewModel() {
         val arcid = getEffectiveArcid() ?: return false
 
         val key = cacheKey(arcid)
-        val cached = ServiceRegistry.dataModule.archiveDetailCache.get(key)
+        val cached = data().archiveDetailCache.get(key)
         if (cached != null) {
             _archiveDetail.value = cached
             _currentRating.value = cached.archive.rating

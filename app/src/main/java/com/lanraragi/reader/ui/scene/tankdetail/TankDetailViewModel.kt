@@ -2,6 +2,7 @@ package com.lanraragi.reader.ui.scene.tankdetail
 
 import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.event.ArchiveRatingChangedEvent
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -52,7 +53,16 @@ import okhttp3.OkHttpClient
  * [com.lanraragi.reader.ui.scene.tankdetail.TankMembersViewModel]; this class
  * only owns what the detail page renders.
  */
-class TankDetailViewModel : ViewModel() {
+class TankDetailViewModel(
+    /** The base URL of the server that owns the tank, by profile id. */
+    private val baseUrlResolver: suspend (Long) -> String = { id ->
+        resolveSourceBaseUrl(id, ServiceRegistry.dataModule.profileLookupCache)
+    },
+    /** The tank as downloaded, for when the server does not answer; null when it is not downloaded. */
+    private val offlineSource: suspend (tankId: String, profileId: Long) -> OfflineTank? = ::downloadedTank,
+    private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
+) : ViewModel() {
 
     /** Immutable render model of a loaded tank. */
     data class TankDetailState(
@@ -181,27 +191,6 @@ class TankDetailViewModel : ViewModel() {
     // Seams (production defaults; replaceable for tests)
     // -------------------------------------------------------------------------
 
-    internal var baseUrlResolver: suspend (Long) -> String = { id ->
-        resolveSourceBaseUrl(id, ServiceRegistry.dataModule.profileLookupCache)
-    }
-
-    /**
-     * Offline fallback: the downloaded-tank group of ([tankId], [profileId])
-     * with its members rebuilt from the member rows' `archive_json`
-     * snapshots, in group order; null when the tank is not downloaded.
-     */
-    internal var offlineSource: suspend (tankId: String, profileId: Long) -> OfflineTank? = { id, pid ->
-        val data = ServiceRegistry.dataModule
-        val group = data.downloadDbRepository.getTankGroup(id)
-        if (group == null || group.serverProfileId != pid) {
-            null
-        } else {
-            val members = TankGroupReconciler.decode(group.memberIdsJson)
-                .mapNotNull { arcid -> data.historyRepository.getArchiveSnapshot(arcid, pid) }
-            OfflineTank(group.name, members)
-        }
-    }
-
     /** Membership follow seam (spec 2026-09-21 §1/§3), fed after a successful online load. */
     internal var membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely()
 
@@ -217,7 +206,7 @@ class TankDetailViewModel : ViewModel() {
      * [baseUrlResolver] result rather than `ServerConnections.forProfile`,
      * so tests can point the resolver at a mock.
      */
-    private fun connection(url: String) = ServerConnection(profileId, url, ServiceRegistry.networkModule.okHttpClient)
+    private fun connection(url: String) = ServerConnection(profileId, url, client())
 
     // -------------------------------------------------------------------------
     // API
@@ -280,8 +269,7 @@ class TankDetailViewModel : ViewModel() {
                     _loadState.value = LoadState.Unsupported
                 } else {
                     Log.e(TAG, "Failed to load tankoubon detail", e)
-                    val ctx = ServiceRegistry.appModule.getContext()
-                    _loadState.value = LoadState.Error(friendlyError(ctx, e))
+                    _loadState.value = LoadState.Error(friendlyError(appContext(), e))
                 }
             }
         }
@@ -326,8 +314,7 @@ class TankDetailViewModel : ViewModel() {
             } catch (e: Exception) {
                 Log.e(TAG, "Tank rating PUT failed; rolling back", e)
                 _state.update { s -> if (s != null && s.tags == merged) s.copy(tags = previousTags) else s }
-                val ctx = ServiceRegistry.appModule.getContext()
-                _ratingError.trySend(friendlyError(ctx, e))
+                _ratingError.trySend(friendlyError(appContext(), e))
             }
         }
     }
@@ -348,8 +335,7 @@ class TankDetailViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val ctx = ServiceRegistry.appModule.getContext()
-                _events.trySend(Event.Error(friendlyError(ctx, e)))
+                _events.trySend(Event.Error(friendlyError(appContext(), e)))
             }
             load()
         }
@@ -366,8 +352,7 @@ class TankDetailViewModel : ViewModel() {
         if (current.offline) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val client = ServiceRegistry.networkModule.okHttpClient
-                resetCategoriesOp(client, url, tankId, current.name, current.memberIds)
+                resetCategoriesOp(client(), url, tankId, current.name, current.memberIds)
             } catch (e: CancellationException) {
                 throw e
             } catch (ignored: Exception) {
@@ -393,8 +378,7 @@ class TankDetailViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val ctx = ServiceRegistry.appModule.getContext()
-                _events.trySend(Event.Error(friendlyError(ctx, e)))
+                _events.trySend(Event.Error(friendlyError(appContext(), e)))
             }
         }
     }
@@ -490,5 +474,19 @@ class TankDetailViewModel : ViewModel() {
     companion object {
         private const val TAG = "TankDetailViewModel"
         private const val MAX_STARS = 5f
+
+        /**
+         * The downloaded-tank group of ([tankId], [profileId]) with its members
+         * rebuilt from the member rows' `archive_json` snapshots, in group
+         * order; null when the tank is not downloaded.
+         */
+        private suspend fun downloadedTank(tankId: String, profileId: Long): OfflineTank? {
+            val data = ServiceRegistry.dataModule
+            val group = data.downloadDbRepository.getTankGroup(tankId)
+            if (group == null || group.serverProfileId != profileId) return null
+            val members = TankGroupReconciler.decode(group.memberIdsJson)
+                .mapNotNull { arcid -> data.historyRepository.getArchiveSnapshot(arcid, profileId) }
+            return OfflineTank(group.name, members)
+        }
     }
 }

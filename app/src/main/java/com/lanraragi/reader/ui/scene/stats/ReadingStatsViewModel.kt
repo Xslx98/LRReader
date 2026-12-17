@@ -1,11 +1,14 @@
 package com.lanraragi.reader.ui.scene.stats
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.friendlyError
+import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.HistoryStatsRow
+import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.server.ServerConnections
@@ -44,10 +47,10 @@ class ReadingStatsViewModel(
     private val cachedExcluded: (ServerConnection) -> Set<String>? =
         { ServerCapabilityCache.excludedNamespaces(it.baseUrl) },
     private val fetchExcluded: suspend (ServerConnection) -> Set<String> = ::excludedNamespaces,
+    private val historyRepository: HistoryRepository = ServiceRegistry.dataModule.historyRepository,
+    private val profileRepository: ProfileRepository = ServiceRegistry.dataModule.profileRepository,
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
 ) : ViewModel() {
-
-    private val historyRepository = ServiceRegistry.dataModule.historyRepository
-    private val profileRepository = ServiceRegistry.dataModule.profileRepository
 
     private var loadJob: Job? = null
 
@@ -85,7 +88,7 @@ class ReadingStatsViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load reading stats", e)
-                on(ListScreenState.Event.Failed(friendlyError(ServiceRegistry.appModule.getContext(), e)))
+                on(ListScreenState.Event.Failed(friendlyError(appContext(), e)))
             }
         }
     }

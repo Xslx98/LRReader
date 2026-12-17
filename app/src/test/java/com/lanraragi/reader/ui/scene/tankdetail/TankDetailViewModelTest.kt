@@ -228,9 +228,10 @@ class TankDetailViewModelTest {
     }
 
     private fun newVm(offline: OfflineTank? = null): TankDetailViewModel {
-        val vm = TankDetailViewModel()
-        vm.baseUrlResolver = { ServerSession.getServerUrl()!! }
-        vm.offlineSource = { _, _ -> offline }
+        val vm = TankDetailViewModel(
+            baseUrlResolver = { ServerSession.getServerUrl()!! },
+            offlineSource = { _, _ -> offline },
+        )
         vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
         // Category promotion has its own wire tests (TankCategorySyncerTest); record the calls here.
         vm.tanks = TankRepository(

@@ -1,10 +1,12 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.QuickSearch
+import com.lanraragi.reader.dao.QuickSearchRepository
 import com.lanraragi.reader.client.api.friendlyError
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CancellationException
@@ -32,7 +34,10 @@ import kotlinx.coroutines.withContext
  * one-shot events (errors, deletions). View references, adapters, drag-drop
  * setup, dialogs, and navigation remain in the Scene.
  */
-class QuickSearchViewModel : ViewModel() {
+class QuickSearchViewModel(
+    private val repository: () -> QuickSearchRepository = { ServiceRegistry.dataModule.quickSearchRepository },
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
+) : ViewModel() {
 
     // -------------------------------------------------------------------------
     // Quick search list state
@@ -81,13 +86,13 @@ class QuickSearchViewModel : ViewModel() {
         on(ListScreenState.Event.Load)
         viewModelScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { ServiceRegistry.dataModule.quickSearchRepository.getAll() }
+                val result = withContext(Dispatchers.IO) { repository().getAll() }
                 on(ListScreenState.Event.Loaded(result))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load quick searches", e)
-                on(ListScreenState.Event.Failed(friendlyError(ServiceRegistry.appModule.getContext(), e)))
+                on(ListScreenState.Event.Failed(friendlyError(appContext(), e)))
             }
         }
     }
@@ -110,12 +115,12 @@ class QuickSearchViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO + NonCancellable) {
-                    ServiceRegistry.dataModule.quickSearchRepository.delete(quickSearch)
+                    repository().delete(quickSearch)
                 }
                 _uiEvent.trySend(QuickSearchUiEvent.Deleted(quickSearch))
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to delete quick search", e)
-                _uiEvent.trySend(QuickSearchUiEvent.ShowError(friendlyError(ServiceRegistry.appModule.getContext(), e)))
+                _uiEvent.trySend(QuickSearchUiEvent.ShowError(friendlyError(appContext(), e)))
                 // Reconcile: the row is still in the DB — reload so it
                 // reappears instead of leaving UI and DB diverged.
                 loadQuickSearches()
@@ -150,11 +155,11 @@ class QuickSearchViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO + NonCancellable) {
-                    ServiceRegistry.dataModule.quickSearchRepository.move(fromPosition, toPosition)
+                    repository().move(fromPosition, toPosition)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to move quick search", e)
-                _uiEvent.trySend(QuickSearchUiEvent.ShowError(friendlyError(ServiceRegistry.appModule.getContext(), e)))
+                _uiEvent.trySend(QuickSearchUiEvent.ShowError(friendlyError(appContext(), e)))
             }
         }
     }
@@ -179,9 +184,9 @@ class QuickSearchViewModel : ViewModel() {
     ) {
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) {
-                val repository = ServiceRegistry.dataModule.quickSearchRepository
+                val quickSearches = repository()
                 val all = try {
-                    repository.getAll()
+                    quickSearches.getAll()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -191,7 +196,7 @@ class QuickSearchViewModel : ViewModel() {
                 val toUpdate = QuickSearchNameReconciler.reconcile(all, showTranslations, translate)
                 if (toUpdate.isNotEmpty()) {
                     try {
-                        withContext(NonCancellable) { for (qs in toUpdate) repository.update(qs) }
+                        withContext(NonCancellable) { for (qs in toUpdate) quickSearches.update(qs) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -215,7 +220,7 @@ class QuickSearchViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO + NonCancellable) {
-                    ServiceRegistry.dataModule.quickSearchRepository.insert(quickSearch)
+                    repository().insert(quickSearch)
                 }
             } catch (e: CancellationException) {
                 throw e

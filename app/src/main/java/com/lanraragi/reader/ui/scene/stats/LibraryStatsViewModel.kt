@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene.stats
 
+import android.content.Context
 import android.os.Parcelable
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
@@ -48,17 +49,15 @@ data class LibraryState(
  * The category and the filter are saved with the screen, so coming back from
  * a search finds the list as it was left; another server starts over.
  */
-class LibraryStatsViewModel(
+class LibraryStatsViewModel @JvmOverloads constructor(
+    // First, so the ViewModel factory finds the (SavedStateHandle) constructor.
     private val saved: SavedStateHandle,
-    private val source: LibraryStatsSource,
-    private val connection: () -> ServerConnection?,
-    private val serverVersion: () -> Long,
+    private val source: LibraryStatsSource = LibraryStatsSource(),
+    private val connection: () -> ServerConnection? = ServerConnections::active,
+    private val serverVersion: () -> Long = { ServerSession.serverConfigVersion },
     private val background: CoroutineDispatcher = Dispatchers.Default,
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
 ) : ViewModel() {
-
-    /** For the default ViewModel factory. */
-    constructor(saved: SavedStateHandle) :
-        this(saved, LibraryStatsSource(), ServerConnections::active, { ServerSession.serverConfigVersion })
 
     private class Library(val categories: List<TagCategory>, val coverage: TagCoverage?)
 
@@ -159,7 +158,7 @@ class LibraryStatsViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load library tags", e)
-                fail(friendlyError(ServiceRegistry.appModule.getContext(), e))
+                fail(friendlyError(appContext(), e))
             }
             _state.update { it.copy(refreshing = false) }
         }
