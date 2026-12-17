@@ -4,9 +4,9 @@ import com.lanraragi.reader.client.api.data.LRRServerInfo
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Per-server cache of facts learned from `GET /api/info`, so calls the spec
- * says to gate on those facts can avoid firing doomed requests and offline
- * features can honor server configuration.
+ * Per-server cache of facts learned from the server, nearly all from
+ * `GET /api/info`, so calls the spec says to gate on those facts can avoid
+ * firing doomed requests and offline features can honor server configuration.
  *
  * Tracks:
  * - `server_tracks_progress`: when false the server uses clientside progress
@@ -23,12 +23,12 @@ import java.util.concurrent.ConcurrentHashMap
  *   if a key-only feature can run on a profile without one. In-memory only:
  *   unknown means "try it", and a 401 answers that.
  * - the `lastread:` search filter: not from `/api/info` but from a search
- *   result that only a server with it can send (archive.LastReadSearch).
+ *   the server answered with it (archive.LastReadSearch).
  *   In-memory only.
  *
- * Keyed by base URL so multi-server setups stay correct; populated by the
- * server-side callers of `GET /api/info` ([ServerConnector] on connect,
- * excludedNamespaces, tracksProgress).
+ * Keyed by base URL so multi-server setups stay correct; the `/api/info`
+ * facts are recorded by its server-side callers ([ServerConnector] on
+ * connect, excludedNamespaces, tracksProgress).
  */
 object ServerCapabilityCache {
 

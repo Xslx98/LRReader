@@ -97,7 +97,7 @@ class NextArchiveResolver(private val client: OkHttpClient) {
         }
     }
 
-    /** Walk forward window-by-window for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] fetches). */
+    /** Walk forward window-by-window for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] windows). */
     private suspend fun scanForward(
         ctx: ReadingContext.OnlineSearch,
         firstStart: Int,

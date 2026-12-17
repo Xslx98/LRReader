@@ -7,15 +7,15 @@ import com.lanraragi.reader.server.ServerCapabilityCache
 /**
  * Keeps never-read archives out of a list sorted by last read.
  *
- * Servers up to 0.9.82 drop them from `sortby=lastread` themselves. After
+ * Servers 0.9.10 to 0.9.82 drop them from `sortby=lastread` themselves. After
  * upstream #1740 the server keeps them, behind the read ones in both orders,
  * and the same change adds the `lastread:>0` filter. An older server takes
- * that filter for a title search and answers with nothing, so it must only go
- * to a server that knows it.
+ * that filter for a title search and answers with nothing.
  *
- * The version number cannot tell: upstream's dev branch, which has the change,
- * reports 0.9.81 while the released 0.9.82 does not have it. An unread archive
- * in a result sorted by last read can: only a server with the change sends one.
+ * The version number cannot tell the two apart: upstream's dev branch, which
+ * has the change, reports 0.9.81 while the released 0.9.82 does not have it.
+ * So a page that shows something unread is asked for again with the filter,
+ * and a server that finds matches for it is remembered as having it.
  */
 object LastReadSearch {
 
@@ -23,10 +23,9 @@ object LastReadSearch {
     private const val READ_ONLY = "lastread:>0"
 
     /**
-     * Runs [request] with the filter to send. The first result that shows an
-     * unread archive is asked for again with [READ_ONLY] added, and the server
-     * is remembered. Callers keep their offsets: the read rows come first, so
-     * they have the same positions with and without the filter.
+     * Runs [request] with the filter to send, twice when the answer has to
+     * be asked for again. Callers keep their offsets: the read rows come
+     * first, so they have the same positions with and without the filter.
      */
     suspend fun search(
         baseUrl: String,
@@ -35,14 +34,22 @@ object LastReadSearch {
         request: suspend (filter: String?) -> LRRSearchResult,
     ): LRRSearchResult {
         if (sortby != SORT_LAST_READ) return request(filter)
-        if (!ServerCapabilityCache.hasLastReadFilter(baseUrl)) {
-            val result = request(filter)
-            // A tank's time is summed up from the members whose files still
-            // exist, so an old server can send a read tank with 0.
-            if (result.data.none { it.lastreadtime <= 0 && !isTankoubonId(it.arcid) }) return result
+        if (ServerCapabilityCache.hasLastReadFilter(baseUrl)) return request(readOnly(filter))
+        val plain = request(filter)
+        val (read, unread) = plain.data.partition { it.lastreadtime > 0 }
+        if (unread.isEmpty()) return plain
+        val filtered = request(readOnly(filter))
+        // The total counts matches before this offset too, so it is above 0
+        // even when the read rows ended on an earlier page.
+        if (filtered.recordsFiltered > 0) {
             ServerCapabilityCache.setHasLastReadFilter(baseUrl)
+            return filtered
         }
-        return request(readOnly(filter))
+        // No match at all: nothing was ever read, or the server does not know
+        // the filter. A read row says the latter. So can an unread tank alone:
+        // a tank's time is summed up from the members whose files still exist,
+        // so a server that drops unread rows can send a read tank with 0.
+        return if (read.isEmpty() && unread.any { !isTankoubonId(it.arcid) }) filtered else plain
     }
 
     /** First, so an unclosed quote in the user's text cannot swallow it. */

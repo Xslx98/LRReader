@@ -27,10 +27,14 @@ class LastReadSearchTest {
         lastreadtime = lastread
     }
 
-    private fun result(vararg rows: LRRArchive) = LRRSearchResult().apply { data = rows.toList() }
+    private fun result(vararg rows: LRRArchive, total: Int = rows.size) = LRRSearchResult().apply {
+        data = rows.toList()
+        recordsFiltered = total
+    }
 
     private val read = row("a".repeat(40), 1_700_000_000L)
     private val unread = row("b".repeat(40), 0L)
+    private val unreadTank = row("TANK_1688616437", 0L)
 
     private suspend fun search(
         filter: String? = null,
@@ -42,9 +46,10 @@ class LastReadSearchTest {
         answer(it)
     }
 
+    private fun isFiltered(filter: String?) = filter.orEmpty().startsWith("lastread:>0")
+
     /** A server with upstream #1740: unread rows stay unless the filter drops them. */
-    private fun newServer(filter: String?) =
-        if (filter.orEmpty().startsWith("lastread:>0")) result(read) else result(read, unread)
+    private fun newServer(filter: String?) = if (isFiltered(filter)) result(read) else result(read, unread)
 
     @Test
     fun serverThatDropsUnreadItself_neverSeesTheFilter() = runTest {
@@ -87,12 +92,41 @@ class LastReadSearchTest {
     }
 
     @Test
-    fun tankWithNoReadTime_isNoProof() = runTest {
-        val tank = row("TANK_1688616437", 0L)
+    fun unreadTanksAheadOfTheUnreadArchives_areDroppedToo() = runTest {
+        // hidecompleted puts tanks first, so a page can end inside the unread tanks.
+        val shown = search { if (isFiltered(it)) result(read) else result(read, unreadTank, total = 50) }
 
-        assertEquals(listOf(read, tank), search { result(read, tank) }.data)
+        assertEquals(listOf(read), shown.data)
+        assertTrue(ServerCapabilityCache.hasLastReadFilter(URL))
+    }
 
-        assertEquals(listOf<String?>(null), sent)
+    @Test
+    fun pagePastTheReadRows_endsTheList() = runTest {
+        // Nothing at this offset, but the total says the filter matched earlier rows.
+        val shown = search { if (isFiltered(it)) result(total = 60) else result(unread, total = 500) }
+
+        assertTrue(shown.data.isEmpty())
+        assertTrue(ServerCapabilityCache.hasLastReadFilter(URL))
+    }
+
+    @Test
+    fun nothingEverRead_showsNothing_andProvesNothing() = runTest {
+        val shown = search { if (isFiltered(it)) result() else result(unread, unreadTank) }
+
+        assertTrue(shown.data.isEmpty())
+        assertFalse(ServerCapabilityCache.hasLastReadFilter(URL))
+    }
+
+    @Test
+    fun serverWithoutTheFilter_keepsItsList() = runTest {
+        // 0.9.0 has no lastread sort and sends everything; a later one can send
+        // a read tank with no time. Both answer the filter with nothing.
+        listOf(listOf(unread, read), listOf(read, unreadTank), listOf(unreadTank)).forEach { rows ->
+            val shown = search { if (isFiltered(it)) result() else result(*rows.toTypedArray()) }
+
+            assertEquals(rows, shown.data)
+            assertFalse(ServerCapabilityCache.hasLastReadFilter(URL))
+        }
     }
 
     @Test
