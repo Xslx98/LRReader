@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene
 
 import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.stubClientModule
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
@@ -23,7 +24,6 @@ import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.module.Cacheable
 import com.lanraragi.reader.ProfilePurgeRegistrations
 import com.lanraragi.reader.reading.ReaderPageCache
-import coil3.ImageLoader
 import java.util.concurrent.atomic.AtomicInteger
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.containedTestScope
@@ -124,9 +124,7 @@ class ServerListViewModelTest {
 
         ServiceRegistry.initializeForTest(
             network = testNetworkModule,
-            client = object : IClientModule {
-                override val coverImageLoader: ImageLoader get() = throw UnsupportedOperationException("not needed")
-                override fun clearMemoryCache() {}
+            client = object : IClientModule by stubClientModule() {
                 override fun clearCoverCaches() { coverCacheClears.incrementAndGet() }
             },
             app = testAppModule,

@@ -18,11 +18,13 @@ data class TagCoverage(val total: Int, val lacking: Int) {
 }
 
 /** Where the library statistics come from: the server's own tag statistics and its search. */
-open class LibraryStatsSource {
+open class LibraryStatsSource(
+    private val tagCache: () -> LRRTagCache = { ServiceRegistry.clientModule.tagCache },
+) {
 
     /** [conn]'s tags by category; [force] skips the cache. Throws when the server does not answer. */
     open suspend fun tags(conn: ServerConnection, force: Boolean): List<TagCategory> {
-        val stats = LRRTagCache.requireTags(ServiceRegistry.networkModule.largeFileClient, force) { conn.baseUrl }
+        val stats = tagCache().requireTags(force) { conn.baseUrl }
             .map { TagStat(it.namespace.orEmpty().trim().lowercase(), it.text, it.weight) }
         return TagCategories.group(stats, excludedNamespaces(conn))
     }

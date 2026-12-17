@@ -2,7 +2,6 @@ package com.lanraragi.reader
 
 import android.app.Application
 import android.content.ComponentCallbacks2
-import coil3.ImageLoader
 import com.lanraragi.reader.module.IClientModule
 import com.lanraragi.reader.module.IDataModule
 import org.junit.Assert.assertEquals
@@ -28,8 +27,7 @@ class PhoenixTrimMemoryTest {
         val data = stubDataModule()
         ServiceRegistry.initializeForTest(
             coroutine = null,
-            client = object : IClientModule {
-                override val coverImageLoader: ImageLoader get() = throw UnsupportedOperationException()
+            client = object : IClientModule by stubClientModule() {
                 override fun clearMemoryCache() { cleared += "covers" }
                 override fun clearCoverCaches() { cleared += "cover disk" }
             },

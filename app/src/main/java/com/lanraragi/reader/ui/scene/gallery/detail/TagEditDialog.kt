@@ -22,11 +22,11 @@ import androidx.lifecycle.lifecycleScope
 import com.lanraragi.framework.util.attrColor
 import com.lanraragi.framework.drawable.RoundSideRectDrawable
 import com.lanraragi.reader.R
+import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.archive.ArchiveTagWriter
 import com.lanraragi.reader.archive.TagEditSaver
 import com.lanraragi.reader.archive.TagWriter
 import com.lanraragi.reader.domain.TagGroup
-import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.client.api.friendlyError
 import com.lanraragi.framework.widget.AutoWrapLayout
 import kotlinx.coroutines.CancellationException
@@ -452,7 +452,7 @@ object TagEditDialog {
     }
 
     /**
-     * Dialog to add a new tag with autocomplete from [LRRTagCache].
+     * Dialog to add a new tag with autocomplete from the tag cache.
      */
     private fun showAddTagDialog(
         activity: Activity,
@@ -471,7 +471,7 @@ object TagEditDialog {
             addView(autoComplete)
         }
 
-        // Set up autocomplete adapter that queries LRRTagCache
+        // Set up autocomplete adapter that queries the tag cache
         val adapter = ArrayAdapter<String>(activity, android.R.layout.simple_dropdown_item_1line)
         autoComplete.setAdapter(adapter)
         autoComplete.addTextChangedListener(object : android.text.TextWatcher {
@@ -480,7 +480,7 @@ object TagEditDialog {
             override fun afterTextChanged(s: android.text.Editable?) {
                 val keyword = s?.toString()?.trim() ?: return
                 if (keyword.isBlank()) return
-                val suggestions = LRRTagCache.suggest(keyword)
+                val suggestions = ServiceRegistry.clientModule.tagCache.suggest(keyword)
                     .filter { it.namespace.equals(namespace, ignoreCase = true) }
                     .map { it.text }
                 adapter.clear()

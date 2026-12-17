@@ -10,7 +10,6 @@ import com.lanraragi.reader.archive.BatchOp
 import com.lanraragi.reader.archive.ListBatchOps
 import com.lanraragi.reader.archive.ListBatchWrites
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.tankoubon.TankMemberOrderOps
 import com.lanraragi.reader.tankoubon.TankMemberPlacement
 import com.lanraragi.reader.tankoubon.TankMembershipService
@@ -606,10 +605,8 @@ class GalleryListViewModel(
 
     /** Warms the tag cache behind the search bar's suggestions; a failed fetch keeps the stale list. */
     suspend fun warmTagSuggestions() {
-        // The stats body can be several MB: the shared client's 30s call cap
-        // would truncate it on slow links.
         withContext(Dispatchers.IO) {
-            LRRTagCache.getTags(ServiceRegistry.networkModule.largeFileClient) { ServerConnections.active()?.baseUrl }
+            ServiceRegistry.clientModule.tagCache.getTags { ServerConnections.active()?.baseUrl }
         }
     }
 

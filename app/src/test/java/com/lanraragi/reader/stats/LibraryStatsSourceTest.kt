@@ -1,10 +1,8 @@
 package com.lanraragi.reader.stats
 
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.ServerConnection
-import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -28,7 +26,9 @@ class LibraryStatsSourceTest {
     private val server = MockWebServer()
     private val answers = mutableMapOf<String, String>()
     private lateinit var conn: ServerConnection
-    private val source = LibraryStatsSource()
+    private val client = OkHttpClient()
+    private val tagCache = LRRTagCache { client }
+    private val source = LibraryStatsSource { tagCache }
 
     @Before
     fun setUp() {
@@ -38,16 +38,12 @@ class LibraryStatsSourceTest {
                     ?: MockResponse().setResponseCode(500)
         }
         server.start()
-        val client = OkHttpClient()
-        ServiceRegistry.initializeForTest(network = stubNetworkModule(client))
         conn = ServerConnection(1, server.url("").toString().removeSuffix("/"), client)
-        LRRTagCache.clear()
         ServerCapabilityCache.clear()
     }
 
     @After
     fun tearDown() {
-        LRRTagCache.clear()
         ServerCapabilityCache.clear()
         server.shutdown()
     }

@@ -2,6 +2,8 @@ package com.lanraragi.reader
 
 import android.content.Context
 import androidx.collection.LruCache
+import coil3.ImageLoader
+import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.client.api.data.LRRTocEntry
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.FavoritesRepository
@@ -13,6 +15,7 @@ import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.download.DownloadManager
 import com.lanraragi.reader.module.IAppModule
+import com.lanraragi.reader.module.IClientModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.module.INetworkModule
 import com.lanraragi.reader.module.NetworkMonitor
@@ -80,6 +83,14 @@ object NoOpDownloadReadingHooks : DownloadReadingHooks {
     override fun forgetChapters(rows: Collection<Pair<Long, String>>) {}
     override fun clearLocalProgress(arcid: String, sourceProfileId: Long) {}
     override suspend fun sendProgressReset(baseUrl: String, arcid: String, put: suspend () -> Unit) = put()
+}
+
+/** [IClientModule] that only supplies [tags] (null: reading it throws); clearing the covers does nothing. */
+fun stubClientModule(tags: LRRTagCache? = null): IClientModule = object : IClientModule {
+    override val coverImageLoader: ImageLoader get() = unsupported()
+    override val tagCache: LRRTagCache get() = tags ?: unsupported()
+    override fun clearMemoryCache() {}
+    override fun clearCoverCaches() {}
 }
 
 /** [IAppModule] that only supplies [context]; nothing else. */

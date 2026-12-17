@@ -3,39 +3,36 @@ package com.lanraragi.reader.client.api
 import com.lanraragi.reader.client.api.*
 import com.lanraragi.reader.client.api.data.*
 import org.junit.Assert.*
-import org.junit.Before
 import org.junit.Test
 
 class LRRTagCacheTest {
 
-    @Before
-    fun setUp() {
-        LRRTagCache.clear()
-    }
+    private val cache = LRRTagCache { error("no fetch in these tests") }
 
     @Test
     fun suggestEmptyKeywordReturnsEmpty() {
-        val result = LRRTagCache.suggest("")
+        val result = cache.suggest("")
         assertTrue(result.isEmpty())
     }
 
     @Test
     fun suggestBlankKeywordReturnsEmpty() {
-        val result = LRRTagCache.suggest("   ")
+        val result = cache.suggest("   ")
         assertTrue(result.isEmpty())
     }
 
     @Test
     fun suggestWithEmptyCacheReturnsEmpty() {
-        val result = LRRTagCache.suggest("artist")
+        val result = cache.suggest("artist")
         assertTrue(result.isEmpty())
     }
 
     @Test
     fun clearResetsCacheState() {
-        LRRTagCache.clear()
-        assertFalse(LRRTagCache.isPopulated())
-        assertTrue(LRRTagCache.needsRefresh())
+        populateCache(listOf(LRRTagStat("artist", "test", 1)))
+        cache.clear()
+        assertFalse(cache.isPopulated())
+        assertTrue(cache.needsRefresh())
     }
 
     @Test
@@ -48,7 +45,7 @@ class LRRTagCacheTest {
             )
         )
 
-        val result = LRRTagCache.suggest("art")
+        val result = cache.suggest("art")
         assertEquals(1, result.size)
         assertEquals("test_artist", result[0].text)
     }
@@ -62,7 +59,7 @@ class LRRTagCacheTest {
             )
         )
 
-        val result = LRRTagCache.suggest("artist:john")
+        val result = cache.suggest("artist:john")
         assertEquals(1, result.size)
         assertEquals("john", result[0].text)
         assertEquals("artist", result[0].namespace)
@@ -74,7 +71,7 @@ class LRRTagCacheTest {
             listOf(LRRTagStat("artist", "TestArtist", 10))
         )
 
-        val result = LRRTagCache.suggest("testartist")
+        val result = cache.suggest("testartist")
         assertEquals(1, result.size)
     }
 
@@ -87,7 +84,7 @@ class LRRTagCacheTest {
             )
         )
 
-        val result = LRRTagCache.suggest("date")
+        val result = cache.suggest("date")
         assertEquals(1, result.size)
         assertEquals("artist", result[0].namespace)
     }
@@ -101,7 +98,7 @@ class LRRTagCacheTest {
             )
         )
 
-        val result = LRRTagCache.suggest("source")
+        val result = cache.suggest("source")
         assertEquals(1, result.size)
         assertEquals("parody", result[0].namespace)
     }
@@ -116,7 +113,7 @@ class LRRTagCacheTest {
             )
         )
 
-        val result = LRRTagCache.suggest("weight")
+        val result = cache.suggest("weight")
         assertEquals(3, result.size)
         assertEquals("high_weight", result[0].text)
         assertEquals("mid_weight", result[1].text)
@@ -128,14 +125,14 @@ class LRRTagCacheTest {
         val tags = (1..30).map { LRRTagStat("artist", "tag_$it", it) }
         populateCache(tags)
 
-        val result = LRRTagCache.suggest("tag", limit = 5)
+        val result = cache.suggest("tag", limit = 5)
         assertEquals(5, result.size)
     }
 
     @Test
     fun isPopulatedReturnsTrueWhenCacheHasTags() {
         populateCache(listOf(LRRTagStat("artist", "test", 1)))
-        assertTrue(LRRTagCache.isPopulated())
+        assertTrue(cache.isPopulated())
     }
 
     /**
@@ -154,10 +151,10 @@ class LRRTagCacheTest {
 
         val snapshotField = LRRTagCache::class.java.getDeclaredField("snapshot")
         snapshotField.isAccessible = true
-        snapshotField.set(LRRTagCache, snapshotInstance)
+        snapshotField.set(cache, snapshotInstance)
 
         val timeField = LRRTagCache::class.java.getDeclaredField("lastFetchTime")
         timeField.isAccessible = true
-        timeField.set(LRRTagCache, System.currentTimeMillis())
+        timeField.set(cache, System.currentTimeMillis())
     }
 }

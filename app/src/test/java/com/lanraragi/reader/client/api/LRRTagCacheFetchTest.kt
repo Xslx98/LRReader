@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * [LRRTagCache.getTags] fetches from the base URL the caller reports when the
- * fetch starts, over the client the caller passes.
+ * fetch starts, over the client the cache was given.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = android.app.Application::class)
@@ -29,6 +29,7 @@ class LRRTagCacheFetchTest {
 
     private lateinit var server: MockWebServer
     private val client = OkHttpClient.Builder().readTimeout(2, TimeUnit.SECONDS).build()
+    private val cache = LRRTagCache { client }
 
     /** What the caller reports as the active server's base URL. */
     private var activeUrl: String? = null
@@ -38,12 +39,10 @@ class LRRTagCacheFetchTest {
         server = MockWebServer()
         server.start()
         activeUrl = null
-        LRRTagCache.clear()
     }
 
     @After
     fun tearDown() {
-        LRRTagCache.clear()
         server.shutdown()
     }
 
@@ -52,7 +51,7 @@ class LRRTagCacheFetchTest {
         activeUrl = server.url("/").toString()
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
 
-        val tags = LRRTagCache.getTags(client, ::activeUrl)
+        val tags = cache.getTags(::activeUrl)
 
         assertEquals(listOf(LRRTagStat("artist", "john", 3)), tags)
         val request = server.takeRequest(2, TimeUnit.SECONDS)!!
@@ -61,12 +60,12 @@ class LRRTagCacheFetchTest {
 
     @Test
     fun noActiveServerYieldsEmptyAndBacksOff() = runBlocking {
-        val tags = LRRTagCache.getTags(client, ::activeUrl)
+        val tags = cache.getTags(::activeUrl)
 
         assertTrue(tags.isEmpty())
         assertEquals(0, server.requestCount)
         // The failed attempt counts: no refetch on every search-bar open.
-        assertEquals(false, LRRTagCache.needsRefresh())
+        assertEquals(false, cache.needsRefresh())
     }
 
     /** A profile switch while the stats are in flight keeps the old server's tags out. */
@@ -78,27 +77,27 @@ class LRRTagCacheFetchTest {
                 .setBody("""[{"namespace":"artist","text":"john","weight":3}]""")
                 .setHeadersDelay(500, TimeUnit.MILLISECONDS)
         )
-        val fetch = launch(Dispatchers.IO) { LRRTagCache.getTags(client, ::activeUrl) }
+        val fetch = launch(Dispatchers.IO) { cache.getTags(::activeUrl) }
         server.takeRequest(2, TimeUnit.SECONDS)!!
 
-        LRRTagCache.clear()
+        cache.clear()
         fetch.join()
 
-        assertTrue(LRRTagCache.suggest("jo").isEmpty())
+        assertTrue(cache.suggest("jo").isEmpty())
     }
 
     @Test
     fun requireTags_reportsAFailedFirstFetch_thenServesTheCache() = runBlocking {
         activeUrl = server.url("/").toString()
         server.enqueue(MockResponse().setResponseCode(500))
-        val failure = runCatching { LRRTagCache.requireTags(client, force = false, ::activeUrl) }
+        val failure = runCatching { cache.requireTags(force = false, ::activeUrl) }
         assertTrue(failure.exceptionOrNull() is IOException)
 
         // No back-off: the user sees the error and asks again.
         server.enqueue(MockResponse().setBody("[]"))
-        assertTrue(LRRTagCache.requireTags(client, force = false, ::activeUrl).isEmpty())
+        assertTrue(cache.requireTags(force = false, ::activeUrl).isEmpty())
         // A server without tags is an answer, not an empty cache.
-        assertTrue(LRRTagCache.requireTags(client, force = false, ::activeUrl).isEmpty())
+        assertTrue(cache.requireTags(force = false, ::activeUrl).isEmpty())
         assertEquals(2, server.requestCount)
     }
 
@@ -107,13 +106,13 @@ class LRRTagCacheFetchTest {
         activeUrl = server.url("/").toString()
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
         server.enqueue(MockResponse().setResponseCode(500))
-        LRRTagCache.requireTags(client, force = false, ::activeUrl)
+        cache.requireTags(force = false, ::activeUrl)
 
-        val failure = runCatching { LRRTagCache.requireTags(client, force = true, ::activeUrl) }
+        val failure = runCatching { cache.requireTags(force = true, ::activeUrl) }
 
         assertTrue(failure.exceptionOrNull() is IOException)
         // The failure costs the cache nothing.
-        assertEquals("john", LRRTagCache.requireTags(client, force = false, ::activeUrl).single().text)
+        assertEquals("john", cache.requireTags(force = false, ::activeUrl).single().text)
     }
 
     /** Adding or editing a server makes it active without clearing the cache. */
@@ -121,15 +120,15 @@ class LRRTagCacheFetchTest {
     fun requireTags_neverServesAnotherServersTags() = runBlocking {
         activeUrl = server.url("/one").toString()
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
-        LRRTagCache.requireTags(client, force = false, ::activeUrl)
+        cache.requireTags(force = false, ::activeUrl)
 
         activeUrl = server.url("/two").toString()
         server.enqueue(MockResponse().setResponseCode(500))
-        val failure = runCatching { LRRTagCache.requireTags(client, force = false, ::activeUrl) }
+        val failure = runCatching { cache.requireTags(force = false, ::activeUrl) }
         assertTrue(failure.exceptionOrNull() is IOException)
 
         server.enqueue(MockResponse().setBody("[]"))
-        assertTrue(LRRTagCache.requireTags(client, force = false, ::activeUrl).isEmpty())
+        assertTrue(cache.requireTags(force = false, ::activeUrl).isEmpty())
     }
 
     /** The search suggestions: another server's tags are wrong, none are better. */
@@ -137,16 +136,16 @@ class LRRTagCacheFetchTest {
     fun getTags_dropsAnotherServersTags_evenWhenTheNewOneFails() = runBlocking {
         activeUrl = server.url("/one").toString()
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
-        LRRTagCache.getTags(client, ::activeUrl)
+        cache.getTags(::activeUrl)
 
         activeUrl = server.url("/two").toString()
         server.enqueue(MockResponse().setResponseCode(500))
-        assertTrue(LRRTagCache.getTags(client, ::activeUrl).isEmpty())
-        assertTrue(LRRTagCache.suggest("john").isEmpty())
+        assertTrue(cache.getTags(::activeUrl).isEmpty())
+        assertTrue(cache.suggest("john").isEmpty())
 
         activeUrl = server.url("/three").toString()
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"mary","weight":1}]"""))
-        assertEquals("mary", LRRTagCache.getTags(client, ::activeUrl).single().text)
+        assertEquals("mary", cache.getTags(::activeUrl).single().text)
     }
 
     /** Old tags beat none when the server is away. */
@@ -154,11 +153,11 @@ class LRRTagCacheFetchTest {
     fun requireTags_unforced_fallsBackToExpiredTags() = runBlocking {
         activeUrl = server.url("/").toString()
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
-        LRRTagCache.requireTags(client, force = false, ::activeUrl)
-        LRRTagCache::class.java.getDeclaredField("lastFetchTime").apply { isAccessible = true }.set(LRRTagCache, 1L)
+        cache.requireTags(force = false, ::activeUrl)
+        LRRTagCache::class.java.getDeclaredField("lastFetchTime").apply { isAccessible = true }.set(cache, 1L)
         server.enqueue(MockResponse().setResponseCode(500))
 
-        assertEquals("john", LRRTagCache.requireTags(client, force = false, ::activeUrl).single().text)
+        assertEquals("john", cache.requireTags(force = false, ::activeUrl).single().text)
         assertEquals(2, server.requestCount)
     }
 
@@ -167,12 +166,12 @@ class LRRTagCacheFetchTest {
     fun aCancelledFetchIsRetriedAtOnce() = runBlocking {
         activeUrl = server.url("/").toString()
         server.enqueue(MockResponse().setBody("[]").setHeadersDelay(1500, TimeUnit.MILLISECONDS))
-        val first = launch(Dispatchers.IO) { LRRTagCache.getTags(client, ::activeUrl) }
+        val first = launch(Dispatchers.IO) { cache.getTags(::activeUrl) }
         server.takeRequest(2, TimeUnit.SECONDS)!!
         first.cancelAndJoin()
 
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))
-        val tags = LRRTagCache.getTags(client, ::activeUrl)
+        val tags = cache.getTags(::activeUrl)
 
         assertEquals(listOf(LRRTagStat("artist", "john", 3)), tags)
     }

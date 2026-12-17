@@ -10,7 +10,7 @@
 # injection points (for example lib/image/ImageTelemetry) are framework objects.
 set -euo pipefail
 
-MAX=37
+MAX=35
 SRC=app/src/main/java/com/lanraragi/reader
 STATE='^    (private |internal |protected )?(@Volatile )?(@JvmStatic )?(lateinit var |var |val [A-Za-z_]+[^=]*= *(mutable(Map|List|Set)Of|ConcurrentHashMap|HashMap|HashSet|ArrayList|LinkedHashMap|MutableStateFlow|MutableSharedFlow|LruCache|Atomic[A-Za-z]+|WeakHashMap)\b)'
 

@@ -80,7 +80,7 @@ object ServiceRegistry {
         val network = NetworkModule(context)
         _networkModule = network
         registerCacheable(network)
-        // ClientModule.init registers LRRTagCache as a Cacheable
+        // ClientModule.init registers its tag cache as a Cacheable
         _clientModule = ClientModule(context, network)
         val data = DataModule(context)
         _dataModule = data
