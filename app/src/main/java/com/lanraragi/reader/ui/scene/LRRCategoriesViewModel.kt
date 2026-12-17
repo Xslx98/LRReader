@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene
 
+import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -41,6 +42,7 @@ class LRRCategoriesViewModel(
         ServiceRegistry.dataModule.quickSearchRepository.syncCategoryNames(categories.map { it.id to it.name })
     },
     private val library: CategoryLibraryService = CategoryLibraryService.default,
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
 ) : ViewModel() {
 
     // -------------------------------------------------------------------------
@@ -147,15 +149,14 @@ class LRRCategoriesViewModel(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "Failed to load categories", e)
-            val message = friendlyError(ServiceRegistry.appModule.getContext(), e)
+            val message = friendlyError(appContext(), e)
             on(ListScreenState.Event.Failed(message))
             if (_state.value.items.isNotEmpty()) _uiEvent.trySend(CategoriesUiEvent.ShowError(message))
         }
     }
 
     private fun emitError(e: Exception) {
-        val context = ServiceRegistry.appModule.getContext()
-        _uiEvent.trySend(CategoriesUiEvent.ShowError(friendlyError(context, e)))
+        _uiEvent.trySend(CategoriesUiEvent.ShowError(friendlyError(appContext(), e)))
     }
 
     /**

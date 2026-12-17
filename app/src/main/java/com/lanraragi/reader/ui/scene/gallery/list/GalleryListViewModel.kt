@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
+import android.content.Context
 import android.os.Parcelable
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
@@ -65,8 +66,12 @@ import kotlinx.parcelize.Parcelize
  * update adapter items. (Favourite changes are deliberately not observed:
  * list rows render no favourite state.)
  */
-class GalleryListViewModel(
+class GalleryListViewModel @JvmOverloads constructor(
+    // First, so the ViewModel factory finds the (SavedStateHandle) constructor.
     private val saved: SavedStateHandle = SavedStateHandle(),
+    private val downloads: () -> DownloadManager = { ServiceRegistry.dataModule.downloadManager },
+    private val tagCache: () -> LRRTagCache = { ServiceRegistry.clientModule.tagCache },
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
 ) : ViewModel() {
 
     // -------------------------------------------------------------------------
@@ -91,13 +96,12 @@ class GalleryListViewModel(
     val tagFilter = GalleryTagFilter(saved)
 
     // -------------------------------------------------------------------------
-    // Service accessors (read-through to ServiceRegistry so the Scene does not
-    // need to import ServiceRegistry directly)
+    // Service accessors, so the Scene does not need to import ServiceRegistry
     // -------------------------------------------------------------------------
 
     /** The app's [DownloadManager] singleton. */
     val downloadManager: DownloadManager
-        get() = ServiceRegistry.dataModule.downloadManager
+        get() = downloads()
 
     /**
      * The `/api/search` inputs of one list load. Parcelable so a list scene can
@@ -212,8 +216,6 @@ class GalleryListViewModel(
         _listState.value = after
         if (after is GalleryListState.Content) _listNotice.trySend(message)
     }
-
-    private fun appContext() = ServiceRegistry.appModule.getContext()
 
     /** Edits the loaded rows in place (a deletion, a rating, a merge); see [GalleryListState.edited]. */
     fun editList(edit: (GalleryPages) -> GalleryPages) {
@@ -409,7 +411,7 @@ class GalleryListViewModel(
      * No IO hop or fault isolation is needed here.
      */
     fun runBatchDownload(archives: List<Archive>, downloadManager: DownloadManager) {
-        val batch = DownloadRequests.enqueueBatch(ServiceRegistry.appModule.getContext(), downloadManager, archives)
+        val batch = DownloadRequests.enqueueBatch(appContext(), downloadManager, archives)
         _batchResultEvent.tryEmit(
             BatchResult(
                 BatchOp.Download,
@@ -606,10 +608,8 @@ class GalleryListViewModel(
 
     /** Warms the tag cache behind the search bar's suggestions; a failed fetch keeps the stale list. */
     suspend fun warmTagSuggestions() {
-        // The stats body can be several MB: the shared client's 30s call cap
-        // would truncate it on slow links.
         withContext(Dispatchers.IO) {
-            LRRTagCache.getTags(ServiceRegistry.networkModule.largeFileClient) { ServerConnections.active()?.baseUrl }
+            tagCache().getTags { ServerConnections.active()?.baseUrl }
         }
     }
 

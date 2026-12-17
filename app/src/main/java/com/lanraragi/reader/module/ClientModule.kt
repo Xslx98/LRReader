@@ -33,8 +33,10 @@ class ClientModule(
     private val coverDecodeDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) : IClientModule {
 
+    override val tagCache = LRRTagCache { networkModule.largeFileClient }
+
     init {
-        ServiceRegistry.registerCacheable(LRRTagCache)
+        ServiceRegistry.registerCacheable(tagCache)
         // LrrFileListCache is intentionally NOT registered: its entries are
         // keyed by (serverUrl, arcid) and stay valid across profile switches —
         // wiping them on switch would discard exactly the cross-profile warm

@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene.history
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -38,13 +39,12 @@ class HistoryViewModel @JvmOverloads constructor(
     // First, so the ViewModel factory finds the (SavedStateHandle) constructor.
     saved: SavedStateHandle = SavedStateHandle(),
     private val historyEdits: ReadingHistoryService = ReadingHistoryService.default,
+    private val historyRepository: HistoryRepository = ServiceRegistry.dataModule.historyRepository,
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
 ) : ViewModel() {
 
     /** The list's multi-select, by arcid; saved with the screen. */
     val selection = SelectionModel(saved)
-
-    private val historyRepository: HistoryRepository =
-        ServiceRegistry.dataModule.historyRepository
 
     // -------------------------------------------------------------------------
     // Screen state
@@ -89,7 +89,7 @@ class HistoryViewModel @JvmOverloads constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load history", e)
-                on(ListScreenState.Event.Failed(friendlyError(ServiceRegistry.appModule.getContext(), e)))
+                on(ListScreenState.Event.Failed(friendlyError(appContext(), e)))
             }
         }
     }
@@ -156,7 +156,7 @@ class HistoryViewModel @JvmOverloads constructor(
     val editError: Flow<String> = _editError.receiveAsFlow()
 
     private fun reportEditFailure(e: Exception) {
-        _editError.trySend(friendlyError(ServiceRegistry.appModule.getContext(), e))
+        _editError.trySend(friendlyError(appContext(), e))
     }
 
     // Buffered channel: an event sent while the view is stopped or gone

@@ -3,20 +3,15 @@ package com.lanraragi.reader.ui.scene.stats
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
-import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.module.CoroutineModule
-import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.ui.list.ListScreenState
-import com.lanraragi.reader.stubAppModule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,36 +40,19 @@ import org.robolectric.annotation.Config
 @Config(sdk = [30], application = android.app.Application::class)
 class ReadingStatsViewModelTest {
 
+    private lateinit var ctx: Context
     private lateinit var db: AppDatabase
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val ctx: Context = ApplicationProvider.getApplicationContext()
+        ctx = ApplicationProvider.getApplicationContext()
         Settings.initialize(ctx)
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor { it.run() }
             .setTransactionExecutor { it.run() }
             .build()
-
-        ServiceRegistry.initializeForTest(
-            coroutine = CoroutineModule(),
-            app = stubAppModule(ctx),
-            data = object : IDataModule {
-                override val searchHistoryRepository get() = SearchHistoryRepository(db.browsingDao(), db)
-                override val historyRepository get() = HistoryRepository(db.archiveLocalStateDao(), db)
-                override val profileRepository get() = ProfileRepository(db.miscDao())
-                override val profileLookupCache get() = throw UnsupportedOperationException("not needed")
-                override val quickSearchRepository get() = throw UnsupportedOperationException("not needed")
-                override val favoritesRepository get() = throw UnsupportedOperationException("not needed")
-                override val downloadDbRepository get() = throw UnsupportedOperationException("not needed")
-                override val downloadManager get() = throw UnsupportedOperationException("not needed")
-                override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
-                override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
-                override fun clearArchiveDetailCache() {}
-            }
-        )
     }
 
     @After
@@ -104,6 +82,9 @@ class ReadingStatsViewModelTest {
         connection = { activeId?.let { ServerConnection(it, "http://127.0.0.1:1", OkHttpClient()) } },
         cachedExcluded = { cached },
         fetchExcluded = { fetch() },
+        historyRepository = HistoryRepository(db.archiveLocalStateDao(), db),
+        profileRepository = ProfileRepository(db.miscDao()),
+        appContext = { ctx },
     )
 
     @Test

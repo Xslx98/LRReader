@@ -59,9 +59,9 @@ import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.card.MaterialCardView
 import com.lanraragi.reader.R
+import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.archive.TagQuery
 import com.lanraragi.reader.tagtranslation.TagTranslationDatabase
-import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.settings.AppearanceSettings
 import kotlinx.coroutines.launch
 import com.lanraragi.framework.util.AnimationUtils
@@ -283,7 +283,7 @@ class SearchBar : MaterialCardView,
                 } else {
                     emptyList()
                 }
-                hints to LRRTagCache.suggest(serverKeyword)
+                hints to ServiceRegistry.clientModule.tagCache.suggest(serverKeyword)
             }
             run {
                 // Typed on meanwhile: a newer run owns the list.

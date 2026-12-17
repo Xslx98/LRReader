@@ -222,13 +222,14 @@ class TankMembersViewModelTest {
     private fun loadedVm(
         store: TankCoverChoiceStore = TankCoverChoiceStore(MemoryStorage()),
     ): TankMembersViewModel {
-        val vm = TankMembersViewModel()
-        vm.baseUrlResolver = { ServerSession.getServerUrl()!! }
+        val vm = TankMembersViewModel(
+            baseUrlResolver = { ServerSession.getServerUrl()!! },
+            untagDownloadMember = { _, arcid -> log.add("untag $arcid") },
+        )
         vm.coverChoices = store
         vm.coverCrops = crops
         vm.coverReapplyDelayMs = 0L
         vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
-        vm.untagDownloadMember = { _, arcid -> log.add("untag $arcid") }
         vm.categorySyncAfterRemove = { _, _, snap, removed -> log.add("categories ${snap.tankId} $removed"); true }
         vm.tanks = TankRepository(
             { _, _, _ -> },
@@ -449,8 +450,7 @@ class TankMembersViewModelTest {
     @Test
     fun load_404_marksTheServerUnsupported() {
         fullStatus = 404
-        val vm = TankMembersViewModel()
-        vm.baseUrlResolver = { ServerSession.getServerUrl()!! }
+        val vm = TankMembersViewModel(baseUrlResolver = { ServerSession.getServerUrl()!! })
         val events = vm.uiEvent.collectInto(eventScope)
         vm.init(TANK, "Tank", profileId = 5L)
 
@@ -507,8 +507,7 @@ class TankMembersViewModelTest {
     @Test
     fun load_emptyTank_isEmptyWithMetaLoaded() {
         serverOrder = emptyList()
-        val vm = TankMembersViewModel()
-        vm.baseUrlResolver = { ServerSession.getServerUrl()!! }
+        val vm = TankMembersViewModel(baseUrlResolver = { ServerSession.getServerUrl()!! })
         vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
         vm.init(TANK, "Tank", profileId = 5L)
 
@@ -522,8 +521,7 @@ class TankMembersViewModelTest {
     @Test
     fun load_otherFailure_showsAnError() {
         fullStatus = 500
-        val vm = TankMembersViewModel()
-        vm.baseUrlResolver = { ServerSession.getServerUrl()!! }
+        val vm = TankMembersViewModel(baseUrlResolver = { ServerSession.getServerUrl()!! })
         val events = vm.uiEvent.collectInto(eventScope)
         vm.init(TANK, "Tank", profileId = 5L)
 

@@ -1,10 +1,12 @@
 package com.lanraragi.reader.ui.scene
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.server.ServerCertificate
 import com.lanraragi.reader.server.ServerProfileService
@@ -34,9 +36,9 @@ import kotlinx.coroutines.CancellationException
  */
 class ServerListViewModel(
     private val profileService: ServerProfileService = ServerProfileService.default,
+    private val profileRepository: ProfileRepository = ServiceRegistry.dataModule.profileRepository,
+    private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
 ) : ViewModel() {
-
-    private val profileRepository = ServiceRegistry.dataModule.profileRepository
 
     // -------------------------------------------------------------------------
     // State
@@ -117,7 +119,7 @@ class ServerListViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load profiles", e)
-                ListScreenState.Event.Failed(friendlyError(ServiceRegistry.appModule.getContext(), e))
+                ListScreenState.Event.Failed(friendlyError(appContext(), e))
             }
             _state.update { ListScreenState.reduce(it, event) }
         }

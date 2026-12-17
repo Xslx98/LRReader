@@ -13,14 +13,17 @@ import java.io.IOException
 
 /**
  * In-memory cache for LANraragi tag statistics from /api/database/stats.
+ * The app has one, on its client module (`ServiceRegistry.clientModule.tagCache`).
  *
  * The cache is populated asynchronously and queried synchronously for
  * fast tag suggestions in the search bar. A 10-minute TTL triggers a
  * background refresh on the next access after expiration.
+ *
+ * @param client transport for the fetches. The stats body can be several MB on
+ *   large libraries, so it must not have the shared client's 30s call cap: the
+ *   app passes its large-file client. Read at the first fetch, not before.
  */
-object LRRTagCache : Cacheable {
-
-    private const val TAG = "LRRTagCache"
+class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
 
     private data class CacheSnapshot(
         val tags: List<LRRTagStat>,
@@ -41,10 +44,6 @@ object LRRTagCache : Cacheable {
     @Volatile
     private var lastAttemptTime: Long = 0
 
-    private const val RETRY_MS = 60 * 1000L
-
-    private const val TTL_MS = 10 * 60 * 1000L // 10 minutes
-
     /**
      * Bumped by [clear] (profile switch). A refresh that started before the
      * switch compares it before publishing, so it cannot repopulate the
@@ -55,9 +54,6 @@ object LRRTagCache : Cacheable {
     /** Prevents concurrent network refreshes. */
     private val refreshMutex = Mutex()
 
-    /** Meta-namespaces to exclude from suggestions. */
-    private val EXCLUDED_NAMESPACES = setOf("date_added", "source")
-
     /**
      * Fetch tag stats from the server if the cache is empty or stale.
      * Safe to call from a coroutine; network I/O happens inside [LRRDatabaseApi].
@@ -65,22 +61,19 @@ object LRRTagCache : Cacheable {
      * The server is [activeBaseUrl], read when the fetch starts (after
      * [generation] is sampled, so a profile switch in between is caught).
      *
-     * @param client transport for the call; the stats body can be several MB
-     *   on large libraries, so callers pass a client without the shared 30s
-     *   call cap (the large-file client)
      * @param activeBaseUrl the active server's base URL, or null when none is
      *   configured (the fetch then fails and backs off). A supplier, not a
      *   value, so it is read after [generation] is sampled.
      * @return the cached tag list (may be stale if the fetch fails)
      */
-    suspend fun getTags(client: OkHttpClient, activeBaseUrl: () -> String?): List<LRRTagStat> {
+    suspend fun getTags(activeBaseUrl: () -> String?): List<LRRTagStat> {
         if (serverUrl != activeBaseUrl() || needsRefresh()) {
             refreshMutex.withLock {
                 startOverFor(activeBaseUrl())
                 // Double-check after acquiring lock
                 if (needsRefresh()) {
                     try {
-                        fetch(client, activeBaseUrl)
+                        fetch(activeBaseUrl)
                     } catch (e: CancellationException) {
                         throw e // never swallow cooperative cancellation
                     } catch (e: Exception) {
@@ -99,16 +92,12 @@ object LRRTagCache : Cacheable {
      * cache. Throws when a fetch was needed and failed, except that an
      * unforced call falls back to the tags of an earlier one from the same server.
      */
-    suspend fun requireTags(
-        client: OkHttpClient,
-        force: Boolean,
-        activeBaseUrl: () -> String?,
-    ): List<LRRTagStat> = refreshMutex.withLock {
+    suspend fun requireTags(force: Boolean, activeBaseUrl: () -> String?): List<LRRTagStat> = refreshMutex.withLock {
         startOverFor(activeBaseUrl())
         val loaded = lastFetchTime != 0L
         if (!force && loaded && System.currentTimeMillis() - lastFetchTime <= TTL_MS) return@withLock snapshot.tags
         try {
-            fetch(client, activeBaseUrl)
+            fetch(activeBaseUrl)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -129,12 +118,12 @@ object LRRTagCache : Cacheable {
     }
 
     /** One fetch, published unless the server changed meanwhile. Call with [refreshMutex] held. */
-    private suspend fun fetch(client: OkHttpClient, activeBaseUrl: () -> String?): List<LRRTagStat> {
+    private suspend fun fetch(activeBaseUrl: () -> String?): List<LRRTagStat> {
         lastAttemptTime = System.currentTimeMillis()
         val startedIn = generation.get()
         try {
             val baseUrl = activeBaseUrl() ?: throw IOException("No server configured")
-            val fetched = LRRDatabaseApi.getTagStats(client, baseUrl)
+            val fetched = LRRDatabaseApi.getTagStats(client(), baseUrl)
             val keys = fetched.map { "${it.namespace ?: ""}:${it.text}".lowercase() }
             if (generation.get() == startedIn) {
                 snapshot = CacheSnapshot(fetched, keys)
@@ -213,5 +202,14 @@ object LRRTagCache : Cacheable {
 
     override fun clearCache() {
         clear()
+    }
+
+    private companion object {
+        const val TAG = "LRRTagCache"
+        const val RETRY_MS = 60 * 1000L
+        const val TTL_MS = 10 * 60 * 1000L // 10 minutes
+
+        /** Meta-namespaces to exclude from suggestions. */
+        val EXCLUDED_NAMESPACES = setOf("date_added", "source")
     }
 }

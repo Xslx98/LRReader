@@ -1,6 +1,7 @@
 package com.lanraragi.reader.module
 
 import coil3.ImageLoader
+import com.lanraragi.reader.client.api.LRRTagCache
 
 /**
  * Abstraction over [ClientModule] to allow ServiceRegistry consumers to depend on the
@@ -14,6 +15,9 @@ interface IClientModule {
      * trust apply.
      */
     val coverImageLoader: ImageLoader
+
+    /** The active server's tag statistics: search suggestions and the library statistics. */
+    val tagCache: LRRTagCache
 
     /** Clears the cover memory cache. Used under memory pressure. */
     fun clearMemoryCache()

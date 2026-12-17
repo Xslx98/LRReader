@@ -8,6 +8,7 @@ import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.stubClientModule
 import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +39,7 @@ import java.util.concurrent.TimeUnit
 class GalleryListViewModelTagSuggestionsTest {
 
     private lateinit var server: MockWebServer
+    private lateinit var tagCache: LRRTagCache
 
     @Before
     fun setUp() {
@@ -49,17 +51,17 @@ class GalleryListViewModelTagSuggestionsTest {
         SecureCredentialStore.initialize(ctx)
         SecureCredentialStore.initializeForTesting(ctx.getSharedPreferences("tag_warm_test", Context.MODE_PRIVATE))
         val client = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
+        tagCache = LRRTagCache { client }
         ServiceRegistry.initializeForTest(
             network = stubNetworkModule(client, File(ctx.cacheDir, "tag-warm-test")),
+            client = stubClientModule(tagCache),
             app = stubAppModule(ctx),
         )
         installActiveServer(server.url("").toString().removeSuffix("/"))
-        LRRTagCache.clear()
     }
 
     @After
     fun tearDown() {
-        LRRTagCache.clear()
         Dispatchers.resetMain()
         SecureCredentialStore.clear()
         server.shutdown()
@@ -75,6 +77,6 @@ class GalleryListViewModelTagSuggestionsTest {
 
         assertEquals(1, server.requestCount)
         assertEquals("/api/database/stats", server.takeRequest(2, TimeUnit.SECONDS)!!.requestUrl!!.encodedPath)
-        assertEquals(listOf("john"), LRRTagCache.suggest("john").map { it.text })
+        assertEquals(listOf("john"), tagCache.suggest("john").map { it.text })
     }
 }
