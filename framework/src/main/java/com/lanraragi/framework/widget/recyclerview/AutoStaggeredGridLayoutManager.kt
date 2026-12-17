@@ -46,6 +46,9 @@ class AutoStaggeredGridLayoutManager(columnSize: Int, orientation: Int) : Stagge
 
     private val listeners: MutableList<OnUpdateSpanCountListener> = ArrayList()
 
+    /** The layout pass running now starts with the list's first child removed. */
+    private var headRemoved = false
+
     init {
         this.columnSize = columnSize
     }
@@ -78,6 +81,29 @@ class AutoStaggeredGridLayoutManager(columnSize: Int, orientation: Int) : Stagge
         }
         super.onMeasure(recycler, state, widthSpec, heightSpec)
     }
+
+    override fun onLayoutChildren(recycler: RecyclerView.Recycler, state: RecyclerView.State) {
+        val head = getChildAt(0)
+        headRemoved = !state.isPreLayout && head != null &&
+            (head.layoutParams as RecyclerView.LayoutParams).isItemRemoved
+        try {
+            super.onLayoutChildren(recycler, state)
+        } finally {
+            headRemoved = false
+        }
+    }
+
+    /**
+     * For a scroll to a row that is on screen, StaggeredGridLayoutManager
+     * (recyclerview 1.4.0) lays the list out from its first child's position.
+     * When that child is a removed row the position is no longer one of the
+     * list's (-1 for a removed head), and no row is laid out: a reload that
+     * drops the first rows, keeps a later one on screen and scrolls to the
+     * top left the list blank. Saying the row is not on screen makes it start
+     * from the requested row instead.
+     */
+    override fun findViewByPosition(position: Int): View? =
+        if (headRemoved) null else super.findViewByPosition(position)
 
     fun addOnUpdateSpanCountListener(listener: OnUpdateSpanCountListener) {
         listeners.add(listener)
