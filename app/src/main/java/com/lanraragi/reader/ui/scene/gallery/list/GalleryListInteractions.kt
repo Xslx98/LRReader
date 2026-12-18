@@ -61,10 +61,12 @@ class GalleryListInteractions(private val scene: GalleryListScene) {
                 untaggedonly = params.untaggedonly,
                 anchorArcid = archive.arcid,
                 anchorIndex = position,
-                // Same fold decision ArchiveSearchSource made for this list, so
-                // resolver windows reproduce the raw indexing the user saw.
+                // Same fold and hide-completed decisions ArchiveSearchSource made
+                // for this list, so resolver windows reproduce the rows the user saw.
                 groupbyTanks = AppearanceSettings.getGroupTanks() &&
                     !TankoubonSupportGate.isUnsupported(baseUrl),
+                hideCompleted = AppearanceSettings.getHideCompleted(),
+                precedingArcid = scene.mHelper?.getDataAtEx(position - 1)?.arcid,
             )
         )
     }

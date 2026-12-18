@@ -12,16 +12,29 @@ import okhttp3.OkHttpClient
 
 /**
  * One fetched window of an online search: the RAW page (Tankoubon entries kept
- * in — indexes must line up with what the browse list showed) plus the
- * server's total count.
+ * in — indexes must line up with what the browse list showed), where it
+ * starts in the result set, and the server's total count.
  */
-private data class Window(val entries: List<LRRArchive>, val recordsFiltered: Int)
+private data class Window(val start: Int, val entries: List<LRRArchive>, val recordsFiltered: Int) {
+    val end: Int get() = start + entries.size
+
+    fun indexOf(arcid: String): Int = entries.indexOfFirst { it.arcid == arcid }
+
+    /** Index of the first reading target (non-tank entry) at or after [from], or -1. */
+    fun firstTargetFrom(from: Int): Int =
+        (from.coerceAtLeast(0) until entries.size).firstOrNull { !isTankoubonId(entries[it].arcid) } ?: -1
+}
+
+/** Where in [window] the candidates for "next" begin. */
+private data class Candidates(val window: Window, val from: Int)
 
 /**
  * Resolves "the next archive after the current one" from the published
  * [ReadingContext]. Online contexts re-fetch a window of the original search
  * at the remembered index and re-locate the anchor by arcid (drift-tolerant,
- * works on every LANraragi version — no /api/search/ids dependency). Local
+ * works on every LANraragi version — no /api/search/ids dependency). The
+ * re-fetch asks for the same rows the list showed (tank folding, hiding of
+ * completed archives), or the remembered index would point elsewhere. Local
  * contexts walk their in-memory snapshot.
  */
 class NextArchiveResolver(private val client: OkHttpClient) {
@@ -46,55 +59,89 @@ class NextArchiveResolver(private val client: OkHttpClient) {
     @Suppress("TooGenericExceptionCaught", "ReturnCount")
     private suspend fun resolveOnline(ctx: ReadingContext.OnlineSearch): NextResult {
         return try {
-            // Window 1: fetch at the remembered absolute index. With no drift
-            // the anchor is data[0] and its successor rides the same response.
-            var window = searchWindow(ctx, ctx.anchorIndex)
-            var base = ctx.anchorIndex
-            var pos = window.entries.indexOfFirst { it.arcid == ctx.anchorArcid }
+            val candidates = candidatesAfterAnchor(ctx) ?: return NextResult.EndOfList
+            val window = candidates.window
 
-            if (pos < 0 && ctx.anchorIndex > 0) {
-                // Drift: the anchor may have moved backwards — scan one window back.
-                val backStart = (ctx.anchorIndex - window.entries.size.coerceAtLeast(1)).coerceAtLeast(0)
-                val back = searchWindow(ctx, backStart)
-                val backPos = back.entries.indexOfFirst { it.arcid == ctx.anchorArcid }
-                if (backPos >= 0) {
-                    window = back
-                    base = backStart
-                    pos = backPos
-                }
-            }
-
-            // "Next" = the first NON-TANK entry after the anchor. Tanks ride the
-            // raw window for index arithmetic but are never a reading target.
-            val next: LRRArchive?
+            // "Next" = the first NON-TANK entry among the candidates. Tanks ride
+            // the raw window for index arithmetic but are never a reading target.
+            val next: LRRArchive
             val nextIndex: Int
-            if (pos >= 0) {
-                val tail = window.entries.drop(pos + 1)
-                val rel = tail.indexOfFirst { !isTankoubonId(it.arcid) }
-                if (rel >= 0) {
-                    next = tail[rel]
-                    nextIndex = base + pos + 1 + rel
-                } else {
-                    // No non-tank successor rode this window: walk forward.
-                    val scan = scanForward(ctx, base + window.entries.size, window.recordsFiltered)
-                    next = scan?.first
-                    nextIndex = scan?.second ?: (base + pos + 1)
-                }
+            val preceding: String?
+            val at = window.firstTargetFrom(candidates.from)
+            if (at >= 0) {
+                next = window.entries[at]
+                nextIndex = window.start + at
+                preceding = window.entries.getOrNull(at - 1)?.arcid
             } else {
-                // Anchor vanished: whatever occupies its old slot (first non-tank) is "next".
-                val rel = window.entries.indexOfFirst { !isTankoubonId(it.arcid) }
-                next = if (rel >= 0) window.entries[rel] else null
-                nextIndex = if (rel >= 0) base + rel else ctx.anchorIndex
+                // No non-tank successor rode this window: walk forward.
+                val scan = scanForward(ctx, window.end, window.recordsFiltered) ?: return NextResult.EndOfList
+                next = scan.first
+                nextIndex = scan.second
+                preceding = null
             }
-            if (next == null) return NextResult.EndOfList
 
             val archive = next.toArchive(ctx.sourceProfileId, ctx.sourceBaseUrl)
-            NextResult.Next(archive, ctx.copy(anchorArcid = archive.arcid, anchorIndex = nextIndex))
+            NextResult.Next(
+                archive,
+                ctx.copy(anchorArcid = archive.arcid, anchorIndex = nextIndex, precedingArcid = preceding),
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             NextResult.Error(e)
         }
+    }
+
+    /**
+     * Finds the rows that follow the anchor, or null when the list ends there.
+     *
+     * Window 1 is fetched at the remembered absolute index: with no drift the
+     * anchor is its first entry and the successor rides the same response. An
+     * anchor that moved backwards is looked for one window back.
+     *
+     * An anchor that is in neither window has left the result set. That is
+     * the usual case in a list that hides completed archives: reading the
+     * anchor to its end takes it out, and its successor moves into its slot.
+     */
+    private suspend fun candidatesAfterAnchor(ctx: ReadingContext.OnlineSearch): Candidates? {
+        val atIndex = searchWindow(ctx, ctx.anchorIndex)
+        val pos = atIndex.indexOf(ctx.anchorArcid)
+        if (pos >= 0) return Candidates(atIndex, pos + 1)
+
+        val back = if (ctx.anchorIndex > 0) {
+            searchWindow(ctx, (ctx.anchorIndex - atIndex.entries.size.coerceAtLeast(1)).coerceAtLeast(0))
+        } else {
+            null
+        }
+        val backPos = back?.indexOf(ctx.anchorArcid) ?: -1
+        if (back != null && backPos >= 0) return Candidates(back, backPos + 1)
+
+        val vanished = back?.let { slotOfVanishedAnchor(ctx, atIndex, it) } ?: Candidates(atIndex, 0)
+        // Nothing fills the slot, or only tanks do: the list ends here.
+        return vanished.takeIf { it.window.firstTargetFrom(it.from) >= 0 }
+    }
+
+    /**
+     * The slot a vanished anchor left, told by the row that was before it: the
+     * remembered index alone can be one too high. The reader asks for "next"
+     * on the last page, while the progress that completes the archive is on
+     * its way to the server; when the answer comes first, the archive is
+     * still counted in the index of its successor and drops out afterwards.
+     *
+     * Null when the row before gives no better answer than the remembered index.
+     */
+    private fun slotOfVanishedAnchor(ctx: ReadingContext.OnlineSearch, atIndex: Window, back: Window): Candidates? {
+        val preceding = ctx.precedingArcid ?: return null
+        val inBack = back.indexOf(preceding)
+        val slot = when {
+            atIndex.indexOf(preceding) >= 0 -> Candidates(atIndex, atIndex.indexOf(preceding) + 1)
+            inBack >= 0 -> Candidates(back, inBack + 1)
+            // The row before left the hidden list too: the slot moved up by one.
+            ctx.hideCompleted -> Candidates(back, ctx.anchorIndex - 1 - back.start)
+            else -> return null
+        }
+        // Past the end of the back window the slot is the first row of the window at the index.
+        return slot.takeIf { it.window.firstTargetFrom(it.from) >= 0 }
     }
 
     /** Walk forward window-by-window for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] windows). */
@@ -108,9 +155,9 @@ class NextArchiveResolver(private val client: OkHttpClient) {
             if (start >= recordsFiltered) return null
             val w = searchWindow(ctx, start)
             if (w.entries.isEmpty()) return null
-            val rel = w.entries.indexOfFirst { !isTankoubonId(it.arcid) }
+            val rel = w.firstTargetFrom(0)
             if (rel >= 0) return w.entries[rel] to (start + rel)
-            start += w.entries.size
+            start = w.end
         }
         return null
     }
@@ -128,9 +175,10 @@ class NextArchiveResolver(private val client: OkHttpClient) {
                 newonly = ctx.newonly,
                 untaggedonly = ctx.untaggedonly,
                 groupbyTanks = ctx.groupbyTanks,
+                hideCompleted = ctx.hideCompleted,
             )
         }
-        return Window(result.data, result.recordsFiltered) // RAW: tanks stay in for indexing
+        return Window(start, result.data, result.recordsFiltered) // RAW: tanks stay in for indexing
     }
 
     private fun resolveLocal(ctx: ReadingContext.LocalList): NextResult {

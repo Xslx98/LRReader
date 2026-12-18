@@ -37,6 +37,19 @@ sealed interface ReadingContext {
          * tanks included) would drift against what the list showed.
          */
         val groupbyTanks: Boolean = false,
+        /**
+         * Whether the captured list asked the server to hide completed
+         * archives. Resolution must ask the same way: [anchorIndex] counts
+         * rows of the list the user saw, and a hidden archive is not a
+         * reading target.
+         */
+        val hideCompleted: Boolean = false,
+        /**
+         * arcid of the row right before the anchor in that list (a tank row
+         * counts), or null when unknown. Tells where the anchor was once it
+         * has left the result set.
+         */
+        val precedingArcid: String? = null,
     ) : ReadingContext
 
     /**

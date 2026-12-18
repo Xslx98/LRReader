@@ -75,17 +75,19 @@ class NextArchiveResolverTest {
     }
 
     @Test
-    fun `online window fetch never sends hidecompleted`() = runTest {
-        // Contract lock (decided at triage of the hide-completed filter): the
-        // resolver re-runs the original search to re-locate the just-read anchor.
-        // If hidecompleted rode along, a just-completed anchor would vanish from
-        // the window and the chain would break. Never plumb the toggle in here.
+    fun `online window fetch sends hidecompleted only for a list that hid completed archives`() = runTest {
+        // The window must hold the rows the list showed (the anchor index counts
+        // those rows). Pre-0.9.8 servers must keep seeing a request without the
+        // parameter. Behaviour: NextArchiveHideCompletedTest.
         server.enqueue(MockResponse().setBody(searchBody(id('a'), id('b'), filtered = 10)))
         ReadingContextStore.publish(onlineCtx(id('a'), 0))
-
         resolver.resolve(id('a'))
-
         assertFalse(server.awaitRequest().path!!.contains("hidecompleted"))
+
+        server.enqueue(MockResponse().setBody(searchBody(id('a'), id('b'), filtered = 10)))
+        ReadingContextStore.publish(onlineCtx(id('a'), 0).copy(hideCompleted = true))
+        resolver.resolve(id('a'))
+        assertTrue(server.awaitRequest().path!!.contains("hidecompleted=true"))
     }
 
     @Test
