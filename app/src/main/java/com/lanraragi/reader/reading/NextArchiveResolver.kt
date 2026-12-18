@@ -20,6 +20,10 @@ private class Window(val start: Int, val entries: List<LRRArchive>, val recordsF
 
     fun indexOf(arcid: String): Int = entries.indexOfFirst { it.arcid == arcid }
 
+    /** This window and [next] as one run of rows when [next] starts where this one ends; else this window. */
+    fun joinedWith(next: Window): Window =
+        if (end == next.start) Window(start, entries + next.entries, next.recordsFiltered) else this
+
     /** Index of the first reading target (non-tank entry) at or after [from], or -1. */
     fun firstTargetFrom(from: Int): Int =
         (from.coerceAtLeast(0) until entries.size).firstOrNull { !isTankoubonId(entries[it].arcid) } ?: -1
@@ -75,6 +79,10 @@ class NextArchiveResolver(private val client: OkHttpClient) {
                 scanForward(ctx, window) ?: return NextResult.EndOfList
             }
 
+            // The anchor took for vanished is still listed, further down than
+            // both windows reached: look again from where it is.
+            if (target.entry.arcid == ctx.anchorArcid) return resolveOnline(ctx.copy(anchorIndex = target.index))
+
             val archive = target.entry.toArchive(ctx.sourceProfileId, ctx.sourceBaseUrl)
             NextResult.Next(
                 archive,
@@ -115,9 +123,10 @@ class NextArchiveResolver(private val client: OkHttpClient) {
         val backPos = back?.indexOf(ctx.anchorArcid) ?: -1
         if (back != null && backPos >= 0) return Candidates(back, backPos + 1)
 
-        val vanished = back?.let { slotOfVanishedAnchor(ctx, atIndex, it) } ?: Candidates(atIndex, 0)
-        // Nothing fills the slot, or only tanks do: the list ends here.
-        return vanished.takeIf { it.window.firstTargetFrom(it.from) >= 0 }
+        return back?.let { slotOfVanishedAnchor(ctx, atIndex, it) }
+            // By the remembered index alone: the window at it starts with the
+            // slot. A window without a reading target ends the list.
+            ?: Candidates(atIndex, 0).takeIf { atIndex.firstTargetFrom(0) >= 0 }
     }
 
     /**
@@ -127,21 +136,22 @@ class NextArchiveResolver(private val client: OkHttpClient) {
      * its way to the server; when the answer comes first, the archive is
      * still counted in the index of its successor and drops out afterwards.
      *
-     * Null when the row before gives no better answer than the remembered index.
+     * Null when the row before is not known: the remembered index decides.
      */
     private fun slotOfVanishedAnchor(ctx: ReadingContext.OnlineSearch, atIndex: Window, back: Window): Candidates? {
         // Only a list that hides completed archives loses its anchor this way.
         val preceding = ctx.precedingArcid?.takeIf { ctx.hideCompleted } ?: return null
+        val aroundIndex = back.joinedWith(atIndex)
         val inAtIndex = atIndex.indexOf(preceding)
-        val inBack = back.indexOf(preceding)
-        val slot = when {
+        val inAroundIndex = aroundIndex.indexOf(preceding)
+        return when {
+            // Found from the index on (rows were added before it). Its own case
+            // only for windows that do not meet, where the joined run lacks these rows.
             inAtIndex >= 0 -> Candidates(atIndex, inAtIndex + 1)
-            inBack >= 0 -> Candidates(back, inBack + 1)
+            inAroundIndex >= 0 -> Candidates(aroundIndex, inAroundIndex + 1)
             // The row before left the hidden list too: the slot moved up by one.
-            else -> Candidates(back, ctx.anchorIndex - 1 - back.start)
+            else -> Candidates(aroundIndex, ctx.anchorIndex - 1 - aroundIndex.start)
         }
-        // Past the end of the back window the slot is the first row of the window at the index.
-        return slot.takeIf { it.window.firstTargetFrom(it.from) >= 0 }
     }
 
     /** Walk forward from the end of [after], window by window, for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] windows). */

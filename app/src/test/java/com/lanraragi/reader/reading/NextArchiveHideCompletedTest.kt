@@ -25,8 +25,11 @@ class NextArchiveHideCompletedTest {
     private lateinit var baseUrl: String
     private lateinit var resolver: NextArchiveResolver
 
-    /** Library order; an archive is complete while its number is in [completed]. */
-    private val library = (0 until LIBRARY_SIZE).toList()
+    /**
+     * Library order; an archive is complete while its number is in [completed].
+     * Numbers from [FIRST_TANK] up are Tankoubon rows.
+     */
+    private val library = (0 until LIBRARY_SIZE).toMutableList()
     private val completed = mutableSetOf<Int>()
 
     @Before
@@ -67,13 +70,14 @@ class NextArchiveHideCompletedTest {
         )
     }
 
-    private fun arcid(n: Int) = n.toString(16).padStart(40, '0')
+    private fun arcid(n: Int) =
+        if (n >= FIRST_TANK) "TANK_" + n.toString().padStart(10, '0') else n.toString(16).padStart(40, '0')
 
     /** The rows the browse list shows, in order. */
     private fun shownRows(hide: Boolean) = library.filter { !hide || it !in completed }
 
     /** Opens archive [n] from the browse list, as a tap on its row does. */
-    private fun open(n: Int, hide: Boolean) {
+    private fun open(n: Int, hide: Boolean, rowBeforeKnown: Boolean = true) {
         ReadingContextStore.publish(
             ReadingContext.OnlineSearch(
                 sourceProfileId = 7L, sourceBaseUrl = baseUrl,
@@ -81,7 +85,8 @@ class NextArchiveHideCompletedTest {
                 newonly = false, untaggedonly = false,
                 anchorArcid = arcid(n), anchorIndex = shownRows(hide).indexOf(n),
                 hideCompleted = hide,
-                precedingArcid = shownRows(hide).getOrNull(shownRows(hide).indexOf(n) - 1)?.let(::arcid),
+                precedingArcid = shownRows(hide).getOrNull(shownRows(hide).indexOf(n) - 1)?.let(::arcid)
+                    .takeIf { rowBeforeKnown },
             )
         )
     }
@@ -188,6 +193,96 @@ class NextArchiveHideCompletedTest {
         assertEquals(6, next(5))
     }
 
+    // Changes that do not come from this reader.
+
+    @Test
+    fun `an earlier archive finished on another device between two hops does not make the walk skip one`() = runTest {
+        open(6, hide = true)
+
+        completed += 6
+        assertEquals(7, next(6))
+        completed += 2
+        completed += 7
+        assertEquals(8, next(7))
+    }
+
+    @Test
+    fun `a server page of new archives before the opened one does not send next backwards`() = runTest {
+        open(3, hide = true)
+
+        library.addAll(0, listOf(50, 51, 52))
+        completed += 3
+        assertEquals(4, next(3))
+    }
+
+    @Test
+    fun `a server page of new archives before an archive still listed does not offer it again`() = runTest {
+        open(3, hide = true)
+
+        library.addAll(0, listOf(50, 51, 52))
+        assertEquals(4, next(3)) // 3 is not completed yet
+    }
+
+    // Tankoubon rows: counted in the index, never a reading target.
+
+    @Test
+    fun `a server page of tank rows after a finished archive is passed over`() = runTest {
+        library.addAll(4, listOf(FIRST_TANK, FIRST_TANK + 1, FIRST_TANK + 2))
+        open(3, hide = true)
+
+        completed += 3
+        assertEquals(4, next(3))
+    }
+
+    @Test
+    fun `a tank row before the opened archive tells its slot`() = runTest {
+        library.add(3, FIRST_TANK)
+        open(3, hide = true)
+
+        completed += 3
+        assertEquals(4, next(3))
+        completed += 4
+        assertEquals(5, next(4))
+    }
+
+    @Test
+    fun `finishing the first row offers the second`() = runTest {
+        open(0, hide = true)
+
+        completed += 0
+        assertEquals(1, next(0))
+        completed += 1
+        assertEquals(2, next(1))
+    }
+
+    @Test
+    fun `without a known row before, the remembered index tells the slot`() = runTest {
+        open(5, hide = true, rowBeforeKnown = false)
+
+        completed += 5
+        assertEquals(6, next(5))
+    }
+
+    @Test
+    fun `without a known row before, a server page of tank rows in the slot ends the list`() = runTest {
+        library.addAll(4, listOf(FIRST_TANK, FIRST_TANK + 1, FIRST_TANK + 2))
+        open(3, hide = true, rowBeforeKnown = false)
+
+        completed += 3
+
+        assertEquals(NextArchiveResolver.NextResult.EndOfList, resolver.resolve(arcid(3)))
+    }
+
+    @Test
+    fun `finishing the only row of the hidden list ends it`() = runTest {
+        completed += 1 until LIBRARY_SIZE
+        open(0, hide = true)
+
+        completed += 0
+
+        assertEquals(NextArchiveResolver.NextResult.EndOfList, resolver.resolve(arcid(0)))
+    }
+
     @Test
     fun `finishing the last row of the hidden list ends it`() = runTest {
         open(LIBRARY_SIZE - 1, hide = true)
@@ -211,6 +306,7 @@ class NextArchiveHideCompletedTest {
     private companion object {
         const val LIBRARY_SIZE = 12
         const val SERVER_PAGE = 3
+        const val FIRST_TANK = 1000
         const val PAGES = 10
     }
 }
