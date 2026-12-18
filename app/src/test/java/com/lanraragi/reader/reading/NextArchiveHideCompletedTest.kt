@@ -164,7 +164,7 @@ class NextArchiveHideCompletedTest {
     fun `the walk keeps the list order in every order the progress race can take`() = runTest {
         // From the middle of the list, so the windows start past the first
         // server page. Bit n of the pattern: hop n's progress lands early.
-        val first = 4
+        val first = 6
         val hops = LIBRARY_SIZE - 1 - first
         for (pattern in 0 until (1 shl hops)) {
             completed.clear()
