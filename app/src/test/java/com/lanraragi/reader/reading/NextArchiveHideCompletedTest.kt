@@ -215,6 +215,14 @@ class NextArchiveHideCompletedTest {
         assertEquals(4, next(3))
     }
 
+    @Test
+    fun `a server page of new archives before an archive still listed does not offer it again`() = runTest {
+        open(3, hide = true)
+
+        library.addAll(0, listOf(50, 51, 52))
+        assertEquals(4, next(3)) // 3 is not completed yet
+    }
+
     // Tankoubon rows: counted in the index, never a reading target.
 
     @Test
@@ -231,8 +239,8 @@ class NextArchiveHideCompletedTest {
         library.add(3, FIRST_TANK)
         open(3, hide = true)
 
-        assertEquals(4, next(3))
         completed += 3
+        assertEquals(4, next(3))
         completed += 4
         assertEquals(5, next(4))
     }
@@ -253,6 +261,16 @@ class NextArchiveHideCompletedTest {
 
         completed += 5
         assertEquals(6, next(5))
+    }
+
+    @Test
+    fun `without a known row before, a server page of tank rows in the slot ends the list`() = runTest {
+        library.addAll(4, listOf(FIRST_TANK, FIRST_TANK + 1, FIRST_TANK + 2))
+        open(3, hide = true, rowBeforeKnown = false)
+
+        completed += 3
+
+        assertEquals(NextArchiveResolver.NextResult.EndOfList, resolver.resolve(arcid(3)))
     }
 
     @Test

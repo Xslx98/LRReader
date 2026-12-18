@@ -20,6 +20,10 @@ private class Window(val start: Int, val entries: List<LRRArchive>, val recordsF
 
     fun indexOf(arcid: String): Int = entries.indexOfFirst { it.arcid == arcid }
 
+    /** This window and [next] as one run of rows when [next] starts where this one ends; else this window. */
+    fun joinedWith(next: Window): Window =
+        if (end == next.start) Window(start, entries + next.entries, next.recordsFiltered) else this
+
     /** Index of the first reading target (non-tank entry) at or after [from], or -1. */
     fun firstTargetFrom(from: Int): Int =
         (from.coerceAtLeast(0) until entries.size).firstOrNull { !isTankoubonId(entries[it].arcid) } ?: -1
@@ -74,6 +78,10 @@ class NextArchiveResolver(private val client: OkHttpClient) {
                 // No non-tank successor rode this window: walk forward.
                 scanForward(ctx, window) ?: return NextResult.EndOfList
             }
+
+            // The anchor took for vanished is still listed, further down than
+            // both windows reached: look again from where it is.
+            if (target.entry.arcid == ctx.anchorArcid) return resolveOnline(ctx.copy(anchorIndex = target.index))
 
             val archive = target.entry.toArchive(ctx.sourceProfileId, ctx.sourceBaseUrl)
             NextResult.Next(
@@ -133,20 +141,16 @@ class NextArchiveResolver(private val client: OkHttpClient) {
     private fun slotOfVanishedAnchor(ctx: ReadingContext.OnlineSearch, atIndex: Window, back: Window): Candidates? {
         // Only a list that hides completed archives loses its anchor this way.
         val preceding = ctx.precedingArcid?.takeIf { ctx.hideCompleted } ?: return null
-        // The rows before the index, with those from the index on when the two windows meet.
-        val rows = if (back.end == atIndex.start) {
-            Window(back.start, back.entries + atIndex.entries, atIndex.recordsFiltered)
-        } else {
-            back
-        }
+        val aroundIndex = back.joinedWith(atIndex)
         val inAtIndex = atIndex.indexOf(preceding)
-        val inRows = rows.indexOf(preceding)
+        val inAroundIndex = aroundIndex.indexOf(preceding)
         return when {
-            // Rows were added before it: it moved down, into the window at the index.
+            // Found from the index on (rows were added before it). Its own case
+            // only for windows that do not meet, where the joined run lacks these rows.
             inAtIndex >= 0 -> Candidates(atIndex, inAtIndex + 1)
-            inRows >= 0 -> Candidates(rows, inRows + 1)
+            inAroundIndex >= 0 -> Candidates(aroundIndex, inAroundIndex + 1)
             // The row before left the hidden list too: the slot moved up by one.
-            else -> Candidates(rows, ctx.anchorIndex - 1 - rows.start)
+            else -> Candidates(aroundIndex, ctx.anchorIndex - 1 - aroundIndex.start)
         }
     }
 
