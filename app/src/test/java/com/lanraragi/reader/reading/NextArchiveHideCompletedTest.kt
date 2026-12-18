@@ -52,6 +52,7 @@ class NextArchiveHideCompletedTest {
     }
 
     private fun search(request: RecordedRequest): MockResponse {
+        if (request.method == "HEAD") return MockResponse()
         val url = request.requestUrl!!
         val hide = url.queryParameter("hidecompleted") == "true"
         val start = url.queryParameter("start")?.toInt() ?: 0
@@ -148,16 +149,33 @@ class NextArchiveHideCompletedTest {
     }
 
     @Test
-    fun `the walk crosses server pages whichever way the progress race goes`() = runTest {
-        open(0, hide = true)
+    fun `two late completions then an early one do not make the walk skip one`() = runTest {
+        open(3, hide = true)
 
-        var current = 0
-        while (current < LIBRARY_SIZE - 1) {
-            if (current % 2 == 0) completed += current // odd ones complete late
-            val following = next(current)
-            assertEquals(current + 1, following)
-            completed += current
-            current = following
+        assertEquals(4, next(3))
+        completed += 3
+        assertEquals(5, next(4)) // 4 is the last row of the window before
+        completed += 4
+        completed += 5
+        assertEquals(6, next(5))
+    }
+
+    @Test
+    fun `the walk keeps the list order in every order the progress race can take`() = runTest {
+        // From the middle of the list, so the windows start past the first
+        // server page. Bit n of the pattern: hop n's progress lands early.
+        val first = 4
+        val hops = LIBRARY_SIZE - 1 - first
+        for (pattern in 0 until (1 shl hops)) {
+            completed.clear()
+            open(first, hide = true)
+            for (hop in 0 until hops) {
+                val current = first + hop
+                val early = pattern and (1 shl hop) != 0
+                if (early) completed += current
+                assertEquals("pattern $pattern, after $current", current + 1, next(current))
+                completed += current
+            }
         }
     }
 
@@ -172,7 +190,6 @@ class NextArchiveHideCompletedTest {
 
     @Test
     fun `finishing the last row of the hidden list ends it`() = runTest {
-        completed += 0..(LIBRARY_SIZE - 2)
         open(LIBRARY_SIZE - 1, hide = true)
 
         completed += LIBRARY_SIZE - 1

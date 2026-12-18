@@ -61,8 +61,9 @@ class GalleryListInteractions(private val scene: GalleryListScene) {
                 untaggedonly = params.untaggedonly,
                 anchorArcid = archive.arcid,
                 anchorIndex = position,
-                // Same fold and hide-completed decisions ArchiveSearchSource made
-                // for this list, so resolver windows reproduce the rows the user saw.
+                // The fold and hide-completed settings ArchiveSearchSource reads
+                // when it loads this list (read again here, at the tap), so
+                // resolver windows reproduce the rows the user saw.
                 groupbyTanks = AppearanceSettings.getGroupTanks() &&
                     !TankoubonSupportGate.isUnsupported(baseUrl),
                 hideCompleted = AppearanceSettings.getHideCompleted(),

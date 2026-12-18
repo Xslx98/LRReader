@@ -15,7 +15,7 @@ import okhttp3.OkHttpClient
  * in — indexes must line up with what the browse list showed), where it
  * starts in the result set, and the server's total count.
  */
-private data class Window(val start: Int, val entries: List<LRRArchive>, val recordsFiltered: Int) {
+private class Window(val start: Int, val entries: List<LRRArchive>, val recordsFiltered: Int) {
     val end: Int get() = start + entries.size
 
     fun indexOf(arcid: String): Int = entries.indexOfFirst { it.arcid == arcid }
@@ -26,7 +26,10 @@ private data class Window(val start: Int, val entries: List<LRRArchive>, val rec
 }
 
 /** Where in [window] the candidates for "next" begin. */
-private data class Candidates(val window: Window, val from: Int)
+private class Candidates(val window: Window, val from: Int)
+
+/** The next reading target: its absolute [index] and the arcid of the row before it, when seen. */
+private class Target(val entry: LRRArchive, val index: Int, val precedingArcid: String?)
 
 /**
  * Resolves "the next archive after the current one" from the published
@@ -64,26 +67,22 @@ class NextArchiveResolver(private val client: OkHttpClient) {
 
             // "Next" = the first NON-TANK entry among the candidates. Tanks ride
             // the raw window for index arithmetic but are never a reading target.
-            val next: LRRArchive
-            val nextIndex: Int
-            val preceding: String?
             val at = window.firstTargetFrom(candidates.from)
-            if (at >= 0) {
-                next = window.entries[at]
-                nextIndex = window.start + at
-                preceding = window.entries.getOrNull(at - 1)?.arcid
+            val target = if (at >= 0) {
+                Target(window.entries[at], window.start + at, window.entries.getOrNull(at - 1)?.arcid)
             } else {
                 // No non-tank successor rode this window: walk forward.
-                val scan = scanForward(ctx, window.end, window.recordsFiltered) ?: return NextResult.EndOfList
-                next = scan.first
-                nextIndex = scan.second
-                preceding = null
+                scanForward(ctx, window) ?: return NextResult.EndOfList
             }
 
-            val archive = next.toArchive(ctx.sourceProfileId, ctx.sourceBaseUrl)
+            val archive = target.entry.toArchive(ctx.sourceProfileId, ctx.sourceBaseUrl)
             NextResult.Next(
                 archive,
-                ctx.copy(anchorArcid = archive.arcid, anchorIndex = nextIndex, precedingArcid = preceding),
+                ctx.copy(
+                    anchorArcid = archive.arcid,
+                    anchorIndex = target.index,
+                    precedingArcid = target.precedingArcid,
+                ),
             )
         } catch (e: CancellationException) {
             throw e
@@ -131,33 +130,33 @@ class NextArchiveResolver(private val client: OkHttpClient) {
      * Null when the row before gives no better answer than the remembered index.
      */
     private fun slotOfVanishedAnchor(ctx: ReadingContext.OnlineSearch, atIndex: Window, back: Window): Candidates? {
-        val preceding = ctx.precedingArcid ?: return null
+        // Only a list that hides completed archives loses its anchor this way.
+        val preceding = ctx.precedingArcid?.takeIf { ctx.hideCompleted } ?: return null
+        val inAtIndex = atIndex.indexOf(preceding)
         val inBack = back.indexOf(preceding)
         val slot = when {
-            atIndex.indexOf(preceding) >= 0 -> Candidates(atIndex, atIndex.indexOf(preceding) + 1)
+            inAtIndex >= 0 -> Candidates(atIndex, inAtIndex + 1)
             inBack >= 0 -> Candidates(back, inBack + 1)
             // The row before left the hidden list too: the slot moved up by one.
-            ctx.hideCompleted -> Candidates(back, ctx.anchorIndex - 1 - back.start)
-            else -> return null
+            else -> Candidates(back, ctx.anchorIndex - 1 - back.start)
         }
         // Past the end of the back window the slot is the first row of the window at the index.
         return slot.takeIf { it.window.firstTargetFrom(it.from) >= 0 }
     }
 
-    /** Walk forward window-by-window for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] windows). */
-    private suspend fun scanForward(
-        ctx: ReadingContext.OnlineSearch,
-        firstStart: Int,
-        recordsFiltered: Int,
-    ): Pair<LRRArchive, Int>? {
-        var start = firstStart
+    /** Walk forward from the end of [after], window by window, for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] windows). */
+    private suspend fun scanForward(ctx: ReadingContext.OnlineSearch, after: Window): Target? {
+        var previous = after
         repeat(MAX_FORWARD_WINDOWS) {
-            if (start >= recordsFiltered) return null
-            val w = searchWindow(ctx, start)
+            if (previous.end >= after.recordsFiltered) return null
+            val w = searchWindow(ctx, previous.end)
             if (w.entries.isEmpty()) return null
             val rel = w.firstTargetFrom(0)
-            if (rel >= 0) return w.entries[rel] to (start + rel)
-            start = w.end
+            if (rel >= 0) {
+                val before = if (rel > 0) w.entries[rel - 1].arcid else previous.entries.lastOrNull()?.arcid
+                return Target(w.entries[rel], w.start + rel, before)
+            }
+            previous = w
         }
         return null
     }

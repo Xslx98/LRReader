@@ -77,8 +77,8 @@ class NextArchiveResolverTest {
     @Test
     fun `online window fetch sends hidecompleted only for a list that hid completed archives`() = runTest {
         // The window must hold the rows the list showed (the anchor index counts
-        // those rows). Pre-0.9.8 servers must keep seeing a request without the
-        // parameter. Behaviour: NextArchiveHideCompletedTest.
+        // those rows), and a list that showed completed archives keeps sending
+        // the request it always sent. Behaviour: NextArchiveHideCompletedTest.
         server.enqueue(MockResponse().setBody(searchBody(id('a'), id('b'), filtered = 10)))
         ReadingContextStore.publish(onlineCtx(id('a'), 0))
         resolver.resolve(id('a'))
