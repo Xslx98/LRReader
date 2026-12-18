@@ -115,9 +115,10 @@ class NextArchiveResolver(private val client: OkHttpClient) {
         val backPos = back?.indexOf(ctx.anchorArcid) ?: -1
         if (back != null && backPos >= 0) return Candidates(back, backPos + 1)
 
-        val vanished = back?.let { slotOfVanishedAnchor(ctx, atIndex, it) } ?: Candidates(atIndex, 0)
-        // Nothing fills the slot, or only tanks do: the list ends here.
-        return vanished.takeIf { it.window.firstTargetFrom(it.from) >= 0 }
+        return back?.let { slotOfVanishedAnchor(ctx, atIndex, it) }
+            // By the remembered index alone: the window at it starts with the
+            // slot. A window without a reading target ends the list.
+            ?: Candidates(atIndex, 0).takeIf { atIndex.firstTargetFrom(0) >= 0 }
     }
 
     /**
@@ -127,21 +128,26 @@ class NextArchiveResolver(private val client: OkHttpClient) {
      * its way to the server; when the answer comes first, the archive is
      * still counted in the index of its successor and drops out afterwards.
      *
-     * Null when the row before gives no better answer than the remembered index.
+     * Null when the row before is not known: the remembered index decides.
      */
     private fun slotOfVanishedAnchor(ctx: ReadingContext.OnlineSearch, atIndex: Window, back: Window): Candidates? {
         // Only a list that hides completed archives loses its anchor this way.
         val preceding = ctx.precedingArcid?.takeIf { ctx.hideCompleted } ?: return null
-        val inAtIndex = atIndex.indexOf(preceding)
-        val inBack = back.indexOf(preceding)
-        val slot = when {
-            inAtIndex >= 0 -> Candidates(atIndex, inAtIndex + 1)
-            inBack >= 0 -> Candidates(back, inBack + 1)
-            // The row before left the hidden list too: the slot moved up by one.
-            else -> Candidates(back, ctx.anchorIndex - 1 - back.start)
+        // The rows before the index, with those from the index on when the two windows meet.
+        val rows = if (back.end == atIndex.start) {
+            Window(back.start, back.entries + atIndex.entries, atIndex.recordsFiltered)
+        } else {
+            back
         }
-        // Past the end of the back window the slot is the first row of the window at the index.
-        return slot.takeIf { it.window.firstTargetFrom(it.from) >= 0 }
+        val inAtIndex = atIndex.indexOf(preceding)
+        val inRows = rows.indexOf(preceding)
+        return when {
+            // Rows were added before it: it moved down, into the window at the index.
+            inAtIndex >= 0 -> Candidates(atIndex, inAtIndex + 1)
+            inRows >= 0 -> Candidates(rows, inRows + 1)
+            // The row before left the hidden list too: the slot moved up by one.
+            else -> Candidates(rows, ctx.anchorIndex - 1 - rows.start)
+        }
     }
 
     /** Walk forward from the end of [after], window by window, for the first non-tank entry (≤[MAX_FORWARD_WINDOWS] windows). */
