@@ -24,7 +24,7 @@ import java.util.concurrent.CountDownLatch
 class DirGalleryProviderProgressTest {
 
     @get:Rule
-    internal val reader = ReaderServerHarness()
+    internal val harness = ReaderServerHarness()
 
     @get:Rule
     val tmp = TemporaryFolder()
@@ -39,16 +39,16 @@ class DirGalleryProviderProgressTest {
 
     /** The provider GalleryActivity builds for a download, with the archive snapshot's progress pair. */
     private fun download(progressSnapshot: Int = 0, lastreadSnapshot: Long = 0L): DirGalleryProvider =
-        DirGalleryProvider(StorageFile(tmp.root), reader.context, arcid, PROFILE, progressSnapshot, lastreadSnapshot)
+        DirGalleryProvider(StorageFile(tmp.root), harness.context, arcid, PROFILE, progressSnapshot, lastreadSnapshot)
 
     private fun opened(download: DirGalleryProvider): DirGalleryProvider =
-        reader.start(download).also { provider = it }
+        harness.start(download).also { provider = it }
 
     private fun saveLocally(page: Int, atSeconds: Long) {
-        LocalReadingProgress.save(reader.context, arcid, page, atSeconds, PROFILE)
+        LocalReadingProgress.save(harness.context, arcid, page, atSeconds, PROFILE)
     }
 
-    private fun savedPage(): Int = LocalReadingProgress.load(reader.context, arcid, PROFILE)
+    private fun savedPage(): Int = LocalReadingProgress.load(harness.context, arcid, PROFILE)
 
     @Test
     fun `with nothing saved locally the snapshot's page is where it opens`() {
@@ -70,7 +70,7 @@ class DirGalleryProviderProgressTest {
     fun `the server's newer page is taken against the save found at open, not the one the open wrote`() {
         saveLocally(page = 3, atSeconds = 1_000)
         val answer = CountDownLatch(1)
-        reader.serveArchive(arcid, pages = 40, progress = 21, lastReadTime = 5_000, metadataGate = answer)
+        harness.serveArchive(arcid, pages = 40, progress = 21, lastReadTime = 5_000, metadataGate = answer)
         val provider = opened(download(progressSnapshot = 10, lastreadSnapshot = 2_000))
         assertEquals("seeded from the snapshot", 9, provider.getStartPage())
 
@@ -87,7 +87,7 @@ class DirGalleryProviderProgressTest {
     fun `a page the user turned to is not replaced by a server answer that comes later`() {
         saveLocally(page = 3, atSeconds = 1_000)
         val answer = CountDownLatch(1)
-        reader.serveArchive(arcid, pages = 40, progress = 21, lastReadTime = 5_000, metadataGate = answer)
+        harness.serveArchive(arcid, pages = 40, progress = 21, lastReadTime = 5_000, metadataGate = answer)
         val provider = opened(download())
 
         provider.onUserInteraction()
@@ -95,7 +95,11 @@ class DirGalleryProviderProgressTest {
         provider.flushLocalProgress()
         answer.countDown()
 
-        // The restore's last trace line: it decided, and it does not jump.
+        // The restore's last statement on this path: after the reconcile and the
+        // "saved only when taken" write (DirGalleryProvider.kt:385-402), the branch
+        // that does not jump ends with this trace line (:483). A restore that
+        // takes nothing has no other effect to wait for: no listener callback,
+        // and the start page and the save are what is asserted unchanged below.
         awaitUntil(message = "the restore did not finish") {
             DiagLog.ring.snapshot().any { "dir no jump: resolved=20 navigated=true" in it }
         }

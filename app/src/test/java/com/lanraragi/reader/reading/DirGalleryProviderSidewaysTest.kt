@@ -3,7 +3,6 @@ package com.lanraragi.reader.reading
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glgallery.PageRotation
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.image.Image
@@ -44,19 +43,16 @@ class DirGalleryProviderSidewaysTest {
 
     private val ctx: Context = ApplicationProvider.getApplicationContext()
 
-    private class RecordingListener : GalleryProvider.Listener {
+    private class RecordingListener : NoOpGalleryListener() {
         val dataChanged = CountDownLatch(1)
         val widths = ConcurrentHashMap<Int, Int>()
         @Volatile
         var latch = CountDownLatch(0)
         override fun onDataChanged() = dataChanged.countDown()
-        override fun onPageWait(index: Int) = Unit
-        override fun onPagePercent(index: Int, percent: Float) = Unit
         override fun onPageSucceed(index: Int, image: ImageWrapper) {
             widths[index] = image.width
             latch.countDown()
         }
-        override fun onPageFailed(index: Int, error: String?) = Unit
         override fun onDataChanged(index: Int) = Unit
     }
 

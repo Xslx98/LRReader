@@ -3,7 +3,6 @@ package com.lanraragi.reader.reading
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
@@ -42,18 +41,15 @@ class DirGalleryProviderPageFitTest {
 
     private val ctx: Context = ApplicationProvider.getApplicationContext()
 
-    private class RecordingListener : GalleryProvider.Listener {
+    private class RecordingListener : NoOpGalleryListener() {
         val dataChanged = CountDownLatch(1)
         val pageShown = CountDownLatch(1)
         val shown = mutableListOf<Pair<Int, Int>>()
         override fun onDataChanged() = dataChanged.countDown()
-        override fun onPageWait(index: Int) = Unit
-        override fun onPagePercent(index: Int, percent: Float) = Unit
         override fun onPageSucceed(index: Int, image: ImageWrapper) {
             synchronized(shown) { shown += index to image.width }
             pageShown.countDown()
         }
-        override fun onPageFailed(index: Int, error: String?) = Unit
         override fun onDataChanged(index: Int) = Unit
     }
 

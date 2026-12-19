@@ -17,6 +17,7 @@ import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.stubDataModule
 import com.lanraragi.reader.stubNetworkModule
+import kotlinx.coroutines.job
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -43,7 +44,7 @@ import java.util.concurrent.TimeUnit
  * effect, or use [awaitRequest] only for a request that is itself the effect.
  *
  * ```
- * @get:Rule val reader = ReaderServerHarness()
+ * @get:Rule val harness = ReaderServerHarness()
  * ```
  */
 internal class ReaderServerHarness : ExternalResource() {
@@ -107,6 +108,8 @@ internal class ReaderServerHarness : ExternalResource() {
             context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         }
         ReadingContextStore.clear()
+        // TankSeedStore has no clear: a seed no tank id matches stands for "none".
+        TankSeedStore.publish(TankSessionSeed("", "", 0L, emptyList()))
         ReaderPageCache.clearCache()
         DiagLog.ring.clear()
     }
@@ -160,6 +163,25 @@ internal class ReaderServerHarness : ExternalResource() {
     fun answerProgressWith(code: Int) =
         route("PUT", Regex("/api/(archives|tankoubons)/[^/]+/progress/\\d+")) { MockResponse().setResponseCode(code) }
 
+    /**
+     * Holds every progress PUT until the returned latch is counted down, then
+     * answers it with 200: for what must be true while a PUT is in flight.
+     */
+    fun holdProgressPuts(): CountDownLatch {
+        val release = CountDownLatch(1)
+        route("PUT", Regex("/api/(archives|tankoubons)/[^/]+/progress/\\d+")) {
+            release.await(GATE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            MockResponse()
+        }
+        return release
+    }
+
+    /** Waits until the app's background scope has no job left: everything a test set off has ended. */
+    fun awaitBackgroundIdle() {
+        val scope = ServiceRegistry.coroutineModule.ioScope
+        awaitUntil(message = "a background job never ended") { scope.coroutineContext.job.children.none() }
+    }
+
     /** The paths of the progress PUTs received so far, in order. */
     fun progressPuts(): List<String> =
         requests.filter { it.startsWith("PUT ") && "/progress/" in it }.map { it.removePrefix("PUT ") }
@@ -177,7 +199,7 @@ internal class ReaderServerHarness : ExternalResource() {
      * for one.
      */
     fun <P : GalleryProvider2> start(provider: P): P {
-        provider.setListener(NoOpListener)
+        provider.setListener(NoOpGalleryListener())
         provider.setGLRoot(immediateGlRoot())
         provider.start()
         provider.galleryView = GalleryView.Builder(context, OnePageAdapter).build()
@@ -187,15 +209,6 @@ internal class ReaderServerHarness : ExternalResource() {
     private fun archiveJson(arcid: String, pages: Int, progress: Int, lastReadTime: Long) =
         """{"arcid":"$arcid","title":"Title $arcid","tags":"","isnew":"false","extension":"zip",""" +
             """"filename":"f","pagecount":$pages,"progress":$progress,"lastreadtime":$lastReadTime}"""
-
-    private object NoOpListener : GalleryProvider.Listener {
-        override fun onDataChanged() = Unit
-        override fun onPageWait(index: Int) = Unit
-        override fun onPagePercent(index: Int, percent: Float) = Unit
-        override fun onPageSucceed(index: Int, image: ImageWrapper) = Unit
-        override fun onPageFailed(index: Int, error: String?) = Unit
-        override fun onDataChanged(index: Int) = Unit
-    }
 
     private object OnePageAdapter : GalleryView.Adapter() {
         override fun onBind(view: GalleryPageView, index: Int) = Unit
@@ -220,6 +233,16 @@ internal class ReaderServerHarness : ExternalResource() {
         /** A valid tank id ending in [n]. */
         fun tankId(n: Int): String = "TANK_" + n.toString().padStart(10, '0')
     }
+}
+
+/** A provider listener that ignores every callback; a test overrides the ones it records. */
+internal open class NoOpGalleryListener : GalleryProvider.Listener {
+    override fun onDataChanged() = Unit
+    override fun onPageWait(index: Int) = Unit
+    override fun onPagePercent(index: Int, percent: Float) = Unit
+    override fun onPageSucceed(index: Int, image: ImageWrapper) = Unit
+    override fun onPageFailed(index: Int, error: String?) = Unit
+    override fun onDataChanged(index: Int) = Unit
 }
 
 /** A [GLRoot] whose idle listeners run at once on the calling thread. */

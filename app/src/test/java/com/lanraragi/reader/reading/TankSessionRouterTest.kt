@@ -27,7 +27,7 @@ import java.io.IOException
 class TankSessionRouterTest {
 
     @get:Rule
-    internal val reader = ReaderServerHarness()
+    internal val harness = ReaderServerHarness()
 
     private val first = arcid(1)
     private val second = arcid(2)
@@ -47,14 +47,14 @@ class TankSessionRouterTest {
         )
         ReadingContextStore.publish(
             ReadingContext.Tankoubon(
-                PROFILE, reader.url, tankId, members.map { it.first },
+                PROFILE, harness.url, tankId, members.map { it.first },
                 TankPageMath.pageOffsets(members.map { it.second }), anchorArcid = member,
             )
         )
     }
 
     private fun resume(tankId: String, anchor: String? = null): TankLaunch =
-        runBlocking { TankSessionRouter.resumeLaunch(reader.context, tankId, PROFILE, anchor) }
+        runBlocking { TankSessionRouter.resumeLaunch(harness.context, tankId, PROFILE, anchor) }
 
     // ---- From a member's detail page ----
 
@@ -63,7 +63,7 @@ class TankSessionRouterTest {
         val tankId = ReaderServerHarness.tankId(11)
         openedFromTankDetail(tankId, second)
 
-        val launch = TankSessionRouter.tankLaunchFor(reader.context, second, memberPage0 = 2)
+        val launch = TankSessionRouter.tankLaunchFor(harness.context, second, memberPage0 = 2)
 
         assertEquals(5, launch?.startGlobalPage)
         assertEquals(tankId, launch?.seed?.tankId)
@@ -75,7 +75,7 @@ class TankSessionRouterTest {
         // Global page 5 (1-based) is the second member's second page.
         openedFromTankDetail(tankId, second, serverProgress = 5)
 
-        assertEquals(-1, TankSessionRouter.tankLaunchFor(reader.context, second)?.startGlobalPage)
+        assertEquals(-1, TankSessionRouter.tankLaunchFor(harness.context, second)?.startGlobalPage)
     }
 
     @Test
@@ -83,7 +83,7 @@ class TankSessionRouterTest {
         val tankId = ReaderServerHarness.tankId(13)
         openedFromTankDetail(tankId, third, serverProgress = 5)
 
-        assertEquals(7, TankSessionRouter.tankLaunchFor(reader.context, third)?.startGlobalPage)
+        assertEquals(7, TankSessionRouter.tankLaunchFor(harness.context, third)?.startGlobalPage)
     }
 
     @Test
@@ -91,15 +91,15 @@ class TankSessionRouterTest {
         val tankId = ReaderServerHarness.tankId(14)
         openedFromTankDetail(tankId, second)
 
-        assertNull("another archive than the one opened", TankSessionRouter.tankLaunchFor(reader.context, first))
+        assertNull("another archive than the one opened", TankSessionRouter.tankLaunchFor(harness.context, first))
 
         ReadingContextStore.publish(
             ReadingContext.Tankoubon(
-                PROFILE, reader.url, ReaderServerHarness.tankId(15), listOf(first),
+                PROFILE, harness.url, ReaderServerHarness.tankId(15), listOf(first),
                 TankPageMath.pageOffsets(listOf(3)), anchorArcid = first,
             )
         )
-        assertNull("a tank whose members were never shown", TankSessionRouter.tankLaunchFor(reader.context, first))
+        assertNull("a tank whose members were never shown", TankSessionRouter.tankLaunchFor(harness.context, first))
     }
 
     // ---- Rebuilt from the server ----
@@ -107,7 +107,7 @@ class TankSessionRouterTest {
     @Test
     fun `a resume takes the tank's members and progress from the server and publishes the seed`() {
         val tankId = ReaderServerHarness.tankId(21)
-        reader.serveTank(tankId, members, progress = 5)
+        harness.serveTank(tankId, members, progress = 5)
 
         val launch = resume(tankId)
 
@@ -123,7 +123,7 @@ class TankSessionRouterTest {
     @Test
     fun `a resume through a member the progress is not in opens on that member's first page`() {
         val tankId = ReaderServerHarness.tankId(22)
-        reader.serveTank(tankId, members, progress = 5)
+        harness.serveTank(tankId, members, progress = 5)
 
         assertEquals(7, resume(tankId, anchor = third).startGlobalPage)
         assertEquals("the progress is in this one", -1, resume(tankId, anchor = second).startGlobalPage)
@@ -132,8 +132,8 @@ class TankSessionRouterTest {
     @Test
     fun `the progress of a server that does not track progress is not used`() {
         val tankId = ReaderServerHarness.tankId(23)
-        reader.serveTank(tankId, members, progress = 5)
-        ServerCapabilityCache.setTracksProgress(reader.url, false)
+        harness.serveTank(tankId, members, progress = 5)
+        ServerCapabilityCache.setTracksProgress(harness.url, false)
 
         val launch = resume(tankId, anchor = second)
 
@@ -144,7 +144,7 @@ class TankSessionRouterTest {
     @Test
     fun `a tank without members cannot be resumed`() {
         val tankId = ReaderServerHarness.tankId(24)
-        reader.serveTank(tankId, emptyList())
+        harness.serveTank(tankId, emptyList())
 
         assertThrows(IOException::class.java) { resume(tankId) }
     }

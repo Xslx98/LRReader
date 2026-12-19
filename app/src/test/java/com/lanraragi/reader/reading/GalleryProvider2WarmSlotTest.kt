@@ -1,7 +1,6 @@
 package com.lanraragi.reader.reading
 
 import android.graphics.Bitmap
-import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.image.Image
@@ -56,15 +55,11 @@ class GalleryProvider2WarmSlotTest {
         suspend fun consume(arcid: String, page: Int): Boolean = consumeWarmSlot(arcid, page, "", "WarmSlotTest")
     }
 
-    private class RecordingListener : GalleryProvider.Listener {
+    private class RecordingListener : NoOpGalleryListener() {
         val succeeded = mutableListOf<Int>()
-        override fun onDataChanged() = Unit
-        override fun onPageWait(index: Int) = Unit
-        override fun onPagePercent(index: Int, percent: Float) = Unit
         override fun onPageSucceed(index: Int, image: ImageWrapper) {
             succeeded += index
         }
-        override fun onPageFailed(index: Int, error: String?) = Unit
         override fun onDataChanged(index: Int) = Unit
     }
 
