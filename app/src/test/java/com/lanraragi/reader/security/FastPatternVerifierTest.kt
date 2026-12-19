@@ -22,7 +22,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import java.security.SecureRandom
+import java.time.Duration
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.Mac
@@ -241,6 +243,29 @@ class FastPatternVerifierTest {
         assertTrue(AppLockCredentials.verifyFingerprintCipher(decryptCipher()))
         assertTrue(AppLockCredentials.verifyPatternWithCipher("0147", decryptCipher()))
         assertFalse(AppLockCredentials.verifyPatternWithCipher("0148", decryptCipher()))
+    }
+
+    @Test
+    fun theFingerprintBoundPatternCheckObeysAndFeedsTheLockout() {
+        val aes = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        AppLockCredentials.setPatternWithCipher(
+            "0147",
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, aes) },
+        )
+        fun decryptCipher() = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.DECRYPT_MODE, aes, javax.crypto.spec.GCMParameterSpec(128, stored("pattern_iv")))
+        }
+
+        repeat(5) { assertFalse(AppLockCredentials.verifyPatternWithCipher("0148", decryptCipher())) }
+        assertEquals(5, AppLockCredentials.getFailureCount())
+        assertEquals(30_000L, AppLockCredentials.getLockoutRemainingMs())
+
+        // Locked out: the right pattern with a good cipher is refused too.
+        assertFalse(AppLockCredentials.verifyPatternWithCipher("0147", decryptCipher()))
+
+        ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(30))
+        assertTrue(AppLockCredentials.verifyPatternWithCipher("0147", decryptCipher()))
+        assertEquals("a success clears the count", 0, AppLockCredentials.getFailureCount())
     }
 
     @Test
