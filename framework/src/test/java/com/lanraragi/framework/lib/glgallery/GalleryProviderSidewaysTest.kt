@@ -98,6 +98,8 @@ class GalleryProviderSidewaysTest {
 
     @After
     fun tearDown() {
+        Image.screenWidth = 0
+        Image.screenHeight = 0
         Image.pageFitSource = { PageFit.FIT }
         Image.splitWideSource = { false }
     }

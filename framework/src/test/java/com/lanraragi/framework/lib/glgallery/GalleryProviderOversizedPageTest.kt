@@ -6,6 +6,7 @@ import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -63,6 +64,12 @@ class GalleryProviderOversizedPageTest {
     fun setUp() {
         Image.screenWidth = 1080
         Image.screenHeight = 1920
+    }
+
+    @After
+    fun forgetTheScreen() {
+        Image.screenWidth = 0
+        Image.screenHeight = 0
     }
 
     private fun image(side: Int): Image {

@@ -3,6 +3,7 @@ package com.lanraragi.framework.lib.image
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.content.res.Resources
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -18,6 +19,12 @@ class ImageLifecycleTest {
     fun setUp() {
         Image.screenWidth = 1080
         Image.screenHeight = 1920
+    }
+
+    @After
+    fun forgetTheScreen() {
+        Image.screenWidth = 0
+        Image.screenHeight = 0
     }
 
     private fun createTestImage(): Image? {
