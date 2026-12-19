@@ -3,12 +3,12 @@ package com.lanraragi.reader.ui.reader
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.security.AppLockCredentials
-import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.settings.AppLockGate
-import com.lanraragi.reader.settings.SecuritySettings
 import com.lanraragi.reader.ui.GalleryActivity
 import com.lanraragi.reader.ui.MainActivity
 import org.junit.After
@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -32,19 +33,20 @@ import org.robolectric.annotation.Config
 @Config(sdk = [30], application = android.app.Application::class)
 class ReaderLockResumeTest {
 
+    // An empty credential store before and after each test: no pattern is left set.
+    @get:Rule
+    val appState = AppStateResetRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
     fun setUp() {
         Settings.initialize(context)
-        SecureCredentialStore.initializeForTesting(context.getSharedPreferences("reader_lock_test", Context.MODE_PRIVATE))
         AppLockGate.resetForTesting()
-        SecuritySettings.putEnabledSecurity(false)
     }
 
     @After
     fun tearDown() {
-        SecureCredentialStore.clear()
         AppLockGate.resetForTesting()
     }
 
@@ -79,6 +81,22 @@ class ReaderLockResumeTest {
         val resume = resumeAfterLockedOpen(launch(page = null))
 
         assertEquals(-1, resume.getIntExtra(GalleryActivity.KEY_PAGE, MISSING))
+    }
+
+    /**
+     * The reader's process was killed in the background: the system recreates
+     * it from its saved state, and a fresh process is locked.
+     */
+    @Test
+    fun `a reader recreated while locked reopens on the page it had saved`() {
+        AppLockCredentials.setPattern("0123")
+        val saved = Bundle().apply { putInt(GalleryActivity.KEY_CURRENT_INDEX, 9) }
+        val reader = Robolectric.buildActivity(GalleryActivity::class.java, launch(page = 2)).create(saved).get()
+        assertTrue(reader.isFinishing)
+
+        val resume = AppLockGate.consumeResumeIntent() ?: throw AssertionError("no resume intent was kept")
+
+        assertEquals("the page read to, not the page first opened", 9, resume.getIntExtra(GalleryActivity.KEY_PAGE, MISSING))
     }
 
     @Test

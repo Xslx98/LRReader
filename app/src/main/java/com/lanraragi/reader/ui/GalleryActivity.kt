@@ -116,6 +116,9 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val mLaunch = ReaderLaunch()
+
+    // The page in the saved state this instance was created from; -1 without one.
+    private var mSavedIndex = -1
     private val mReadingSession = ReadingSessionTracker()
 
     private val mPageHost = ReaderPageHost(this)
@@ -234,6 +237,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         } else {
             mChrome.showSystemBarsLeftByFullscreen()
         }
+        // Read before super.onCreate, which may hand off to the lock screen.
+        mSavedIndex = savedInstanceState?.getInt(KEY_CURRENT_INDEX, -1) ?: -1
         super.onCreate(savedInstanceState)
         // Locked: BaseActivity handed off to the lock screen (this intent is
         // stashed to resume after unlock). Build nothing.
@@ -473,13 +478,16 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private fun buildResumeIntent(): Intent? {
         val original = intent ?: return null
         // Before onCreate finished (redirected straight from onCreate) there
-        // is no current page yet: keep the page the original intent asked for.
-        // The slider's index says nothing then: it starts at 0, which would
-        // reopen every such launch on the first page.
+        // is no current page yet: keep the page a saved state holds (the
+        // reader recreated after its process was killed), else the page the
+        // original intent asked for. The slider's index says nothing then:
+        // it starts at 0, which would reopen every such launch on the first
+        // page. With a provider it is the page on screen, or negative while
+        // no page is laid out (still loading, or an error).
         val currentPage = if (mGalleryProvider != null) {
-            mSliderController.currentIndex
+            mSliderController.currentIndex.takeIf { it >= 0 } ?: mLaunch.page
         } else {
-            original.getIntExtra(KEY_PAGE, -1)
+            mSavedIndex.takeIf { it >= 0 } ?: original.getIntExtra(KEY_PAGE, -1)
         }
         return ReaderLaunch.resumeIntent(this, original, currentPage)
     }
