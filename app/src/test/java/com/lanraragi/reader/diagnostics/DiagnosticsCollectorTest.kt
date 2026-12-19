@@ -1,8 +1,10 @@
 package com.lanraragi.reader.diagnostics
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
@@ -15,6 +17,7 @@ import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadLabel
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.download.DownloadManager
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
@@ -29,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -152,6 +156,32 @@ class DiagnosticsCollectorTest {
         assertTrue("$cachePaths", zip.parentFile!!.relativeTo(context.cacheDir).path in cachePaths)
         assertFalse(provider.exported)
         assertTrue(provider.grantUriPermissions)
+    }
+
+    /**
+     * What the share hands to the other app: the zip as a content Uri of this
+     * app's provider, with the read grant that lets the receiver open it (the
+     * provider is private). The grant travels as the flag plus the clip.
+     *
+     * FileProvider matches a file to its roots by '/' paths, so this cannot
+     * pass on a Windows host JVM: skipped there, run by CI on Linux.
+     */
+    @Test
+    fun theShare_sendsTheZipAsAContentUri_withAReadGrant() {
+        assumeTrue("FileProvider needs '/' as the path separator", File.separatorChar == '/')
+        val zip = DiagnosticsCollector.build(context, downloads = null)
+
+        val chooser = DiagnosticsCollector.shareIntent(context, zip, "Share diagnostics")
+
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        assertEquals("Share diagnostics", chooser.getCharSequenceExtra(Intent.EXTRA_TITLE))
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_SEND, send.action)
+        assertEquals("application/zip", send.type)
+        val uri = IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java)
+        assertEquals(Uri.parse("content://${context.packageName}.fileprovider/diagnostics/${zip.name}"), uri)
+        assertTrue("no read grant", send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertEquals("the grant covers the clip's Uri", uri, send.clipData?.getItemAt(0)?.uri)
     }
 
     @Test
