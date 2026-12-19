@@ -59,13 +59,16 @@ class DownloadListInfosExecutor {
         if (mList == null) {
             return ArrayList()
         }
+        // One copy up front: measuring sizes suspends, and the caller's list
+        // must not be walked across that.
+        val rows = mList.toList()
         // If sorting by file size, calculate all file sizes first
         if (id == R.id.sort_by_file_size_asc || id == R.id.sort_by_file_size_desc) {
-            for (info in mList) {
+            for (info in rows) {
                 info.fileSize = DownloadStorageUsage.sizeOf(DownloadStorageUsage.Target.of(info))
             }
         }
-        return mList.sortedWith(order)
+        return rows.sortedWith(order)
     }
 
     private fun filterDownloadState(state: DownloadState): List<DownloadInfo> {
@@ -73,7 +76,7 @@ class DownloadListInfosExecutor {
         if (mList == null) {
             return list
         }
-        for (info in mList) {
+        for (info in mList.toList()) {
             if (info.state == state) {
                 list.add(info)
             }
