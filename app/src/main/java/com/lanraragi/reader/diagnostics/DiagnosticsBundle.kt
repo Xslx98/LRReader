@@ -59,10 +59,12 @@ class DiagnosticsBundle(private val sources: Sources) {
         /**
          * Key fragments whose values never leave the device: credentials,
          * server addresses, storage locations and anything user-named.
+         * The legacy plain-text lock pattern lives under "security", which
+         * "uri" happens to match; DiagnosticsBundleTest pins that key.
          */
         private val SENSITIVE_KEY = Regex(
             "(?i)(key|token|pass|secret|auth|cookie|url|host|server|address|proxy|path|uri|scheme|" +
-                "query|fragment|label|search|history|profile|arcid|title|categor|tag|name|pin|lock|" +
+                "query|fragment|label|search|history|profile|arcid|title|categor|tag|name|pin|lock|fingerprint|" +
                 "outbox|interrupted|last_)"
         )
 
