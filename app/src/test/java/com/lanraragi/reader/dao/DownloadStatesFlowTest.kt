@@ -4,10 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.containedTestScope
 import java.util.Collections
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -31,13 +30,20 @@ class DownloadStatesFlowTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: ArchiveLocalStateDao
     private lateinit var repo: DownloadDbRepository
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = containedTestScope()
     private val seen = Collections.synchronizedList(ArrayList<Map<String, DownloadState>>())
 
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        // Inline executors and an unconfined collector: every write has been
+        // through the flow when it returns, so two writes are never merged
+        // into one emission and "no emission" is a fact, not a race.
+        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
+            .build()
         dao = db.archiveLocalStateDao()
         repo = DownloadDbRepository(dao, db.downloadDao(), db, Dispatchers.Unconfined)
     }
@@ -48,18 +54,17 @@ class DownloadStatesFlowTest {
         db.close()
     }
 
-    @Suppress("DEPRECATION")
+    /** Writes the row: a new one is inserted, one that exists is updated in place. */
     private fun row(arcid: String, state: DownloadState?, historyTime: Long? = null) = runBlocking {
-        dao.upsert(
-            ArchiveLocalState(
-                arcid = arcid,
-                serverProfileId = 1L,
-                archiveJson = """{"arcid":"$arcid","title":"T"}""",
-                downloadState = state,
-                downloadTime = state?.let { 1000L },
-                historyTime = historyTime,
-            )
+        val row = ArchiveLocalState(
+            arcid = arcid,
+            serverProfileId = 1L,
+            archiveJson = """{"arcid":"$arcid","title":"T"}""",
+            downloadState = state,
+            downloadTime = state?.let { 1000L },
+            historyTime = historyTime,
         )
+        if (dao.loadByArcidAndProfile(arcid, 1L) == null) dao.insertNew(row) else dao.update(row)
     }
 
     private fun collect() {

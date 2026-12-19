@@ -2,16 +2,19 @@ package com.lanraragi.reader
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.diagnostics.Redactor
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.ServerTrust
+import com.lanraragi.reader.server.TankoubonSupportGate
 import org.junit.rules.ExternalResource
 
 /**
  * Resets the process-wide state a Robolectric sandbox carries from one test
  * class to the next, before and after each test: the [ServiceRegistry]
  * (no modules installed), an empty in-memory [SecureCredentialStore],
- * [ServerTrust] and [ServerCapabilityCache]. A test then installs what it
+ * [ServerTrust], [ServerCapabilityCache], [TankoubonSupportGate] and the download roots the
+ * [Redactor] learned from DownloadSettings. A test then installs what it
  * needs in its own setUp. Use it in new Robolectric tests:
  *
  * ```
@@ -32,6 +35,8 @@ class AppStateResetRule : ExternalResource() {
         SecureCredentialStore.initializeForTesting(prefs)
         ServerTrust.resetForTesting()
         ServerCapabilityCache.clear()
+        TankoubonSupportGate.clear()
+        Redactor.clearDownloadRoots()
     }
 
     private companion object {

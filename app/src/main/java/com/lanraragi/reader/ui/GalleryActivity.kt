@@ -52,6 +52,7 @@ import com.lanraragi.reader.ui.reader.ReaderChaptersController
 import com.lanraragi.reader.ui.reader.ReaderChromeController
 import com.lanraragi.reader.ui.reader.ReaderContinuationController
 import com.lanraragi.reader.ui.reader.ReaderGalleryViews
+import com.lanraragi.reader.ui.reader.ReaderInputRouter
 import com.lanraragi.reader.ui.reader.ReaderLaunch
 import com.lanraragi.reader.ui.reader.ReaderPageHost
 import com.lanraragi.reader.ui.reader.ReaderReturnController
@@ -115,6 +116,9 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val mLaunch = ReaderLaunch()
+
+    // The page in the saved state this instance was created from; -1 without one.
+    private var mSavedIndex = -1
     private val mReadingSession = ReadingSessionTracker()
 
     private val mPageHost = ReaderPageHost(this)
@@ -139,6 +143,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     // --- Extracted helpers ---
     private val mInputHandler = GalleryInputHandler(this)
+    private val mInputRouter = ReaderInputRouter(mInputHandler) { mContinuation }
     private val mSliderController = GallerySliderController()
     private val mImageOps = GalleryImageOperations(this)
 
@@ -232,6 +237,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         } else {
             mChrome.showSystemBarsLeftByFullscreen()
         }
+        // Read before super.onCreate, which may hand off to the lock screen.
+        mSavedIndex = savedInstanceState?.getInt(KEY_CURRENT_INDEX, -1) ?: -1
         super.onCreate(savedInstanceState)
         // Locked: BaseActivity handed off to the lock screen (this intent is
         // stashed to resume after unlock). Build nothing.
@@ -313,11 +320,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
         setContentView(R.layout.activity_gallery)
         mPageHost.pairingKey = mLaunch.pairingKey()
-        // A wheel burst that closed the end-of-book panel does not turn pages.
-        val galleryView = mPageHost.attach(
-            galleryProvider, this, startPage,
-            { v, e -> mContinuation?.swallowsWheel(e) == true || mInputHandler.handleGenericMotion(v, e) },
-        ) {
+        val galleryView = mPageHost.attach(galleryProvider, this, startPage, mInputRouter::onGenericMotion) {
             mGalleryProvider?.let { postNotify(NOTIFY_KEY_SIZE, it.size()) }
         }
 
@@ -475,10 +478,17 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private fun buildResumeIntent(): Intent? {
         val original = intent ?: return null
         // Before onCreate finished (redirected straight from onCreate) there
-        // is no current page yet: keep the page the original intent asked for.
-        val currentPage = mSliderController.currentIndex.takeIf { it >= 0 }
-            ?: mLaunch.page.takeIf { mGalleryProvider != null }
-            ?: original.getIntExtra(KEY_PAGE, -1)
+        // is no current page yet: keep the page a saved state holds (the
+        // reader recreated after its process was killed), else the page the
+        // original intent asked for. The slider's index says nothing then:
+        // it starts at 0, which would reopen every such launch on the first
+        // page. With a provider it is the page on screen, or negative while
+        // no page is laid out (still loading, or an error).
+        val currentPage = if (mGalleryProvider != null) {
+            mSliderController.currentIndex.takeIf { it >= 0 } ?: mLaunch.page
+        } else {
+            mSavedIndex.takeIf { it >= 0 } ?: original.getIntExtra(KEY_PAGE, -1)
+        }
         return ReaderLaunch.resumeIntent(this, original, currentPage)
     }
 
@@ -525,10 +535,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     // ======== Input delegation ========
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (mContinuation?.onKeyDown(keyCode, event, mInputHandler.isReaderKey(keyCode)) == true) {
-            return true
-        }
-        if (mInputHandler.handleKeyDown(keyCode, event)) {
+        if (mInputRouter.onKeyDown(keyCode, event)) {
             return true
         }
         return super.onKeyDown(keyCode, event)

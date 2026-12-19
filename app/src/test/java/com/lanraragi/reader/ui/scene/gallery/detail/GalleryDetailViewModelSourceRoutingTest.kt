@@ -10,6 +10,12 @@ import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.Settings
+import com.lanraragi.reader.dao.DownloadDbRepository
+import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.download.DownloadManager
+import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.domain.Archive
@@ -251,6 +257,60 @@ class GalleryDetailViewModelSourceRoutingTest {
         gate.countDown()
 
         awaitUntil { shownFresh(vm) }
+    }
+
+    /** A finished download of the archive kept under [profileId], with a thumb the server no longer uses. */
+    private fun downloadedFrom(profileId: Long): DownloadManager {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        Settings.initialize(ctx)
+        val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
+        runBlocking {
+            downloads.putDownloadInfo(
+                DownloadInfo().apply {
+                    arcid = ARCID; title = "Downloaded"; thumb = "old-thumb"; serverProfileId = profileId
+                    state = DownloadState.FINISH
+                }
+            )
+        }
+        lateinit var manager: DownloadManager
+        val installed = ServiceRegistry.dataModule
+        ServiceRegistry.overrideForTest(
+            coroutine = CoroutineModule(),
+            data = object : IDataModule by installed {
+                override val downloadManager: DownloadManager get() = manager
+                override val downloadDbRepository: DownloadDbRepository get() = downloads
+            },
+        )
+        manager = DownloadManager(ctx, scope)
+        awaitUntil(message = "the download list never loaded") { manager.getDownloadInfo(ARCID) != null }
+        return manager
+    }
+
+    /**
+     * Audit 2026-12-18 V-G4: an arcid is a content hash, so the same file can
+     * be downloaded from one server and opened on another. A fresh detail
+     * refreshes the download row of its own server only (#94).
+     */
+    @Test
+    fun aFreshDetail_refreshesTheDownloadRowOfItsOwnServer_notAnotherServers() {
+        val manager = downloadedFrom(activeProfileId)
+
+        val elsewhere = GalleryDetailViewModel()
+        elsewhere.setArchive(navArchive(sourceProfileId))
+        request(elsewhere)
+        awaitUntil { shownFresh(elsewhere) }
+        assertFalse(elsewhere.syncDownloadRow())
+        assertEquals("old-thumb" to "Downloaded", manager.getDownloadInfo(ARCID)!!.let { it.thumb to it.title })
+
+        val own = GalleryDetailViewModel()
+        own.setArchive(navArchive(activeProfileId))
+        request(own, activeLrr)
+        awaitUntil { shownFresh(own) }
+        assertTrue(own.syncDownloadRow())
+        val row = manager.getDownloadInfo(ARCID)!!
+        assertEquals("From server", row.title)
+        assertEquals(own.archiveDetail.value!!.archive.thumbnailUrl, row.thumb)
+        assertFalse("once per fetch", own.syncDownloadRow())
     }
 
     @Test

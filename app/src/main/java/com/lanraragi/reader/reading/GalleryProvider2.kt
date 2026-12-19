@@ -17,7 +17,6 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.util.Log
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
@@ -462,17 +461,6 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
             LocalReadingProgress.save(ctx, arcid, page, System.currentTimeMillis() / 1000L, profileId)
             ReadingProgressTracker.setProgress(profileId, arcid, page)
         }
-
-        /** Archive-count cap for the reading_progress store (2 keys each). */
-        internal const val MAX_PROGRESS_ENTRIES = LocalReadingProgress.MAX_ENTRIES
-
-        /** Entries kept after a trim (hysteresis so trims stay rare). */
-        internal const val TRIM_TARGET = LocalReadingProgress.TRIM_TARGET
-
-        /** See [LocalReadingProgress.trim]; [activeKey] is never pruned. */
-        @JvmStatic
-        internal fun maybeTrimReadingProgress(prefs: SharedPreferences, activeKey: String) =
-            LocalReadingProgress.trim(prefs, activeKey)
 
         /**
          * Load reading progress from local storage for [profileId] (default:

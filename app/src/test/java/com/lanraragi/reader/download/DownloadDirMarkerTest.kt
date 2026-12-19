@@ -62,9 +62,8 @@ class DownloadDirMarkerTest {
 
     private fun dir(name: String) = StorageFile(File(root, name).apply { mkdirs() })
 
-    @Suppress("DEPRECATION")
     private suspend fun download(arcid: String, dirname: String?, title: String = "T") {
-        db.archiveLocalStateDao().upsert(
+        db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(
                 arcid = arcid, serverProfileId = 7L,
                 archiveJson = Archive(

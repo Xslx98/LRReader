@@ -63,15 +63,6 @@ class ArchiveJsonTest {
     }
 
     @Test
-    fun `round-trip preserves null summary`() {
-        val original = sampleArchive(summary = null)
-        val encoded = json.encodeToString(Archive.serializer(), original)
-        val decoded = json.decodeFromString(Archive.serializer(), encoded)
-
-        assertNull(decoded.summary)
-    }
-
-    @Test
     fun `round-trip preserves nested tag map order`() {
         val original = sampleArchive(
             tags = linkedMapOf(

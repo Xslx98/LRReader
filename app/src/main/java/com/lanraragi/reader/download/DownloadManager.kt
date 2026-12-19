@@ -47,7 +47,9 @@ import com.lanraragi.reader.dao.DownloadState
 class DownloadManager(
     private val mContext: Context,
     private val scope: CoroutineScope = ServiceRegistry.coroutineModule.ioScope,
-    internal val eventBus: DownloadEventBus = DownloadEventBus()
+    internal val eventBus: DownloadEventBus = DownloadEventBus(),
+    /** Builds each download's worker; tests pass one whose workers they can steer. */
+    workerFactory: DownloadWorkerFactory = { context, info -> LRRDownloadWorker(context, info) },
 ) {
 
     internal val repo = DownloadRepository(mContext, scope)
@@ -69,7 +71,7 @@ class DownloadManager(
             override fun getDownloadListener(): DownloadListener? = eventBus.getDownloadListener()
             override fun tankIdFor(arcid: String): String? = tankIndex[arcid]?.tankId
         }, progressTracker)
-        scheduler = DownloadScheduler(mContext, scope, repo, eventBus, mSpeedReminder, progressTracker)
+        scheduler = DownloadScheduler(mContext, scope, repo, eventBus, mSpeedReminder, progressTracker, workerFactory)
         repo.startLoading {
             syncRatingsFromServer()
         }
@@ -217,11 +219,6 @@ class DownloadManager(
     }
 
     // ── Query methods ─────────────────────────────────────────
-
-    fun replaceInfo(newInfo: DownloadInfo, oldInfo: DownloadInfo) {
-        repo.replaceInfo(newInfo, oldInfo)
-        eventBus.forEachListener { it.onReplace(newInfo, oldInfo) }
-    }
 
     fun containLabel(label: String?): Boolean = repo.containLabel(label)
     fun containDownloadInfo(arcid: String): Boolean = repo.containDownloadInfo(arcid)
@@ -403,39 +400,12 @@ class DownloadManager(
         if (update) scheduler.ensureDownload()
     }
 
-    fun addDownload(downloadInfoList: List<DownloadInfo>) {
-        repo.assertMainThread()
-        val newLabels = repo.importInfoBatch(downloadInfoList)
-        repo.persistImport(newLabels, downloadInfoList)
-    }
-
-    fun addDownloadLabel(downloadLabelList: List<DownloadLabel>) {
-        repo.assertMainThread()
-        val toAdd = repo.importLabelBatch(downloadLabelList)
-        if (toAdd.isNotEmpty()) {
-            scope.launch {
-                try {
-                    val saved = ArrayList<DownloadLabel>(toAdd.size)
-                    for (l in toAdd) saved.add(ServiceRegistry.dataModule.downloadDbRepository.addDownloadLabel(l))
-                    repo.runOnMainThread { for (s in saved) { repo.labelList.add(s); s.label?.let { repo.labelSet.add(it) } } }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to persist imported download labels", e)
-                }
-            }
-        }
-    }
-
     fun addDownload(archive: Archive, label: String?, state: DownloadState) {
         repo.assertMainThread()
         repo.addSingleDownload(archive, label, state)
     }
 
     fun addDownload(archive: Archive, label: String?) { addDownload(archive, label, DownloadState.NONE) }
-
-    fun addDownloadInfo(archive: Archive, label: String?) {
-        repo.assertMainThread()
-        repo.addInfoOnly(archive, label)
-    }
 
     // ── Tank download grouping (Track 2) ──────────────────────
 
@@ -668,19 +638,6 @@ class DownloadManager(
         repo.deleteInfoRange(arcidList.toHashSet(), dissolveTankIds, ::postTankGroupWriteFailed)
         DownloadResumeBanner.markResumed(arcidList)
         scheduler.ensureDownload()
-    }
-
-    // ── Reload ────────────────────────────────────────────────
-
-    /**
-     * Stops every running and queued download, then re-reads the list from
-     * the database. Not for server-profile changes: the list is global and
-     * workers fetch from each row's source profile (audit 2026-10-13 STAB-02).
-     */
-    fun reload() {
-        repo.assertMainThread()
-        stopAllDownload()
-        repo.reload {}
     }
 
     // ── Misc ──────────────────────────────────────────────────

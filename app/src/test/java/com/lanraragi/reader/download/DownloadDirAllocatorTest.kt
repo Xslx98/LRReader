@@ -16,6 +16,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -47,7 +48,7 @@ class DownloadDirAllocatorTest {
             .build()
         repo = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         root = tmp.newFolder("download")
-        allocator = DownloadDirAllocator(repo) { StorageFile(root) }
+        allocator = DownloadDirAllocator({ repo }) { StorageFile(root) }
     }
 
     @After
@@ -115,7 +116,7 @@ class DownloadDirAllocatorTest {
     @Test
     fun delete_usesTheCapturedRootNotTheCurrentLocation() = runTest {
         val oldRoot = tmp.newFolder("old-root")
-        val a = DownloadDirAllocator(repo) { uri -> StorageFile(if (uri == "old") oldRoot else root) }
+        val a = DownloadDirAllocator({ repo }) { uri -> StorageFile(if (uri == "old") oldRoot else root) }
         a.allocate("x", "Vol 1", rootUriOverride = "old")
         File(oldRoot, "Vol 1/0001.jpg").writeBytes(ByteArray(10))
         // Another archive lives under the same name in the current root.
@@ -137,6 +138,36 @@ class DownloadDirAllocatorTest {
         repo.putDownloadDirname("x", "..")
         assertTrue(!allocator.delete("x", null))
         assertTrue(File(root, "keep.jpg").exists())
+    }
+
+    /**
+     * The last line of defence (audit 2026-12-18 L-E7): a pointer whose name
+     * is harmless but whose directory is a link out of the download location
+     * must not be followed, or the recursive delete empties another folder.
+     */
+    @Test
+    fun delete_refusesADirectoryThatLinksOutOfTheRoot_andLeavesItsTargetAlone() = runTest {
+        val outside = tmp.newFolder("outside")
+        File(outside, "precious.jpg").writeBytes(ByteArray(10))
+        val link = File(root, "Vol 1")
+        assumeTrue("this machine cannot create a directory link", linkDirectory(link, outside))
+        repo.putDownloadDirname("x", "Vol 1")
+
+        assertTrue(!allocator.delete("x", null))
+
+        assertTrue(File(outside, "precious.jpg").exists())
+        assertEquals("the pointer stays: nothing was deleted", "Vol 1", repo.getDownloadDirname("x"))
+    }
+
+    /** Makes [link] a directory link to [target]: a symlink, or a junction where Windows refuses symlinks. */
+    private fun linkDirectory(link: File, target: File): Boolean {
+        val made = runCatching { java.nio.file.Files.createSymbolicLink(link.toPath(), target.toPath()) }.isSuccess ||
+            runCatching {
+                ProcessBuilder("cmd", "/c", "mklink", "/J", link.absolutePath, target.absolutePath)
+                    .redirectErrorStream(true).start().waitFor() == 0
+            }.getOrDefault(false)
+        // Only a link the allocator's own check can see through is a fair test.
+        return made && link.canonicalFile == target.canonicalFile
     }
 
     @Test

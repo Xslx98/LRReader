@@ -25,9 +25,15 @@ import kotlinx.coroutines.sync.withLock
  * resolve — and later write into or delete — the root or its parent.
  */
 class DownloadDirAllocator(
-    private val repo: DownloadDbRepository,
+    private val repoProvider: () -> DownloadDbRepository,
     private val resolveRoot: (storedUri: String?) -> StorageFile?,
 ) {
+
+    /**
+     * Asked for on every use: the allocator lives as long as the process
+     * (its mutex has to), and must not keep the repository it first saw.
+     */
+    private val repo: DownloadDbRepository get() = repoProvider()
 
     private val mutex = Mutex()
 

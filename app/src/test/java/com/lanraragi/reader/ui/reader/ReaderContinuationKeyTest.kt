@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.domain.Archive
@@ -31,6 +32,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
@@ -42,35 +44,40 @@ import java.time.Duration
  * first key after a touch is not spent on moving focus, and DPAD_UP/DOWN
  * reach the panel's buttons; the rest of a wheel burst that closed it turns
  * no page either. Events go through the window's real input
- * pipeline, which is where leaving touch mode used to eat that key.
+ * pipeline, which is where leaving touch mode used to eat that key, and
+ * through the reader's own routing to a real page view.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = android.app.Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReaderContinuationKeyTest {
 
-    /** Stands in for GalleryActivity: its key path, the panel over a page. */
+    /**
+     * Stands in for GalleryActivity: the panel over a page, and the reader's
+     * own input routing ([ReaderInputRouter]) in front of a real page view.
+     */
     class Host : AppCompatActivity() {
         lateinit var continuation: ReaderContinuationController
         lateinit var page: View
-        private val input = GalleryInputHandler(object : GalleryInputHandler.Callback {
+        val input = GalleryInputHandler(object : GalleryInputHandler.Callback {
             override fun onTapMenuArea() {}
         })
+        private val router = ReaderInputRouter(input) { continuation }
+        private val gallery = ReaderTestGallery(GalleryView.LAYOUT_LEFT_TO_RIGHT)
+        private var shownAt = gallery.position()
         var pageTurns = 0
+            private set
         val launched = mutableListOf<String>()
 
         override fun onCreate(savedInstanceState: Bundle?) {
             setTheme(R.style.AppTheme_Gallery_Dark)
             super.onCreate(savedInstanceState)
+            input.galleryView = gallery.view
+            input.layoutMode = gallery.layoutMode
             val root = FrameLayout(this)
             page = View(this)
-            // The GL view's wheel listener, as GalleryActivity wires it: the
-            // mouse wheel turns pages unless the panel swallows its burst.
-            page.setOnGenericMotionListener { _, event ->
-                if (continuation.swallowsWheel(event)) return@setOnGenericMotionListener true
-                val wheel = event.actionMasked == MotionEvent.ACTION_SCROLL
-                if (wheel) pageTurns++
-                wheel
-            }
+            // The GL view's wheel listener, as GalleryActivity wires it.
+            page.setOnGenericMotionListener(router::onGenericMotion)
             root.addView(page)
             layoutInflater.inflate(R.layout.reader_continuation_panel, root, true)
             setContentView(root)
@@ -83,13 +90,14 @@ class ReaderContinuationKeyTest {
             continuation.setCurrentArchive(ARCID)
         }
 
-        override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-            if (continuation.onKeyDown(keyCode, event, input.isReaderKey(keyCode))) return true
-            if (input.isReaderKey(keyCode)) {
-                pageTurns++
-                return true
-            }
-            return super.onKeyDown(keyCode, event)
+        override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+            router.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
+
+        /** After each input event: counts it when the page view moved. */
+        fun countPageTurn() {
+            val now = gallery.position()
+            if (now != shownAt) pageTurns++
+            shownAt = now
         }
     }
 
@@ -116,6 +124,7 @@ class ReaderContinuationKeyTest {
 
     @After
     fun tearDown() {
+        host.input.shutdown()
         ReadingContextStore.clear()
     }
 
@@ -317,6 +326,7 @@ class ReaderContinuationKeyTest {
             viewRoot(), "dispatchInputEvent", ClassParameter.from(InputEvent::class.java, event),
         )
         idle()
+        host.countPageTurn()
     }
 
     private fun viewRoot(): Any = ReflectionHelpers.callInstanceMethod(host.window.decorView, "getViewRootImpl")

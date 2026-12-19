@@ -1,6 +1,7 @@
 package com.lanraragi.reader.backup
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.server.ServerSession
@@ -8,6 +9,9 @@ import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DailyReadingAggregate
+import com.lanraragi.reader.dao.DownloadLabel
+import com.lanraragi.reader.dao.QuickSearch
+import com.lanraragi.reader.dao.TankDownloadGroup
 import com.lanraragi.reader.dao.SearchHistoryEntry
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.DownloadState
@@ -162,6 +166,61 @@ class BackupRoundTripTest {
         }
         assertEquals(0.4f, restored.historyScrollFraction)
         assertNull(restored.historyScrollPage)
+    }
+
+    /**
+     * Audit 2026-12-18 T-23: download labels, tank groups and quick searches
+     * are three of the collections a backup holds, and no test seeded one.
+     */
+    @Test
+    fun labels_tank_groups_and_quick_searches_come_back_once() {
+        val home = seedSource()
+        runBlocking {
+            source.downloadDao().insertLabel(DownloadLabel().apply { label = "Later"; time = 11 })
+            source.archiveLocalStateDao().insertNew(
+                ArchiveLocalState(
+                    arcid = "vol1", serverProfileId = home, archiveJson = "{}",
+                    downloadState = DownloadState.FINISH, downloadRootUri = "file:///old", downloadTankId = "TANK_kept",
+                )
+            )
+            val groups = source.tankDownloadGroupDao()
+            groups.upsert(TankDownloadGroup("TANK_kept", home, "Series", """["vol1","vol2"]""", 21))
+            // None of its members is a download on the target device.
+            groups.upsert(TankDownloadGroup("TANK_empty", home, "Unread", """["x"]""", 22))
+            source.browsingDao().insertQuickSearch(
+                QuickSearch().apply {
+                    name = "Long ones"; mode = 1; category = 2; keyword = "artist:a"; categoryId = "SET_1"
+                    categoryName = "Shelf"; advanceSearch = 3; minRating = 4; pageFrom = 50; pageTo = 300; time = 31
+                }
+            )
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val importer = BackupImporter(
+            target, dstSettings, dstProgress,
+            relinker = DownloadRelinker { listOf("Volume 1" to "vol1") },
+            currentRootUri = { "file:///new" },
+        )
+
+        runBlocking { importer.restore(backup) }
+        // A second restore of the same file must not double any of them.
+        runBlocking { importer.restore(backup) }
+
+        runBlocking {
+            val restored = target.miscDao().getAllServerProfiles().single().id
+            assertEquals(listOf("Later" to 11L), target.downloadDao().getAllDownloadLabels().map { it.label to it.time })
+            assertEquals(
+                listOf(TankDownloadGroup("TANK_kept", restored, "Series", """["vol1","vol2"]""", 21)),
+                target.tankDownloadGroupDao().getAll(),
+            )
+            val search = target.browsingDao().getAllQuickSearch().single()
+            assertEquals(
+                BackupQuickSearch("Long ones", 1, 2, "artist:a", "SET_1", "Shelf", 3, 4, 50, 300, 31),
+                BackupQuickSearch(
+                    search.name, search.mode, search.category, search.keyword, search.categoryId, search.categoryName,
+                    search.advanceSearch, search.minRating, search.pageFrom, search.pageTo, search.time,
+                ),
+            )
+        }
     }
 
     /** Audit 2026-11-30 F-06: a backup file does not carry cleartext consent to a WAN address. */
@@ -333,6 +392,32 @@ class BackupRoundTripTest {
         BackupCodec.read(ByteArrayInputStream("""{"format":"something-else"}""".toByteArray()))
     }
 
+    /**
+     * Audit 2026-12-18 D-G2: the restore screen catches only IOException, so a
+     * file that is not JSON, or a backup cut short by a failed copy, has to
+     * come out of the codec as the "not a backup" IOException and nothing else.
+     */
+    @Test
+    fun a_file_that_is_not_json_or_was_cut_short_is_refused_as_not_a_backup() {
+        seedSource()
+        val whole = backupBytes()
+        val files = mapOf(
+            "empty" to ByteArray(0),
+            "zip" to byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00),
+            "text" to "not a backup".toByteArray(),
+            "truncated" to whole.copyOf(whole.size / 2),
+            "wrong value type" to """{"format":"lrreader-backup","archives":7}""".toByteArray(),
+        )
+        for ((name, bytes) in files) {
+            try {
+                BackupCodec.read(ByteArrayInputStream(bytes))
+                org.junit.Assert.fail("$name was accepted")
+            } catch (e: BackupFormatException) {
+                assertEquals(name, "Not a backup file", e.message)
+            }
+        }
+    }
+
     @Test
     fun a_file_over_the_cap_is_refused_without_reading_it_whole() {
         // A wrongly picked video or archive must not be pulled into memory (SCAL-03).
@@ -362,5 +447,69 @@ class BackupRoundTripTest {
 
     private companion object {
         const val BIG_FILE_BYTES = 8L * 1024 * 1024
+    }
+
+    /**
+     * Audit 2026-12-18 review: the database part is one transaction, so a
+     * failure inside it leaves the device as it was ("nothing was changed").
+     */
+    @Test
+    fun a_restore_that_fails_inside_the_transaction_changes_nothing() {
+        seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val failing = BackupImporter(
+            target, dstSettings, dstProgress, DownloadRelinker { emptyList() }, { null },
+            // The last step inside the transaction.
+            markKeyless = { throw IllegalStateException("key store broken (test)") },
+        )
+
+        val failure = runCatching { runBlocking { failing.restore(backup) } }.exceptionOrNull()
+
+        assertEquals(IllegalStateException::class.java, failure?.javaClass)
+        runBlocking {
+            assertEquals(emptyList<ServerProfile>(), target.miscDao().getAllServerProfiles())
+            assertEquals(emptyList<ArchiveLocalState>(), target.archiveLocalStateDao().getAllRows())
+        }
+        assertTrue(dstSettings.all.isEmpty() && dstProgress.all.isEmpty())
+    }
+
+    /**
+     * The two preference files are written after the commit. A failure there
+     * must say that the rows are on the device, with their counts, so the
+     * caller can finish like a restore instead of reporting "nothing changed".
+     */
+    @Test
+    fun a_restore_that_fails_after_the_commit_says_what_is_already_on_the_device() {
+        seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val unreadable = object : SharedPreferences by dstProgress {
+            override fun getAll(): MutableMap<String, *> = throw IllegalStateException("progress file broken (test)")
+        }
+        val failing = BackupImporter(target, dstSettings, unreadable, DownloadRelinker { emptyList() }, { null })
+
+        val failure = runCatching { runBlocking { failing.restore(backup) } }.exceptionOrNull()
+
+        val committed = failure as BackupImporter.CommittedRestoreException
+        assertEquals("progress file broken (test)", committed.cause?.message)
+        assertEquals(1, committed.result.profilesAdded)
+        assertEquals(2, committed.result.archivesRestored)
+        runBlocking { assertEquals(1, target.miscDao().getAllServerProfiles().size) }
+    }
+
+    /** An Error after the commit (out of memory copying a large progress file) is no different. */
+    @Test
+    fun a_restore_that_dies_with_an_error_after_the_commit_still_says_it_is_committed() {
+        seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val tooLarge = object : SharedPreferences by dstProgress {
+            override fun getAll(): MutableMap<String, *> = throw OutOfMemoryError("progress file too large (test)")
+        }
+        val failing = BackupImporter(target, dstSettings, tooLarge, DownloadRelinker { emptyList() }, { null })
+
+        val failure = runCatching { runBlocking { failing.restore(backup) } }.exceptionOrNull()
+
+        val committed = failure as BackupImporter.CommittedRestoreException
+        assertEquals("progress file too large (test)", committed.cause?.message)
+        assertEquals(2, committed.result.archivesRestored)
     }
 }

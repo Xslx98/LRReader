@@ -1,15 +1,9 @@
 package com.lanraragi.framework.lib.glgallery
 
-import android.content.res.Resources
-import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.RectF
-import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.AnimationTime
 import com.lanraragi.framework.lib.glview.view.GLRootView
-import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.Assert.assertEquals
@@ -25,9 +19,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowSystemClock
 import java.nio.ByteBuffer
-import java.time.Duration
 import java.util.Base64
 
 /**
@@ -61,19 +53,15 @@ class SplitPagerTest(private val layoutMode: Int) {
         fun remap() = forgetPageAspects()
     }
 
-    private class RecordingListener : GalleryView.Listener {
-        var index = GalleryPageView.INVALID_INDEX
+    private class RecordingListener : RecordingGalleryListener() {
         var half = GalleryView.HALF_WHOLE
         var splitIndex = GalleryPageView.INVALID_INDEX
         var splitReports = 0
-        var longPressed = GalleryPageView.INVALID_INDEX
-        var shown: PageShown? = null
-        var transferDone = 0
         // Off by default: "half turns allocate nothing" counts this listener's allocations too.
         var recordEvents = false
         val events = mutableListOf<String>()
         override fun onUpdateCurrentIndex(index: Int) {
-            this.index = index
+            super.onUpdateCurrentIndex(index)
             if (recordEvents) events += "index($index)"
         }
         override fun onUpdateCurrentSplit(index: Int, half: Int) {
@@ -88,17 +76,6 @@ class SplitPagerTest(private val layoutMode: Int) {
         override fun onUpdateCurrentSpread(first: Int, last: Int) {
             if (recordEvents) events += "spread($first-$last)"
         }
-        override fun onTapSliderArea() {}
-        override fun onTapMenuArea() {}
-        override fun onTapErrorText(index: Int) {}
-        override fun onLongPressPage(index: Int, shown: PageShown?) {
-            longPressed = index
-            this.shown = shown
-        }
-        override fun onPageTransformsChanged() {}
-        override fun onAutoTransferDone() {
-            transferDone++
-        }
     }
 
     // The provider learns a page animated only from a decode; the test says it.
@@ -107,44 +84,34 @@ class SplitPagerTest(private val layoutMode: Int) {
         override fun isAnimatedPage(index: Int): Boolean = index in animatedPages || super.isAnimatedPage(index)
     }
 
-    private val canvas = NoOpCanvas()
     private val provider = TestProvider()
     private val listener = RecordingListener()
     private lateinit var adapter: TestAdapter
-    private lateinit var view: GalleryView
+    private lateinit var harness: GalleryViewHarness
+    private val canvas get() = harness.canvas
+    private val view get() = harness.view
 
     private val rtl get() = layoutMode == GalleryView.LAYOUT_RIGHT_TO_LEFT
 
     @Before
     fun setUp() {
-        // The test thread plays both the UI thread and the GL render thread.
-        GalleryUtils.setRenderThread()
         for (p in WIDE_PAGES) provider.learn(p, WIDE_W, WIDE_H)
-        val app = RuntimeEnvironment.getApplication()
-        adapter = TestAdapter(GLRootView(app), provider)
-        view = GalleryView.Builder(app, adapter)
-            .setListener(listener)
-            .setLayoutMode(layoutMode)
-            .setStartPage(START)
-            .build()
-        view.setSplitMode(GalleryView.SPLIT_PORTRAIT)
-        view.onAttachToRootInternal()
-        resize(WIDTH, HEIGHT)
+        adapter = TestAdapter(GLRootView(RuntimeEnvironment.getApplication()), provider)
+        attach(adapter)
     }
 
-    private fun resize(width: Int, height: Int) {
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(width, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(height, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, width, height)
-        view.render(canvas)
+    private fun attach(adapter: GalleryView.Adapter) {
+        harness = GalleryViewHarness(layoutMode, START, adapter, listener)
+        view.setSplitMode(GalleryView.SPLIT_PORTRAIT)
+        harness.attach(WIDTH, HEIGHT)
     }
+
+    private fun resize(width: Int, height: Int) = harness.resize(width, height)
 
     /** What the reader is on: "page", or "page.half" for a half. */
     private fun shown(): String {
         val half = listener.half
-        return if (half == GalleryView.HALF_WHOLE) "${listener.index}" else "${listener.index}.$half"
+        return if (half == GalleryView.HALF_WHOLE) "${listener.currentIndex}" else "${listener.currentIndex}.$half"
     }
 
     private inline fun render(block: () -> Unit) {
@@ -163,8 +130,7 @@ class SplitPagerTest(private val layoutMode: Int) {
     private fun jump(page: Int) = render { view.jumpToPage(page, 1) }
 
     private fun image(width: Int = IMAGE_W, height: Int = IMAGE_H): ImageWrapper {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        return ImageWrapper(Image.decode(BitmapDrawable(Resources.getSystem(), bitmap), hardware = false)!!)
+        return ImageWrapper(pageImage(width, height))
     }
 
     private fun deliver(page: Int, image: ImageWrapper = image()): ImageWrapper {
@@ -211,7 +177,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         tapPrevious()
         keyPrevious()
         assertEquals("3.2", shown())
-        assertEquals("a half turn keeps the page", 3, listener.index)
+        assertEquals("a half turn keeps the page", 3, listener.currentIndex)
     }
 
     @Test
@@ -433,15 +399,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         )
     }
 
-    private fun settle() {
-        repeat(SETTLE_FRAMES) {
-            AnimationTime.update()
-            view.render(canvas)
-            ShadowSystemClock.advanceBy(Duration.ofMillis(SETTLE_FRAME_MS))
-        }
-        AnimationTime.update()
-        view.render(canvas)
-    }
+    private fun settle() = harness.settle()
 
     @Test
     fun `stamps see the whole page, clipped to the half on screen`() {
@@ -465,7 +423,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         assertEquals("3", shown())
         deliver(3)
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
-        assertEquals(PageShown.SPLIT_UNSPLIT, listener.shown?.split)
+        assertEquals(PageShown.SPLIT_UNSPLIT, listener.longPressShown?.split)
         keyNext()
         assertEquals("4.1", shown())
 
@@ -474,7 +432,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         // The landing rebinds the page; this test's images bypass the provider's cache.
         deliver(3)
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
-        assertEquals(PageShown.SPLIT_HALF, listener.shown?.split)
+        assertEquals(PageShown.SPLIT_HALF, listener.longPressShown?.split)
     }
 
     @Test
@@ -647,7 +605,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         jump(6)
         deliver(6, image(IMAGE_H, IMAGE_W))
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
-        val shown = listener.shown!!
+        val shown = listener.longPressShown!!
         assertTrue(shown.canRotate)
         assertEquals(PageRotation.ROTATION_270, shown.rotation)
         assertEquals(PageShown.SPLIT_HALF, shown.split)
@@ -658,8 +616,8 @@ class SplitPagerTest(private val layoutMode: Int) {
         resize(HEIGHT, WIDTH)
         view.findPageByIndex(6, 0)!!.imageView.getMaxDx()
         render { view.onLongPress(HEIGHT / 2f, WIDTH / 2f) }
-        assertFalse("no turn outside split", listener.shown!!.canRotate)
-        assertEquals(PageRotation.ROTATION_0, listener.shown!!.rotation)
+        assertFalse("no turn outside split", listener.longPressShown!!.canRotate)
+        assertEquals(PageRotation.ROTATION_0, listener.longPressShown!!.rotation)
     }
 
     @Test
@@ -669,7 +627,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
 
         assertEquals(3, listener.longPressed)
-        val shown = listener.shown!!
+        val shown = listener.longPressShown!!
         assertEquals("the whole page's height over its width", IMAGE_H.toFloat() / IMAGE_W, shown.aspect, 0.01f)
         assertTrue(shown.isWhole)
     }
@@ -726,25 +684,18 @@ class SplitPagerTest(private val layoutMode: Int) {
     }
 
     /** Binds nothing it has to draw: SimpleAdapter's page number text allocates on every bind. */
-    private class SilentAdapter : GalleryView.Adapter() {
-        override fun onBind(view: GalleryPageView, index: Int) = Unit
-        override fun onUnbind(view: GalleryPageView, index: Int) = Unit
-        override fun getError(): String? = null
-        override fun size(): Int = SIZE
+    private class SilentAdapter : FakeGalleryAdapter(SIZE) {
+        init {
+            record = false
+        }
+
         override fun pageAspect(index: Int): Float =
             if (index == 3 || index == 4 || index == SIZE - 1) WIDE_W.toFloat() / WIDE_H else 0.7f
     }
 
     @Test
     fun `half turns allocate nothing`() {
-        view = GalleryView.Builder(RuntimeEnvironment.getApplication(), SilentAdapter())
-            .setListener(listener)
-            .setLayoutMode(layoutMode)
-            .setStartPage(START)
-            .build()
-        view.setSplitMode(GalleryView.SPLIT_PORTRAIT)
-        view.onAttachToRootInternal()
-        resize(WIDTH, HEIGHT)
+        attach(SilentAdapter())
         walk() // warm up: pools, first planner calls
         assertEquals("2", shown())
         val bytes = minAllocatedBytes(RUNS) { repeat(TURNS) { walk() } }
@@ -772,8 +723,6 @@ class SplitPagerTest(private val layoutMode: Int) {
         private const val RIGHT_ZONE_X = WIDTH / 6f * 5f
         private const val TURNS = 20
         private const val RUNS = 5
-        private const val SETTLE_FRAMES = 4
-        private const val SETTLE_FRAME_MS = 500L
         private const val ANIMATED_GIF =
             "R0lGODlhKAAeAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAKAAeAAAIOgABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgz" +
                 "atzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzAxBgQAIfkEAQoAAQAsAAAAACgAHgCBAAD/AAAAAAAAAAAACDoAAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rc" +

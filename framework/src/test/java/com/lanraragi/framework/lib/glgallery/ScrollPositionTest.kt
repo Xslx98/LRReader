@@ -1,13 +1,9 @@
 package com.lanraragi.framework.lib.glgallery
 
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.GLView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -20,13 +16,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScrollPositionTest {
-
-    private class FakeAdapter : GalleryView.Adapter() {
-        override fun onBind(view: GalleryPageView, index: Int) = Unit
-        override fun onUnbind(view: GalleryPageView, index: Int) = Unit
-        override fun getError(): String? = null
-        override fun size(): Int = 40
-    }
 
     @Test
     fun `a packed position unpacks to the same page and fraction`() {
@@ -45,55 +34,42 @@ class ScrollPositionTest {
 
     @Test
     fun `no frame yet is no page`() {
-        val view = GalleryView.Builder(RuntimeEnvironment.getApplication(), FakeAdapter()).build()
+        val view = GalleryViewHarness(GalleryView.LAYOUT_RIGHT_TO_LEFT).view
         assertEquals(ScrollPosition.NONE, view.currentScrollPosition)
     }
 
     @Test
     fun `a rendered frame publishes the page on screen`() {
-        GalleryUtils.setRenderThread()
-        val view = GalleryView.Builder(RuntimeEnvironment.getApplication(), FakeAdapter())
-            .setLayoutMode(GalleryView.LAYOUT_TOP_TO_BOTTOM)
-            .setStartPage(START)
-            .build()
-        view.onAttachToRootInternal()
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(WIDTH, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(HEIGHT, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, WIDTH, HEIGHT)
-        view.render(NoOpCanvas())
+        val harness = GalleryViewHarness(GalleryView.LAYOUT_TOP_TO_BOTTOM, START)
+        harness.attach(WIDTH, HEIGHT)
 
-        assertEquals(ScrollPosition(START, 0f), view.currentScrollPosition)
+        assertEquals(ScrollPosition(START, 0f), harness.view.currentScrollPosition)
     }
 
+    /**
+     * The fraction is of the page's own height, as the restore multiplies it
+     * back by that height. The page is taller than the view, so dividing by
+     * the view height would give another number.
+     */
     @Test
-    fun `a frame scrolled into a page publishes that page with its fraction`() {
-        GalleryUtils.setRenderThread()
-        val view = GalleryView.Builder(RuntimeEnvironment.getApplication(), FakeAdapter())
-            .setLayoutMode(GalleryView.LAYOUT_TOP_TO_BOTTOM)
-            .setStartPage(START)
-            .build()
-        view.onAttachToRootInternal()
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(WIDTH, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(HEIGHT, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, WIDTH, HEIGHT)
-        view.render(NoOpCanvas())
+    fun `a frame scrolled into a page publishes that page with the fraction of the page's height`() {
+        val harness = GalleryViewHarness(GalleryView.LAYOUT_TOP_TO_BOTTOM, START) { setPageMinHeight(PAGE_HEIGHT) }
+        harness.attach(WIDTH, HEIGHT)
+        val view = harness.view
+        assertEquals("page height", PAGE_HEIGHT, view.findPageByIndex(START)?.height)
 
-        view.onScroll(0f, SCROLL, 0f, SCROLL, WIDTH / 2f, HEIGHT / 2f)
-        view.render(NoOpCanvas())
+        harness.render { view.onScroll(0f, SCROLL, 0f, SCROLL, WIDTH / 2f, HEIGHT / 2f) }
 
         val position = view.currentScrollPosition
         assertEquals(START, position.page)
-        assertTrue("fraction ${position.fraction}", position.fraction > 0f && position.fraction < 1f)
+        assertEquals(SCROLL / PAGE_HEIGHT, position.fraction, 0f)
     }
 
     private companion object {
         const val START = 12
         const val WIDTH = 1080
         const val HEIGHT = 2400
-        const val SCROLL = 100f
+        const val PAGE_HEIGHT = 4000
+        const val SCROLL = 1000f
     }
 }

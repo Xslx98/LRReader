@@ -1,6 +1,8 @@
 package com.lanraragi.reader.backup
 
+import android.util.Log
 import com.lanraragi.reader.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** Where a restore stands; the settings screen draws its dialog from it. */
 internal sealed interface RestoreState {
@@ -39,11 +42,12 @@ internal sealed interface RestoreState {
 internal class RestoreSession(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
-    private val restoreBackup: suspend (LrrBackup) -> BackupImporter.Result?,
+    private val restoreBackup: suspend (LrrBackup) -> BackupImporter.Result,
     private val isAppInForeground: () -> Boolean,
     private val restartApp: () -> Unit,
     private val endProcess: () -> Unit,
     private val notify: (messageId: Int) -> Unit,
+    private val recordFailure: (Throwable) -> Unit,
 ) {
     private val _state = MutableStateFlow<RestoreState>(RestoreState.Idle)
     val state: StateFlow<RestoreState> = _state.asStateFlow()
@@ -79,13 +83,30 @@ internal class RestoreSession(
 
     /**
      * Reads the picked file with [load] (on [io]; null when it is not a valid
-     * backup); a valid backup waits for the user's confirmation.
+     * backup); a valid backup waits for the user's confirmation. A [load] that
+     * throws means the file could not be read at all: the document provider
+     * fails with more than an IOException (a revoked grant is a
+     * SecurityException), and a 128 MiB backup can run out of memory. Whatever
+     * it was, [state] leaves Reading, which otherwise refuses every later
+     * restore until the process ends.
      */
     fun read(load: () -> LrrBackup?) {
         if (_state.value != RestoreState.Idle) return
         _state.value = RestoreState.Reading
         scope.launch {
-            val backup = withContext(io) { load() }
+            val backup = try {
+                withContext(io) { load() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                // An offline provider is an everyday failure: told to the user, not reported.
+                unreadable(e)
+                return@launch
+            } catch (failure: Throwable) {
+                unreadable(failure)
+                recordOrRethrow(failure)
+                return@launch
+            }
             when {
                 backup == null -> {
                     _state.value = RestoreState.Idle
@@ -98,27 +119,57 @@ internal class RestoreSession(
         }
     }
 
+    private fun unreadable(failure: Throwable) {
+        _state.value = RestoreState.Idle
+        notify(R.string.restore_unreadable)
+        Log.e(TAG, "Backup file unreadable", failure)
+    }
+
     /** The user declined the confirmation. */
     fun cancel() {
         if (_state.value is RestoreState.Confirm) _state.value = RestoreState.Idle
     }
 
-    /** The user confirmed; runs the restore on [io], beyond any screen's lifetime. */
+    /**
+     * The user confirmed; runs the restore on [io], beyond any screen's
+     * lifetime. This is the one place a failed restore ends:
+     * - [restoreBackup] threw before its database transaction committed:
+     *   nothing was changed, and the user is told so;
+     * - it threw a [BackupImporter.CommittedRestoreException]: the rows are on
+     *   the device, so it ends like a restore, with the summary and the
+     *   restart that drops the in-memory copies of the replaced data.
+     * Running shows a dialog the user cannot dismiss, so no failure, an Error
+     * included, may leave [state] there.
+     */
     fun confirm() {
         val confirm = _state.value as? RestoreState.Confirm ?: return
         _state.value = RestoreState.Running
         scope.launch {
-            val result = withContext(io) { restoreBackup(confirm.backup) }
-            if (result == null) {
-                // The database part is one transaction: a failure changed nothing.
+            val result = try {
+                withContext(io) { restoreBackup(confirm.backup) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupImporter.CommittedRestoreException) {
+                Log.e(TAG, "Restore failed after its database commit", e)
+                recordFailure(e)
+                e.result
+            } catch (failure: Throwable) {
                 _state.value = RestoreState.Idle
                 notify(R.string.restore_failed)
+                Log.e(TAG, "Restore failed", failure)
+                recordOrRethrow(failure)
                 return@launch
             }
             val done = RestoreState.Done(result)
             _state.value = done
             if (noScreen) finishWithoutScreen(done)
         }
+    }
+
+    /** An Error goes on to the scope's handler, which records it; an exception is recorded here. */
+    private fun recordOrRethrow(failure: Throwable) {
+        if (failure is Error) throw failure
+        recordFailure(failure)
     }
 
     /** The user read the summary; restart so nothing keeps the replaced data. */
@@ -137,5 +188,9 @@ internal class RestoreSession(
         } else {
             endProcess()
         }
+    }
+
+    private companion object {
+        private const val TAG = "RestoreSession"
     }
 }

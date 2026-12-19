@@ -7,7 +7,6 @@ import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.client.api.data.LRRTocEntry
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.FavoritesRepository
-import com.lanraragi.reader.dao.FavouriteStatusRouter
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.QuickSearchRepository
@@ -58,7 +57,6 @@ fun stubNetworkModule(client: OkHttpClient? = null, cacheDir: File? = null): INe
  * data module out, where reading it throws IllegalStateException.
  */
 fun stubDataModule(): IDataModule = object : IDataModule {
-    override val favouriteStatusRouter: FavouriteStatusRouter get() = unsupported()
     override val downloadManager: DownloadManager get() = unsupported()
     override val historyRepository: HistoryRepository get() = unsupported()
     override val profileRepository: ProfileRepository get() = unsupported()

@@ -117,7 +117,6 @@ class ServerListViewModelTest {
             override val favoritesRepository get() = throw UnsupportedOperationException("not needed")
             override val downloadDbRepository get() = throw UnsupportedOperationException("not needed")
             override val downloadManager get() = throw UnsupportedOperationException("not needed")
-            override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
             override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
             override fun clearArchiveDetailCache() {}
         }
@@ -175,7 +174,6 @@ class ServerListViewModelTest {
         override val favoritesRepository get() = throw UnsupportedOperationException("not needed")
         override val downloadDbRepository get() = throw UnsupportedOperationException("not needed")
         override val downloadManager get() = throw UnsupportedOperationException("not needed")
-        override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
         override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
         override fun clearArchiveDetailCache() {}
     }
@@ -623,15 +621,15 @@ class ServerListViewModelTest {
         val dao = db.archiveLocalStateDao()
         val stats = db.statsDao()
         runBlocking {
-            dao.upsert(ArchiveLocalState(arcid = "read", serverProfileId = gone, archiveJson = "{}", historyTime = 1L))
-            dao.upsert(ArchiveLocalState(arcid = "fav", serverProfileId = gone, archiveJson = "{}", favoriteTime = 1L))
-            dao.upsert(
+            dao.insertNew(ArchiveLocalState(arcid = "read", serverProfileId = gone, archiveJson = "{}", historyTime = 1L))
+            dao.insertNew(ArchiveLocalState(arcid = "fav", serverProfileId = gone, archiveJson = "{}", favoriteTime = 1L))
+            dao.insertNew(
                 ArchiveLocalState(
                     arcid = "dl", serverProfileId = gone, archiveJson = "{}",
                     downloadState = DownloadState.FINISH, downloadTime = 1L, historyTime = 1L,
                 )
             )
-            dao.upsert(ArchiveLocalState(arcid = "other", serverProfileId = kept, archiveJson = "{}", historyTime = 1L))
+            dao.insertNew(ArchiveLocalState(arcid = "other", serverProfileId = kept, archiveJson = "{}", historyTime = 1L))
             stats.insertDailyAggregateIfAbsent(DailyReadingAggregate(epochDay = 1, serverProfileId = gone, pagesRead = 5))
             stats.insertDailyAggregateIfAbsent(DailyReadingAggregate(epochDay = 1, serverProfileId = kept, pagesRead = 7))
         }

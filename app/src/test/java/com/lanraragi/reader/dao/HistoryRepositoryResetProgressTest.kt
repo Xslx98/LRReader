@@ -92,8 +92,14 @@ class HistoryRepositoryResetProgressTest {
 
     @Test
     fun resetReadingProgress_missingRow_isANoOp() = runTest {
+        repo.putHistoryInfo(archive("arc-kept"))
+
         // Must not throw for arcids with no local row.
         repo.resetReadingProgress("never-seen", 1L)
+
+        // Nor make a row for it, nor touch the one that is there.
+        assertEquals(listOf("arc-kept"), dao.getAllRows().map { it.arcid })
+        assertEquals(17, decodeStored(dao.loadByArcidAndProfile("arc-kept", 1L)!!).progress)
     }
 
     @Test

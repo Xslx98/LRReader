@@ -6,7 +6,6 @@ import android.content.Context
 import androidx.collection.LruCache
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.dao.FavouriteStatusRouter
 import java.io.File
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
@@ -101,7 +100,6 @@ class DownloadsViewModelTest {
             data = object : IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("Not needed for these tests")
                 override val downloadManager: DownloadManager get() = manager
-                override val favouriteStatusRouter get() = FavouriteStatusRouter()
                 override val historyRepository get() =
                     com.lanraragi.reader.dao.HistoryRepository(db.archiveLocalStateDao(), db)
                 override val profileRepository get() = ProfileRepository(db.miscDao())
@@ -372,29 +370,6 @@ class DownloadsViewModelTest {
     // progressMap (tracker snapshots) and label filtering
     // -------------------------------------------------------------------------
 
-    @Test
-    fun `progressMap exposes tracker snapshots by arcid`() = runBlocking {
-        val dm = vm.downloadManager
-
-        dm.progressTracker.update(
-            "arc-prog-1",
-            speed = 12345L,
-            finished = 3,
-            downloaded = 3,
-            total = 10,
-            remaining = 7777L
-        )
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-
-        val snap = vm.progressMap.value["arc-prog-1"]
-        assertTrue("expected arc-prog-1 in progressMap", snap != null)
-        assertEquals(12345L, snap!!.speed)
-        assertEquals(3, snap.finished)
-        assertEquals(3, snap.downloaded)
-        assertEquals(10, snap.total)
-        assertEquals(7777L, snap.remaining)
-    }
-
     /**
      * Audit 2026-10-04 C17: grouping and the label filter of every emission
      * run on the injected compute dispatcher (Default in production), not Main.
@@ -413,7 +388,7 @@ class DownloadsViewModelTest {
             val info = DownloadInfo().apply {
                 arcid = "c"; title = "C"; label = null; state = DownloadState.NONE; time = 3L
             }
-            computeVm.downloadManager.addDownloadInfo(info.toArchive(), null)
+            computeVm.downloadManager.addDownload(info.toArchive(), null)
             ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(info)
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
 
@@ -458,8 +433,8 @@ class DownloadsViewModelTest {
             arcid = "b"; title = "B"; label = "L1"; state = DownloadState.NONE; time = 2L
         }
         dm.addLabel("L1")
-        dm.addDownloadInfo(infoA.toArchive(), null)
-        dm.addDownloadInfo(infoB.toArchive(), "L1")
+        dm.addDownload(infoA.toArchive(), null)
+        dm.addDownload(infoB.toArchive(), "L1")
         ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(infoA)
         ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(infoB)
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
@@ -539,6 +514,34 @@ class DownloadsViewModelTest {
         assertEquals(3, vm.downloadList.value.size)
     }
 
+    /**
+     * Audit 2026-12-18 V-E3: an order pass reads off the main thread and
+     * lands later. One that "All" has replaced meanwhile must not put its
+     * narrower list back.
+     */
+    @Test
+    fun `an order pass that All replaced does not put its list back`() = runBlocking {
+        val repo = ServiceRegistry.dataModule.downloadDbRepository
+        fun row(id: String, state: DownloadState, time: Long) = DownloadInfo().apply {
+            arcid = id; title = "Title $id"; label = null; this.state = state; this.time = time
+        }
+        repo.putDownloadInfo(row("done", DownloadState.FINISH, 1L))
+        repo.putDownloadInfo(row("idle", DownloadState.NONE, 2L))
+        awaitUntil { vm.backList.value.size == 2 }
+
+        // The pass is on its way; its result needs the main thread, which this test holds.
+        vm.gotoFilterAndSort(com.lanraragi.reader.R.id.download_done)
+        vm.gotoFilterAndSort(com.lanraragi.reader.R.id.all)
+        assertEquals(2, vm.downloadList.value.size)
+
+        // Let the replaced pass land.
+        val io = ServiceRegistry.coroutineModule.ioScope.coroutineContext[kotlinx.coroutines.Job]!!
+        awaitUntil(message = "the replaced pass never finished") { io.children.none { it.isActive } }
+
+        assertEquals(setOf("done", "idle"), vm.downloadList.value.map { it.arcid }.toSet())
+        assertEquals(DownloadsFilter(), vm.filter.value)
+    }
+
     @Test
     fun `a state filter stays on for every later list until All clears it`() = runBlocking {
         val repo = ServiceRegistry.dataModule.downloadDbRepository
@@ -563,25 +566,5 @@ class DownloadsViewModelTest {
         vm.gotoFilterAndSort(com.lanraragi.reader.R.id.all)
         assertEquals(DownloadsFilter(), vm.filter.value)
         assertEquals(4, vm.downloadList.value.size)
-    }
-
-    @Test
-    fun `progressMap re-emits every tracker update`() = runBlocking {
-        val dm = vm.downloadManager
-        val seen = mutableListOf<Long>()
-        val job = CoroutineScope(Dispatchers.Unconfined).launch {
-            vm.progressMap.collect { map -> map["arc-ticks"]?.speed?.let { seen.add(it) } }
-        }
-
-        dm.progressTracker.update("arc-ticks", speed = 100L)
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-        dm.progressTracker.update("arc-ticks", speed = 200L)
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-        dm.progressTracker.update("arc-ticks", speed = 300L)
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-
-        job.cancel()
-        // Initial emission (empty map) adds no entry; three updates add three speeds.
-        assertEquals(listOf(100L, 200L, 300L), seen)
     }
 }

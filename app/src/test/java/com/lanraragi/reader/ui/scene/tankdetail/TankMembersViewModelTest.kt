@@ -19,7 +19,7 @@ import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.TankoubonSupportGate
-import com.lanraragi.reader.ui.TankMembershipSyncFactory
+import com.lanraragi.reader.download.TankMembershipSync
 import com.lanraragi.reader.ui.scene.tankdetail.TankMembersViewModel.TankDetailUiEvent
 import com.lanraragi.reader.ui.list.ListScreenState
 import com.lanraragi.reader.domain.Archive
@@ -112,6 +112,9 @@ class TankMembersViewModelTest {
 
     @Volatile
     private var tankTags: String? = null
+
+    /** Every hand-over to the membership follow: profile id, server URL, what the server holds. */
+    private val membershipSyncs = CopyOnWriteArrayList<Triple<Long, String, List<TankMembershipSync.TankTruth>>>()
 
     /** Every `PUT …/thumbnail?page=N` seen, as N, in arrival order. */
     private val coverPuts = CopyOnWriteArrayList<Int>()
@@ -225,11 +228,11 @@ class TankMembersViewModelTest {
         val vm = TankMembersViewModel(
             baseUrlResolver = { ServerSession.getServerUrl()!! },
             untagDownloadMember = { _, arcid -> log.add("untag $arcid") },
+            membershipSync = { profileId, url, tanks -> membershipSyncs.add(Triple(profileId, url, tanks)) },
         )
         vm.coverChoices = store
         vm.coverCrops = crops
         vm.coverReapplyDelayMs = 0L
-        vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
         vm.categorySyncAfterRemove = { _, _, snap, removed -> log.add("categories ${snap.tankId} $removed"); true }
         vm.tanks = TankRepository(
             { _, _, _ -> },
@@ -268,6 +271,63 @@ class TankMembersViewModelTest {
         assertEquals(listOf(ID_EP1, ID_EP2, ID_EXTRA), vm.memberIds)
         awaitViewModelIdle(vm)
         assertTrue("non-undoable reorders emit no OrderApplied", events.none { it is TankDetailUiEvent.OrderApplied })
+    }
+
+    /**
+     * Audit 2026-12-18 T-22: the reorder is one PUT of the WHOLE member list.
+     * A drag started before a reload still holds the old members, so the order
+     * is reconciled with the current membership first: sending the stale list
+     * as it is would remove the member added meanwhile on the server.
+     */
+    @Test
+    fun applyOrder_withAStaleOrder_keepsAMemberAddedMeanwhile_andDropsOneThatLeft() {
+        val vm = loadedVm()
+        val staleDrag = listOf(ID_EP1, ID_EXTRA, ID_EP2)
+        serverOrder = listOf(ID_EP2, ID_EP1, ID_LOOSE)
+        vm.load()
+        awaitUntil { vm.memberIds == listOf(ID_EP2, ID_EP1, ID_LOOSE) }
+
+        vm.applyOrder(staleDrag, undoable = false)
+
+        awaitUntil { putBodies.size == 1 }
+        assertEquals(listOf(ID_EP1, ID_EP2, ID_LOOSE), putBodies[0])
+        assertEquals(listOf(ID_EP1, ID_EP2, ID_LOOSE), vm.memberIds)
+    }
+
+    /**
+     * Audit 2026-12-18 V-G5: downloaded group rows, history and the shortcut
+     * follow the tank through this hand-over; the fixture used to discard it.
+     */
+    @Test
+    fun load_handsTheServersMemberListToTheMembershipFollow() {
+        val vm = loadedVm()
+        awaitViewModelIdle(vm)
+
+        val url = server.url("").toString().removeSuffix("/")
+        val truth = TankMembershipSync.TankTruth(TANK, "Tank", listOf(ID_EP2, ID_EXTRA, ID_EP1), progress = 7, pagecount = 30)
+        assertEquals(listOf(Triple(5L, url, listOf(truth))), membershipSyncs.toList())
+    }
+
+    @Test
+    fun applyOrder_handsTheNewOrderToTheMembershipFollow_onlyOnceTheServerTookIt() {
+        val vm = loadedVm()
+        awaitViewModelIdle(vm)
+        membershipSyncs.clear()
+
+        vm.applyOrder(listOf(ID_EP1, ID_EP2, ID_EXTRA), undoable = false)
+        awaitViewModelIdle(vm)
+
+        val url = server.url("").toString().removeSuffix("/")
+        val truth = TankMembershipSync.TankTruth(TANK, "Tank", listOf(ID_EP1, ID_EP2, ID_EXTRA), progress = 7, pagecount = 30)
+        assertEquals(listOf(Triple(5L, url, listOf(truth))), membershipSyncs.toList())
+
+        // A refused order must not be followed: only the rollback reload reports, with the server's order.
+        membershipSyncs.clear()
+        putStatus = 500
+        vm.applyOrder(listOf(ID_EXTRA, ID_EP1, ID_EP2), undoable = false)
+        awaitUntil { putBodies.size == 2 }
+        awaitViewModelIdle(vm)
+        assertEquals(listOf(listOf(ID_EP1, ID_EP2, ID_EXTRA)), membershipSyncs.map { it.third.single().memberIds })
     }
 
     @Test
@@ -507,8 +567,7 @@ class TankMembersViewModelTest {
     @Test
     fun load_emptyTank_isEmptyWithMetaLoaded() {
         serverOrder = emptyList()
-        val vm = TankMembersViewModel(baseUrlResolver = { ServerSession.getServerUrl()!! })
-        vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
+        val vm = TankMembersViewModel(baseUrlResolver = { ServerSession.getServerUrl()!! }, membershipSync = { _, _, _ -> })
         vm.init(TANK, "Tank", profileId = 5L)
 
         vm.load()

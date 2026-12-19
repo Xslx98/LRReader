@@ -20,7 +20,8 @@ import com.lanraragi.reader.reading.LocalReadingProgress
 /**
  * Merges a backup into this device's data (audit C05, ruling R18). Nothing local
  * is deleted; see [BackupMerge] for the per-field rules. Database writes are one
- * transaction; the two preference files are written after it commits. Restored
+ * transaction; the two preference files are written after it commits, and a
+ * failure there is a [CommittedRestoreException]. Restored
  * profiles have no API key and are never made active: the user picks a server
  * and enters its key as usual.
  *
@@ -47,6 +48,13 @@ class BackupImporter(
         val settingsApplied: Int = 0,
     )
 
+    /**
+     * The database part of a restore is committed and a later step failed:
+     * [result] is on the device, so the app must reload as after a restore.
+     */
+    class CommittedRestoreException(val result: Result, cause: Throwable) :
+        Exception("Restore failed after its database commit", cause)
+
     suspend fun restore(backup: LrrBackup): Result {
         // Disk scan first, outside the transaction.
         val roots = listOfNotNull(currentRootUri()) + backup.archives.mapNotNull { it.downloadRootUri }
@@ -70,8 +78,14 @@ class BackupImporter(
         }
         // Entries from backups made before progress was kept per server belong to its active one.
         val legacyOwner = backup.profiles.firstOrNull { it.isActive }?.id?.let { ids[it] }
-        mergeReadingProgress(backup.readingProgress, ids, legacyOwner)
-        return result.copy(settingsApplied = BackupSettings.apply(settings, backup.settings))
+        return try {
+            mergeReadingProgress(backup.readingProgress, ids, legacyOwner)
+            result.copy(settingsApplied = BackupSettings.apply(settings, backup.settings))
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            // Neither call suspends, so this is never a cancellation. An
+            // Error counts too: the rows are committed whatever went wrong.
+            throw CommittedRestoreException(result, e)
+        }
     }
 
     /** @return backup profile id → local id, and the local ids of the added profiles */

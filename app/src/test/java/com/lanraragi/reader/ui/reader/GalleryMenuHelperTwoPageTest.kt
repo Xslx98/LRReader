@@ -10,6 +10,7 @@ import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.settings.ReadingSettings
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,6 +36,14 @@ class GalleryMenuHelperTwoPageTest {
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         Settings.initialize(app)
+        Settings.getPreferences().edit()
+            .remove(ReadingSettings.KEY_SPREAD_READING)
+            .remove(ReadingSettings.KEY_SPREAD_FIRST_PAGE_ALONE)
+            .commit()
+    }
+
+    @After
+    fun tearDown() {
         Settings.getPreferences().edit()
             .remove(ReadingSettings.KEY_SPREAD_READING)
             .remove(ReadingSettings.KEY_SPREAD_FIRST_PAGE_ALONE)

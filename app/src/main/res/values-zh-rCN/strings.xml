@@ -1048,6 +1048,7 @@
     <string name="backup_done">备份已保存</string>
     <string name="backup_failed">无法保存备份</string>
     <string name="restore_invalid">此文件不是 LR Reader 备份，或来自更新的版本</string>
+    <string name="restore_unreadable">无法读取此文件</string>
     <string name="restore_confirm_title">恢复此备份？</string>
     <string name="restore_confirm_message">备份时间 %1$s：%2$d 个服务器，%3$d 个档案。\n\n备份将与本设备的数据合并，不会删除这里的任何数据。备份不含 API 密钥。完成后应用会重启。</string>
     <string name="restore_action">恢复</string>

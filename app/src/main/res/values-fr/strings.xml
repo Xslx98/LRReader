@@ -1090,6 +1090,7 @@ Cette action est irréversible.</string>
     <string name="backup_done">Sauvegarde enregistrée</string>
     <string name="backup_failed">Impossible d\'enregistrer la sauvegarde</string>
     <string name="restore_invalid">Ce fichier n\'est pas une sauvegarde LR Reader, ou il provient d\'une version plus récente</string>
+    <string name="restore_unreadable">Impossible de lire ce fichier</string>
     <string name="restore_confirm_title">Restaurer cette sauvegarde ?</string>
     <string name="restore_confirm_message">Sauvegarde du %1$s : %2$d serveurs, %3$d archives.\n\nElle est fusionnée avec les données de cet appareil ; rien n\'est supprimé ici. Les sauvegardes ne contiennent aucune clé API. L\'application redémarre ensuite.</string>
     <string name="restore_action">Restaurer</string>

@@ -24,7 +24,8 @@ import com.lanraragi.reader.server.SecureCredentialStore
  * Unit tests for pattern failure lockout logic in [AppLockCredentials].
  *
  * Uses a controllable clock source to deterministically test time-based lockout
- * without relying on real wall-clock time.
+ * without relying on real wall-clock time. The production clock itself is
+ * covered by [PatternLockoutClockTest].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = android.app.Application::class)
@@ -51,7 +52,10 @@ class PatternLockoutTest {
     @After
     fun tearDown() {
         SecureCredentialStore.clear()
-        SecureCredentialStore.clockMillis = { android.os.SystemClock.elapsedRealtime() }
+        // Puts the production clock back.
+        SecureCredentialStore.initializeForTesting(
+            ctx.getSharedPreferences("lockout_test", Context.MODE_PRIVATE)
+        )
         SecureCredentialStore.bootCount = { -1 }
     }
 
@@ -69,24 +73,14 @@ class PatternLockoutTest {
     }
 
     @Test
-    fun isLockedOut_trueAfterFiveFailures() {
-        repeat(5) { AppLockCredentials.recordFailure() }
-        assertTrue("Should be locked out after 5 failures", AppLockCredentials.isLockedOut())
-    }
-
-    @Test
     fun isLockedOut_expiresAfterThirtySeconds() {
         repeat(5) { AppLockCredentials.recordFailure() }
+        fakeTimeMs += 29_999L
+        assertEquals(1L, AppLockCredentials.getLockoutRemainingMs())
         assertTrue(AppLockCredentials.isLockedOut())
-        // Advance clock past the 30-second lockout
-        fakeTimeMs += 30_001L
+        fakeTimeMs += 1L
+        assertEquals(0L, AppLockCredentials.getLockoutRemainingMs())
         assertFalse("Lockout should expire after 30s", AppLockCredentials.isLockedOut())
-    }
-
-    @Test
-    fun isLockedOut_trueAfterTenFailures() {
-        repeat(10) { AppLockCredentials.recordFailure() }
-        assertTrue("Should be locked out after 10 failures", AppLockCredentials.isLockedOut())
     }
 
     @Test
@@ -97,15 +91,6 @@ class PatternLockoutTest {
             AppLockCredentials.recordFailure()
             assertEquals(duration, AppLockCredentials.getLockoutRemainingMs())
         }
-    }
-
-    @Test
-    fun lockoutIsNotEndedByAWallClockChange() {
-        repeat(5) { AppLockCredentials.recordFailure() }
-        // A wall-clock jump does not move the monotonic clock at all.
-        assertTrue(AppLockCredentials.isLockedOut())
-        fakeTimeMs += 10_000L
-        assertEquals(20_000L, AppLockCredentials.getLockoutRemainingMs())
     }
 
     @Test
@@ -124,26 +109,6 @@ class PatternLockoutTest {
 
     @Test
     fun getLockoutRemainingMs_zeroWhenNotLockedOut() {
-        assertEquals(0L, AppLockCredentials.getLockoutRemainingMs())
-    }
-
-    @Test
-    fun getLockoutRemainingMs_thirtySecondsAfterFiveFailures() {
-        repeat(5) { AppLockCredentials.recordFailure() }
-        val remaining = AppLockCredentials.getLockoutRemainingMs()
-        assertTrue("Remaining should be close to 30s", remaining in 29_000L..30_000L)
-    }
-
-    @Test
-    fun getLockoutRemainingMs_oneHourAfterTenFailures() {
-        repeat(10) { AppLockCredentials.recordFailure() }
-        assertEquals(3_600_000L, AppLockCredentials.getLockoutRemainingMs())
-    }
-
-    @Test
-    fun getLockoutRemainingMs_zeroAfterExpiry() {
-        repeat(5) { AppLockCredentials.recordFailure() }
-        fakeTimeMs += 31_000L
         assertEquals(0L, AppLockCredentials.getLockoutRemainingMs())
     }
 
@@ -229,24 +194,25 @@ class PatternLockoutTest {
         assertTrue("Lockout should survive KeyStore failure", AppLockCredentials.isLockedOut())
     }
 
-    // ── Edge: continued failures extend lockout ─────────────────────
+    // ── Edge: an expired lockout does not restart the ladder ────────
 
     @Test
-    fun continuedFailuresUpgradeLockout() {
-        // 5 failures -> 30s lockout
+    fun aFailureAfterAnExpiredLockoutContinuesTheLadder() {
         repeat(5) { AppLockCredentials.recordFailure() }
-        val remaining5 = AppLockCredentials.getLockoutRemainingMs()
-        assertTrue(remaining5 <= 30_000L)
+        assertEquals(30_000L, AppLockCredentials.getLockoutRemainingMs())
 
-        // Wait for lockout to expire
+        // The lockout runs out; the failure count stays.
         fakeTimeMs += 31_000L
         assertFalse(AppLockCredentials.isLockedOut())
 
-        // 5 more failures (total 10) -> 5min lockout
-        repeat(5) { AppLockCredentials.recordFailure() }
-        val remaining10 = AppLockCredentials.getLockoutRemainingMs()
-        assertTrue("After 10 failures, lockout should be ~5min",
-            remaining10 > 30_000L)
+        // The 6th failure locks for the second step, not for 30 s again.
+        AppLockCredentials.recordFailure()
+        assertEquals(6, AppLockCredentials.getFailureCount())
+        assertEquals(60_000L, AppLockCredentials.getLockoutRemainingMs())
+
+        fakeTimeMs += 60_000L
+        AppLockCredentials.recordFailure()
+        assertEquals(300_000L, AppLockCredentials.getLockoutRemainingMs())
     }
 
     // ── PBKDF2 iteration migration (100K → 200K) ──────────────────

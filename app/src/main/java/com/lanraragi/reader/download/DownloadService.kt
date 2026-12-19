@@ -764,7 +764,7 @@ class DownloadService : Service(), DownloadListener {
         if (waiting) {
             ensureDownloadingBuilder()
             val dlBuilder = mDownloadingBuilder ?: return
-            dlBuilder.setContentTitle(redacted(info.title))
+            dlBuilder.setContentTitle(notificationTitle(info))
                 .setContentText(getString(R.string.download_waiting_for_network))
                 .setContentInfo(null)
                 .setProgress(0, 0, true)

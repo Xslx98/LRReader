@@ -1,14 +1,11 @@
 package com.lanraragi.framework.lib.glgallery
 
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -24,32 +21,16 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GalleryViewGestureAllocationTest {
 
-    private class FakeAdapter : GalleryView.Adapter() {
-        override fun onBind(view: GalleryPageView, index: Int) {}
-        override fun onUnbind(view: GalleryPageView, index: Int) {}
-        override fun getError(): String? = null
-        override fun size(): Int = 40
-    }
-
-    private val canvas = NoOpCanvas()
-    private lateinit var view: GalleryView
+    private lateinit var harness: GalleryViewHarness
+    private val canvas get() = harness.canvas
+    private val view get() = harness.view
 
     @Before
     fun setUp() {
-        // The test thread plays both the UI thread and the GL render thread.
-        GalleryUtils.setRenderThread()
-        view = GalleryView.Builder(RuntimeEnvironment.getApplication(), FakeAdapter())
-            .setLayoutMode(GalleryView.LAYOUT_RIGHT_TO_LEFT)
-            .setStartPage(6)
-            .setPagerInterval(PAGER_INTERVAL)
-            .build()
-        view.onAttachToRootInternal()
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(1080, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(2400, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, 1080, 2400)
-        view.render(canvas)
+        // Records nothing: the adapter's maps would count as allocations.
+        val adapter = FakeGalleryAdapter().apply { record = false }
+        harness = GalleryViewHarness(GalleryView.LAYOUT_RIGHT_TO_LEFT, 6, adapter) { setPagerInterval(PAGER_INTERVAL) }
+        harness.attach(1080, 2400)
     }
 
     @Test

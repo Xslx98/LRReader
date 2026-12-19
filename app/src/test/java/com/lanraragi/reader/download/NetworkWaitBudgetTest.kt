@@ -3,6 +3,8 @@ package com.lanraragi.reader.download
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -69,6 +71,57 @@ class NetworkWaitBudgetTest {
         // online interval since the first wait.
         budget.markWaitStartIfNeeded(now)
         assertEquals(5_000L, budget.remainingMillis(now))
+    }
+
+    // The branch a real outage takes: the wait itself runs out (virtual time).
+
+    @Test
+    fun awaitNetworkOrExpire_givesUpExactlyWhenTheBudgetRunsOut() = runTest {
+        val flow = MutableStateFlow(false)
+        val budget = NetworkWaitBudget(totalBudgetMillis = 5_000L) { 0L }
+
+        val result = async { budget.awaitNetworkOrExpire(flow) }
+        advanceTimeBy(4_999)
+        runCurrent()
+        assertFalse("still waiting a millisecond before the budget ends", result.isCompleted)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue("gave up at the budget", result.isCompleted)
+        assertFalse(result.await())
+        assertEquals(5_000L, currentTime)
+    }
+
+    @Test
+    fun awaitNetworkOrExpire_waitsOnlyForWhatIsLeftOfAnOutageAlreadyRunning() = runTest {
+        val flow = MutableStateFlow(false)
+        // The outage began at 0 and the clock reads 3 s: 2 s of the 5 s are left.
+        val budget = NetworkWaitBudget(totalBudgetMillis = 5_000L) { 3_000L }
+        budget.markWaitStartIfNeeded(0L)
+
+        val result = async { budget.awaitNetworkOrExpire(flow) }
+        advanceTimeBy(1_999)
+        runCurrent()
+        assertFalse(result.isCompleted)
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertFalse(result.await())
+        assertEquals(2_000L, currentTime)
+    }
+
+    @Test
+    fun awaitNetworkOrExpire_withoutABudget_neverGivesUp() = runTest {
+        val flow = MutableStateFlow(false)
+        val budget = NetworkWaitBudget.fromMinutes(0) { 0L }
+
+        val result = async { budget.awaitNetworkOrExpire(flow) }
+        advanceTimeBy(30L * 24 * 60 * 60 * 1000)
+        runCurrent()
+        assertFalse("a month later it still waits", result.isCompleted)
+
+        flow.value = true
+        assertTrue(result.await())
     }
 
     @Test

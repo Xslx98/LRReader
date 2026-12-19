@@ -1,5 +1,6 @@
 package com.lanraragi.framework.lib.image
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -60,6 +61,12 @@ class ImageComputeSampleSizeTest {
     fun phoneScreen() {
         Image.screenWidth = 1440
         Image.screenHeight = 3200
+    }
+
+    @After
+    fun forgetTheScreen() {
+        Image.screenWidth = 0
+        Image.screenHeight = 0
     }
 
     @Test

@@ -121,6 +121,20 @@ class DiagnosticsBundleTest {
         )
     }
 
+    /**
+     * The oldest versions kept the lock pattern in plain text under the key
+     * "security"; it stays there while its migration into the secure store
+     * cannot run. Neither it nor the biometric switch may be shared.
+     */
+    @Test
+    fun renderSettings_dropsTheLegacyLockPatternAndTheBiometricSwitch() {
+        val out = DiagnosticsBundle.renderSettings(
+            mapOf("security" to "0125", "enable_fingerprint" to true, "theme" to "dark")
+        )
+
+        assertEquals("theme=dark\n", out)
+    }
+
     /** The preferences the app really writes whose key or value says where, what or who. */
     @Test
     fun renderSettings_dropsTheAppsOwnPrivatePreferences() {

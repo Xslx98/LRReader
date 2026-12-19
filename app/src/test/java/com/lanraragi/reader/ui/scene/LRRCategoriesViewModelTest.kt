@@ -7,6 +7,8 @@ import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubDataModule
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.R
+import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.collectInto
 import com.lanraragi.reader.server.SecureCredentialStore
@@ -258,15 +260,17 @@ class LRRCategoriesViewModelTest {
         val vm = LRRCategoriesViewModel()
         val events = vm.uiEvent.collectInto(eventScope)
 
-        vm.createCategory("NewCat", null, false)
+        vm.createCategory("NewCat", "artist:foo", true)
 
+        // Audit 2026-12-18 T-21: what the server is asked to do, not only that it answered.
+        val write = server.awaitRequest()
+        assertEquals("PUT /api/categories", "${write.method} ${write.path}")
+        assertEquals("name=NewCat&search=artist%3Afoo&pinned=true", write.body.readUtf8())
         awaitUntil { vm.state.value.items.isNotEmpty() }
-        // The ShowSuccess event is delivered to the collector asynchronously
-        // (on eventScope), so the categories reload completing does not imply
-        // the event has landed in [events] yet — poll the event itself too.
-        awaitUntil { events.any { it is LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess } }
-        assertTrue("Should emit ShowSuccess",
-            events.any { it is LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess })
+        // The event is delivered to the collector asynchronously (on eventScope),
+        // so the reload completing does not imply it has landed in [events] yet.
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(listOf(LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess(R.string.lrr_category_created)), events)
         assertEquals(1, vm.state.value.items.size)
         assertEquals("NewCat", vm.state.value.items[0].name)
     }
@@ -285,11 +289,13 @@ class LRRCategoriesViewModelTest {
 
         vm.editCategory("SET_aaaaaaaaaa", "Edited", null, true)
 
+        val write = server.awaitRequest()
+        assertEquals("PUT /api/categories/SET_aaaaaaaaaa", "${write.method} ${write.path}")
+        assertEquals("name=Edited&pinned=true", write.body.readUtf8())
         awaitUntil { vm.state.value.items.isNotEmpty() }
         // Same async event delivery as in the createCategory test above.
-        awaitUntil { events.any { it is LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess } }
-        assertTrue("Should emit ShowSuccess",
-            events.any { it is LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess })
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(listOf(LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess(R.string.lrr_category_updated)), events)
         assertEquals("Edited", vm.state.value.items[0].name)
     }
 
@@ -305,9 +311,12 @@ class LRRCategoriesViewModelTest {
 
         vm.deleteCategory("SET_aaaaaaaaaa")
 
-        awaitUntil { events.any { it is LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess } }
-        assertTrue("Should emit ShowSuccess",
-            events.any { it is LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess })
+        val write = server.awaitRequest()
+        assertEquals("DELETE /api/categories/SET_aaaaaaaaaa", "${write.method} ${write.path}")
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(listOf(LRRCategoriesViewModel.CategoriesUiEvent.ShowSuccess(R.string.lrr_category_deleted)), events)
+        // The list is read again after the write.
+        assertEquals("GET /api/categories", server.awaitRequest().let { "${it.method} ${it.path}" })
     }
 
     @Test
