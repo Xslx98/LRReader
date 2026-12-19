@@ -282,28 +282,11 @@ interface ArchiveLocalStateDao {
     suspend fun clearFavoriteSubsystemsForProfile(profileId: Long)
 
     /**
-     * Trim history: clear the history subsystem on every row that
-     * isn't in the top [maxCount] by HISTORY_TIME desc. Pair with
-     * [deleteAllEmptyRows] to remove rows that lose their last
-     * subsystem.
-     */
-    @Query(
-        "UPDATE ARCHIVE_LOCAL_STATE " +
-            "SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL, HISTORY_SCROLL_PAGE = NULL " +
-            "WHERE HISTORY_TIME IS NOT NULL " +
-            "AND ARCID NOT IN (" +
-            "  SELECT ARCID FROM ARCHIVE_LOCAL_STATE " +
-            "  WHERE HISTORY_TIME IS NOT NULL " +
-            "  ORDER BY HISTORY_TIME DESC LIMIT :maxCount" +
-            ")"
-    )
-    suspend fun clearHistorySubsystemBeyond(maxCount: Int)
-
-    /**
-     * Per-profile variant of [clearHistorySubsystemBeyond]: keeps only the top [maxCount]
-     * history rows for [profileId]. The history list is shown per active profile, so a
-     * global trim let heavy reading on one profile evict another profile's still-visible
-     * history; this bounds each profile independently.
+     * Trim history: clear the history subsystem on every row of [profileId] that is not
+     * in its top [maxCount] by HISTORY_TIME desc. Pair with [deleteAllEmptyRows] to
+     * remove rows that lose their last subsystem. The history list is shown per active
+     * profile, so a global trim let heavy reading on one profile evict another profile's
+     * still-visible history; this bounds each profile independently.
      */
     @Query(
         "UPDATE ARCHIVE_LOCAL_STATE " +

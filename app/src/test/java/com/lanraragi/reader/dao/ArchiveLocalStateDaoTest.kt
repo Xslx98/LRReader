@@ -275,7 +275,6 @@ class ArchiveLocalStateDaoTest {
             "one archive" to { dao.clearHistorySubsystemForProfile("z", 1L) },
             "all" to { dao.clearAllHistorySubsystems() },
             "a profile" to { dao.clearHistorySubsystemsForProfile(1L) },
-            "trim" to { dao.clearHistorySubsystemBeyond(0) },
             "trim a profile" to { dao.clearHistorySubsystemBeyondForProfile(1L, 0) },
         )
         for ((name, clear) in clears) {
