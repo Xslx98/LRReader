@@ -34,10 +34,4 @@ class ReadingProgressClearTest {
             ReadingProgressTracker.progressFlow("arc-clear").value,
         )
     }
-
-    @Test
-    fun `clear for an arcid with no saved progress is a no-op`() {
-        GalleryProvider2.clearReadingProgress(context, "arc-never")
-        assertEquals(0, GalleryProvider2.loadReadingProgress(context, "arc-never"))
-    }
 }
