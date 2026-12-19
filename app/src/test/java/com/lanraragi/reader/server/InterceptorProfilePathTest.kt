@@ -178,6 +178,21 @@ class InterceptorProfilePathTest {
         server.awaitRequest()
     }
 
+    /** The consent itself: a public host is no LAN address, so only allowCleartext lets it through. */
+    @Test
+    fun cleartext_wanProfileWithConsent_passes() {
+        addProfile("http://lrr.example.com:$port", key = null, allowCleartext = true)
+        val reachingTheMock = cleartextClient.newBuilder()
+            .dns(object : okhttp3.Dns {
+                override fun lookup(hostname: String) = listOf(java.net.InetAddress.getByName(host))
+            })
+            .build()
+
+        sendThroughMock(reachingTheMock, "http://lrr.example.com:$port/api/info")
+
+        server.awaitRequest()
+    }
+
     @Test
     fun cleartext_httpRequestToAnHttpsOnlyProfile_isRefused() {
         addProfile("https://$host:$port", key = null)

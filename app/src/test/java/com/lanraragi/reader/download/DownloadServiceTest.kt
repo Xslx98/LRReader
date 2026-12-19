@@ -251,6 +251,84 @@ class DownloadServiceTest {
         service.onStartCommand(null, 0, 2)
         assertSame(progress, shadowOf(service).lastForegroundNotification)
     }
+
+    // ── With an app lock, notifications never name what is downloaded ──
+
+    /** Everything a notification can show: title, text, expanded lines. */
+    private fun shownText(n: android.app.Notification): String =
+        n.extras.keySet().joinToString("\n") { key ->
+            when (val value = n.extras.get(key)) {
+                is Array<*> -> value.joinToString("\n")
+                else -> value.toString()
+            }
+        }
+
+    /**
+     * Starts a download of "Private Book" and ends it and "Private Sequel"
+     * in [endState]; returns the progress notification and the done summary
+     * after one and after both.
+     */
+    private fun progressAndDoneNotifications(endState: DownloadState): List<android.app.Notification> {
+        DownloadService.clear()
+        try {
+            val stored = listOf("Private Book", "Private Sequel").map { title ->
+                val info = com.lanraragi.reader.dao.DownloadInfo().apply { arcid = title.replace(' ', '_'); this.title = title }
+                manager.addDownload(info.toArchive(), null, DownloadState.NONE)
+                manager.allDownloadInfoList.first { it.arcid == info.arcid }.also { it.state = DownloadState.WAIT }
+            }
+            val service = Robolectric.buildService(DownloadService::class.java).create().also { controller = it }.get()
+            val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            fun settle() = shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+
+            service.onStart(stored[0])
+            settle()
+            val progress = shadowOf(service).lastForegroundNotification
+            val summaries = stored.map { info ->
+                info.state = endState
+                service.onFinish(info)
+                settle()
+                shadowOf(notifications).allNotifications.single { it !== progress }
+            }
+            return listOf(progress) + summaries
+        } finally {
+            DownloadService.clear()
+        }
+    }
+
+    private fun withAppLock(block: () -> Unit) {
+        com.lanraragi.reader.server.SecureCredentialStore.initializeForTesting(
+            context.getSharedPreferences("download_service_redact_test", Context.MODE_PRIVATE)
+        )
+        try {
+            com.lanraragi.reader.security.AppLockCredentials.setPattern("0123")
+            block()
+        } finally {
+            com.lanraragi.reader.server.SecureCredentialStore.clear()
+        }
+    }
+
+    @Test
+    fun notifications_nameTheDownload() {
+        assertFalse(com.lanraragi.reader.settings.SecuritySettings.isLockEnabled())
+
+        val (progress, oneDone, bothDone) = progressAndDoneNotifications(DownloadState.FINISH)
+
+        assertTrue(shownText(progress), "Private Book" in shownText(progress))
+        assertTrue(shownText(oneDone), "Private Book" in shownText(oneDone))
+        assertTrue(shownText(bothDone), "Private Sequel" in shownText(bothDone))
+    }
+
+    @Test
+    fun notifications_withAnAppLock_neverNameTheDownload() = withAppLock {
+        for (endState in listOf(DownloadState.FINISH, DownloadState.FAILED)) {
+            val shown = progressAndDoneNotifications(endState)
+
+            assertTrue(context.getString(com.lanraragi.reader.R.string.download_service) in shownText(shown[0]))
+            for (notification in shown) {
+                assertFalse(shownText(notification), "Private" in shownText(notification))
+            }
+        }
+    }
 }
 
 /** Same failure an uninitialized [ServiceRegistry] gives: an Exception, which callers' catch blocks handle. */

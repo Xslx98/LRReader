@@ -184,8 +184,13 @@ class ApkDownloadTest {
 
     @Test
     fun downloadFromUntrustedUrl_failsWithoutARequest() {
-        val server = serve(ByteArray(10))
-        val asset = GhReleaseAsset(browserDownloadUrl = server.url("/a.apk").toString())
+        // A release asset that passes every other check: only its address is wrong.
+        val apk = ByteArray(10)
+        val server = serve(apk)
+        val asset = GhReleaseAsset(
+            browserDownloadUrl = server.url("/a.apk").toString(), size = apk.size.toLong(),
+            digest = "sha256:${sha256(apk)}",
+        )
 
         val events = runBlocking {
             ApkDownloader.download(asset, File(context.cacheDir, "x.apk"), OkHttpClient()).toList()

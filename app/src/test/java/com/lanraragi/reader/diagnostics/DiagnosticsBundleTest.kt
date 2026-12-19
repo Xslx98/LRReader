@@ -121,6 +121,41 @@ class DiagnosticsBundleTest {
         )
     }
 
+    /** The preferences the app really writes whose key or value says where, what or who. */
+    @Test
+    fun renderSettings_dropsTheAppsOwnPrivatePreferences() {
+        val privateKeys = mapOf(
+            "proxy_ip" to "10.0.0.5",
+            "proxy_port" to 8080,
+            "proxy_type" to 2,
+            "image_scheme" to "content",
+            "image_query" to "a",
+            "image_fragment" to "b",
+            "recent_download_label" to "Manga",
+            "continue_arcid" to "a".repeat(40),
+            "continue_profile_id" to 7L,
+            "active_profile_id" to 7L,
+            "tag_filter_tags" to "artist",
+            "default_categories" to "SET_1",
+            "list_url_builder" to "x",
+            "server_name" to "home",
+            "server_configured" to true,
+            "tank_name" to "Series",
+            "token" to "abc",
+            "history_info_size" to 100,
+            "search_hide_completed" to true,
+            "perf_server_url" to "x",
+            "pattern_lockout_until" to 12L,
+            "last_update_time" to 12L,
+        )
+        // Not private: plain choices stay readable next to them.
+        val plain = mapOf("skip_update_version" to "2.9.0", "theme" to "dark")
+
+        val out = DiagnosticsBundle.renderSettings(privateKeys + plain)
+
+        assertEquals("skip_update_version=2.9.0\ntheme=dark\n", out)
+    }
+
     @Test
     fun info_render_neverShowsTheServerAddress() {
         val text = DiagnosticsInfo(
