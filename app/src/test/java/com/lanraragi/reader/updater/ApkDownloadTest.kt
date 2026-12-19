@@ -15,6 +15,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import com.lanraragi.reader.awaitRequest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -227,9 +228,37 @@ class ApkDownloadTest {
         assertEquals(DownloadProgress.Success, events.last())
         assertTrue(events.none { it is DownloadProgress.Failed })
         assertTrue(dest.readBytes().contentEquals(apk))
-        assertEquals("/mirror/a.apk", server.takeRequest().path)
-        assertEquals("/github/a.apk", server.takeRequest().path)
+        assertEquals("/mirror/a.apk", server.awaitRequest().path)
+        assertEquals("/github/a.apk", server.awaitRequest().path)
         server.shutdown()
+    }
+
+    @Test
+    fun aFallbackAddressOutsideTheAllowListIsRefusedWithoutARequest() {
+        // The production allow-list. The first address (the mirror) is on it
+        // and fails here; the fallback is a local server, which is not.
+        val elsewhere = serve(ByteArray(10))
+        val dest = File(context.cacheDir, "fallback-untrusted.apk")
+        val asset = GhReleaseAsset(
+            browserDownloadUrl = "https://dl.xslx.site/lrreader/LRReader-v9.9.9-arm64.apk",
+            size = 10, digest = "sha256:${sha256(ByteArray(10))}",
+        )
+        val mirrorDown = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                if (chain.request().url.host == "dl.xslx.site") throw java.io.IOException("mirror down")
+                chain.proceed(chain.request())
+            }
+            .build()
+
+        val events = runBlocking {
+            ApkDownloader.download(asset, dest, mirrorDown, fallbackUrl = elsewhere.url("/a.apk").toString()).toList()
+        }
+
+        val failed = events.single() as DownloadProgress.Failed
+        assertTrue("expected the allow-list refusal, got ${failed.cause}", failed.cause is SecurityException)
+        assertEquals(0, elsewhere.requestCount)
+        assertFalse(dest.exists())
+        elsewhere.shutdown()
     }
 
     @Test
