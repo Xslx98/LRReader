@@ -1,8 +1,9 @@
 # Perf budgets for scripts/ci/check-perf.sh, measured by smoke-perf.sh on the
 # CI emulator (API 34 x86_64, swiftshader) — not comparable to device numbers.
 # `<metric> <budget> tol <N>%` (relative) or `tol +<N>` (absolute); `#` starts
-# a comment anywhere on a line. A trailing `record` makes that one metric warn
-# only, even under mode gate.
+# a comment anywhere on a line. An optional `min <N>` after the tolerance is a
+# floor (the metric also fails below N). A trailing `record` makes that one
+# metric warn only, even under mode gate.
 # mode record: a breach only warns (variance still being established).
 # mode gate:   a breach fails the job. Raise a budget only in the commit that
 #              explains the regression; never during 2.4 (anchored to v2.3.0).
@@ -97,4 +98,6 @@ list.p99_ms                   24   tol +30   record   # 19 / 23.5 / 48
 reader.page_decode.p99_ms     10   tol +390   # 4.9 / 9.4 / 338
 reader.gl_frame.p99_ms        70   tol +60    # 4.2 / 68.9 / 111.6
 reader.upload.p99_ms           2   tol +5     # 0.9 / 1.75 / 5.1
-reader.pages_served           25   tol +5     # 25 / 25 / 25
+# The floor (test audit 2026-12-18 T-G4): every budget was an upper bound, so
+# a reader that served no page at all passed. The journey reads 25 pages.
+reader.pages_served           25   tol +5   min 20   # 25 / 25 / 25
