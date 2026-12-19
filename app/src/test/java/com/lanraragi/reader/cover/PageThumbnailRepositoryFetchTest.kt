@@ -1,0 +1,140 @@
+package com.lanraragi.reader.cover
+
+import android.graphics.Bitmap
+import com.lanraragi.reader.AppStateResetRule
+import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.client.api.LRRHttpException
+import com.lanraragi.reader.containedTestScope
+import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.module.ICoroutineModule
+import com.lanraragi.reader.stubNetworkModule
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * The page-thumbnail fetch loop against a MockWebServer LANraragi: a
+ * thumbnail the server is still generating (202) and a server error are
+ * asked for again after the backoff; a client error fails at once.
+ *
+ * The loop runs in the module's IO scope, here on the test scheduler: the
+ * backoff is virtual time (read off the scheduler), the requests are real.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30], application = android.app.Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class PageThumbnailRepositoryFetchTest {
+
+    @get:Rule val appState = AppStateResetRule()
+
+    private val server = MockWebServer()
+    private lateinit var baseUrl: String
+
+    /** Answers in order; once they run out the thumbnail is ready. */
+    private val answers = ConcurrentLinkedQueue<MockResponse>()
+
+    private val requests = AtomicInteger()
+
+    private val thumbnail: ByteArray = ByteArrayOutputStream().also {
+        Bitmap.createBitmap(8, 12, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+    }.toByteArray()
+
+    @Before
+    fun setUp() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests.incrementAndGet()
+                return answers.poll() ?: MockResponse().setBody(Buffer().write(thumbnail))
+            }
+        }
+        server.start()
+        baseUrl = server.url("").toString().removeSuffix("/")
+        PageThumbnailCache.clearCache()
+    }
+
+    /** Runs [block] with the repository's fetches on the test's virtual clock. */
+    private fun onVirtualTime(block: suspend TestScope.() -> Unit) = runTest {
+        val fetches = containedTestScope() + StandardTestDispatcher(testScheduler)
+        ServiceRegistry.initializeForTest(
+            coroutine = object : ICoroutineModule by CoroutineModule() {
+                override val ioScope = fetches
+            },
+            network = stubNetworkModule(OkHttpClient()),
+        )
+        try {
+            block()
+        } finally {
+            fetches.cancel()
+        }
+    }
+
+    @After
+    fun tearDown() {
+        awaitUntil(timeoutMs = 3_000) { PageThumbnailRepository.inFlightCount() == 0 }
+        PageThumbnailCache.clearCache()
+        server.shutdown()
+    }
+
+    private suspend fun load(arcid: String): Result<Bitmap> =
+        PageThumbnailRepository.loadThumbnail(arcid, 0, baseUrl)
+
+    @Test(timeout = 30_000)
+    fun `a thumbnail still being generated is asked for again after the backoff`() = onVirtualTime {
+        val arcid = "a".repeat(40)
+        answers += MockResponse().setResponseCode(202).setBody("""{"job":1}""")
+
+        val result = load(arcid)
+
+        val bitmap = result.getOrThrow()
+        assertEquals(8, bitmap.width)
+        assertEquals(2, requests.get())
+        assertEquals("one backoff of 1 s lies between the two requests", 1_000L, currentTime)
+        assertSame("the loaded thumbnail is cached", bitmap, PageThumbnailCache.get(arcid, 0))
+    }
+
+    @Test(timeout = 30_000)
+    fun `a server error is retried after the backoff`() = onVirtualTime {
+        answers += MockResponse().setResponseCode(500)
+
+        val result = load("b".repeat(40))
+
+        assertTrue("got ${result.exceptionOrNull()}", result.isSuccess)
+        assertEquals(2, requests.get())
+        assertEquals("one backoff of 1 s lies between the failure and the retry", 1_000L, currentTime)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a client error fails at once without another request`() = onVirtualTime {
+        answers += MockResponse().setResponseCode(404)
+
+        val result = load("d".repeat(40))
+
+        assertEquals(404, (result.exceptionOrNull() as LRRHttpException).code)
+        assertEquals(1, requests.get())
+        assertEquals("no backoff was waited", 0L, currentTime)
+    }
+}

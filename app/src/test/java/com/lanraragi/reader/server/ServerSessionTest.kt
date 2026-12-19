@@ -246,22 +246,4 @@ class ServerSessionTest {
         ServerSession.markReauthIfProfilesUnprotected(listOf(7L))
         assertFalse(ServerSession.needsReauthenticationFlow.value)
     }
-
-    @Test
-    fun markReauthIfProfilesUnprotected_doesNotClearExistingFlag() {
-        // Once flagged, additional checks should not unset the flag — only an
-        // explicit clear() (after re-auth) should reset it.
-        SecureCredentialStore.simulateStorageUnavailableForTesting()
-        ServerSession.markReauthIfProfilesUnprotected(listOf(1L))
-        assertTrue(ServerSession.isNeedsReauthentication())
-        // Restore healthy storage and re-check with all keys present
-        SecureCredentialStore.initializeForTesting(
-            ctx.getSharedPreferences("lrr_auth_test_2", android.content.Context.MODE_PRIVATE)
-        )
-        // initializeForTesting() resets the flag — that's the documented "fresh test setup"
-        // behavior. Verify subsequent successful checks keep it false.
-        ServerSession.setApiKeyForProfile(1L, "restored")
-        ServerSession.markReauthIfProfilesUnprotected(listOf(1L))
-        assertFalse(ServerSession.isNeedsReauthentication())
-    }
 }

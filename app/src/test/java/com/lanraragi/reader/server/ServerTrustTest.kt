@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.client.api.LRRUrlHelper
 import com.lanraragi.reader.client.exception.isCertificateTrustFailure
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
@@ -12,6 +11,7 @@ import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.wipeStoredServerTrust
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +63,7 @@ class ServerTrustTest {
         // A network module that reports "offline" makes the API refuse requests
         // (LRROfflineException): install one that is online.
         ServiceRegistry.initializeForTest(network = stubNetworkModule(OkHttpClient()))
-        ctx.getSharedPreferences("server_trust", Context.MODE_PRIVATE).edit().clear().commit()
+        wipeStoredServerTrust(ctx)
         ServerTrust.resetForTesting()
         ServerTrust.attach(ctx)
         realCleanup = ServerTrust.onTrustWithdrawn
@@ -174,7 +174,7 @@ class ServerTrustTest {
     }
 
     @Test
-    fun forgottenPin_isRefusedAgain_andDropsPooledConnections() {
+    fun forgottenPin_isRefusedAgain_andRunsTheWithdrawalCleanupOnce() {
         serve(selfSigned())
         val shown = untrusted(failure())!!
         ServerTrust.trust(shown)
@@ -183,7 +183,10 @@ class ServerTrustTest {
         ServerTrust.forgetPin(shown.host, shown.port)
 
         assertTrue(ServerTrust.pinnedServers().isEmpty())
+        // The cleanup (setUp's counter stands in for it) is what drops pooled
+        // connections; the next test runs the real one.
         assertEquals(1, withdrawn)
+        assertEquals("the certificate is offered for trust again", shown.sha256, untrusted(failure())!!.sha256)
     }
 
     @Test
@@ -191,8 +194,13 @@ class ServerTrustTest {
         serve(selfSigned())
         val shown = untrusted(failure())!!
         ServerTrust.trust(shown)
+        // One client for both requests, and the one the cleanup evicts: a
+        // connection kept alive in its pool would skip the handshake.
+        val shared = client(ServerTrust.candidateClientTrust)
+        ServiceRegistry.initializeForTest(network = stubNetworkModule(shared))
+        fun call() = shared.newCall(Request.Builder().url(server.url("/api/info")).build()).execute().use { it.code }
         server.enqueue(MockResponse().setBody(SERVER_INFO_JSON))
-        assertEquals(200, get())
+        assertEquals(200, call())
         // The production withdrawal: pooled connections and cached TLS
         // sessions go too (a resumed session would skip the trust check).
         // The SSLContext that holds the trusted session stays as it is.
@@ -201,7 +209,14 @@ class ServerTrustTest {
 
         ServerTrust.forgetPin(shown.host, shown.port)
 
-        assertNotNull("a new connection must not resume the trusted session", untrusted(failure()))
+        server.enqueue(MockResponse().setBody(SERVER_INFO_JSON))
+        val refused = try {
+            call()
+            null
+        } catch (e: IOException) {
+            e
+        }
+        assertNotNull("the pooled connection and the trusted session must both be gone", refused?.let(::untrusted))
     }
 
     @Test

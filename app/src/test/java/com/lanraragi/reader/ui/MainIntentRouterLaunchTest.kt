@@ -4,8 +4,11 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.os.BundleCompat
 import com.lanraragi.framework.scene.Announcer
+import com.lanraragi.reader.archive.ListUrlBuilder
 import com.lanraragi.reader.ui.scene.SecurityScene
+import com.lanraragi.reader.ui.scene.ServerConfigScene
 import com.lanraragi.reader.ui.scene.SolidScene
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
@@ -126,11 +129,17 @@ class MainIntentRouterLaunchTest {
 
     @Test
     fun `a deep link over the server setup screen waits for the setup`() {
-        showing(com.lanraragi.reader.ui.scene.ServerConfigScene::class.java)
+        showing(ServerConfigScene::class.java)
 
         assertNull(router.onStartSceneFromIntent(DownloadsScene::class.java, null))
+        router.maybeReplayPendingGateRequest()
+        assertEquals(listOf<Class<*>>(ServerConfigScene::class.java), startedScenes())
 
-        assertEquals(1, stage.started.size)
+        // Set up: the setup screen left the stack.
+        showing(MainLaunchMarker::class.java)
+        router.maybeReplayPendingGateRequest()
+
+        assertEquals(listOf(MainLaunchMarker::class.java, DownloadsScene::class.java), startedScenes())
     }
 
     @Test
@@ -139,11 +148,67 @@ class MainIntentRouterLaunchTest {
         val shared = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "word")
 
         router.onUnrecognizedIntent(shared)
-        assertEquals(listOf<Class<*>>(SecurityScene::class.java), startedScenes())
+        router.maybeReplayPendingGateRequest()
+        assertEquals("nothing replays while still locked", listOf<Class<*>>(SecurityScene::class.java), startedScenes())
+
+        showing(MainLaunchMarker::class.java)
+        router.maybeReplayPendingGateRequest()
+        router.maybeReplayPendingGateRequest()
+
+        assertEquals(listOf(MainLaunchMarker::class.java, GalleryListScene::class.java), startedScenes())
+        assertEquals("word", searchKeyword(stage.started.last()))
+    }
+
+    private fun searchKeyword(announcer: Announcer): String? {
+        val args = announcer.args!!
+        assertEquals(GalleryListScene.ACTION_LIST_URL_BUILDER, args.getString(GalleryListScene.KEY_ACTION))
+        return BundleCompat.getParcelable(args, GalleryListScene.KEY_LIST_URL_BUILDER, ListUrlBuilder::class.java)!!.keyword
+    }
+
+    // ── One pending request: the latest ──
+
+    @Test
+    fun `shared text after a deep link over the lock screen replaces it`() {
+        showing(SecurityScene::class.java)
+        assertNull(router.onStartSceneFromIntent(DownloadsScene::class.java, null))
+        router.onUnrecognizedIntent(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "word"))
 
         showing(MainLaunchMarker::class.java)
         router.maybeReplayPendingGateRequest()
 
         assertEquals(listOf(MainLaunchMarker::class.java, GalleryListScene::class.java), startedScenes())
+        assertEquals("word", searchKeyword(stage.started.last()))
+    }
+
+    @Test
+    fun `of shared text and then a deep link over the lock screen only the deep link opens`() {
+        showing(SecurityScene::class.java)
+        router.onUnrecognizedIntent(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "word"))
+        assertNull(router.onStartSceneFromIntent(DownloadsScene::class.java, null))
+
+        showing(MainLaunchMarker::class.java)
+        router.maybeReplayPendingGateRequest()
+
+        assertEquals(listOf(MainLaunchMarker::class.java, DownloadsScene::class.java), startedScenes())
+    }
+
+    /**
+     * Defensive: should the gate ever leave an empty stack behind, the
+     * replayed request is the first scene and goes behind the gate again.
+     */
+    @Test
+    fun `a replay onto an empty stack goes behind the lock screen again`() {
+        decided.complete(LaunchState(locked = true, configured = true))
+        launch.begin()
+        scheduler.advanceUntilIdle()
+        showing(SecurityScene::class.java)
+        assertNull(router.onStartSceneFromIntent(DownloadsScene::class.java, null))
+
+        stage.started.clear()
+        router.maybeReplayPendingGateRequest()
+
+        val only = stage.started.single()
+        assertEquals(SecurityScene::class.java, only.clazz)
+        assertEquals(DownloadsScene::class.java.name, only.args!!.getString(SolidScene.KEY_TARGET_SCENE))
     }
 }

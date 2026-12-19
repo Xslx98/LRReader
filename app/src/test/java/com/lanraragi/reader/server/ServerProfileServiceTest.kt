@@ -17,6 +17,7 @@ import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
 import java.io.File
 import java.util.concurrent.TimeUnit
+import com.lanraragi.reader.wipeStoredServerTrust
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -240,6 +241,38 @@ class ServerProfileServiceTest {
         withTimeout(10_000) { service.delete(ServerProfile(id = id, name = "Kept", url = "https://kept.example"))!!.await() }
 
         assertEquals(emptyList<DeletedServerProfile>(), purged)
+    }
+
+    /**
+     * A deleted server's pinned certificate goes with it, but only once no
+     * other profile is on the same host and port (audit C27 phase 2).
+     */
+    @Test
+    fun delete_forgetsThePinnedCertificate_onceNoProfileUsesItsHostAndPort() = runBlocking {
+        wipeStoredServerTrust(ctx)
+        ServerTrust.resetForTesting()
+        ServerTrust.attach(ctx)
+        try {
+            ServerTrust.trust(
+                ServerCertificate("nas.example", 8443, "CN=nas", "CN=nas", 0L, 1L, "AA:BB", selfSigned = true, previousSha256 = null)
+            )
+            suspend fun insert(name: String, profileUrl: String): ServerProfile {
+                val id = db.miscDao().insertServerProfile(ServerProfile(name = name, url = profileUrl, isActive = false))
+                return db.miscDao().getAllServerProfiles().single { it.id == id }
+            }
+            val first = insert("A", "https://nas.example:8443/lrr-a")
+            val second = insert("B", "https://nas.example:8443/lrr-b")
+            // Same host, another port: not a user of the pin.
+            insert("C", "https://nas.example:9443")
+
+            withTimeout(10_000) { service.delete(first)!!.await() }
+            assertEquals("still used by the other instance", listOf("nas.example:8443" to "AA:BB"), ServerTrust.pinnedServers())
+
+            withTimeout(10_000) { service.delete(second)!!.await() }
+            assertEquals(emptyList<Pair<String, String>>(), ServerTrust.pinnedServers())
+        } finally {
+            ServerTrust.resetForTesting()
+        }
     }
 
     private suspend fun editableProfile(profileUrl: String, storedKey: String): ServerProfile {

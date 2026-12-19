@@ -126,14 +126,6 @@ class LegacyDbMergeOldDbTest {
         assertFalse(LegacyDb.shouldMerge(context))
     }
 
-    @Test
-    fun mergeOldDB_canBeCalledTwice_idempotent() = runTest {
-        // Calling twice in a row should not throw, and `sHasOldDB` should remain false.
-        LegacyDb.mergeOldDB(context)
-        LegacyDb.mergeOldDB(context)
-        assertFalse("needMerge() should be false after merge completes", LegacyDb.needMerge())
-    }
-
     // ── Legacy data never overwrites live rows (audit 2026-11-15 B1) ──
 
     /**

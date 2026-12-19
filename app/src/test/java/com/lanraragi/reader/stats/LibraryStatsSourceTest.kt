@@ -1,5 +1,6 @@
 package com.lanraragi.reader.stats
 
+import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.ServerConnection
@@ -63,7 +64,7 @@ class LibraryStatsSourceTest {
         answers["/api/search"] = """{"data":[],"draw":0,"recordsFiltered":7,"recordsTotal":40}"""
 
         assertEquals(TagCoverage(total = 40, lacking = 7), source.coverage(conn))
-        assertEquals("true", server.takeRequest().requestUrl!!.queryParameter("untaggedonly"))
+        assertEquals("true", server.awaitRequest().requestUrl!!.queryParameter("untaggedonly"))
     }
 
     @Test
