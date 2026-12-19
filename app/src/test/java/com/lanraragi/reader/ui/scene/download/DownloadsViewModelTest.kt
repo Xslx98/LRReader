@@ -372,24 +372,36 @@ class DownloadsViewModelTest {
      */
     @Test
     fun `list grouping and label filter run on the compute dispatcher`() = runBlocking {
-        val dispatches = java.util.concurrent.atomic.AtomicInteger()
-        val recording = object : kotlinx.coroutines.CoroutineDispatcher() {
+        // The dispatcher only queues: the test runs its work one piece at a time,
+        // so what the screen holds between two pieces shows which step waited for it.
+        val computeWork = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        val stepped = object : kotlinx.coroutines.CoroutineDispatcher() {
             override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
-                dispatches.incrementAndGet()
-                block.run()
+                computeWork += block
             }
         }
-        val computeVm = DownloadsViewModel(computeDispatcher = recording)
+        val repository = ServiceRegistry.dataModule.downloadDbRepository
+        repository.putDownloadInfo(
+            DownloadInfo().apply { arcid = "member"; title = "M"; label = null; state = DownloadState.FINISH; time = 3L }
+        )
+        repository.putTankGroup("TANK_C", 0L, "Tank", listOf("member"))
+        val computeVm = DownloadsViewModel(computeDispatcher = stepped)
         try {
-            val info = DownloadInfo().apply {
-                arcid = "c"; title = "C"; label = null; state = DownloadState.NONE; time = 3L
+            var piecesRun = 0
+            awaitUntil(message = "the grouping never arrived") {
+                if (computeVm.tankMembers.value.isNotEmpty()) return@awaitUntil true
+                computeWork.poll()?.let { it.run(); piecesRun++ }
+                false
             }
-            computeVm.downloadManager.addDownload(info.toArchive(), null)
-            ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(info)
-            ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            assertTrue("the grouping did not wait for the compute dispatcher", piecesRun > 0)
+            // The grouping is in; the label filter of the same emission is still queued.
+            assertTrue("the label filter did not go to the compute dispatcher", computeWork.isNotEmpty())
+            assertTrue(computeVm.downloadList.value.none { it.arcid == "TANK_C" })
 
-            assertTrue(computeVm.downloadList.value.any { it.arcid == "c" })
-            assertTrue("compute dispatcher never used", dispatches.get() >= 2)
+            awaitUntil(message = "the filtered list never arrived") {
+                computeWork.poll()?.run()
+                computeVm.downloadList.value.any { it.arcid == "TANK_C" }
+            }
         } finally {
             computeVm.downloadManager.removeDownloadInfoListener(computeVm)
             computeVm.viewModelScope.cancel()
