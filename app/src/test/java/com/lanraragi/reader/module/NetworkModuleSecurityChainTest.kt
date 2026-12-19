@@ -91,6 +91,26 @@ class NetworkModuleSecurityChainTest {
         assertEquals(0, elsewhere.requestCount)
     }
 
+    /**
+     * The key is decided per hop too: a redirect that leaves the profile's
+     * base path (another app on the same host) goes out without it. An
+     * application interceptor would put the key on the call's own request,
+     * and OkHttp keeps that header across a same-host redirect.
+     */
+    @Test
+    fun `a redirect out of the server's base path on the same host carries no key`() {
+        installActiveServer("http://${configured.hostName}:${configured.port}/lrr-a", apiKey = "profile-key")
+        configured.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/other-app/info"))
+        configured.enqueue(MockResponse().setBody("{}"))
+
+        assertEquals(200, get("/lrr-a/api/info"))
+
+        assertEquals(bearerAuthHeaderValue("profile-key"), configured.awaitRequest().getHeader("Authorization"))
+        val redirected = configured.awaitRequest()
+        assertEquals("/other-app/info", redirected.path)
+        assertEquals(null, redirected.getHeader("Authorization"))
+    }
+
     private companion object {
         const val PUBLIC_HOST = "lrr.example.com"
     }
