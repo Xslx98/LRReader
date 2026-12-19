@@ -52,6 +52,7 @@ import com.lanraragi.reader.ui.reader.ReaderChaptersController
 import com.lanraragi.reader.ui.reader.ReaderChromeController
 import com.lanraragi.reader.ui.reader.ReaderContinuationController
 import com.lanraragi.reader.ui.reader.ReaderGalleryViews
+import com.lanraragi.reader.ui.reader.ReaderInputRouter
 import com.lanraragi.reader.ui.reader.ReaderLaunch
 import com.lanraragi.reader.ui.reader.ReaderPageHost
 import com.lanraragi.reader.ui.reader.ReaderReturnController
@@ -139,6 +140,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     // --- Extracted helpers ---
     private val mInputHandler = GalleryInputHandler(this)
+    private val mInputRouter = ReaderInputRouter(mInputHandler) { mContinuation }
     private val mSliderController = GallerySliderController()
     private val mImageOps = GalleryImageOperations(this)
 
@@ -313,11 +315,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
         setContentView(R.layout.activity_gallery)
         mPageHost.pairingKey = mLaunch.pairingKey()
-        // A wheel burst that closed the end-of-book panel does not turn pages.
-        val galleryView = mPageHost.attach(
-            galleryProvider, this, startPage,
-            { v, e -> mContinuation?.swallowsWheel(e) == true || mInputHandler.handleGenericMotion(v, e) },
-        ) {
+        val galleryView = mPageHost.attach(galleryProvider, this, startPage, mInputRouter::onGenericMotion) {
             mGalleryProvider?.let { postNotify(NOTIFY_KEY_SIZE, it.size()) }
         }
 
@@ -525,10 +523,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     // ======== Input delegation ========
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (mContinuation?.onKeyDown(keyCode, event, mInputHandler.isReaderKey(keyCode)) == true) {
-            return true
-        }
-        if (mInputHandler.handleKeyDown(keyCode, event)) {
+        if (mInputRouter.onKeyDown(keyCode, event)) {
             return true
         }
         return super.onKeyDown(keyCode, event)
