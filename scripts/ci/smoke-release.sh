@@ -3,9 +3,10 @@
 # install, cold start, rotate, background and foreground again, then — against
 # the mock LANraragi in scripts/ci/mock_lrr.py — connect, open the list, a
 # detail page and the reader, turn 20 pages, open the reader's settings
-# dialog and slider menu, rotate inside the reader, come back, then visit
-# Downloads, History and Settings from the drawer; fail on any crash of the
-# app process. Unit tests run the debug build only, and R8 keep-rule
+# dialog and slider menu, rotate inside the reader, come back, queue a
+# download and see it finish, visit History and Settings from the drawer,
+# check that reading progress reached the mock, and run the pattern-lock
+# journey; fail on any crash of the app process. Unit tests run the debug build only, and R8 keep-rule
 # mistakes (a stripped serializer, a reflectively created class) crash only
 # the release build: v1.15.1 shipped a launch crash with green CI, and the
 # first-screen-only smoke never reached the reader (audit 2026-10-13).
@@ -131,7 +132,7 @@ if (exec 3<>"/dev/tcp/127.0.0.1/$MOCK_PORT") 2>/dev/null; then
   exit 1
 fi
 MOCK_LOG=$(mktemp)
-MOCK_PORT=$MOCK_PORT MOCK_BIG_PAGES=40 MOCK_CHAPTERS=1 \
+MOCK_PORT=$MOCK_PORT MOCK_BIG_PAGES=40 MOCK_CHAPTERS=1 MOCK_TRACK_PROGRESS=1 \
   $PYTHON -u scripts/ci/mock_lrr.py > "$MOCK_LOG" 2>&1 &
 MOCK_PID=$!
 trap 'kill $MOCK_PID 2>/dev/null || true; adb reverse --remove "tcp:$MOCK_PORT" >/dev/null 2>&1 || true' EXIT
@@ -195,6 +196,11 @@ check "reader rotate back" 6
 adb shell input keyevent KEYCODE_BACK
 check "back from reader" 5
 
+# The archive is not in the download list yet, so this queues it: the
+# Downloads page below waits for it to finish.
+ui tap resource-id "$PKG:id/download" 10
+check "download queued" 3
+
 # ---- Drawer destinations: Downloads, History, Settings -------------------
 adb shell input keyevent KEYCODE_BACK
 ui wait resource-id "$PKG:id/thumb_new" 15
@@ -213,7 +219,18 @@ drawer_to() {
   ui wait resource-id "$PKG:id/thumb_new" 15
   check "back from $3" 2
 }
-drawer_to nav_downloads "$PKG:id/action_start_all" "downloads page"
+# Downloads, with the download queued on the detail page: its row reaches
+# "Done" only when the service fetched and stored every page (R8 keeps, the
+# foreground service, storage), which a page that merely opens does not show.
+ui tap resource-id "$PKG:id/search_menu" 10
+ui tap resource-id "$PKG:id/nav_downloads" 10
+ui wait resource-id "$PKG:id/action_start_all" 20
+check "downloads page" 3
+ui wait text "Done" 180
+check "download finished" 2
+adb shell input keyevent KEYCODE_BACK
+ui wait resource-id "$PKG:id/thumb_new" 15
+check "back from downloads page" 2
 drawer_to nav_history "$PKG:id/action_clear_all" "history page"
 
 # Settings is its own activity; its sub-screens are PreferenceFragments the
@@ -237,4 +254,19 @@ if [ "$PAGES_SERVED" -lt 5 ]; then
   tail -40 "$MOCK_LOG"
   exit 1
 fi
+# The page turns above must have reached the server as reading progress (the
+# mock logs every request): a reader that shows pages but reports nothing
+# passes every check before this one.
+PROGRESS=$(grep -cE "PUT /api/archives/[0-9a-f]+/progress/([2-9]|[1-9][0-9]+) " "$MOCK_LOG" || true)
+echo "mock received $PROGRESS reading-progress updates past page 1"
+if [ "$PROGRESS" -lt 1 ]; then
+  echo "::error::release smoke: no reading progress past page 1 reached the mock"
+  grep -E "PUT |progress" "$MOCK_LOG" | tail -20
+  exit 1
+fi
+
+# The pattern lock: set, lock by a trip to the background, a wrong pattern
+# stays locked, the right one unlocks, clear (smoke_ui.py, journey `lock`).
+ui widgets "$PKG" lock
+check "pattern lock journey" 2
 echo "release smoke passed"
