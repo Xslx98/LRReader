@@ -37,7 +37,7 @@ class StagePendingSceneTest {
             FrameLayout(inflater.context)
 
         override fun onNewArguments(args: Bundle) {
-            check(isAdded) { "new arguments delivered to a scene that is not attached yet" }
+            check(context != null) { "new arguments delivered to a scene that was never attached" }
             newArguments += args
         }
     }
@@ -133,6 +133,37 @@ class StagePendingSceneTest {
 
         assertEquals(listOf(SingleTask::class.java to true), scenes())
         assertEquals(1, stage.sceneCount)
+    }
+
+    @Test
+    fun `a single-task scene under an attached one is returned to and told its new arguments`() {
+        start(SingleTask::class.java, args("first"))
+        ShadowLooper.idleMainLooper()
+        start(PlainB::class.java)
+        ShadowLooper.idleMainLooper()
+        assertEquals(listOf(SingleTask::class.java to false, PlainB::class.java to true), scenes())
+
+        start(SingleTask::class.java, args("second"))
+        ShadowLooper.idleMainLooper()
+
+        assertEquals(listOf(SingleTask::class.java to true), scenes())
+        val scene = stage.findSceneByTag("0") as ProbeScene
+        // A scene that exists handles new arguments itself; its own arguments stay what it was created with.
+        assertEquals(listOf("second"), scene.newArguments.map { it.getString("k") })
+        assertEquals("first", scene.requireArguments().getString("k"))
+    }
+
+    @Test
+    fun `a single-top scene on top is told its new arguments`() {
+        start(SingleTop::class.java, args("first"))
+        ShadowLooper.idleMainLooper()
+
+        start(SingleTop::class.java, args("second"))
+        ShadowLooper.idleMainLooper()
+
+        assertEquals(listOf(SingleTop::class.java to true), scenes())
+        val scene = stage.findSceneByTag("0") as ProbeScene
+        assertEquals(listOf("second"), scene.newArguments.map { it.getString("k") })
     }
 
     @Test

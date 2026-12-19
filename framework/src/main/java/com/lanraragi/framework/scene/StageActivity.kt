@@ -343,9 +343,22 @@ abstract class StageActivity : AppCompatActivity() {
         return pendingScenes[tag]
     }
 
-    /** New arguments for a scene found again: one not attached yet simply starts with them. */
+    /**
+     * New arguments for a scene found again ([sceneByTag]). A scene the
+     * fragment manager knows, attached or detached under another one, is
+     * told through [SceneFragment.onNewArguments]. Only one whose own
+     * transaction has not run yet has no lifecycle to tell: it starts with
+     * them instead.
+     */
     private fun deliverNewArguments(scene: SceneFragment, args: Bundle) {
-        if (scene.isAdded) scene.onNewArguments(args) else scene.arguments = args
+        if (!pendingScenes.containsValue(scene)) {
+            scene.onNewArguments(args)
+        } else if (!supportFragmentManager.isStateSaved) {
+            // The pending scene belongs to its transaction's manager already: setArguments throws after a save.
+            scene.arguments = args
+        } else {
+            Log.w(TAG, "New arguments dropped: the scene is not attached yet and the state is saved")
+        }
     }
 
     fun startScene(announcer: Announcer) {
