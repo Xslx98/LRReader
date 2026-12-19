@@ -1,6 +1,7 @@
 package com.lanraragi.reader.settings
 
 import android.content.Context
+import com.lanraragi.reader.resetReaderStatics
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
@@ -47,6 +48,7 @@ class ReaderPageFitDecodeTest {
 
     @After
     fun tearDown() {
+        resetReaderStatics()
         ReadingSettings.putReadingDirection(GalleryView.LAYOUT_RIGHT_TO_LEFT)
         ReadingSettings.putPageScaling(GalleryView.SCALE_FIT)
         ReadingSettings.putSplitWidePages(false)

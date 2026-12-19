@@ -6,6 +6,8 @@ import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.lanraragi.framework.lib.glview.util.GalleryUtils
+import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.security.AppLockCredentials
@@ -137,3 +139,15 @@ fun testArchive(
     summary = summary,
     serverProfileId = serverProfileId,
 )
+
+/**
+ * Puts back what reader tests set for the whole process, for the next test
+ * class in the sandbox: the screen size [Image] samples for (0 x 0, not
+ * known) and the render thread, which becomes a thread that has ended, so
+ * that no later test thread passes for it.
+ */
+fun resetReaderStatics() {
+    Image.screenWidth = 0
+    Image.screenHeight = 0
+    Thread { GalleryUtils.setRenderThread() }.apply { start(); join() }
+}

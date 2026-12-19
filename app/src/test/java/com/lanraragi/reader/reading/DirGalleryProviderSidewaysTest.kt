@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
+import com.lanraragi.reader.resetReaderStatics
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.PageRotation
@@ -70,6 +71,7 @@ class DirGalleryProviderSidewaysTest {
 
     @After
     fun tearDown() {
+        resetReaderStatics()
         Image.pageFitSource = { PageFit.FIT }
         Image.splitWideSource = { false }
     }

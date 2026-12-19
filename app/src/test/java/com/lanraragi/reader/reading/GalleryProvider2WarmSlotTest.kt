@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.graphics.Bitmap
+import com.lanraragi.reader.resetReaderStatics
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.image.Image
@@ -83,6 +84,7 @@ class GalleryProvider2WarmSlotTest {
     fun tearDown() {
         provider.stop()
         Image.pageFitSource = { PageFit.FIT }
+        resetReaderStatics()
         // Empty the process-wide slot for the next test.
         ReaderPageCache.clearCache()
     }

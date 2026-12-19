@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
+import com.lanraragi.reader.resetReaderStatics
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryPageView
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
@@ -37,6 +38,7 @@ import java.util.concurrent.TimeUnit
  * or reading helper needs to run against it: a real coroutine module, a
  * network module on a plain client, the server as profile [PROFILE] (the
  * active one), empty local progress stores and a pinned progress profile.
+ * The test thread is the render thread until the rule ends.
  *
  * Requests are answered by the [route]s, newest first; a request no route
  * takes gets a 404. HEAD is always answered empty. Every request is listed in
@@ -101,6 +103,7 @@ internal class ReaderServerHarness : ExternalResource() {
         ArchiveProgressOutbox.installForTesting(null)
         LocalReadingProgress.resetForTest()
         clearReadingState()
+        resetReaderStatics()
     }
 
     private fun clearReadingState() {

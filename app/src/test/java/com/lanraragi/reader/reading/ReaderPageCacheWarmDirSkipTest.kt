@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
+import com.lanraragi.reader.resetReaderStatics
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.image.Image
@@ -63,6 +64,7 @@ class ReaderPageCacheWarmDirSkipTest {
 
     @After
     fun tearDown() {
+        resetReaderStatics()
         runBlocking { ReaderPageCache.consumeDecodedPage(arcid, 0)?.recycle() }
     }
 
