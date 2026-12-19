@@ -1,6 +1,8 @@
 package com.lanraragi.reader.backup
 
+import android.util.Log
 import com.lanraragi.reader.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,13 +81,24 @@ internal class RestoreSession(
 
     /**
      * Reads the picked file with [load] (on [io]; null when it is not a valid
-     * backup); a valid backup waits for the user's confirmation.
+     * backup); a valid backup waits for the user's confirmation. A [load] that
+     * throws counts as an unreadable file: the document provider can fail with
+     * more than an IOException (a revoked grant is a SecurityException), and
+     * an escaped exception would leave [state] in Reading, which refuses
+     * every later restore until the process ends.
      */
     fun read(load: () -> LrrBackup?) {
         if (_state.value != RestoreState.Idle) return
         _state.value = RestoreState.Reading
         scope.launch {
-            val backup = withContext(io) { load() }
+            val backup = try {
+                withContext(io) { load() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Backup file unreadable", e)
+                null
+            }
             when {
                 backup == null -> {
                     _state.value = RestoreState.Idle
@@ -137,5 +150,9 @@ internal class RestoreSession(
         } else {
             endProcess()
         }
+    }
+
+    private companion object {
+        private const val TAG = "RestoreSession"
     }
 }

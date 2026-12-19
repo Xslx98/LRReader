@@ -157,4 +157,24 @@ class RestoreSessionTest {
         session.cancel()
         assertEquals(RestoreState.Idle, session.state.value)
     }
+
+    /**
+     * Audit 2026-12-18 D-G2: a picked file whose provider throws something
+     * other than an IOException (a revoked document grant is a
+     * SecurityException) used to leave the session in Reading for the rest of
+     * the process, and every later restore was ignored.
+     */
+    @Test
+    fun aFileThatCannotBeOpened_isReported_andTheNextRestoreStillWorks() {
+        session.screenCreated()
+        session.read { throw SecurityException("grant revoked") }
+        run()
+
+        assertEquals(RestoreState.Idle, session.state.value)
+        assertEquals(listOf(R.string.restore_invalid), messages)
+
+        session.read { backup }
+        run()
+        assertEquals(RestoreState.Confirm(backup), session.state.value)
+    }
 }
