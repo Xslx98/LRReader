@@ -474,9 +474,13 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         val original = intent ?: return null
         // Before onCreate finished (redirected straight from onCreate) there
         // is no current page yet: keep the page the original intent asked for.
-        val currentPage = mSliderController.currentIndex.takeIf { it >= 0 }
-            ?: mLaunch.page.takeIf { mGalleryProvider != null }
-            ?: original.getIntExtra(KEY_PAGE, -1)
+        // The slider's index says nothing then: it starts at 0, which would
+        // reopen every such launch on the first page.
+        val currentPage = if (mGalleryProvider != null) {
+            mSliderController.currentIndex
+        } else {
+            original.getIntExtra(KEY_PAGE, -1)
+        }
         return ReaderLaunch.resumeIntent(this, original, currentPage)
     }
 
