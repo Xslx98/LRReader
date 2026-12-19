@@ -233,6 +233,17 @@ class Widgets:
             raise SmokeFailure(f"text {text!r} not shown; visible: {visible()}")
         return hit
 
+    def scroll_to_text(self, text, swipes=6):
+        """A row of a list that may start below the fold (CI's emulator is
+        320 dp wide and short): swipe up until it shows."""
+        for _ in range(swipes):
+            hit = wait("text", text, 3)
+            if hit:
+                return hit
+            self.swipe(self.w // 2, self.h * 3 // 4, self.w // 2, self.h // 3, 400)
+            time.sleep(1)
+        return self.need_text(text, 3)
+
     def gone(self, name, seconds=10):
         deadline = time.monotonic() + seconds
         while find("resource-id", self.rid(name)):
@@ -1463,8 +1474,9 @@ class Widgets:
 
     def open_pattern_settings(self):
         self.nav("nav_settings", "settings")
-        self.tap(*centre(self.need_text("Privacy")))
+        self.tap(*centre(self.scroll_to_text("Privacy")))
         self.need_text("Prevent screenshots")
+        self.scroll_to_text("Pattern protection")
         self.tap_into("Pattern protection", "pattern_view")
 
     def background_and_return(self):
