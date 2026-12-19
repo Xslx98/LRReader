@@ -761,8 +761,11 @@ internal class ScrollLayoutManager(
                     deltaY = 0
                 } else {
                     if (index > 0) {
-                        offsetY = limit
+                        // Take the rows moved here off the rest before
+                        // moving: taken after, they counted as none and the
+                        // strip went further than the finger.
                         remainY = remainY + limit - offsetY
+                        offsetY = limit
                         // Offset one pixel to avoid infinite loop
                         ++offsetY
                         ++remainY
