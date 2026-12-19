@@ -101,6 +101,17 @@ class LocalReadingProgressTest {
     }
 
     @Test
+    fun at_the_cap_nothing_is_trimmed() {
+        for (i in 0 until LocalReadingProgress.MAX_ENTRIES) {
+            LocalReadingProgress.save(ctx, "arc$i", 1, nowSeconds = i.toLong())
+        }
+
+        val kept = LocalReadingProgress.prefs(ctx).all.keys.count { !it.endsWith(LocalReadingProgress.TS_SUFFIX) }
+        assertEquals(LocalReadingProgress.MAX_ENTRIES, kept)
+        assertEquals("the oldest is still there", 1, LocalReadingProgress.load(ctx, "arc0"))
+    }
+
+    @Test
     fun the_archive_being_saved_is_kept_by_the_trim_even_when_it_is_the_oldest() {
         for (i in 0 until LocalReadingProgress.MAX_ENTRIES) {
             LocalReadingProgress.save(ctx, "arc$i", 1, nowSeconds = 1_000L + i)
