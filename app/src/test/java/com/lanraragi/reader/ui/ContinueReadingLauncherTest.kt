@@ -2,6 +2,7 @@ package com.lanraragi.reader.ui
 
 import android.app.Application
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -119,6 +120,21 @@ class ContinueReadingLauncherTest {
 
         assertEquals(context.getString(R.string.continue_reading_unavailable), awaitToast())
         assertNull(ContinueReadingShortcut.currentTarget(context))
+        assertNull(startedReader())
+    }
+
+    /**
+     * The history cannot be read at all (the database failed): the link ends
+     * as the "no longer available" notice on the main list, not as a crash.
+     */
+    @Test
+    fun aHistoryThatCannotBeRead_endsAsTheUnavailableNotice_andOpensNothing() {
+        read(ARCID)
+        fixture.historyFailure = SQLiteException("disk I/O error")
+
+        ContinueReadingLauncher.open(activity, ARCID, profileId)
+
+        assertEquals(context.getString(R.string.continue_reading_unavailable), awaitToast())
         assertNull(startedReader())
     }
 
