@@ -20,6 +20,7 @@ class RestoreSessionTest {
     private val result = BackupImporter.Result(archivesRestored = 3)
 
     private var restoreResult: BackupImporter.Result? = result
+    private var restoreError: Exception? = null
     private var foreground = true
     private var restarts = 0
     private var processEnds = 0
@@ -28,7 +29,7 @@ class RestoreSessionTest {
     private val session = RestoreSession(
         scope = CoroutineScope(dispatcher),
         io = dispatcher,
-        restoreBackup = { restoreResult },
+        restoreBackup = { restoreError?.let { throw it } ?: restoreResult },
         isAppInForeground = { foreground },
         restartApp = { restarts++ },
         endProcess = { processEnds++ },
@@ -143,6 +144,27 @@ class RestoreSessionTest {
         assertEquals(RestoreState.Idle, session.state.value)
         assertEquals(listOf(R.string.restore_failed), messages)
         assertEquals(0, restarts + processEnds)
+    }
+
+    /**
+     * The progress dialog cannot be dismissed, so a restore that throws must
+     * not leave the session in Running.
+     */
+    @Test
+    fun aRestoreThatThrows_isReportedAsFailed_andTheNextRestoreStillWorks() {
+        restoreError = IllegalStateException("database closed")
+        session.screenCreated()
+        readAndConfirm()
+        run()
+
+        assertEquals(RestoreState.Idle, session.state.value)
+        assertEquals(listOf(R.string.restore_failed), messages)
+        assertEquals(0, restarts + processEnds)
+
+        restoreError = null
+        readAndConfirm()
+        run()
+        assertEquals(RestoreState.Done(result), session.state.value)
     }
 
     @Test

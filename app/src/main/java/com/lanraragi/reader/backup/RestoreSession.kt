@@ -121,7 +121,15 @@ internal class RestoreSession(
         val confirm = _state.value as? RestoreState.Confirm ?: return
         _state.value = RestoreState.Running
         scope.launch {
-            val result = withContext(io) { restoreBackup(confirm.backup) }
+            val result = try {
+                withContext(io) { restoreBackup(confirm.backup) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Running shows a dialog the user cannot dismiss: never stay in it.
+                Log.e(TAG, "Restore failed", e)
+                null
+            }
             if (result == null) {
                 // The database part is one transaction: a failure changed nothing.
                 _state.value = RestoreState.Idle
