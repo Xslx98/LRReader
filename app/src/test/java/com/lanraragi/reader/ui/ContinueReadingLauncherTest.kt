@@ -1,11 +1,11 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.AppStateResetRule
@@ -72,11 +72,7 @@ class ContinueReadingLauncherTest {
     fun setUp() {
         Settings.initialize(context)
         ShadowToast.reset()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         history = HistoryRepository(db.archiveLocalStateDao(), db)
         profiles = ProfileRepository(db.miscDao())
         server = MockWebServer()

@@ -1,10 +1,10 @@
 package com.lanraragi.reader.appwidget
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.dao.AppDatabase
@@ -48,11 +48,7 @@ class ContinueReadingWidgetTest {
         context = ApplicationProvider.getApplicationContext()
         // putHistoryInfo -> trimHistory reads SharedPreferences-backed settings
         com.lanraragi.reader.Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         historyRepository = HistoryRepository(db.archiveLocalStateDao(), db)
         profileRepository = ProfileRepository(db.miscDao())
     }

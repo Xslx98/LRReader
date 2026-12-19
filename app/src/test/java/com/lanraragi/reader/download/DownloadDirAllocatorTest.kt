@@ -1,7 +1,7 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.dao.AppDatabase
@@ -41,11 +41,7 @@ class DownloadDirAllocatorTest {
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(ctx)
         repo = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         root = tmp.newFolder("download")
         allocator = DownloadDirAllocator({ repo }) { StorageFile(root) }

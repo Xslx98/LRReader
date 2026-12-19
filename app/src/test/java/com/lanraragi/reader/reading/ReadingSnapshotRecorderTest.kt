@@ -1,7 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
@@ -46,11 +46,7 @@ class ReadingSnapshotRecorderTest {
     @Before
     fun setUp() {
         Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         history = HistoryRepository(db.archiveLocalStateDao(), db)
     }
 

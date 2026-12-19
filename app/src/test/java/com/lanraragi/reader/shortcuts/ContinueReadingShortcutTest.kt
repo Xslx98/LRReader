@@ -1,8 +1,8 @@
 package com.lanraragi.reader.shortcuts
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
@@ -37,11 +37,7 @@ class ContinueReadingShortcutTest {
         context = ApplicationProvider.getApplicationContext()
         // putHistoryInfo -> trimHistory reads SharedPreferences-backed settings
         com.lanraragi.reader.Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         historyRepository = HistoryRepository(db.archiveLocalStateDao(), db)
     }
 

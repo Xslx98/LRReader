@@ -1,7 +1,7 @@
 package com.lanraragi.reader.server
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.awaitUntil
@@ -58,8 +58,7 @@ class InterceptorProfilePathTest {
         host = server.hostName
         port = server.port
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         repo = ProfileRepository(db.miscDao())
         scope = containedTestScope()
         cache = ProfileLookupCache(repo, scope)

@@ -1,7 +1,7 @@
 package com.lanraragi.reader.stats
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.reading.ReadingSessionEnd
@@ -28,11 +28,7 @@ class DailyReadingAggregateRecorderTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
     }
 
     @After

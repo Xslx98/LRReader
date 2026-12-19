@@ -1,7 +1,7 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.NoOpDownloadReadingHooks
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
@@ -155,11 +155,7 @@ internal class DownloadEngineFixture(
         // background rating sync would run into this fixture's data module.
         ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
         scope = containedTestScope()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         dbRepo = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         val history = HistoryRepository(db.archiveLocalStateDao(), db)
         ServiceRegistry.overrideForTest(

@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.awaitUntil
@@ -20,8 +21,6 @@ import com.lanraragi.reader.server.TankoubonSupportGate
 import com.lanraragi.reader.tankoubon.TankRepository
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.TagGroup
-import androidx.room.Room
-import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
@@ -473,7 +472,7 @@ class TankDetailViewModelTest {
     fun load_fetchFailure_opensTheDownloadedCopyOfItsOwnServerOnly() {
         fullStatus = 500
         Settings.initialize(ctx)
-        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         try {
             val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db)
             val history = HistoryRepository(db.archiveLocalStateDao(), db)

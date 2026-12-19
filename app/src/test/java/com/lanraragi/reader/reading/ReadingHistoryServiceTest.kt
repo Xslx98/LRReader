@@ -1,7 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
@@ -55,11 +55,10 @@ class ReadingHistoryServiceTest {
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         Settings.initialize(ctx)
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor(gate)
-            .setTransactionExecutor(gate)
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false) {
+            setQueryExecutor(gate)
+            setTransactionExecutor(gate)
+        }
         repository = HistoryRepository(db.archiveLocalStateDao(), db)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         // No active server left over from an earlier test class (the registry outlives it).

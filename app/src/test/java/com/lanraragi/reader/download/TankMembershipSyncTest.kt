@@ -1,7 +1,7 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
@@ -64,11 +64,7 @@ class TankMembershipSyncTest {
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         Settings.initialize(ctx)
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(ctx)
         downloadDb = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         history = HistoryRepository(db.archiveLocalStateDao(), db)
     }

@@ -1,8 +1,8 @@
 package com.lanraragi.reader.diagnostics
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.pm.PackageManager
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
@@ -182,11 +182,7 @@ class DiagnosticsCollectorTest {
     }
 
     private fun managerWith(vararg rows: Pair<String, DownloadState>): DownloadManager {
-        val room = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        val room = inMemoryAppDatabase(context)
             .also { db = it }
         val repository = DownloadDbRepository(room.archiveLocalStateDao(), room.downloadDao(), room, Dispatchers.Unconfined)
         lateinit var manager: DownloadManager

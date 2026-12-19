@@ -1,8 +1,8 @@
 package com.lanraragi.reader.server
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.SharedPreferences
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.MiscRoomDao
@@ -34,7 +34,7 @@ class LegacyActiveSessionMigrationTest {
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         dao = db.miscDao()
         prefs = ctx.getSharedPreferences("legacy_active_session_test", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()

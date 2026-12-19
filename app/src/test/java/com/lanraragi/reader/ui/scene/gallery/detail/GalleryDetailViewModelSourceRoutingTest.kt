@@ -1,9 +1,9 @@
 package com.lanraragi.reader.ui.scene.gallery.detail
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.collection.LruCache
 import androidx.lifecycle.viewModelScope
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitUntil
@@ -136,7 +136,7 @@ class GalleryDetailViewModelSourceRoutingTest {
         SecureCredentialStore.initialize(ctx)
         SecureCredentialStore.initializeForTesting(prefs)
 
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         val repo = ProfileRepository(db.miscDao())
         scope = containedTestScope()
         val lookup = ProfileLookupCache(repo, scope)

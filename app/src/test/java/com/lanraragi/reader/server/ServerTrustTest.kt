@@ -1,7 +1,7 @@
 package com.lanraragi.reader.server
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.exception.isCertificateTrustFailure
@@ -365,7 +365,7 @@ class ServerTrustTest {
     // ── registry ─────────────────────────────────────────────────────────
 
     private fun installProfiles(urls: List<String>) {
-        val database = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val database = inMemoryAppDatabase(ctx, inlineExecutors = false)
         db = database
         val repo = ProfileRepository(database.miscDao())
         runBlocking { urls.forEach { repo.insert(ServerProfile(name = "S", url = it)) } }

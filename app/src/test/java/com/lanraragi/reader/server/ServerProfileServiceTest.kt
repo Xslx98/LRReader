@@ -1,7 +1,7 @@
 package com.lanraragi.reader.server
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitRequest
@@ -71,7 +71,7 @@ class ServerProfileServiceTest {
         server = MockWebServer()
         server.start()
         url = server.url("").toString().removeSuffix("/")
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
 
         SecureCredentialStore.initialize(ctx)
         SecureCredentialStore.initializeForTesting(ctx.getSharedPreferences("server_profile_service_test", Context.MODE_PRIVATE))

@@ -1,11 +1,11 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
@@ -62,11 +62,10 @@ class QuickSearchViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
 
         ctx = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor(gate)
-            .setTransactionExecutor(gate)
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false) {
+            setQueryExecutor(gate)
+            setTransactionExecutor(gate)
+        }
 
         eventScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     }

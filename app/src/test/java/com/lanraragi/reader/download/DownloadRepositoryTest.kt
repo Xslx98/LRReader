@@ -1,6 +1,7 @@
 package com.lanraragi.reader.download
 
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -86,11 +87,7 @@ class DownloadRepositoryTest {
         SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_test", Context.MODE_PRIVATE))
 
         // Create in-memory Room database with synchronous executors
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         ServiceRegistry.overrideForTest(
             data = object : com.lanraragi.reader.module.IDataModule {

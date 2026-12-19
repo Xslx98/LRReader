@@ -1,9 +1,9 @@
 package com.lanraragi.reader.download
 
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.stubNetworkModule
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
@@ -54,11 +54,7 @@ class DownloadManagerOrphanLabelBatchTest {
         SecureCredentialStore.initialize(context)
         SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_orphan_test", Context.MODE_PRIVATE))
 
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         ServiceRegistry.overrideForTest(
             data = object : com.lanraragi.reader.module.IDataModule {

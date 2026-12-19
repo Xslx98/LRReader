@@ -1,13 +1,13 @@
 package com.lanraragi.reader.ui.scene
 
 import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.stubClientModule
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
 import com.lanraragi.reader.collectInto
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.AppDatabase
@@ -88,9 +88,7 @@ class ServerListViewModelTest {
         server = MockWebServer()
         server.start()
 
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
 
         SecureCredentialStore.initialize(ctx)
         SecureCredentialStore.initializeForTesting(

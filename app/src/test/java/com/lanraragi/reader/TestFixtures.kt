@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.server.SecureCredentialStore
 import okhttp3.Dns
@@ -77,3 +80,25 @@ internal inline fun <T> withAppLock(context: Context, block: () -> T): T {
         SecureCredentialStore.clear()
     }
 }
+
+/**
+ * An empty in-memory [AppDatabase] that may be queried on the main thread.
+ * With [inlineExecutors] its queries and transactions run on the calling
+ * thread, so a write is finished and its observers are told when the call
+ * returns; without, Room's own executors run them. [configure] adds what one
+ * test needs on top (its own executors, a query callback).
+ */
+fun inMemoryAppDatabase(
+    context: Context,
+    inlineExecutors: Boolean = true,
+    configure: RoomDatabase.Builder<AppDatabase>.() -> Unit = {},
+): AppDatabase = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+    .allowMainThreadQueries()
+    .apply {
+        if (inlineExecutors) {
+            setQueryExecutor { it.run() }
+            setTransactionExecutor { it.run() }
+        }
+    }
+    .apply(configure)
+    .build()

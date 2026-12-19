@@ -1,10 +1,10 @@
 package com.lanraragi.reader.ui.scene.download
 
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.stubNetworkModule
 import android.content.Context
 import androidx.collection.LruCache
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import com.lanraragi.reader.ServiceRegistry
@@ -82,11 +82,7 @@ class DownloadsViewModelTest {
         SecureCredentialStore.initialize(context)
         SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_vm_test", Context.MODE_PRIVATE))
 
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         ShadowLooper.idleMainLooper()
 

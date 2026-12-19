@@ -1,8 +1,8 @@
 package com.lanraragi.reader.backup
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.SharedPreferences
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
@@ -52,8 +52,8 @@ class BackupRoundTripTest {
 
     @Before
     fun setUp() {
-        source = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        target = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        source = inMemoryAppDatabase(ctx, inlineExecutors = false)
+        target = inMemoryAppDatabase(ctx, inlineExecutors = false)
     }
 
     @After

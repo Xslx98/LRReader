@@ -1,8 +1,8 @@
 package com.lanraragi.reader.ui.scene.history
 
 import com.lanraragi.reader.awaitViewModelIdle
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
@@ -64,11 +64,7 @@ class HistoryViewModelTest {
 
         SecureCredentialStore.initialize(context)
         // Initialize DB early so we can wire HistoryRepository before ViewModel creation
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         // Provide a DataModule with HistoryRepository so the ViewModel can resolve it
         ServiceRegistry.overrideForTest(

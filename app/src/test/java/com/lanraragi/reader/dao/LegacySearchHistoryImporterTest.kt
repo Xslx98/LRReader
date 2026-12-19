@@ -1,8 +1,8 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.database.sqlite.SQLiteDatabase
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,11 +35,7 @@ class LegacySearchHistoryImporterTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
     }
 
     @After

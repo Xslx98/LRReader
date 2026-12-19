@@ -1,7 +1,7 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.domain.Archive
@@ -32,11 +32,7 @@ class HistoryRepositoryMergeTest {
     fun setUp() {
         val context: Context = ApplicationProvider.getApplicationContext()
         Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         dao = db.archiveLocalStateDao()
         repo = HistoryRepository(dao, db)
     }

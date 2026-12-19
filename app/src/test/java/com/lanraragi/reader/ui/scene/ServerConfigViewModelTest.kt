@@ -1,13 +1,13 @@
 package com.lanraragi.reader.ui.scene
 
 import com.lanraragi.reader.containedTestScope
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.server.ProfileLookupCache
 import kotlinx.coroutines.cancel
 import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
@@ -87,11 +87,7 @@ class ServerConfigViewModelTest {
         SecureCredentialStore.initialize(context)
         SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_sc_test", Context.MODE_PRIVATE))
 
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         server = MockWebServer()
         server.start()

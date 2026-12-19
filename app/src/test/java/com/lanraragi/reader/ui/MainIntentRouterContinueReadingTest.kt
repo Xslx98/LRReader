@@ -1,10 +1,10 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.scene.Announcer
 import com.lanraragi.reader.AppStateResetRule
@@ -73,10 +73,9 @@ class MainIntentRouterContinueReadingTest {
     @Before
     fun setUp() {
         Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryCallback({ _, args -> queryArgs.addAll(args) }, { it.run() })
-            .build()
+        db = inMemoryAppDatabase(context, inlineExecutors = false) {
+            setQueryCallback({ _, args -> queryArgs.addAll(args) }, { it.run() })
+        }
         val history = HistoryRepository(db.archiveLocalStateDao(), db)
         val profiles = ProfileRepository(db.miscDao())
         ServiceRegistry.initializeForTest(

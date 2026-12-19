@@ -1,7 +1,7 @@
 package com.lanraragi.reader.ui.scene.stats
 
 import android.content.Context
-import androidx.room.Room
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
@@ -48,11 +48,7 @@ class ReadingStatsViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         ctx = ApplicationProvider.getApplicationContext()
         Settings.initialize(ctx)
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(ctx)
     }
 
     @After

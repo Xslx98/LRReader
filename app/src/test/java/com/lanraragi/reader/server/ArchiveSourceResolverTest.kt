@@ -1,8 +1,8 @@
 package com.lanraragi.reader.server
 
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
@@ -43,9 +43,7 @@ class ArchiveSourceResolverTest {
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         repo = ProfileRepository(db.miscDao())
         // Handler-bearing scope: see containedTestScope's KDoc. The cache's
         // Room-flow collector has no try/catch anywhere in its chain, and

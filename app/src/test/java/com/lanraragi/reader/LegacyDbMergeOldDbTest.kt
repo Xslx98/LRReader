@@ -47,11 +47,7 @@ class LegacyDbMergeOldDbTest {
 
         // In-memory Room DB injected directly into LegacyDb.sDatabase via reflection,
         // bypassing LegacyDb.initialize() (which depends on Settings).
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         val dbField = LegacyDb::class.java.getDeclaredField("sDatabase")
         dbField.isAccessible = true

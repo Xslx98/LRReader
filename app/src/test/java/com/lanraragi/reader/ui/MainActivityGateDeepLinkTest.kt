@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui
 
 import androidx.lifecycle.lifecycleScope
+import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.room.Room
 import com.lanraragi.framework.scene.SceneApplication
 import com.lanraragi.reader.R
@@ -49,7 +50,7 @@ class MainActivityGateDeepLinkTest {
     fun setUp() {
         installActiveServer("http://127.0.0.1:1", id = PROFILE)
         // The continue-reading link looks its target up in Room.
-        db = Room.inMemoryDatabaseBuilder(host.context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(host.context, inlineExecutors = false)
         val history = HistoryRepository(db.archiveLocalStateDao(), db)
         val profiles = ProfileRepository(db.miscDao())
         val installed = ServiceRegistry.dataModule

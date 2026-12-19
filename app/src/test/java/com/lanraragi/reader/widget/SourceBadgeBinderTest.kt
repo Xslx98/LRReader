@@ -1,6 +1,7 @@
 package com.lanraragi.reader.widget
 
 import android.content.Context
+import com.lanraragi.reader.inMemoryAppDatabase
 import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.View
@@ -8,7 +9,6 @@ import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
@@ -61,9 +61,7 @@ class SourceBadgeBinderTest {
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         scope = containedTestScope()
         val gatedDao = object : MiscRoomDao by db.miscDao() {
             override fun observeAllProfiles(): Flow<List<ServerProfile>> = profiles.filterNotNull()
