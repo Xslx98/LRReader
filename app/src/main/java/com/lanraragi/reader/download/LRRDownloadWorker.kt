@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -62,6 +63,12 @@ class LRRDownloadWorker(
         suspend fun serverUrl(info: DownloadInfo): String
         suspend fun downloadDir(info: DownloadInfo): File?
         fun isNetworkAvailable(): Boolean
+
+        /** Network availability over time: a step paused by an outage waits on it. */
+        val networkAvailability: StateFlow<Boolean>
+
+        /** How long one continuous outage may pause this run before it fails. */
+        fun networkWaitBudget(): NetworkWaitBudget
         val listClient: OkHttpClient
         val pageClient: OkHttpClient
 
@@ -81,6 +88,12 @@ class LRRDownloadWorker(
             override suspend fun downloadDir(info: DownloadInfo): File? = allocateDownloadDir(info)
 
             override fun isNetworkAvailable(): Boolean = ServiceRegistry.networkModule.networkMonitor.isAvailable
+
+            override val networkAvailability: StateFlow<Boolean>
+                get() = ServiceRegistry.networkModule.networkMonitor.isAvailableFlow
+
+            override fun networkWaitBudget(): NetworkWaitBudget =
+                NetworkWaitBudget.fromMinutes(DownloadSettings.getNetworkResumeTimeoutMinutes())
 
             override val listClient: OkHttpClient get() = ServiceRegistry.networkModule.longReadClient
 
@@ -137,8 +150,6 @@ class LRRDownloadWorker(
     private val timedOut = AtomicBoolean(false)
 
     private lateinit var waitBudget: NetworkWaitBudget
-
-    private val networkMonitor get() = ServiceRegistry.networkModule.networkMonitor
 
     // The handler is the worker's last line of containment: start()'s
     // `catch (e: Exception)` already swallows worker failures, but a Throwable
@@ -234,7 +245,7 @@ class LRRDownloadWorker(
     }
 
     private suspend fun doDownload() {
-        waitBudget = NetworkWaitBudget.fromMinutes(DownloadSettings.getNetworkResumeTimeoutMinutes())
+        waitBudget = env.networkWaitBudget()
 
         // Step 0: Route this worker to the archive's source profile. If the
         // user has switched the active profile (or no profile is active),
@@ -606,7 +617,7 @@ class LRRDownloadWorker(
             onNetworkWaitEvent?.invoke(NetworkWaitEvent.WAITING)
         }
         val resumed = try {
-            waitBudget.awaitNetworkOrExpire(networkMonitor.isAvailableFlow)
+            waitBudget.awaitNetworkOrExpire(env.networkAvailability)
         } finally {
             if (waitingPages.decrementAndGet() == 0 && env.isNetworkAvailable()) {
                 onNetworkWaitEvent?.invoke(NetworkWaitEvent.RESUMED)

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.DownloadInfo
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -67,6 +68,12 @@ class LRRDownloadWorkerTest {
     private val chapterFetches = AtomicInteger()
     private var storeChapters: suspend () -> Unit = {}
 
+    /** What the worker sees of the network; the tests of an outage flip it. */
+    private val network = MutableStateFlow(true)
+
+    /** How long one outage may pause the run; [Long.MAX_VALUE] = never give up. */
+    private var waitBudgetMillis = Long.MAX_VALUE
+
     /** Arrival time (ms) of each page-list request. */
     private val filesHitTimes = java.util.Collections.synchronizedList(mutableListOf<Long>())
 
@@ -126,7 +133,9 @@ class LRRDownloadWorkerTest {
         val env = object : LRRDownloadWorker.Env {
             override suspend fun serverUrl(info: DownloadInfo) = baseUrl
             override suspend fun downloadDir(info: DownloadInfo) = dir
-            override fun isNetworkAvailable() = true
+            override fun isNetworkAvailable() = network.value
+            override val networkAvailability = network
+            override fun networkWaitBudget() = NetworkWaitBudget(waitBudgetMillis)
             override val listClient = client
             override val pageClient = client
             override fun usableBytes(dir: File) = usable
