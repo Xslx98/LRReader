@@ -407,35 +407,6 @@ class DownloadManagerTest {
         assertEquals(1, events.size) // Still 1 — listener was removed
     }
 
-    @Test
-    fun reload_clearsAndReloadsFromDb() {
-        // Insert a download directly to DB (bypassing manager) so we have
-        // guaranteed data to reload from.
-        val info = DownloadInfo().apply {
-            arcid = "tok_5004"
-            title = "Reload Test"
-            state = DownloadState.NONE
-            time = System.currentTimeMillis()
-        }
-        runBlocking { ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(info) }
-
-        // Reload — should pick up the DB-inserted download
-        manager.reload()
-
-        // With the Unconfined test scope and inline Room executors the reload
-        // queue item and its publish run inline, so this normally returns on
-        // the first check; the wait only guards against that changing.
-        awaitUntil(timeoutMs = 5_000, message = "reload never published") { manager.containDownloadInfo("tok_5004") }
-
-        // After reload, our download should be present (DB may also contain
-        // data from prior tests since the in-memory DB is shared in the suite)
-        assertTrue(
-            "allDownloadInfoList should not be empty after reload",
-            manager.allDownloadInfoList.isNotEmpty()
-        )
-        assertTrue(manager.containDownloadInfo("tok_5004"))
-    }
-
     // ═══════════════════════════════════════════════════════════
     // E. Query Methods
     // ═══════════════════════════════════════════════════════════

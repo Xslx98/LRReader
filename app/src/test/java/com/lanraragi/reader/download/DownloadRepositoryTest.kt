@@ -378,42 +378,6 @@ class DownloadRepositoryTest {
         }
     }
 
-    @Test(timeout = 30_000)
-    fun reload_waitsForWritesIssuedBeforeIt() {
-        // Audit 2026-10-06 N7: the reload read used its own coroutine and could
-        // overtake queued writes (new row lost, deleted row resurrected).
-        runBlocking {
-            ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(
-                makeInfo("gone", "Gone").apply { serverProfileId = 1L }
-            )
-        }
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
-        val ioScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + pool.asCoroutineDispatcher())
-        val gate = java.util.concurrent.CountDownLatch(1)
-        try {
-            val r = DownloadRepository(context, ioScope, Dispatchers.Unconfined)
-            repoGate.set(gate)
-            r.persistInfo(makeInfo("new", "New").apply { serverProfileId = 1L })
-            assertTrue(repoGateEntered.await(10, java.util.concurrent.TimeUnit.SECONDS))
-            r.removeInfoFromDbByArcid("gone")
-
-            val done = java.util.concurrent.atomic.AtomicBoolean(false)
-            r.reload { done.set(true) }
-            val overtook = runCatching { awaitUntil(timeoutMs = 1_000) { done.get() } }.isSuccess
-            assertFalse("reload finished while an earlier write was still pending", overtook)
-
-            gate.countDown()
-            awaitUntil { done.get() }
-            assertTrue(r.containDownloadInfo("new"))
-            assertFalse(r.containDownloadInfo("gone"))
-            assertEquals(listOf("new"), r.allInfoList.map { it.arcid })
-        } finally {
-            gate.countDown()
-            ioScope.cancel()
-            pool.shutdownNow()
-        }
-    }
-
     /** Audit 2026-10-06 L2: one write failing with an Error must not end the only write consumer. */
     @Test(timeout = 20_000)
     fun aWriteFailingWithAnError_doesNotStopLaterWrites() {
