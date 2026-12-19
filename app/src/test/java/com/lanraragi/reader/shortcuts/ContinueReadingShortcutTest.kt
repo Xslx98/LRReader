@@ -75,6 +75,27 @@ class ContinueReadingShortcutTest {
     }
 
     @Test
+    fun publish_withAnAppLock_showsNoTitleOnTheLauncher() = runBlocking {
+        com.lanraragi.reader.server.SecureCredentialStore.initializeForTesting(
+            context.getSharedPreferences("shortcut_redact_test", Context.MODE_PRIVATE)
+        )
+        try {
+            com.lanraragi.reader.security.AppLockCredentials.setPattern("0123")
+            val arcid = "f".repeat(40)
+            historyRepository.putHistoryInfo(archive(arcid, 7L, "Private Book"))
+
+            ContinueReadingShortcut.publish(context, historyRepository, arcid, 7L)
+
+            val s = ShortcutManagerCompat.getDynamicShortcuts(context).single()
+            val generic = context.getString(com.lanraragi.reader.R.string.shortcut_continue_reading)
+            assertEquals(generic, s.shortLabel.toString())
+            assertEquals(generic, s.longLabel.toString())
+        } finally {
+            com.lanraragi.reader.server.SecureCredentialStore.clear()
+        }
+    }
+
+    @Test
     fun publish_withoutHistorySnapshot_publishesNothing() = runBlocking {
         ContinueReadingShortcut.publish(context, historyRepository, "b".repeat(40), 7L)
 
