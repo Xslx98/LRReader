@@ -2,8 +2,8 @@ package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.GalleryProvider2
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -22,10 +22,14 @@ class GalleryAdapterPagesLabelTest {
 
     private val ctx: Context = ApplicationProvider.getApplicationContext()
 
-    private fun archive(arcid: String, progress: Int, lastRead: Long, pagecount: Int = 40) = Archive(
-        arcid = arcid, title = "t", tags = emptyMap(), pagecount = pagecount, progress = progress,
-        extension = "zip", filename = "f.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = lastRead, serverProfileId = 0L,
+    private fun archive(arcid: String, progress: Int, lastRead: Long, pagecount: Int = 40) = testArchive(
+        arcid = arcid,
+        title = "t",
+        pagecount = pagecount,
+        progress = progress,
+        filename = "f.zip",
+        lastreadtime = lastRead,
+        serverProfileId = 0L,
     )
 
     @Test

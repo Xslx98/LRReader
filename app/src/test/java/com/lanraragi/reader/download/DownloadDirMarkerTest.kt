@@ -1,14 +1,15 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DownloadDbRepository
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.toArchiveJson
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.storage.StorageFile
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -24,7 +25,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
-import com.lanraragi.reader.dao.DownloadState
 
 /**
  * Audit 2026-10-04 C05 (first slice): every download directory carries a
@@ -46,11 +46,7 @@ class DownloadDirMarkerTest {
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(ctx)
         repo = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         root = tmp.newFolder("download")
     }
@@ -66,10 +62,12 @@ class DownloadDirMarkerTest {
         db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(
                 arcid = arcid, serverProfileId = 7L,
-                archiveJson = Archive(
-                    arcid = arcid, title = title, tags = emptyMap(), pagecount = 12, progress = 0,
-                    extension = "zip", filename = "$arcid.zip", thumbnailUrl = "", rating = 0f,
-                    isnew = false, lastreadtime = 0L, summary = null, serverProfileId = 7L,
+                archiveJson = testArchive(
+                    arcid = arcid,
+                    title = title,
+                    pagecount = 12,
+                    filename = "$arcid.zip",
+                    serverProfileId = 7L,
                 ).toArchiveJson(),
                 downloadState = DownloadState.FINISH, downloadTime = 1L,
             )

@@ -9,6 +9,7 @@ import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.resetReaderStatics
 import com.lanraragi.reader.storage.StorageFile
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,6 +71,7 @@ class DirGalleryProviderSidewaysTest {
 
     @After
     fun tearDown() {
+        resetReaderStatics()
         Image.pageFitSource = { PageFit.FIT }
         Image.splitWideSource = { false }
     }

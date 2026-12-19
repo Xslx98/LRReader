@@ -1,11 +1,11 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -107,7 +107,7 @@ class RoomSchemaChainTest {
     @Test
     fun latestExport_matchesCompiledDatabase() {
         val latest = versions.last()
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val db = inMemoryAppDatabase(context, inlineExecutors = false)
         try {
             val sql = db.openHelper.writableDatabase
             assertEquals("newest export must be the compiled version", sql.version, latest)

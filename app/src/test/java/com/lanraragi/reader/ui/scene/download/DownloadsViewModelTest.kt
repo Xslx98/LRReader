@@ -1,35 +1,40 @@
 package com.lanraragi.reader.ui.scene.download
 
-import com.lanraragi.reader.installActiveServer
-import com.lanraragi.reader.stubNetworkModule
 import android.content.Context
+import android.view.ContextThemeWrapper
+import android.view.View
 import androidx.collection.LruCache
-import androidx.room.Room
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
-import java.io.File
+import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
-import com.lanraragi.reader.dao.toArchive
-import com.lanraragi.reader.domain.ArchiveDetail
-import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.dao.DownloadDbRepository
-import com.lanraragi.reader.dao.DownloadInfo
-import com.lanraragi.reader.download.DownloadManager
-import com.lanraragi.reader.dao.ProfileRepository
-import com.lanraragi.reader.module.CoroutineModule
-import com.lanraragi.reader.module.IDataModule
-import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.collectInto
 import com.lanraragi.reader.containedTestScope
+import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.dao.DownloadDbRepository
+import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.dao.ProfileRepository
+import com.lanraragi.reader.dao.toArchive
+import com.lanraragi.reader.domain.ArchiveDetail
+import com.lanraragi.reader.download.DownloadManager
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.ui.list.SelectionModel
+import com.lanraragi.reader.ui.scene.download.part.MyPageChangeListener
+import com.lanraragi.reader.widget.PaginationIndicator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import androidx.lifecycle.SavedStateHandle
-import com.lanraragi.reader.ui.list.SelectionModel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,13 +46,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import android.view.ContextThemeWrapper
-import android.view.View
-import com.lanraragi.reader.R
-import com.lanraragi.reader.ui.scene.download.part.MyPageChangeListener
-import com.lanraragi.reader.widget.PaginationIndicator
 import org.robolectric.shadows.ShadowLooper
-import com.lanraragi.reader.dao.DownloadState
+import java.io.File
 
 /**
  * Unit tests for [DownloadsViewModel] — download list state, label switching,
@@ -82,11 +82,7 @@ class DownloadsViewModelTest {
         SecureCredentialStore.initialize(context)
         SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_vm_test", Context.MODE_PRIVATE))
 
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         ShadowLooper.idleMainLooper()
 
@@ -371,29 +367,42 @@ class DownloadsViewModelTest {
     // -------------------------------------------------------------------------
 
     /**
-     * Audit 2026-10-04 C17: grouping and the label filter of every emission
-     * run on the injected compute dispatcher (Default in production), not Main.
+     * Audit 2026-10-04 C17: the O(N) work of every emission runs on the
+     * injected compute dispatcher (Default in production), not Main. Nothing
+     * of the list may reach the screen while that dispatcher has run nothing.
+     *
+     * Not told apart here: the label filter running on Main after a grouping
+     * that ran on the dispatcher. From outside that is the same as doing both
+     * in one hop, which is allowed.
      */
     @Test
     fun `list grouping and label filter run on the compute dispatcher`() = runBlocking {
-        val dispatches = java.util.concurrent.atomic.AtomicInteger()
-        val recording = object : kotlinx.coroutines.CoroutineDispatcher() {
+        // The dispatcher only queues; the test runs its work one piece at a time.
+        val computeWork = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        val stepped = object : kotlinx.coroutines.CoroutineDispatcher() {
             override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
-                dispatches.incrementAndGet()
-                block.run()
+                computeWork += block
             }
         }
-        val computeVm = DownloadsViewModel(computeDispatcher = recording)
+        val repository = ServiceRegistry.dataModule.downloadDbRepository
+        repository.putDownloadInfo(
+            DownloadInfo().apply { arcid = "member"; title = "M"; label = null; state = DownloadState.FINISH; time = 3L }
+        )
+        repository.putTankGroup("TANK_C", 0L, "Tank", listOf("member"))
+        val computeVm = DownloadsViewModel(computeDispatcher = stepped)
         try {
-            val info = DownloadInfo().apply {
-                arcid = "c"; title = "C"; label = null; state = DownloadState.NONE; time = 3L
+            var piecesRun = 0
+            awaitUntil(message = "the grouping never arrived") {
+                if (computeVm.tankMembers.value.isNotEmpty()) return@awaitUntil true
+                computeWork.poll()?.let { it.run(); piecesRun++ }
+                false
             }
-            computeVm.downloadManager.addDownload(info.toArchive(), null)
-            ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(info)
-            ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            assertTrue("the grouping reached the screen without the compute dispatcher", piecesRun > 0)
 
-            assertTrue(computeVm.downloadList.value.any { it.arcid == "c" })
-            assertTrue("compute dispatcher never used", dispatches.get() >= 2)
+            awaitUntil(message = "the filtered list never arrived") {
+                computeWork.poll()?.run()
+                computeVm.downloadList.value.any { it.arcid == "TANK_C" }
+            }
         } finally {
             computeVm.downloadManager.removeDownloadInfoListener(computeVm)
             computeVm.viewModelScope.cancel()

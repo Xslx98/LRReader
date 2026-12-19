@@ -1,10 +1,11 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,11 +35,7 @@ class HistoryRepositoryTankFoldTest {
     fun setUp() {
         val context: Context = ApplicationProvider.getApplicationContext()
         Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         dao = db.archiveLocalStateDao()
         repo = HistoryRepository(dao, db)
     }
@@ -48,19 +45,11 @@ class HistoryRepositoryTankFoldTest {
         db.close()
     }
 
-    private fun archive(arcid: String, profile: Long = 1L): Archive = Archive(
+    private fun archive(arcid: String, profile: Long = 1L): Archive = testArchive(
         arcid = arcid,
         title = "Title $arcid",
-        tags = emptyMap(),
         pagecount = 10,
-        progress = 0,
-        extension = "zip",
         filename = "$arcid.zip",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = profile,
     )
 

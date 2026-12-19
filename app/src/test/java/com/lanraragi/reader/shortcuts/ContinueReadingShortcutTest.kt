@@ -2,11 +2,11 @@ package com.lanraragi.reader.shortcuts
 
 import android.content.Context
 import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.withAppLock
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -37,11 +37,7 @@ class ContinueReadingShortcutTest {
         context = ApplicationProvider.getApplicationContext()
         // putHistoryInfo -> trimHistory reads SharedPreferences-backed settings
         com.lanraragi.reader.Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         historyRepository = HistoryRepository(db.archiveLocalStateDao(), db)
     }
 
@@ -51,10 +47,14 @@ class ContinueReadingShortcutTest {
         db.close()
     }
 
-    private fun archive(arcid: String, profileId: Long, title: String) = Archive(
-        arcid = arcid, title = title, tags = emptyMap(), pagecount = 10, progress = 3,
-        extension = "zip", filename = "f.zip", thumbnailUrl = "", rating = 0f,
-        isnew = false, lastreadtime = 100L, summary = null, serverProfileId = profileId,
+    private fun archive(arcid: String, profileId: Long, title: String) = testArchive(
+        arcid = arcid,
+        title = title,
+        pagecount = 10,
+        progress = 3,
+        filename = "f.zip",
+        lastreadtime = 100L,
+        serverProfileId = profileId,
     )
 
     @Test

@@ -1,14 +1,14 @@
 package com.lanraragi.reader.server
 
-import com.lanraragi.reader.installActiveServer
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -38,9 +38,7 @@ class ServerConnectionsTest {
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         repo = ProfileRepository(db.miscDao())
         scope = containedTestScope()
         val prefs = ctx.getSharedPreferences("lrr_test_prefs", Context.MODE_PRIVATE)

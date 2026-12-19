@@ -47,9 +47,14 @@ object ContinueReadingLauncher {
                             .getArchiveSnapshot(arcid, profileId)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                // A read that failed says nothing about the target: keep the
+                // shortcut for the next try, as the tank branch below does.
                 Log.e(TAG, "continue-reading snapshot load failed", e)
-                null
+                Toast.makeText(activity, friendlyError(activity, e), Toast.LENGTH_SHORT).show()
+                return@launch
             }
             if (archive == null) {
                 ContinueReadingShortcut.remove(activity)

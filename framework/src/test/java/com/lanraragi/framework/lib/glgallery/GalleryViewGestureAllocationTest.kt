@@ -3,6 +3,7 @@ package com.lanraragi.framework.lib.glgallery
 import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,6 +21,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GalleryViewGestureAllocationTest {
+
+    @get:Rule
+    val renderThread = RenderThreadRule()
 
     private lateinit var harness: GalleryViewHarness
     private val canvas get() = harness.canvas

@@ -1,8 +1,8 @@
 package com.lanraragi.reader.reading
 
 import com.lanraragi.reader.awaitRequest
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.server.ServerCapabilityCache
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -57,10 +57,12 @@ class NextArchiveResolverTest {
         anchorArcid = anchor, anchorIndex = index,
     )
 
-    private fun localArchive(arcid: String) = Archive(
-        arcid = arcid, title = "t", tags = emptyMap(), pagecount = 5, progress = 0,
-        extension = "zip", filename = "f", thumbnailUrl = "", rating = 0f,
-        isnew = false, lastreadtime = 0L, summary = null, serverProfileId = 3L,
+    private fun localArchive(arcid: String) = testArchive(
+        arcid = arcid,
+        title = "t",
+        pagecount = 5,
+        filename = "f",
+        serverProfileId = 3L,
     )
 
     @Test

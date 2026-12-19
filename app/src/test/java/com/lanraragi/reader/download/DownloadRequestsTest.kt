@@ -8,6 +8,7 @@ import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadRequests.Feedback
 import com.lanraragi.reader.download.DownloadRequests.LabelDecision
 import com.lanraragi.reader.download.DownloadRequests.Outcome
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -28,8 +29,11 @@ class DownloadRequestsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val sent = mutableListOf<Intent>()
 
-    private fun archive(arcid: String) = Archive(
-        arcid, "T $arcid", emptyMap(), 3, 0, "zip", "$arcid.zip", "", 0f, false, 0L, null, 1L,
+    private fun archive(arcid: String) = testArchive(
+        arcid = arcid,
+        title = "T $arcid",
+        pagecount = 3,
+        filename = "$arcid.zip",
     )
 
     private fun enqueue(

@@ -4,10 +4,17 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.lanraragi.framework.lib.glview.util.GalleryUtils
+import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.server.SecureCredentialStore
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import org.junit.rules.ExternalResource
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadow.api.Shadow
 import java.io.File
@@ -76,4 +83,93 @@ internal inline fun <T> withAppLock(context: Context, block: () -> T): T {
     } finally {
         SecureCredentialStore.clear()
     }
+}
+
+/**
+ * An empty in-memory [AppDatabase] that may be queried on the main thread.
+ * With [inlineExecutors] its queries and transactions run on the calling
+ * thread, so a write is finished and its observers are told when the call
+ * returns; without, Room's own executors run them. [configure] adds what one
+ * test needs on top (its own executors, a query callback).
+ */
+fun inMemoryAppDatabase(
+    context: Context,
+    inlineExecutors: Boolean = true,
+    configure: RoomDatabase.Builder<AppDatabase>.() -> Unit = {},
+): AppDatabase = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+    .allowMainThreadQueries()
+    .apply {
+        if (inlineExecutors) {
+            setQueryExecutor { it.run() }
+            setTransactionExecutor { it.run() }
+        }
+    }
+    .apply(configure)
+    .build()
+
+/**
+ * An [Archive] for a test. Only [arcid] is required; left alone, the rest is
+ * an untitled, unread, unrated zip of no pages on server profile 1.
+ */
+fun testArchive(
+    arcid: String,
+    title: String = "",
+    tags: Map<String, List<String>> = emptyMap(),
+    pagecount: Int = 0,
+    progress: Int = 0,
+    extension: String = "zip",
+    filename: String = "",
+    thumbnailUrl: String = "",
+    rating: Float = 0f,
+    isnew: Boolean = false,
+    lastreadtime: Long = 0L,
+    summary: String? = null,
+    serverProfileId: Long = 1L,
+): Archive = Archive(
+    arcid = arcid,
+    title = title,
+    tags = tags,
+    pagecount = pagecount,
+    progress = progress,
+    extension = extension,
+    filename = filename,
+    thumbnailUrl = thumbnailUrl,
+    rating = rating,
+    isnew = isnew,
+    lastreadtime = lastreadtime,
+    summary = summary,
+    serverProfileId = serverProfileId,
+)
+
+/**
+ * Makes the test thread the render thread for one test, then
+ * [resetReaderStatics]. ReaderTestGallery refuses to be built without it.
+ */
+class ReaderStaticsRule : ExternalResource() {
+    override fun before() {
+        GalleryUtils.setRenderThread()
+        active = true
+    }
+
+    override fun after() {
+        active = false
+        resetReaderStatics()
+    }
+
+    internal companion object {
+        @Volatile
+        var active = false
+    }
+}
+
+/**
+ * Puts back what reader tests set for the whole process, for the next test
+ * class in the sandbox: the screen size [Image] samples for (0 x 0, not
+ * known) and the render thread, which becomes a thread that has ended, so
+ * that no later test thread passes for it.
+ */
+fun resetReaderStatics() {
+    Image.screenWidth = 0
+    Image.screenHeight = 0
+    Thread { GalleryUtils.setRenderThread() }.apply { start(); join() }
 }

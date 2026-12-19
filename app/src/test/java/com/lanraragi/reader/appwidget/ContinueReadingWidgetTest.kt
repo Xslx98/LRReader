@@ -4,7 +4,6 @@ import android.content.Context
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.dao.AppDatabase
@@ -14,8 +13,11 @@ import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.dao.toArchiveJson
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.security.AppLockCredentials
+import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,8 +27,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.lanraragi.reader.server.SecureCredentialStore
-import com.lanraragi.reader.security.AppLockCredentials
 
 /**
  * Rendering + content-selection contract of the continue-reading widget
@@ -48,11 +48,7 @@ class ContinueReadingWidgetTest {
         context = ApplicationProvider.getApplicationContext()
         // putHistoryInfo -> trimHistory reads SharedPreferences-backed settings
         com.lanraragi.reader.Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         historyRepository = HistoryRepository(db.archiveLocalStateDao(), db)
         profileRepository = ProfileRepository(db.miscDao())
     }
@@ -74,10 +70,13 @@ class ContinueReadingWidgetTest {
         title: String,
         pagecount: Int = 10,
         progress: Int = 3,
-    ) = Archive(
-        arcid = arcid, title = title, tags = emptyMap(), pagecount = pagecount,
-        progress = progress, extension = "zip", filename = "f.zip", thumbnailUrl = "",
-        rating = 0f, isnew = false, lastreadtime = 100L, summary = null,
+    ) = testArchive(
+        arcid = arcid,
+        title = title,
+        pagecount = pagecount,
+        progress = progress,
+        filename = "f.zip",
+        lastreadtime = 100L,
         serverProfileId = profileId,
     )
 

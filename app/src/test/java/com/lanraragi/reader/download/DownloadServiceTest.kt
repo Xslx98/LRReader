@@ -13,10 +13,9 @@ import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.toArchive
-import com.lanraragi.reader.security.AppLockCredentials
-import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.settings.SecuritySettings
+import com.lanraragi.reader.withAppLock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -498,18 +497,6 @@ class DownloadServiceTest {
         return listOf(progress) + summaries
     }
 
-    private fun withAppLock(block: () -> Unit) {
-        SecureCredentialStore.initializeForTesting(
-            context.getSharedPreferences("download_service_redact_test", Context.MODE_PRIVATE)
-        )
-        try {
-            AppLockCredentials.setPattern("0123")
-            block()
-        } finally {
-            SecureCredentialStore.clear()
-        }
-    }
-
     @Test
     fun notifications_nameTheDownload() {
         assertFalse(SecuritySettings.isLockEnabled())
@@ -522,7 +509,7 @@ class DownloadServiceTest {
     }
 
     @Test
-    fun notifications_withAnAppLock_neverNameTheDownload() = withAppLock {
+    fun notifications_withAnAppLock_neverNameTheDownload() = withAppLock(context) {
         for (endState in listOf(DownloadState.FINISH, DownloadState.FAILED)) {
             val shown = progressAndDoneNotifications(endState)
 
@@ -570,7 +557,7 @@ class DownloadServiceTest {
     }
 
     @Test
-    fun progressAndNetworkWait_withAnAppLock_neverNameTheDownload() = withAppLock {
+    fun progressAndNetworkWait_withAnAppLock_neverNameTheDownload() = withAppLock(context) {
         for (notification in progressThenWaitingNotifications()) {
             assertEquals(context.getString(R.string.download_service), title(notification))
             assertFalse(shownText(notification), "Private" in shownText(notification))
@@ -587,7 +574,7 @@ class DownloadServiceTest {
     }
 
     @Test
-    fun aTankMember_withAnAppLock_showsNeitherItsTitleNorTheTanksName() = withAppLock {
+    fun aTankMember_withAnAppLock_showsNeitherItsTitleNorTheTanksName() = withAppLock(context) {
         for (notification in progressThenWaitingNotifications(tank = "Secret Series")) {
             assertEquals(context.getString(R.string.download_service), title(notification))
             val shown = shownText(notification)

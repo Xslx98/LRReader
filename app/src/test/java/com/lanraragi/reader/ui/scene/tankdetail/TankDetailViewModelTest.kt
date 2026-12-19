@@ -1,52 +1,47 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
-import com.lanraragi.reader.installActiveServer
-import com.lanraragi.reader.stubAppModule
-import com.lanraragi.reader.stubNetworkModule
-import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.event.AppEventBus
-import com.lanraragi.reader.event.ArchiveDeletedEvent
-import com.lanraragi.reader.collectInto
-import com.lanraragi.reader.awaitViewModelIdle
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
+import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.awaitViewModelIdle
+import com.lanraragi.reader.collectInto
 import com.lanraragi.reader.cover.TankCoverCacheStamp
-import com.lanraragi.reader.server.ServerSession
-import com.lanraragi.reader.server.SecureCredentialStore
-import com.lanraragi.reader.server.ServerCapabilityCache
-import com.lanraragi.reader.server.TankoubonSupportGate
-import com.lanraragi.reader.tankoubon.TankRepository
-import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.domain.TagGroup
-import androidx.room.Room
-import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.HistoryRepository
+import com.lanraragi.reader.domain.TagGroup
 import com.lanraragi.reader.download.TankMembershipSync
+import com.lanraragi.reader.event.AppEventBus
+import com.lanraragi.reader.event.ArchiveDeletedEvent
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.module.IDataModule
-import kotlinx.coroutines.runBlocking
+import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.server.ServerCapabilityCache
+import com.lanraragi.reader.server.ServerSession
+import com.lanraragi.reader.server.TankoubonSupportGate
+import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.tankoubon.TankRepository
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.scene.tankdetail.TankDetailViewModel.LoadState
 import com.lanraragi.reader.ui.scene.tankdetail.TankDetailViewModel.OfflineTank
-import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -63,6 +58,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * [TankDetailViewModel] load contract (spec 2026-09-22 §4, plan A-1):
@@ -473,7 +472,7 @@ class TankDetailViewModelTest {
     fun load_fetchFailure_opensTheDownloadedCopyOfItsOwnServerOnly() {
         fullStatus = 500
         Settings.initialize(ctx)
-        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         try {
             val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db)
             val history = HistoryRepository(db.archiveLocalStateDao(), db)
@@ -787,10 +786,12 @@ class TankDetailViewModelTest {
         assertEquals(0, deletes.get())
     }
 
-    private fun archive(id: String, title: String, pages: Int) = Archive(
-        arcid = id, title = title, tags = emptyMap(), pagecount = pages, progress = 0,
-        extension = "zip", filename = "$id.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = 0L, summary = null, serverProfileId = 0L,
+    private fun archive(id: String, title: String, pages: Int) = testArchive(
+        arcid = id,
+        title = title,
+        pagecount = pages,
+        filename = "$id.zip",
+        serverProfileId = 0L,
     )
 
     private companion object {

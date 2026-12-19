@@ -1,39 +1,39 @@
 package com.lanraragi.reader.ui.scene
 
-import com.lanraragi.reader.containedTestScope
-import com.lanraragi.reader.server.ProfileLookupCache
-import kotlinx.coroutines.cancel
-import com.lanraragi.reader.awaitRequest
-import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.awaitViewModelIdle
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
+import com.lanraragi.reader.awaitRequest
+import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.awaitViewModelIdle
+import com.lanraragi.reader.client.api.LRRCleartextRefusedException
+import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.MiscRoomDao
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.module.AppProxySelector
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.module.INetworkModule
 import com.lanraragi.reader.module.NetworkMonitor
-import com.lanraragi.reader.module.AppProxySelector
-import com.lanraragi.reader.server.ServerSession
+import com.lanraragi.reader.server.ProfileLookupCache
 import com.lanraragi.reader.server.SecureCredentialStore
-import com.lanraragi.reader.client.api.LRRCleartextRefusedException
+import com.lanraragi.reader.server.ServerSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -87,11 +87,7 @@ class ServerConfigViewModelTest {
         SecureCredentialStore.initialize(context)
         SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_sc_test", Context.MODE_PRIVATE))
 
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         server = MockWebServer()
         server.start()

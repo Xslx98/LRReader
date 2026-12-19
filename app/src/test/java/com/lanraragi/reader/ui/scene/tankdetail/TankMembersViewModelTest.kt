@@ -1,31 +1,28 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
-import com.lanraragi.reader.cover.CoverCropStore
-import com.lanraragi.reader.installActiveServer
-import com.lanraragi.reader.stubAppModule
-import com.lanraragi.reader.stubNetworkModule
-import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.event.AppEventBus
-import com.lanraragi.reader.event.ArchiveDeletedEvent
-import com.lanraragi.reader.collectInto
-import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
-import com.lanraragi.reader.tankoubon.TankRepository
-import com.lanraragi.reader.awaitViewModelIdle
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.server.ServerSession
+import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.awaitViewModelIdle
+import com.lanraragi.reader.collectInto
+import com.lanraragi.reader.cover.CoverCropStore
+import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.download.TankMembershipSync
+import com.lanraragi.reader.event.AppEventBus
+import com.lanraragi.reader.event.ArchiveDeletedEvent
+import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerCapabilityCache
+import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.TankoubonSupportGate
-import com.lanraragi.reader.download.TankMembershipSync
-import com.lanraragi.reader.ui.scene.tankdetail.TankMembersViewModel.TankDetailUiEvent
+import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
+import com.lanraragi.reader.tankoubon.TankRepository
 import com.lanraragi.reader.ui.list.ListScreenState
-import com.lanraragi.reader.domain.Archive
-import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
+import com.lanraragi.reader.ui.scene.tankdetail.TankMembersViewModel.TankDetailUiEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +50,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /**
  * [TankMembersViewModel] reorder contract (spec 2026-09-21 §2/§4):
@@ -270,7 +270,15 @@ class TankMembersViewModelTest {
         assertEquals(listOf(ID_EP1, ID_EP2, ID_EXTRA), vm.members.map { it.arcid })
         assertEquals(listOf(ID_EP1, ID_EP2, ID_EXTRA), vm.memberIds)
         awaitViewModelIdle(vm)
-        assertTrue("non-undoable reorders emit no OrderApplied", events.none { it is TankDetailUiEvent.OrderApplied })
+        // Events arrive in order, so one sent now is behind anything the reorder sent:
+        // sorting the sorted list answers at once.
+        vm.sortByTitle()
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(
+            "a non-undoable reorder offers no undo",
+            listOf<TankDetailUiEvent>(TankDetailUiEvent.ShowSuccess(R.string.tank_already_sorted)),
+            events.toList(),
+        )
     }
 
     /**
@@ -389,10 +397,29 @@ class TankMembersViewModelTest {
 
         vm.sortByTitle()
 
-        awaitUntil { events.any { it is TankDetailUiEvent.ShowError } }
+        awaitUntil { events.isNotEmpty() }
         awaitUntil { vm.members.map { it.arcid } == listOf(ID_EP2, ID_EXTRA, ID_EP1) }
         assertEquals(listOf(ID_EP2, ID_EXTRA, ID_EP1), vm.memberIds)
-        assertTrue(events.none { it is TankDetailUiEvent.OrderApplied })
+        // The undo offer of a success would have been sent before the error.
+        assertEquals(
+            listOf<TankDetailUiEvent>(TankDetailUiEvent.ShowError(ctx.getString(R.string.tank_reorder_failed))),
+            events.toList(),
+        )
+    }
+
+    @Test
+    fun applyOrder_onALockedTank_saysTheTankIsBusy() {
+        putStatus = 423
+        val vm = loadedVm()
+        val events = vm.uiEvent.collectInto(eventScope)
+
+        vm.sortByTitle()
+
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(
+            listOf<TankDetailUiEvent>(TankDetailUiEvent.ShowError(ctx.getString(R.string.tank_locked))),
+            events.toList(),
+        )
     }
 
     @Test

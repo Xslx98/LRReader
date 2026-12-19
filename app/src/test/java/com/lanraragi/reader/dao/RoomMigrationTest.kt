@@ -1,8 +1,8 @@
 package com.lanraragi.reader.dao
 
-import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -31,10 +31,7 @@ class RoomMigrationTest {
 
     @Before
     fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(
-            ApplicationProvider.getApplicationContext(),
-            AppDatabase::class.java
-        ).allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(ApplicationProvider.getApplicationContext(), inlineExecutors = false)
         sqliteDb = db.openHelper.writableDatabase
     }
 

@@ -15,17 +15,19 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.reader.R
+import com.lanraragi.reader.ReaderStaticsRule
 import com.lanraragi.reader.Settings
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.NextArchiveResolver
 import com.lanraragi.reader.reading.ReadingContext
 import com.lanraragi.reader.reading.ReadingContextStore
+import com.lanraragi.reader.testArchive
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -51,6 +53,9 @@ import java.time.Duration
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReaderContinuationKeyTest {
+
+    @get:Rule
+    val readerStatics = ReaderStaticsRule()
 
     /**
      * Stands in for GalleryActivity: the panel over a page, and the reader's
@@ -333,10 +338,12 @@ class ReaderContinuationKeyTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun archive(arcid: String = ARCID) = Archive(
-        arcid = arcid, title = "t", tags = emptyMap(), pagecount = 3, progress = 0,
-        extension = "zip", filename = "f", thumbnailUrl = "", rating = 0f,
-        isnew = false, lastreadtime = 0L, summary = null, serverProfileId = 3L,
+    private fun archive(arcid: String = ARCID) = testArchive(
+        arcid = arcid,
+        title = "t",
+        pagecount = 3,
+        filename = "f",
+        serverProfileId = 3L,
     )
 
     private companion object {

@@ -2,6 +2,7 @@ package com.lanraragi.framework.lib.glgallery
 
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -18,6 +19,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GalleryViewJumpLandingTest(private val layoutMode: Int) {
+
+    @get:Rule
+    val renderThread = RenderThreadRule()
 
     /** Every report in order, as "landed first-last #token", "spread first-last" or "index i". */
     private class RecordingListener : RecordingGalleryListener() {

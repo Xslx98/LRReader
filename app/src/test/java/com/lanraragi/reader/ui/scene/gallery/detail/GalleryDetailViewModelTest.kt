@@ -2,17 +2,12 @@ package com.lanraragi.reader.ui.scene.gallery.detail
 
 import androidx.collection.LruCache
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.server.ServerConnection
-import java.util.concurrent.atomic.AtomicInteger
-import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.domain.ArchiveDetail
-import com.lanraragi.reader.module.IDataModule
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import com.lanraragi.reader.domain.FavoriteState
 import com.lanraragi.reader.archive.ArchiveRatingWriter
+import com.lanraragi.reader.domain.ArchiveDetail
+import com.lanraragi.reader.domain.FavoriteState
+import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.server.ServerConnection
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,27 +15,23 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Unit tests of [GalleryDetailViewModel]; each detail scene owns its instance. */
 class GalleryDetailViewModelTest {
 
-    private fun archive(arcid: String) = Archive(
+    private fun archive(arcid: String) = testArchive(
         arcid = arcid,
         title = "title-$arcid",
-        tags = emptyMap(),
-        pagecount = 0,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = 0L,
     )
 
@@ -183,11 +174,7 @@ class GalleryDetailViewModelTest {
         val server = CompletableDeferred<ServerConnection>()
         val writes = AtomicInteger(0)
         val shown = ArchiveDetail(
-            archive = Archive(
-                arcid = "rateTok", title = "t", tags = emptyMap(), pagecount = 0, progress = 0, extension = "",
-                filename = "", thumbnailUrl = "", rating = 2f, isnew = false, lastreadtime = 0L, summary = null,
-                serverProfileId = 0L,
-            ),
+            archive = testArchive(arcid = "rateTok", title = "t", extension = "", rating = 2f, serverProfileId = 0L),
             tagGroups = emptyList(), language = null, size = null,
         )
         val key = GalleryDetailViewModel.detailCacheKey(0L, "rateTok")

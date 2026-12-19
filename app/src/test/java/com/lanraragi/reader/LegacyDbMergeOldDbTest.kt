@@ -6,8 +6,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
-import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.ArchiveLocalStateJson
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.dao.legacy.LegacyDb
 import com.lanraragi.reader.domain.Archive
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -21,7 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.lanraragi.reader.dao.legacy.LegacyDb
 
 /**
  * Tests for [LegacyDb.mergeOldDB] after W1-7: the legacy SQLite-to-Room merge is now
@@ -47,11 +47,7 @@ class LegacyDbMergeOldDbTest {
 
         // In-memory Room DB injected directly into LegacyDb.sDatabase via reflection,
         // bypassing LegacyDb.initialize() (which depends on Settings).
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
 
         val dbField = LegacyDb::class.java.getDeclaredField("sDatabase")
         dbField.isAccessible = true

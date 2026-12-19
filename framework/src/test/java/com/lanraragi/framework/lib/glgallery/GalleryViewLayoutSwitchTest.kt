@@ -3,6 +3,7 @@ package com.lanraragi.framework.lib.glgallery
 import android.graphics.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -18,6 +19,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GalleryViewLayoutSwitchTest {
+
+    @get:Rule
+    val renderThread = RenderThreadRule()
 
     private val listener = RecordingGalleryListener()
     private lateinit var harness: GalleryViewHarness

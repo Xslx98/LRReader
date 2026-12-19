@@ -1,7 +1,6 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
@@ -9,10 +8,11 @@ import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubDataModule
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -46,11 +46,7 @@ class ReadingSnapshotRecorderTest {
     @Before
     fun setUp() {
         Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         history = HistoryRepository(db.archiveLocalStateDao(), db)
     }
 
@@ -97,10 +93,13 @@ class ReadingSnapshotRecorderTest {
         assertEquals(emptyList<Throwable>(), uncaught)
     }
 
-    private fun archive(progress: Int) = Archive(
-        arcid = ARCID, title = "T", tags = emptyMap(), pagecount = 100, progress = progress,
-        extension = "zip", filename = "f.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = 0L, serverProfileId = PROFILE,
+    private fun archive(progress: Int) = testArchive(
+        arcid = ARCID,
+        title = "T",
+        pagecount = 100,
+        progress = progress,
+        filename = "f.zip",
+        serverProfileId = PROFILE,
     )
 
     private companion object {

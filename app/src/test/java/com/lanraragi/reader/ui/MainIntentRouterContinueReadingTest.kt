@@ -1,25 +1,19 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
-import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.scene.Announcer
 import com.lanraragi.reader.AppStateResetRule
-import com.lanraragi.reader.R
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
 import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.dao.ProfileRepository
-import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
-import com.lanraragi.reader.stubDataModule
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -42,9 +36,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  * The consumer of the continue-reading deep link the widget and the launcher
  * shortcut send ([ContinueReadingWidget.continueIntent]): [MainIntentRouter]
  * hands the archive and its profile to [ContinueReadingLauncher] and still
- * builds the default scene stack underneath. The launcher's own outcomes
- * (reader intent, stale target) are covered by its test; here its first
- * steps, the lookups in Room, show what it was handed.
+ * builds the default scene stack underneath. What the launcher does with a
+ * target (the reader it opens, a stale target, a tank) is its own test's;
+ * here the reader's archive only tells which history row the router asked
+ * for. The link arriving over the lock screen is MainActivityGateDeepLinkTest's.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -53,7 +48,7 @@ class MainIntentRouterContinueReadingTest {
     @get:Rule val appState = AppStateResetRule()
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private lateinit var db: AppDatabase
+    private lateinit var fixture: ContinueReadingFixture
     private lateinit var activity: AppCompatActivity
     private lateinit var router: MainIntentRouter
     private val started = ArrayList<Announcer>()
@@ -73,19 +68,14 @@ class MainIntentRouterContinueReadingTest {
     @Before
     fun setUp() {
         Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryCallback({ _, args -> queryArgs.addAll(args) }, { it.run() })
-            .build()
-        val history = HistoryRepository(db.archiveLocalStateDao(), db)
-        val profiles = ProfileRepository(db.miscDao())
-        ServiceRegistry.initializeForTest(
-            data = object : IDataModule by stubDataModule() {
-                override val historyRepository = history
-                override val profileRepository = profiles
+        fixture = ContinueReadingFixture(
+            context,
+            inMemoryAppDatabase(context, inlineExecutors = false) {
+                setQueryCallback({ _, args -> queryArgs.addAll(args) }, { it.run() })
             },
         )
-        runBlocking { profiles.insert(ServerProfile(id = PROFILE, name = "Home", url = "http://192.168.0.2:3000")) }
+        fixture.addProfile("Home", PROFILE)
+        fixture.addProfile("Away", OTHER_PROFILE)
         queryArgs.clear()
         activity = Robolectric.buildActivity(AppCompatActivity::class.java).get()
         router = MainIntentRouter(activity, stage)
@@ -94,21 +84,32 @@ class MainIntentRouterContinueReadingTest {
     @After
     fun tearDown() {
         awaitUntil { activity.lifecycleScope.coroutineContext.job.children.none() }
-        db.close()
+        fixture.close()
     }
 
     private fun startedScenes(): List<Class<*>> = started.map { it.clazz }
 
+    /** [arcid] was read on [profile]; [pages] tells the rows apart in what the reader is opened with. */
+    private fun read(arcid: String, profile: Long, pages: Int) = runBlocking {
+        fixture.history.putHistoryInfo(
+            testArchive(arcid = arcid, title = "Book", pagecount = pages, progress = 1, serverProfileId = profile),
+        )
+    }
+
     @Test(timeout = 30_000)
-    fun `the deep link hands its archive and profile to the launcher over the default stack`() {
+    fun `the deep link hands its archive and its profile to the launcher, over the default stack`() {
+        // The same archive on another server, and another archive on the link's server.
+        read(ARCID, PROFILE, pages = 10)
+        read(ARCID, OTHER_PROFILE, pages = 20)
+        read(OTHER_ARCID, PROFILE, pages = 30)
+
         router.onUnrecognizedIntent(ContinueReadingWidget.continueIntent(context, ARCID, PROFILE))
 
         assertEquals("the main list is under the reader", listOf<Class<*>>(GalleryListScene::class.java), startedScenes())
-        // No history row for the archive: the launcher looked both up and
-        // reports the target as gone.
-        awaitUntil { ShadowToast.getTextOfLatestToast() == context.getString(R.string.continue_reading_unavailable) }
-        assertTrue("the profile lookup used the link's profile: $queryArgs", PROFILE in queryArgs)
-        assertTrue("the history lookup used the link's archive: $queryArgs", ARCID in queryArgs)
+        awaitUntil(message = "the reader was never started") { shadowOf(activity).peekNextStartedActivity() != null }
+        val reader = shadowOf(activity).nextStartedActivity
+        val opened = IntentCompat.getParcelableExtra(reader, GalleryActivity.KEY_ARCHIVE, Archive::class.java)!!
+        assertEquals(Triple(ARCID, PROFILE, 10), Triple(opened.arcid, opened.serverProfileId, opened.pagecount))
     }
 
     @Test
@@ -142,6 +143,8 @@ class MainIntentRouterContinueReadingTest {
 
     private companion object {
         const val PROFILE = 7L
+        const val OTHER_PROFILE = 8L
         val ARCID = "d".repeat(40)
+        val OTHER_ARCID = "e".repeat(40)
     }
 }

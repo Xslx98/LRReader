@@ -1,7 +1,7 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import com.lanraragi.reader.R
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListState.Companion.edited
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListState.Companion.failed
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListState.Companion.pageLoaded
@@ -15,10 +15,12 @@ import org.junit.Test
 /** The gallery list's paging state: every change is one pure step. */
 class GalleryListStateTest {
 
-    private fun row(id: Int) = Archive(
-        arcid = "%040d".format(id), title = "t$id", tags = emptyMap(), pagecount = 1, progress = 0,
-        extension = "zip", filename = "f$id.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = 0L, summary = null, serverProfileId = 0L,
+    private fun row(id: Int) = testArchive(
+        arcid = "%040d".format(id),
+        title = "t$id",
+        pagecount = 1,
+        filename = "f$id.zip",
+        serverProfileId = 0L,
     )
 
     private fun rows(range: IntRange) = range.map(::row)

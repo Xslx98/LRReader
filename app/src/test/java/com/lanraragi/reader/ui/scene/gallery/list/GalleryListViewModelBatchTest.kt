@@ -1,28 +1,28 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
-import com.lanraragi.reader.installActiveServer
-import com.lanraragi.reader.archive.BatchOp
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
+import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.archive.BatchOp
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
-import com.lanraragi.reader.stubAppModule
-import com.lanraragi.reader.stubNetworkModule
-import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.domain.Tankoubon
 import com.lanraragi.reader.event.AppEventBus
+import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerConnection
-import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.domain.Tankoubon
+import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import com.lanraragi.reader.tankoubon.TankListCache
 import com.lanraragi.reader.tankoubon.TankMemberPlacement
 import com.lanraragi.reader.tankoubon.TankMembershipService
 import com.lanraragi.reader.tankoubon.TankRecentStore
 import com.lanraragi.reader.tankoubon.TankRepository
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -145,19 +145,12 @@ class GalleryListViewModelBatchTest {
         .addHeader("Content-Type", "application/json")
         .setBody(body)
 
-    private fun archiveOf(arcid: String, title: String = "Title-${arcid.take(4)}") = Archive(
+    private fun archiveOf(arcid: String, title: String = "Title-${arcid.take(4)}") = testArchive(
         arcid = arcid,
         title = title,
-        tags = emptyMap(),
         pagecount = 1,
-        progress = 0,
-        extension = "zip",
         filename = "t.zip",
-        thumbnailUrl = "",
-        rating = 0f,
         isnew = true,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = 0L,
     )
 

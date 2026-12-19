@@ -1,15 +1,12 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.domain.Archive
-import java.util.concurrent.Executor
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +25,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * [ReadingHistoryService]: a history edit the user started finishes even
@@ -55,11 +55,10 @@ class ReadingHistoryServiceTest {
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         Settings.initialize(ctx)
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor(gate)
-            .setTransactionExecutor(gate)
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false) {
+            setQueryExecutor(gate)
+            setTransactionExecutor(gate)
+        }
         repository = HistoryRepository(db.archiveLocalStateDao(), db)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         // No active server left over from an earlier test class (the registry outlives it).
@@ -109,19 +108,10 @@ class ReadingHistoryServiceTest {
 
     private fun put(arcid: String, title: String) = runBlocking { repository.putHistoryInfo(archive(arcid, title)) }
 
-    private fun archive(arcid: String, title: String) = Archive(
+    private fun archive(arcid: String, title: String) = testArchive(
         arcid = arcid,
         title = title,
-        tags = emptyMap(),
-        pagecount = 0,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = 0L,
     )
 }

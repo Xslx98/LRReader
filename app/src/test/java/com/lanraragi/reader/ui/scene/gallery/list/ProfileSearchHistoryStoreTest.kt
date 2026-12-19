@@ -1,11 +1,11 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.SearchHistoryRepository
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -40,11 +40,7 @@ class ProfileSearchHistoryStoreTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         repo = SearchHistoryRepository(db.browsingDao(), db, now = { ++now })
         store = ProfileSearchHistoryStore(scope, repo) { profileId }
     }

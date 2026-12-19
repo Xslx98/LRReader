@@ -1,10 +1,10 @@
 package com.lanraragi.reader.download
 
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.lanraragi.reader.dao.DownloadState
 
 /**
  * Pure "fill the tank" split shared by the tank detail overflow, the
@@ -14,8 +14,11 @@ import com.lanraragi.reader.dao.DownloadState
  */
 class TankFillDispatcherTest {
 
-    private fun archive(arcid: String) = Archive(
-        arcid, "T $arcid", emptyMap(), 3, 0, "zip", "$arcid.zip", "", 0f, false, 0L, null, 1L,
+    private fun archive(arcid: String) = testArchive(
+        arcid = arcid,
+        title = "T $arcid",
+        pagecount = 3,
+        filename = "$arcid.zip",
     )
 
     @Test
@@ -55,8 +58,11 @@ class TankFillDispatcherTest {
 /** Member resolution for an INCOMPLETE card: present rows + fetched missing ones, tank order kept. */
 class TankFillDispatcherResolveTest {
 
-    private fun archive(arcid: String) = Archive(
-        arcid, "T $arcid", emptyMap(), 3, 0, "zip", "$arcid.zip", "", 0f, false, 0L, null, 1L,
+    private fun archive(arcid: String) = testArchive(
+        arcid = arcid,
+        title = "T $arcid",
+        pagecount = 3,
+        filename = "$arcid.zip",
     )
 
     @Test

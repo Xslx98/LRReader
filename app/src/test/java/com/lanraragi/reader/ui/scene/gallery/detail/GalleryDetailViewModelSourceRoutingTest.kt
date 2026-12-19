@@ -3,26 +3,25 @@ package com.lanraragi.reader.ui.scene.gallery.detail
 import android.content.Context
 import androidx.collection.LruCache
 import androidx.lifecycle.viewModelScope
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
-import com.lanraragi.reader.download.DownloadManager
-import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.domain.FavoriteState
+import com.lanraragi.reader.download.DownloadManager
 import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.event.ArchiveDeletedEvent
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.server.OrphanProfileException
 import com.lanraragi.reader.server.ProfileLookupCache
@@ -33,12 +32,7 @@ import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubDataModule
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.tankoubon.TankListCache
-import java.io.File
-import java.net.ConnectException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,6 +57,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.net.ConnectException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The detail request of an archive whose source server is not the active one
@@ -136,7 +136,7 @@ class GalleryDetailViewModelSourceRoutingTest {
         SecureCredentialStore.initialize(ctx)
         SecureCredentialStore.initializeForTesting(prefs)
 
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         val repo = ProfileRepository(db.miscDao())
         scope = containedTestScope()
         val lookup = ProfileLookupCache(repo, scope)
@@ -176,19 +176,10 @@ class GalleryDetailViewModelSourceRoutingTest {
         sourceServer.shutdown()
     }
 
-    private fun navArchive(profileId: Long) = Archive(
+    private fun navArchive(profileId: Long) = testArchive(
         arcid = ARCID,
         title = "from nav",
-        tags = emptyMap(),
-        pagecount = 0,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = profileId,
     )
 

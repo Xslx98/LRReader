@@ -1,8 +1,8 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.*
@@ -32,9 +32,7 @@ class ServerProfileDaoTest {
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false)
         dao = db.miscDao()
     }
 

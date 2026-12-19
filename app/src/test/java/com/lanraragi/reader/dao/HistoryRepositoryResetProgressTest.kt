@@ -1,10 +1,11 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,11 +41,7 @@ class HistoryRepositoryResetProgressTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         Settings.initialize(context)
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(context)
         dao = db.archiveLocalStateDao()
         repo = HistoryRepository(dao, db)
     }
@@ -54,20 +51,14 @@ class HistoryRepositoryResetProgressTest {
         db.close()
     }
 
-    private fun archive(arcid: String): Archive = Archive(
+    private fun archive(arcid: String): Archive = testArchive(
         arcid = arcid,
         title = "Title $arcid",
-        tags = emptyMap(),
         pagecount = 42,
         progress = 17,
-        extension = "zip",
         filename = "$arcid.zip",
-        thumbnailUrl = "",
         rating = 4f,
-        isnew = false,
         lastreadtime = 1_600_000_000L,
-        summary = null,
-        serverProfileId = 1L,
     )
 
     private fun decodeStored(row: ArchiveLocalState): Archive =

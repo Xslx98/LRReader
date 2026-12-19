@@ -1,11 +1,10 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.containedTestScope
-import java.util.Collections
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -17,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.Collections
 
 /**
  * [DownloadDbRepository.observeDownloadStates], what the detail page and the
@@ -39,11 +39,7 @@ class DownloadStatesFlowTest {
         // Inline executors and an unconfined collector: every write has been
         // through the flow when it returns, so two writes are never merged
         // into one emission and "no emission" is a fact, not a race.
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(ctx)
         dao = db.archiveLocalStateDao()
         repo = DownloadDbRepository(dao, db.downloadDao(), db, Dispatchers.Unconfined)
     }

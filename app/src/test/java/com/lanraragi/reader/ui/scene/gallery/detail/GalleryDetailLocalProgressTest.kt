@@ -4,11 +4,12 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.reading.ReadingProgressTracker
-import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,19 +55,11 @@ class GalleryDetailLocalProgressTest {
         Dispatchers.resetMain()
     }
 
-    private fun archive(arcid: String, serverProfileId: Long) = Archive(
+    private fun archive(arcid: String, serverProfileId: Long) = testArchive(
         arcid = arcid,
         title = "title-$arcid",
-        tags = emptyMap(),
         pagecount = 50,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = serverProfileId,
     )
 

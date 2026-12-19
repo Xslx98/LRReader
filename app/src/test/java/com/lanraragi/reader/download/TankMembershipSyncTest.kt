@@ -1,15 +1,17 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalStateJson
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -22,7 +24,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.lanraragi.reader.dao.DownloadState
 
 /**
  * Orchestration contract of [TankMembershipSync] over real Room
@@ -64,11 +65,7 @@ class TankMembershipSyncTest {
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         Settings.initialize(ctx)
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        db = inMemoryAppDatabase(ctx)
         downloadDb = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         history = HistoryRepository(db.archiveLocalStateDao(), db)
     }
@@ -88,7 +85,7 @@ class TankMembershipSyncTest {
     private suspend fun putHistory(arcid: String, timeMs: Long) {
         val json = ArchiveLocalStateJson.encodeToString(
             Archive.serializer(),
-            Archive(arcid, "T $arcid", emptyMap(), 10, 0, "zip", "$arcid.zip", "", 0f, false, 0L, null, 1L),
+            testArchive(arcid = arcid, title = "T $arcid", pagecount = 10, filename = "$arcid.zip"),
         )
         db.archiveLocalStateDao().upsertHistory(arcid, 1L, json, timeMs, 0)
     }

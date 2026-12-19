@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
@@ -13,6 +12,7 @@ import com.lanraragi.reader.collectInto
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.QuickSearch
 import com.lanraragi.reader.dao.QuickSearchRepository
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,11 +62,10 @@ class QuickSearchViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
 
         ctx = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor(gate)
-            .setTransactionExecutor(gate)
-            .build()
+        db = inMemoryAppDatabase(ctx, inlineExecutors = false) {
+            setQueryExecutor(gate)
+            setTransactionExecutor(gate)
+        }
 
         eventScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     }
@@ -212,35 +211,27 @@ class QuickSearchViewModelTest {
         assertEquals(listOf("B", "C", "A"), names)
     }
 
+    /** A drop where the drag began, or outside the list, moves nothing and writes nothing. */
     @Test
-    fun moveQuickSearch_samePosition_noChange() {
+    fun moveQuickSearch_toItsOwnPlaceOrOutsideTheList_changesAndWritesNothing() {
         insertQuickSearch("A", time = 100)
         insertQuickSearch("B", time = 200)
-
         val vm = newVm()
         vm.loadQuickSearches()
         awaitUntil { vm.state.value.items.size == 2 }
+        awaitViewModelIdle(vm)
 
-        val before = vm.state.value.items.map { it.name }
-        vm.moveQuickSearch(0, 0)
-        val after = vm.state.value.items.map { it.name }
+        for ((from, to) in listOf(0 to 0, 1 to 1, 0 to 2, 2 to 0, -1 to 1, 1 to -1)) {
+            vm.moveQuickSearch(from, to)
+            awaitViewModelIdle(vm)
 
-        assertEquals("List should not change for same-position move", before, after)
-    }
-
-    @Test
-    fun moveQuickSearch_outOfBounds_noChange() {
-        insertQuickSearch("A", time = 100)
-
-        val vm = newVm()
-        vm.loadQuickSearches()
-        awaitUntil { vm.state.value.items.size == 1 }
-
-        val sizeBefore = vm.state.value.items.size
-        vm.moveQuickSearch(0, 5) // out of bounds
-        val sizeAfter = vm.state.value.items.size
-
-        assertEquals("List should not change for out-of-bounds move", sizeBefore, sizeAfter)
+            assertEquals("move $from to $to", listOf("A", "B"), vm.state.value.items.map { it.name })
+            assertEquals(
+                "move $from to $to was stored",
+                listOf("A" to 100L, "B" to 200L),
+                runBlocking { db.browsingDao().getAllQuickSearch() }.map { it.name to it.time },
+            )
+        }
     }
 
     // ── gallery-list drawer ────────────────────────────────────────

@@ -2,36 +2,24 @@ package com.lanraragi.reader.ui
 
 import android.app.Application
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.R
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.dao.ProfileRepository
-import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.installProfiles
-import com.lanraragi.reader.module.CoroutineModule
-import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.reading.TankSessionSeed
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
-import com.lanraragi.reader.stubDataModule
-import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -46,9 +34,9 @@ import org.robolectric.shadows.ShadowToast
 /**
  * Audit 2026-12-18 T-27 / S-G5: the continue-reading shortcut's deep link.
  * A target whose server profile or history row is gone removes the shortcut
- * and says so instead of opening a reader on nothing (issue #16); a tank
- * resumes as the whole tank, and a server that merely fails to answer keeps
- * the shortcut for the next try.
+ * and says so instead of opening a reader on nothing (issue #16); an archive
+ * opens its reader, a tank resumes as the whole tank, and a server that merely
+ * fails to answer keeps the shortcut for the next try.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -58,10 +46,9 @@ class ContinueReadingLauncherTest {
     val appState = AppStateResetRule()
 
     private val context: Application = ApplicationProvider.getApplicationContext()
-    private lateinit var db: AppDatabase
-    private lateinit var history: HistoryRepository
-    private lateinit var profiles: ProfileRepository
-    private lateinit var server: MockWebServer
+    private lateinit var fixture: ContinueReadingFixture
+    private val history get() = fixture.history
+    private val profiles get() = fixture.profiles
     private lateinit var activity: AppCompatActivity
     private var profileId = 0L
 
@@ -72,49 +59,34 @@ class ContinueReadingLauncherTest {
     fun setUp() {
         Settings.initialize(context)
         ShadowToast.reset()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
-        history = HistoryRepository(db.archiveLocalStateDao(), db)
-        profiles = ProfileRepository(db.miscDao())
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = when {
-                request.path.orEmpty().startsWith("/api/tankoubons/$TANK/full") ->
-                    if (tankStatus == 200) MockResponse().setBody(TANK_JSON) else MockResponse().setResponseCode(tankStatus)
-                else -> MockResponse().setResponseCode(404)
+        fixture = ContinueReadingFixture(context)
+        fixture.answer = { path ->
+            when {
+                !path.startsWith("/api/tankoubons/$TANK/full") -> null
+                tankStatus == 200 -> MockResponse().setBody(TANK_JSON)
+                else -> MockResponse().setResponseCode(tankStatus)
             }
         }
-        server.start()
-        val url = server.url("").toString().removeSuffix("/")
-        profileId = runBlocking { profiles.insert(ServerProfile(name = "Home", url = url, isActive = true)) }
-        ServiceRegistry.initializeForTest(
-            CoroutineModule(),
-            network = stubNetworkModule(OkHttpClient()),
-            data = object : IDataModule by stubDataModule() {
-                override val historyRepository get() = history
-                override val profileRepository get() = profiles
-            },
-        )
-        installProfiles(ServerProfile(profileId, "Home", url, true, true))
+        profileId = fixture.addProfile("Home")
         activity = Robolectric.buildActivity(AppCompatActivity::class.java).get()
     }
 
     @After
     fun tearDown() {
         ShortcutManagerCompat.removeAllDynamicShortcuts(context)
-        server.shutdown()
-        db.close()
+        fixture.close()
     }
 
     private fun read(arcid: String, profile: Long = profileId) = runBlocking {
         history.putHistoryInfo(
-            Archive(
-                arcid = arcid, title = "Book", tags = emptyMap(), pagecount = 10, progress = 3, extension = "zip",
-                filename = "f.zip", thumbnailUrl = "", rating = 0f, isnew = false, lastreadtime = 100L,
-                summary = null, serverProfileId = profile,
+            testArchive(
+                arcid = arcid,
+                title = "Book",
+                pagecount = 10,
+                progress = 3,
+                filename = "f.zip",
+                lastreadtime = 100L,
+                serverProfileId = profile,
             ),
         )
         ContinueReadingShortcut.publish(context, history, arcid, profile)
@@ -150,6 +122,45 @@ class ContinueReadingLauncherTest {
         assertEquals(context.getString(R.string.continue_reading_unavailable), awaitToast())
         assertNull(ContinueReadingShortcut.currentTarget(context))
         assertNull(startedReader())
+    }
+
+    /**
+     * The history cannot be read at all (the database failed): that says
+     * nothing about the target, so the shortcut stays for the next try and
+     * the link ends with a notice on the main list, not as a crash and not
+     * as "no longer exists".
+     */
+    @Test
+    fun aHistoryThatCannotBeRead_keepsTheShortcut_andOpensNothing() {
+        read(ARCID)
+        fixture.historyFailure = SQLiteException("disk I/O error")
+
+        ContinueReadingLauncher.open(activity, ARCID, profileId)
+
+        val notice = awaitToast()
+        assertNotEquals(context.getString(R.string.continue_reading_unavailable), notice)
+        assertNull(startedReader())
+        assertEquals(ARCID to profileId, ContinueReadingShortcut.currentTarget(context))
+    }
+
+    @Test
+    fun anArchive_opensItsReader_onTheLinksArchive() {
+        read(ARCID)
+
+        ContinueReadingLauncher.open(activity, ARCID, profileId)
+
+        awaitUntil(message = "the reader was never started") { shadowOf(activity).peekNextStartedActivity() != null }
+        val intent = startedReader()!!
+        assertEquals(GalleryActivity::class.java.name, intent.component!!.className)
+        // Not downloaded: read from its server.
+        assertEquals(GalleryActivity.ACTION_LRR, intent.action)
+        val opened = IntentCompat.getParcelableExtra(intent, GalleryActivity.KEY_ARCHIVE, Archive::class.java)!!
+        assertEquals(ARCID, opened.arcid)
+        assertEquals(profileId, opened.serverProfileId)
+        assertEquals("the page count the reader lays out with", 10, opened.pagecount)
+        assertEquals("the page read to", 3, opened.progress)
+        assertEquals(ARCID to profileId, ContinueReadingShortcut.currentTarget(context))
+        assertNull(ShadowToast.getLatestToast())
     }
 
     @Test

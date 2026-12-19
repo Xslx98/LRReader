@@ -8,11 +8,12 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.HistoryRepository
+import com.lanraragi.reader.dao.ProfileRepository
+import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.module.IDataModule
-import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.ui.scene.SecurityScene
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -49,7 +50,7 @@ class MainActivityGateDeepLinkTest {
     fun setUp() {
         installActiveServer("http://127.0.0.1:1", id = PROFILE)
         // The continue-reading link looks its target up in Room.
-        db = Room.inMemoryDatabaseBuilder(host.context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = inMemoryAppDatabase(host.context, inlineExecutors = false)
         val history = HistoryRepository(db.archiveLocalStateDao(), db)
         val profiles = ProfileRepository(db.miscDao())
         val installed = ServiceRegistry.dataModule

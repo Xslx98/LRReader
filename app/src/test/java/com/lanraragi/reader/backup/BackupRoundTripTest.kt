@@ -2,19 +2,19 @@ package com.lanraragi.reader.backup
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.server.ServerSession
-import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DailyReadingAggregate
 import com.lanraragi.reader.dao.DownloadLabel
+import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.QuickSearch
-import com.lanraragi.reader.dao.TankDownloadGroup
 import com.lanraragi.reader.dao.SearchHistoryEntry
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.dao.TankDownloadGroup
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.server.ServerSession
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,8 +52,8 @@ class BackupRoundTripTest {
 
     @Before
     fun setUp() {
-        source = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        target = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        source = inMemoryAppDatabase(ctx, inlineExecutors = false)
+        target = inMemoryAppDatabase(ctx, inlineExecutors = false)
     }
 
     @After

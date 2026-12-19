@@ -6,9 +6,9 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.cover.PageThumbnailCache
 import com.lanraragi.reader.cover.PageThumbnailRepository
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.scene.gallery.detail.PageThumbnailsViewModel.PageState
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.cancel
@@ -84,9 +84,11 @@ class TankPageThumbnailsViewModelTest {
         server.shutdown()
     }
 
-    private fun member(arcid: String, pages: Int) = Archive(
-        arcid = arcid, title = arcid, tags = emptyMap(), pagecount = pages, progress = 0, extension = "zip",
-        filename = "$arcid.zip", thumbnailUrl = "", rating = 0f, isnew = false, lastreadtime = 0L, summary = null,
+    private fun member(arcid: String, pages: Int) = testArchive(
+        arcid = arcid,
+        title = arcid,
+        pagecount = pages,
+        filename = "$arcid.zip",
         serverProfileId = 0L,
     )
 

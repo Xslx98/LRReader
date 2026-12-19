@@ -3,7 +3,9 @@ package com.lanraragi.reader.reading
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.reader.reading.GalleryProvider2.Lifecycle
+import com.lanraragi.reader.resetReaderStatics
 import com.lanraragi.reader.storage.StorageFile
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,6 +39,11 @@ class GalleryProviderLifecycleTest {
     @Before
     fun setUp() {
         GalleryUtils.setRenderThread()
+    }
+
+    @After
+    fun tearDown() {
+        resetReaderStatics()
     }
 
     @Test
