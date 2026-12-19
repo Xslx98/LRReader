@@ -9,14 +9,19 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DownloadDbRepository
+import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadDirs
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.module.INetworkModule
 import com.lanraragi.reader.module.NetworkMonitor
+import com.lanraragi.reader.settings.DownloadSettings
+import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.stubDataModule
 import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.Dispatchers
@@ -24,9 +29,11 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -50,20 +57,20 @@ class GalleryOpenHelperTest {
     @get:Rule
     val appState = AppStateResetRule()
 
+    @get:Rule
+    val tmp = TemporaryFolder()
+
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val network: Network = ShadowNetwork.newInstance(1)
     private val downloadDir = File(File(ctx.getExternalFilesDir(null), "download"), TITLE)
-    private lateinit var db: AppDatabase
+    private val db: AppDatabase get() = database
     private lateinit var monitor: NetworkMonitor
     private var restoreDownloadDirs: () -> Unit = {}
 
     @Before
     fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
+        Settings.initialize(ctx)
+        DownloadSettings.putDownloadLocation(StorageFile(tmp.root))
         val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         monitor = NetworkMonitor(ctx)
         // Start from "no network", whatever Robolectric's default network seeded.
@@ -86,7 +93,8 @@ class GalleryOpenHelperTest {
     fun tearDown() {
         restoreDownloadDirs()
         downloadDir.deleteRecursively()
-        db.close()
+        // Not closed: see [database].
+        db.clearAllTables()
     }
 
     /**
@@ -94,7 +102,11 @@ class GalleryOpenHelperTest {
      * whichever caller first asked it for a directory: in a test run that is
      * some earlier test's, with its database closed. Nothing public reaches
      * it, so reflection points it at [repo]; the returned action puts the
-     * earlier one back.
+     * earlier one back. When this class is the first to ask, the "earlier
+     * one" is this class's own, which is why [database] is never closed.
+     *
+     * Temporary: the download batch of audit 2026-12-18 makes DownloadDirs
+     * resolve the repository per call; this reflection goes when both are merged.
      */
     private fun pointDownloadDirsAt(repo: DownloadDbRepository): () -> Unit {
         val delegate = DownloadDirs::class.java.getDeclaredField("allocator\$delegate").apply { isAccessible = true }
@@ -118,6 +130,17 @@ class GalleryOpenHelperTest {
     }
 
     private fun online() = monitor.handleAvailable(network)
+
+    /** The archive is in the download list (queued), with nothing on disk yet. */
+    @Suppress("DEPRECATION")
+    private fun trackDownload() = runBlocking {
+        db.archiveLocalStateDao().upsert(
+            ArchiveLocalState(
+                arcid = ARCID, serverProfileId = 1L, archiveJson = """{"arcid":"$ARCID","title":"$TITLE"}""",
+                downloadState = DownloadState.WAIT, downloadTime = 1_000L,
+            )
+        )
+    }
 
     private fun readIntent(archive: Archive = archive(), startPage: Int = -1, knownComplete: Boolean? = null): Intent =
         runBlocking { GalleryOpenHelper.buildReadIntent(ctx, archive, startPage, knownComplete) }
@@ -175,6 +198,19 @@ class GalleryOpenHelperTest {
     }
 
     @Test
+    fun `a tracked download with no directory yet is streamed into a new one`() {
+        online()
+        trackDownload()
+
+        val intent = readIntent()
+
+        val allocated = File(tmp.root, TITLE)
+        assertEquals(GalleryActivity.ACTION_LRR, intent.action)
+        assertEquals(allocated.absolutePath, intent.getStringExtra(GalleryActivity.KEY_DOWNLOAD_DIR))
+        assertTrue("the directory was created for the reader to fill", allocated.isDirectory)
+    }
+
+    @Test
     fun `the caller's word on completeness beats the page count`() {
         online()
         downloaded(pages = 2)
@@ -197,6 +233,21 @@ class GalleryOpenHelperTest {
     }
 
     private companion object {
+        /**
+         * One database for the class, for the life of the JVM and never
+         * closed: DownloadDirs may keep this class's repository after the
+         * last test (see [pointDownloadDirsAt]), and a later test class that
+         * reaches DownloadDirs must find an open, empty database there, not a
+         * closed one.
+         */
+        val database: AppDatabase by lazy {
+            Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+                .allowMainThreadQueries()
+                .setQueryExecutor { it.run() }
+                .setTransactionExecutor { it.run() }
+                .build()
+        }
+
         const val ARCID = "00000000000000000000000000000000000000c9"
         const val TITLE = "Open Helper Volume"
     }
