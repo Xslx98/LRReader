@@ -58,9 +58,17 @@ class DownloadNetworkLossTest {
         controller = Robolectric.buildService(DownloadService::class.java).create()
     }
 
+    private var destroyed = false
+
+    /** What the system does with a service once it has stopped itself. */
+    private fun destroyService() {
+        if (!destroyed) controller.destroy()
+        destroyed = true
+    }
+
     @After
     fun tearDown() {
-        controller.destroy()
+        destroyService()
         fixture.close()
         server.shutdown()
         DownloadService.clear()
@@ -117,8 +125,12 @@ class DownloadNetworkLossTest {
     @Test(timeout = 60_000)
     fun networkStillDownAfterTheBudget_failsTheDownloadAndOffersItBack() {
         env.waitBudgetMillis = 300
+        val service = shadowOf(controller.get())
+        val wakeLock = ShadowPowerManager.getLatestWakeLock()
 
         startOffline()
+        // Nothing of the wait has reached the main thread yet: the session is still up.
+        assertFalse(service.isStoppedBySelf)
 
         awaitUntil(timeoutMs = 15_000, message = "the wait never timed out") { state() == DownloadState.FAILED }
         val row = storedRow()
@@ -129,6 +141,14 @@ class DownloadNetworkLossTest {
             DownloadResumeBanner.Snapshot.TimedOut(listOf(ARCID), 1),
             DownloadResumeBanner.consume(),
         )
+        // Nothing is left to download: the service ends its session (the system
+        // takes a stopped service out of the foreground), and its end lets go
+        // of the CPU and the Wi-Fi radio.
+        awaitUntil(message = "the service kept running after the timeout") { service.isStoppedBySelf }
+        destroyService()
+        assertFalse("the CPU lock outlived the session", wakeLock.isHeld)
+        val wifi = context.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        assertEquals("the Wi-Fi lock outlived the session", 0, shadowOf(wifi).activeLockCount)
     }
 
     private companion object {

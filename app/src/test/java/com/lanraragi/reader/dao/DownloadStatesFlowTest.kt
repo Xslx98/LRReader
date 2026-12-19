@@ -4,10 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.containedTestScope
 import java.util.Collections
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -31,7 +30,7 @@ class DownloadStatesFlowTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: ArchiveLocalStateDao
     private lateinit var repo: DownloadDbRepository
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val scope = containedTestScope()
     private val seen = Collections.synchronizedList(ArrayList<Map<String, DownloadState>>())
 
     @Before

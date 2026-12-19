@@ -51,6 +51,7 @@ class DownloadRatingSyncWiringTest {
     /** Tags the search listing of each server ("stale", "fresh", "never") gives its one archive. */
     private val serverTags = mapOf("stale" to "rating:⭐⭐", "fresh" to "rating:⭐⭐⭐⭐⭐", "never" to "artist:x, rating:⭐⭐⭐⭐")
 
+    // The manager keeps the file name and the "last_<profile id>" keys private; there is no accessor.
     private val prefs get() = context.getSharedPreferences("download_rating_sync", Context.MODE_PRIVATE)
 
     // Listeners are held weakly by the manager.
@@ -108,12 +109,15 @@ class DownloadRatingSyncWiringTest {
 
     @Test
     fun aStartedManager_takesRatingsFromEachDownloadsOwnServer_atMostOnceADayPerServer() {
-        val now = System.currentTimeMillis()
+        // The manager reads the wall clock itself, so the test brackets it:
+        // every "now" the sync uses lies between `before` and the check at the end.
+        val before = System.currentTimeMillis()
         val day = 24L * 60 * 60 * 1000
-        // Synced a minute less than a day ago: left alone. A minute more: due again.
         prefs.edit {
-            putLong("last_1", now - day + 60_000)
-            putLong("last_2", now - day - 60_000)
+            // Exactly a day before the earliest possible "now": due, whenever the sync runs.
+            putLong("last_2", before - day)
+            // Still inside its day for as long as this test may take (checked at the end).
+            putLong("last_1", before - day + TEST_WINDOW_MS)
         }
         // Newest first, so the servers are visited in the order 1, 2, 3.
         fixture.seedRows(rowOn(1L, "fresh", time = 300L), rowOn(2L, "stale", time = 200L), rowOn(3L, "never", time = 100L))
@@ -131,25 +135,48 @@ class DownloadRatingSyncWiringTest {
         awaitUntil(timeoutMs = 15_000, message = "the sync never reported a change; requests: $requests") {
             changes.isNotEmpty()
         }
+        val afterFirstPass = System.currentTimeMillis()
         val live = fixture.manager.allDownloadInfoList.associate { it.arcid to it.rating }
         assertEquals(mapOf(arcid("fresh") to 1f, arcid("stale") to 2f, arcid("never") to 4f), live)
         assertEquals("Room holds what the list shows", live, storedRatings())
         assertEquals("one change for the whole sync", listOf("change"), changes)
-        assertTrue("the server synced today was not asked at all: $requests", requests.none { it.startsWith("/fresh/") })
         assertEquals(
+            "the server synced today is not asked at all",
             listOf("/stale/api/info", "/stale/api/search", "/never/api/info", "/never/api/search"),
             requests.toList(),
         )
-        // Each synced server is stamped, so the next start within a day leaves it alone.
-        assertEquals(now - day + 60_000, prefs.getLong("last_1", 0L))
-        assertTrue(prefs.getLong("last_2", 0L) >= now)
-        assertTrue(prefs.getLong("last_3", 0L) >= now)
+        // Each synced server is stamped with the time of the pass; the other keeps its stamp.
+        assertEquals(before - day + TEST_WINDOW_MS, prefs.getLong("last_1", 0L))
+        val stamp = prefs.getLong("last_2", 0L)
+        assertTrue("stamped $stamp, outside the pass ($before..$afterFirstPass)", stamp in before..afterFirstPass)
+        assertEquals("one pass, one time", stamp, prefs.getLong("last_3", 0L))
 
+        // The next start. Server 3, the last one visited, has lost its stamp:
+        // once it is stamped again the pass has been over every server.
+        prefs.edit { remove("last_3") }
         requests.clear()
+        changes.clear()
         fixture.restart()
 
-        // Everything is within its day now: the sync ends before any request, on this thread.
-        assertTrue("a second start the same day asked a server: $requests", requests.isEmpty())
+        awaitUntil(timeoutMs = 15_000, message = "the second pass never reached its last server; requests: $requests") {
+            prefs.contains("last_3")
+        }
+        assertEquals(
+            "servers 1 and 2 are inside their day: only the unstamped one is asked",
+            listOf("/never/api/info", "/never/api/search"),
+            requests.toList(),
+        )
+        assertEquals("the stamp of a server that was passed over stays", stamp, prefs.getLong("last_2", 0L))
         assertEquals(live, fixture.manager.allDownloadInfoList.associate { it.arcid to it.rating })
+        assertTrue("nothing changed, so nothing is announced", changes.isEmpty())
+        assertTrue(
+            "the test ran longer than the window server 1's stamp was written for",
+            System.currentTimeMillis() - before < TEST_WINDOW_MS,
+        )
+    }
+
+    private companion object {
+        /** Far more than this test takes, far less than the day it is measured against. */
+        const val TEST_WINDOW_MS = 10 * 60_000L
     }
 }

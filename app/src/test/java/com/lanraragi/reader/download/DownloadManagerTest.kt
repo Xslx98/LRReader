@@ -47,6 +47,7 @@ class DownloadManagerTest {
     private lateinit var fixture: DownloadEngineFixture
 
     private val manager get() = fixture.manager
+    private var concurrentDownloadsBefore = 0
     private val db get() = fixture.db
     private val testScope get() = fixture.scope
 
@@ -75,6 +76,7 @@ class DownloadManagerTest {
         env = SteeredWorkerEnv(tmp.root)
         fixture = DownloadEngineFixture(context, env, com.lanraragi.reader.reading.ReadingDownloadHooks(context))
         installActiveServer("http://localhost:3000")
+        concurrentDownloadsBefore = DownloadSettings.getConcurrentDownloads()
     }
 
     @After
@@ -82,7 +84,7 @@ class DownloadManagerTest {
         fixture.close()
         SecureCredentialStore.clear()
         DownloadSettings.setDownloadOrder(true)
-        DownloadSettings.setConcurrentDownloads(1)
+        DownloadSettings.setConcurrentDownloads(concurrentDownloadsBefore)
     }
 
     private fun storedRows() = runBlocking { fixture.dbRepo.getAllDownloadInfo() }
@@ -859,6 +861,31 @@ class DownloadManagerTest {
         runBlocking { manager.repo.awaitDbWrites() }
         fixture.restart()
         assertEquals(listOf("B", "C", "A"), manager.labelList.map { it.label })
+    }
+
+    /**
+     * The "downloads at once" setting, through the screens' own entry points
+     * (it replaced a scheduler test that filled the queue by hand).
+     */
+    @Test
+    fun moreDownloadsThanTheLimit_runThatManyAndQueueTheRestInOrder() {
+        DownloadSettings.setConcurrentDownloads(2)
+        val ids = (1..6).map { "lim_$it" }
+        fun states() = ids.map { manager.getDownloadState(it) }
+        val running = DownloadState.DOWNLOAD
+        val queued = DownloadState.WAIT
+        val absent = DownloadState.INVALID
+
+        fixture.start(*ids.take(5).toTypedArray())
+
+        assertEquals(listOf(running, running, queued, queued, queued, absent), states())
+
+        // A higher limit lets one more run on the next pass, not the whole queue.
+        DownloadSettings.setConcurrentDownloads(3)
+        fixture.start(ids[5])
+
+        assertEquals(listOf(running, running, running, queued, queued, queued), states())
+        assertEquals("one worker per running download", 3, env.built.size)
     }
 
     /** A rename used to write the whole row back, with the time the label had before the drag. */

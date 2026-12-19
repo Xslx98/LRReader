@@ -387,6 +387,7 @@ class DownloadServiceTest {
     /** Audit PERF-06 / STAB-06: no wake lock while every running download only waits for the network. */
     @Test
     fun networkWait_releasesTheWakeLockUntilADownloadCanRunAgain() {
+        val limitBefore = DownloadSettings.getConcurrentDownloads()
         DownloadSettings.setConcurrentDownloads(2)
         try {
             val service = createService().get()
@@ -405,7 +406,7 @@ class DownloadServiceTest {
             service.onNetworkWait(a, false)
             assertTrue("a resumed", wakeLock.isHeld)
         } finally {
-            DownloadSettings.setConcurrentDownloads(1)
+            DownloadSettings.setConcurrentDownloads(limitBefore)
         }
     }
 

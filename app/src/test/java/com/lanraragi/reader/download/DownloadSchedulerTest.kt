@@ -19,7 +19,6 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
-import com.lanraragi.reader.settings.DownloadSettings
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -118,7 +117,6 @@ class DownloadSchedulerTest {
         db.close()
         SecureCredentialStore.clear()
         DownloadResumeBanner.clear()
-        DownloadSettings.setConcurrentDownloads(1)
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -206,26 +204,6 @@ class DownloadSchedulerTest {
         assertEquals(info, scheduler.activeTasks[0])
         assertEquals(DownloadState.DOWNLOAD, info.state)
         assertTrue("Active workers should contain the info", scheduler.activeWorkers.containsKey(info))
-    }
-
-    @Test
-    fun ensureDownload_respectsConcurrencyLimit() {
-        DownloadSettings.setConcurrentDownloads(2)
-        for (i in 1L..5L) {
-            makeInfo(i).also { scheduler.waitList.add(it) }
-        }
-
-        scheduler.ensureDownload()
-
-        assertEquals(listOf("token_1", "token_2"), scheduler.activeTasks.map { it.arcid })
-        assertEquals(listOf("token_3", "token_4", "token_5"), scheduler.waitList.map { it.arcid })
-
-        // Raising the limit promotes one more on the next pass, not the whole queue.
-        DownloadSettings.setConcurrentDownloads(3)
-        scheduler.ensureDownload()
-
-        assertEquals(listOf("token_1", "token_2", "token_3"), scheduler.activeTasks.map { it.arcid })
-        assertEquals(listOf("token_4", "token_5"), scheduler.waitList.map { it.arcid })
     }
 
     @Test

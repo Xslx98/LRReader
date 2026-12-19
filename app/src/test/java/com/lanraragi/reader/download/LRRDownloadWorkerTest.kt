@@ -77,6 +77,9 @@ class LRRDownloadWorkerTest {
     /** How long one outage may pause the run; [Long.MAX_VALUE] = never give up. */
     private var waitBudgetMillis = Long.MAX_VALUE
 
+    /** How long the worker settles after the network returned before it tries again. */
+    private var resumeBackoffMillis = 0L
+
     /** The page count the app last knew for the archive; null = it never had one. */
     private var knownPagecount: Int? = null
 
@@ -156,7 +159,7 @@ class LRRDownloadWorkerTest {
             override fun isNetworkAvailable() = network.value
             override val networkAvailability = network
             override fun networkWaitBudget() = NetworkWaitBudget(waitBudgetMillis)
-            override val networkResumeBackoffMillis = 0L
+            override val networkResumeBackoffMillis get() = resumeBackoffMillis
             override suspend fun knownPagecount(info: DownloadInfo) = knownPagecount
             override suspend fun existingDownloadDir(info: DownloadInfo) = dir
             override val listClient = client
@@ -525,6 +528,57 @@ class LRRDownloadWorkerTest {
         assertEquals(null, r.reason)
         assertTrue("nothing was reported as failed: $pageFailures", pageFailures.isEmpty())
         assertEquals("the list is asked again after the outage", 2, filesHitTimes.size)
+    }
+
+    /**
+     * A link that flaps must not spin the fail-wait-resume loop: after the
+     * network is back the worker settles for the backoff before it asks
+     * again. The worker runs on Dispatchers.IO, so this is real time; the
+     * bound is one-sided (a delay never ends early), which keeps it exact.
+     */
+    @Test(timeout = 60_000)
+    fun afterTheNetworkReturns_theWorkerSettlesForTheBackoffBeforeItAsksAgain() {
+        resumeBackoffMillis = 1_200
+        network.value = false
+        val askedAgainAt = java.util.concurrent.atomic.AtomicLong()
+        filesAnswer = {
+            if (network.value) {
+                askedAgainAt.compareAndSet(0L, System.nanoTime())
+                null
+            } else {
+                deadOnTheWire()
+            }
+        }
+
+        val r = start()
+        awaitUntil(message = "the worker never reported that it waits") { waitEvents.isNotEmpty() }
+        val networkBackAt = System.nanoTime()
+        network.value = true
+
+        assertTrue("worker never finished", r.done.await(30, TimeUnit.SECONDS))
+        assertEquals(null, r.reason)
+        val settledMillis = TimeUnit.NANOSECONDS.toMillis(askedAgainAt.get() - networkBackAt)
+        assertTrue("asked again after ${settledMillis} ms, before the 1200 ms backoff was over", settledMillis >= 1_200)
+    }
+
+    /** What the app itself gives a worker: the user's "give up after" setting, and a one second settle. */
+    @Test
+    fun theProductionEnv_takesTheWaitBudgetFromTheUsersSetting() {
+        val env = LRRDownloadWorker.Env.Production
+        try {
+            // The values of the setting's list, as the preference screen stores them.
+            Settings.putString("network_resume_timeout", "15")
+            assertEquals(15 * 60_000L, env.networkWaitBudget().totalBudgetMillis)
+            Settings.putString("network_resume_timeout", "1")
+            assertEquals(60_000L, env.networkWaitBudget().totalBudgetMillis)
+            // "Never": the wait has no end.
+            Settings.putString("network_resume_timeout", "0")
+            assertEquals(Long.MAX_VALUE, env.networkWaitBudget().totalBudgetMillis)
+        } finally {
+            Settings.putString("network_resume_timeout", null)
+        }
+        assertEquals("untouched, the setting is five minutes", 5 * 60_000L, env.networkWaitBudget().totalBudgetMillis)
+        assertEquals(1_000L, env.networkResumeBackoffMillis)
     }
 
     @Test(timeout = 60_000)
