@@ -1,15 +1,18 @@
 package com.lanraragi.reader.ui
 
-import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.framework.scene.SceneApplication
 import com.lanraragi.framework.scene.StageActivity
+import com.lanraragi.reader.AppStateResetRule
+import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import com.lanraragi.reader.ui.scene.history.HistoryScene
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -26,19 +29,32 @@ import javax.xml.parsers.DocumentBuilderFactory
  * handed, and the alias in-app senders use cannot be reached from outside.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
+@Config(sdk = [34], application = SceneApplication::class)
 class SceneIntentEntryTest {
 
-    private val context: Context = ApplicationProvider.getApplicationContext<Context>()
-        .also { com.lanraragi.reader.Settings.initialize(it) } // MainActivity reads the theme when attached
+    @get:Rule val appState = AppStateResetRule()
 
-    /** MainActivity's answer for [intent]; the activity is not created, the rule reads no state. */
-    private fun accepts(intent: Intent): Boolean {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
-        val rule = StageActivity::class.java
-            .getDeclaredMethod("acceptSceneIntent", Intent::class.java, String::class.java)
-            .apply { isAccessible = true }
-        return rule.invoke(activity, intent, intent.getStringExtra(StageActivity.KEY_SCENE_NAME)) as Boolean
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /**
+     * Whether the real MainActivity, showing its main list, started a scene
+     * when handed [intent] through onNewIntent. The scene stack is counted
+     * and the main looper is never run: the fragment transactions stay
+     * queued, so no scene is created (each would need its own data fakes).
+     */
+    private fun startsAScene(intent: Intent): Boolean {
+        prepareMainActivityHost(context)
+        installActiveServer("http://127.0.0.1:1")
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        assertEquals("the main list is the launch scene", 1, controller.get().sceneCount)
+
+        controller.newIntent(intent)
+
+        return when (val scenes = controller.get().sceneCount) {
+            1 -> false
+            2 -> true
+            else -> throw AssertionError("unexpected scene count $scenes")
+        }
     }
 
     private fun Intent.naming(scene: Class<*>): Intent =
@@ -48,13 +64,13 @@ class SceneIntentEntryTest {
     fun `MainActivity opens only the allow list for an intent sent to its exported name`() {
         val exported = { Intent(context, MainActivity::class.java) }
 
-        assertFalse(accepts(exported().naming(HistoryScene::class.java)))
-        assertTrue(accepts(exported().naming(DownloadsScene::class.java)))
+        assertFalse(startsAScene(exported().naming(HistoryScene::class.java)))
+        assertTrue(startsAScene(exported().naming(DownloadsScene::class.java)))
     }
 
     @Test
     fun `MainActivity opens any registered scene for an intent sent to the internal alias`() {
-        assertTrue(accepts(MainActivity.internalSceneIntent(context).naming(HistoryScene::class.java)))
+        assertTrue(startsAScene(MainActivity.internalSceneIntent(context).naming(HistoryScene::class.java)))
     }
 
     @Test
