@@ -13,11 +13,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -65,16 +70,29 @@ class LaunchStatesTest {
     }
 
     @Test
-    fun `profiles that load after 2_5 s route a configured user to the list, not onboarding`() {
-        Thread {
-            Thread.sleep(2_500)
-            rows.value = listOf(ServerProfile(1L, "Home", "http://192.168.0.2:3000", true, true))
-        }.start()
+    fun `profiles that load after 2_5 s route a configured user to the list, not onboarding`() = runTest {
+        val state = async { LaunchStates.await(io = StandardTestDispatcher(testScheduler)) }
 
-        val state = runBlocking { LaunchStates.await() }
+        advanceTimeBy(2_500)
+        assertFalse("the launch gave up before the profiles loaded", state.isCompleted)
+        rows.value = listOf(ServerProfile(1L, "Home", "http://192.168.0.2:3000", true, true))
+        runCurrent()
 
-        assertEquals(LaunchState(locked = false, configured = true), state)
-        assertEquals(state, LaunchStates.now())
+        assertTrue("the launch kept waiting after the profiles loaded", state.isCompleted)
+        assertEquals(LaunchState(locked = false, configured = true), state.await())
+        assertEquals(state.await(), LaunchStates.now())
+    }
+
+    @Test
+    fun `profiles that never load open the main list at the bound, not onboarding`() = runTest {
+        val state = async { LaunchStates.await(io = StandardTestDispatcher(testScheduler)) }
+
+        advanceTimeBy(LaunchStates.PROFILE_WAIT_MS - 1)
+        assertFalse(state.isCompleted)
+        advanceTimeBy(2)
+
+        assertTrue(state.isCompleted)
+        assertEquals(LaunchState(locked = false, configured = true), state.await())
     }
 
     @Test
