@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
+import java.util.concurrent.atomic.AtomicInteger
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -211,35 +212,31 @@ class QuickSearchViewModelTest {
         assertEquals(listOf("B", "C", "A"), names)
     }
 
+    /** A drop where the drag began, or outside the list, moves nothing and writes nothing. */
     @Test
-    fun moveQuickSearch_samePosition_noChange() {
+    fun moveQuickSearch_toItsOwnPlaceOrOutsideTheList_changesAndWritesNothing() {
         insertQuickSearch("A", time = 100)
         insertQuickSearch("B", time = 200)
-
-        val vm = newVm()
+        val repositoryUses = AtomicInteger()
+        val vm = QuickSearchViewModel(
+            repository = {
+                repositoryUses.incrementAndGet()
+                QuickSearchRepository(db.browsingDao())
+            },
+            appContext = { ctx },
+        )
         vm.loadQuickSearches()
         awaitUntil { vm.state.value.items.size == 2 }
+        awaitViewModelIdle(vm)
+        val usesOfTheLoad = repositoryUses.get()
 
-        val before = vm.state.value.items.map { it.name }
-        vm.moveQuickSearch(0, 0)
-        val after = vm.state.value.items.map { it.name }
+        for ((from, to) in listOf(0 to 0, 1 to 1, 0 to 2, 2 to 0, -1 to 1, 1 to -1)) {
+            vm.moveQuickSearch(from, to)
+            awaitViewModelIdle(vm)
 
-        assertEquals("List should not change for same-position move", before, after)
-    }
-
-    @Test
-    fun moveQuickSearch_outOfBounds_noChange() {
-        insertQuickSearch("A", time = 100)
-
-        val vm = newVm()
-        vm.loadQuickSearches()
-        awaitUntil { vm.state.value.items.size == 1 }
-
-        val sizeBefore = vm.state.value.items.size
-        vm.moveQuickSearch(0, 5) // out of bounds
-        val sizeAfter = vm.state.value.items.size
-
-        assertEquals("List should not change for out-of-bounds move", sizeBefore, sizeAfter)
+            assertEquals("move $from to $to", listOf("A", "B"), vm.state.value.items.map { it.name })
+            assertEquals("move $from to $to reached the repository", usesOfTheLoad, repositoryUses.get())
+        }
     }
 
     // ── gallery-list drawer ────────────────────────────────────────
