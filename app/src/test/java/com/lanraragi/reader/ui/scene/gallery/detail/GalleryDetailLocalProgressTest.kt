@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.gallery.detail
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.domain.Archive
@@ -54,19 +55,11 @@ class GalleryDetailLocalProgressTest {
         Dispatchers.resetMain()
     }
 
-    private fun archive(arcid: String, serverProfileId: Long) = Archive(
+    private fun archive(arcid: String, serverProfileId: Long) = testArchive(
         arcid = arcid,
         title = "title-$arcid",
-        tags = emptyMap(),
         pagecount = 50,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = serverProfileId,
     )
 

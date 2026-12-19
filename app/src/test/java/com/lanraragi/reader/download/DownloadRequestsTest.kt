@@ -1,6 +1,7 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.DownloadState
@@ -28,8 +29,11 @@ class DownloadRequestsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val sent = mutableListOf<Intent>()
 
-    private fun archive(arcid: String) = Archive(
-        arcid, "T $arcid", emptyMap(), 3, 0, "zip", "$arcid.zip", "", 0f, false, 0L, null, 1L,
+    private fun archive(arcid: String) = testArchive(
+        arcid = arcid,
+        title = "T $arcid",
+        pagecount = 3,
+        filename = "$arcid.zip",
     )
 
     private fun enqueue(

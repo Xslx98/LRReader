@@ -1,6 +1,7 @@
 package com.lanraragi.reader.dao
 
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,19 +21,16 @@ import org.robolectric.annotation.Config
 @Config(manifest = Config.NONE)
 class EntityMapperTest {
 
-    private fun archive(): Archive = Archive(
+    private fun archive(): Archive = testArchive(
         arcid = "ga1",
         title = "Direct Archive",
         tags = mapOf("artist" to listOf("alice", "bob"), "language" to listOf("english")),
         pagecount = 33,
         progress = 7,
-        extension = "zip",
         filename = "ga1.zip",
         thumbnailUrl = "https://example.com/g.jpg",
         rating = 3.0f,
-        isnew = false,
         lastreadtime = 1700_000L,
-        summary = null,
         serverProfileId = 9L,
     )
 

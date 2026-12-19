@@ -1,6 +1,6 @@
 package com.lanraragi.reader.tankoubon
 
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.domain.TagGroup
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -54,9 +54,13 @@ class TankMemberTagsTest {
         assertEquals(emptyList<TagGroup>(), TankMemberTags.of("artist:a", emptyList()))
     }
 
-    private fun member(vararg tags: Pair<String, List<String>>) = Archive(
-        arcid = "a".repeat(40), title = "t", tags = linkedMapOf(*tags), pagecount = 1, progress = 0,
-        extension = "zip", filename = "a.zip", thumbnailUrl = "", rating = -1f, isnew = false,
-        lastreadtime = 0L, serverProfileId = 0L,
+    private fun member(vararg tags: Pair<String, List<String>>) = testArchive(
+        arcid = "a".repeat(40),
+        title = "t",
+        tags = linkedMapOf(*tags),
+        pagecount = 1,
+        filename = "a.zip",
+        rating = -1f,
+        serverProfileId = 0L,
     )
 }

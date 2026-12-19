@@ -1,10 +1,10 @@
 package com.lanraragi.reader.ui.scene.gallery.detail
 
 import androidx.collection.LruCache
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.server.ServerConnection
 import java.util.concurrent.atomic.AtomicInteger
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.module.IDataModule
 import org.junit.Assert.assertEquals
@@ -28,19 +28,10 @@ import kotlinx.coroutines.test.setMain
 /** Unit tests of [GalleryDetailViewModel]; each detail scene owns its instance. */
 class GalleryDetailViewModelTest {
 
-    private fun archive(arcid: String) = Archive(
+    private fun archive(arcid: String) = testArchive(
         arcid = arcid,
         title = "title-$arcid",
-        tags = emptyMap(),
-        pagecount = 0,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = 0L,
     )
 
@@ -183,11 +174,7 @@ class GalleryDetailViewModelTest {
         val server = CompletableDeferred<ServerConnection>()
         val writes = AtomicInteger(0)
         val shown = ArchiveDetail(
-            archive = Archive(
-                arcid = "rateTok", title = "t", tags = emptyMap(), pagecount = 0, progress = 0, extension = "",
-                filename = "", thumbnailUrl = "", rating = 2f, isnew = false, lastreadtime = 0L, summary = null,
-                serverProfileId = 0L,
-            ),
+            archive = testArchive(arcid = "rateTok", title = "t", extension = "", rating = 2f, serverProfileId = 0L),
             tagGroups = emptyList(), language = null, size = null,
         )
         val key = GalleryDetailViewModel.detailCacheKey(0L, "rateTok")

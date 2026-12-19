@@ -1,6 +1,7 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
@@ -54,20 +55,13 @@ class HistoryRepositoryLastreadtimeTest {
         db.close()
     }
 
-    private fun archive(arcid: String, lastreadtime: Long = 0L): Archive = Archive(
+    private fun archive(arcid: String, lastreadtime: Long = 0L): Archive = testArchive(
         arcid = arcid,
         title = "Title $arcid",
-        tags = emptyMap(),
         pagecount = 10,
         progress = 3,
-        extension = "zip",
         filename = "$arcid.zip",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
         lastreadtime = lastreadtime,
-        summary = null,
-        serverProfileId = 1L,
     )
 
     private fun decodeStored(row: ArchiveLocalState): Archive =

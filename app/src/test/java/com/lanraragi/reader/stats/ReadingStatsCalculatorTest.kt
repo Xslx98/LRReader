@@ -1,6 +1,7 @@
 package com.lanraragi.reader.stats
 
 import com.lanraragi.reader.dao.HistoryStatsRow
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.domain.Archive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,10 +23,13 @@ class ReadingStatsCalculatorTest {
         pagecount: Int = 10,
         progress: Int = 0,
         lastreadtime: Long = 0L,
-    ) = Archive(
-        arcid = arcid, title = title, tags = emptyMap(), pagecount = pagecount,
-        progress = progress, extension = "zip", filename = "f.zip", thumbnailUrl = "",
-        rating = 0f, isnew = false, lastreadtime = lastreadtime, summary = null,
+    ) = testArchive(
+        arcid = arcid,
+        title = title,
+        pagecount = pagecount,
+        progress = progress,
+        filename = "f.zip",
+        lastreadtime = lastreadtime,
         serverProfileId = profileId,
     )
 

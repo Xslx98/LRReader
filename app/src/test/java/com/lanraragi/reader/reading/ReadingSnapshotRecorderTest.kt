@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
@@ -9,7 +10,6 @@ import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubDataModule
@@ -93,10 +93,13 @@ class ReadingSnapshotRecorderTest {
         assertEquals(emptyList<Throwable>(), uncaught)
     }
 
-    private fun archive(progress: Int) = Archive(
-        arcid = ARCID, title = "T", tags = emptyMap(), pagecount = 100, progress = progress,
-        extension = "zip", filename = "f.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = 0L, serverProfileId = PROFILE,
+    private fun archive(progress: Int) = testArchive(
+        arcid = ARCID,
+        title = "T",
+        pagecount = 100,
+        progress = progress,
+        filename = "f.zip",
+        serverProfileId = PROFILE,
     )
 
     private companion object {

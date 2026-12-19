@@ -7,6 +7,7 @@ import android.content.pm.SigningInfo
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.server.SecureCredentialStore
 import okhttp3.Dns
@@ -102,3 +103,37 @@ fun inMemoryAppDatabase(
     }
     .apply(configure)
     .build()
+
+/**
+ * An [Archive] for a test. Only [arcid] is required; left alone, the rest is
+ * an untitled, unread, unrated zip of no pages on server profile 1.
+ */
+fun testArchive(
+    arcid: String,
+    title: String = "",
+    tags: Map<String, List<String>> = emptyMap(),
+    pagecount: Int = 0,
+    progress: Int = 0,
+    extension: String = "zip",
+    filename: String = "",
+    thumbnailUrl: String = "",
+    rating: Float = 0f,
+    isnew: Boolean = false,
+    lastreadtime: Long = 0L,
+    summary: String? = null,
+    serverProfileId: Long = 1L,
+): Archive = Archive(
+    arcid = arcid,
+    title = title,
+    tags = tags,
+    pagecount = pagecount,
+    progress = progress,
+    extension = extension,
+    filename = filename,
+    thumbnailUrl = thumbnailUrl,
+    rating = rating,
+    isnew = isnew,
+    lastreadtime = lastreadtime,
+    summary = summary,
+    serverProfileId = serverProfileId,
+)

@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.archive.BatchOp
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
@@ -15,7 +16,6 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerConnection
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.Tankoubon
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import com.lanraragi.reader.tankoubon.TankListCache
@@ -145,19 +145,12 @@ class GalleryListViewModelBatchTest {
         .addHeader("Content-Type", "application/json")
         .setBody(body)
 
-    private fun archiveOf(arcid: String, title: String = "Title-${arcid.take(4)}") = Archive(
+    private fun archiveOf(arcid: String, title: String = "Title-${arcid.take(4)}") = testArchive(
         arcid = arcid,
         title = title,
-        tags = emptyMap(),
         pagecount = 1,
-        progress = 0,
-        extension = "zip",
         filename = "t.zip",
-        thumbnailUrl = "",
-        rating = 0f,
         isnew = true,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = 0L,
     )
 

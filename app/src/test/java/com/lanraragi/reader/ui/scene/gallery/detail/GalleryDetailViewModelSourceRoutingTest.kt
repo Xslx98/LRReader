@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.gallery.detail
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.collection.LruCache
 import androidx.lifecycle.viewModelScope
@@ -18,7 +19,6 @@ import com.lanraragi.reader.download.DownloadManager
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.domain.FavoriteState
 import com.lanraragi.reader.event.AppEventBus
@@ -176,19 +176,10 @@ class GalleryDetailViewModelSourceRoutingTest {
         sourceServer.shutdown()
     }
 
-    private fun navArchive(profileId: Long) = Archive(
+    private fun navArchive(profileId: Long) = testArchive(
         arcid = ARCID,
         title = "from nav",
-        tags = emptyMap(),
-        pagecount = 0,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = profileId,
     )
 

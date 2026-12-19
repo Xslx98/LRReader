@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
@@ -16,7 +17,6 @@ import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.installProfiles
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
@@ -107,10 +107,14 @@ class ContinueReadingLauncherTest {
 
     private fun read(arcid: String, profile: Long = profileId) = runBlocking {
         history.putHistoryInfo(
-            Archive(
-                arcid = arcid, title = "Book", tags = emptyMap(), pagecount = 10, progress = 3, extension = "zip",
-                filename = "f.zip", thumbnailUrl = "", rating = 0f, isnew = false, lastreadtime = 100L,
-                summary = null, serverProfileId = profile,
+            testArchive(
+                arcid = arcid,
+                title = "Book",
+                pagecount = 10,
+                progress = 3,
+                filename = "f.zip",
+                lastreadtime = 100L,
+                serverProfileId = profile,
             ),
         )
         ContinueReadingShortcut.publish(context, history, arcid, profile)

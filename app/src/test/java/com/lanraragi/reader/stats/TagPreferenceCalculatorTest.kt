@@ -1,7 +1,7 @@
 package com.lanraragi.reader.stats
 
 import com.lanraragi.reader.dao.HistoryStatsRow
-import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,10 +17,13 @@ class TagPreferenceCalculatorTest {
         arcid = arcid,
         serverProfileId = 1L,
         historyTime = 100L,
-        archive = Archive(
-            arcid = arcid, title = "t", tags = tags, pagecount = 10, progress = 1,
-            extension = "zip", filename = "f.zip", thumbnailUrl = "", rating = 0f,
-            isnew = false, lastreadtime = 0L, summary = null, serverProfileId = 1L,
+        archive = testArchive(
+            arcid = arcid,
+            title = "t",
+            tags = tags,
+            pagecount = 10,
+            progress = 1,
+            filename = "f.zip",
         ),
     )
 

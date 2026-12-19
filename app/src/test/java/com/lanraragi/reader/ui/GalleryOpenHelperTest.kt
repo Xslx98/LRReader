@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -93,10 +94,11 @@ class GalleryOpenHelperTest {
         db.close()
     }
 
-    private fun archive(pagecount: Int = 3) = Archive(
-        arcid = ARCID, title = TITLE, tags = emptyMap(), pagecount = pagecount, progress = 0,
-        extension = "zip", filename = "f.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = 0L, serverProfileId = 1L,
+    private fun archive(pagecount: Int = 3) = testArchive(
+        arcid = ARCID,
+        title = TITLE,
+        pagecount = pagecount,
+        filename = "f.zip",
     )
 
     /** [pages] page files of the archive on disk. */

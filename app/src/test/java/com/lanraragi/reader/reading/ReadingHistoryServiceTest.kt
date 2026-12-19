@@ -1,12 +1,12 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.domain.Archive
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -108,19 +108,10 @@ class ReadingHistoryServiceTest {
 
     private fun put(arcid: String, title: String) = runBlocking { repository.putHistoryInfo(archive(arcid, title)) }
 
-    private fun archive(arcid: String, title: String) = Archive(
+    private fun archive(arcid: String, title: String) = testArchive(
         arcid = arcid,
         title = title,
-        tags = emptyMap(),
-        pagecount = 0,
-        progress = 0,
         extension = "",
-        filename = "",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
         serverProfileId = 0L,
     )
 }

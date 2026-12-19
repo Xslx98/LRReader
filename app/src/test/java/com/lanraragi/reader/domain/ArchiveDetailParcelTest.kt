@@ -1,6 +1,7 @@
 package com.lanraragi.reader.domain
 
 import android.os.Parcel
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,17 +20,15 @@ import org.robolectric.annotation.Config
 @Config(manifest = Config.NONE)
 class ArchiveDetailParcelTest {
 
-    private fun sampleArchive(): Archive = Archive(
+    private fun sampleArchive(): Archive = testArchive(
         arcid = "abc123",
         title = "Sample",
         tags = mapOf("artist" to listOf("alice"), "language" to listOf("english")),
         pagecount = 12,
         progress = 3,
-        extension = "zip",
         filename = "sample.zip",
         thumbnailUrl = "https://example.test/t",
         rating = 3.5f,
-        isnew = false,
         lastreadtime = 100L,
         summary = "blurb",
         serverProfileId = 7L,

@@ -1,6 +1,7 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
@@ -84,7 +85,7 @@ class TankMembershipSyncTest {
     private suspend fun putHistory(arcid: String, timeMs: Long) {
         val json = ArchiveLocalStateJson.encodeToString(
             Archive.serializer(),
-            Archive(arcid, "T $arcid", emptyMap(), 10, 0, "zip", "$arcid.zip", "", 0f, false, 0L, null, 1L),
+            testArchive(arcid = arcid, title = "T $arcid", pagecount = 10, filename = "$arcid.zip"),
         )
         db.archiveLocalStateDao().upsertHistory(arcid, 1L, json, timeMs, 0)
     }

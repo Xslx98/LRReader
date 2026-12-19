@@ -1,6 +1,7 @@
 package com.lanraragi.reader.domain
 
 import com.lanraragi.reader.dao.ArchiveLocalStateJson
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -37,7 +38,7 @@ class ArchiveJsonTest {
         lastreadtime: Long = 1_700_000_000L,
         summary: String? = "a quick brown fox",
         serverProfileId: Long = 7L,
-    ) = Archive(
+    ) = testArchive(
         arcid = arcid,
         title = title,
         tags = tags,

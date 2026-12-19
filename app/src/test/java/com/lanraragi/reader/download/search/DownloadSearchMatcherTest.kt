@@ -1,6 +1,7 @@
 package com.lanraragi.reader.download.search
 
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.dao.toDownloadInfoView
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +14,7 @@ import org.junit.Test
  */
 class DownloadSearchMatcherTest {
 
-    private val info = Archive(
+    private val info = testArchive(
         arcid = "a".repeat(40),
         title = "Mock Archive 3",
         tags = mapOf(
@@ -22,14 +23,7 @@ class DownloadSearchMatcherTest {
             "misc" to listOf("full color"),
         ),
         pagecount = 3,
-        progress = 0,
-        extension = "zip",
         filename = "m.zip",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        serverProfileId = 1L,
     ).toDownloadInfoView()
 
     @Test

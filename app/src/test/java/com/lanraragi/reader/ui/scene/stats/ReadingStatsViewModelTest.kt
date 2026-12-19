@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.stats
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
@@ -9,7 +10,6 @@ import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CompletableDeferred
@@ -63,10 +63,14 @@ class ReadingStatsViewModelTest {
         pagecount: Int,
         progress: Int,
         tags: Map<String, List<String>> = emptyMap(),
-    ) = Archive(
-        arcid = arcid, title = "t-$arcid", tags = tags, pagecount = pagecount,
-        progress = progress, extension = "zip", filename = "f.zip", thumbnailUrl = "",
-        rating = 0f, isnew = false, lastreadtime = 100L, summary = null,
+    ) = testArchive(
+        arcid = arcid,
+        title = "t-$arcid",
+        tags = tags,
+        pagecount = pagecount,
+        progress = progress,
+        filename = "f.zip",
+        lastreadtime = 100L,
         serverProfileId = profileId,
     )
 

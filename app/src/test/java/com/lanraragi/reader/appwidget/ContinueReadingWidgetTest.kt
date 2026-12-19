@@ -1,6 +1,7 @@
 package com.lanraragi.reader.appwidget
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import android.view.View
 import android.widget.FrameLayout
@@ -15,7 +16,6 @@ import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.dao.toArchiveJson
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
-import com.lanraragi.reader.domain.Archive
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,10 +70,13 @@ class ContinueReadingWidgetTest {
         title: String,
         pagecount: Int = 10,
         progress: Int = 3,
-    ) = Archive(
-        arcid = arcid, title = title, tags = emptyMap(), pagecount = pagecount,
-        progress = progress, extension = "zip", filename = "f.zip", thumbnailUrl = "",
-        rating = 0f, isnew = false, lastreadtime = 100L, summary = null,
+    ) = testArchive(
+        arcid = arcid,
+        title = title,
+        pagecount = pagecount,
+        progress = progress,
+        filename = "f.zip",
+        lastreadtime = 100L,
         serverProfileId = profileId,
     )
 

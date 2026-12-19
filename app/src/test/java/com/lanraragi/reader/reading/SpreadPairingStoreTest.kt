@@ -1,10 +1,10 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.ui.GalleryActivity
 import com.lanraragi.reader.ui.reader.ReaderLaunch
 import org.junit.Assert.assertEquals
@@ -92,10 +92,12 @@ class SpreadPairingStoreTest {
         val tankLaunch = launch(Intent().putExtra(GalleryActivity.KEY_TANK_SEED, tank))
         assertEquals(4L to "TANK_7", tankLaunch.pairingKey())
 
-        val archive = Archive(
-            arcid = "arc", title = "A", tags = emptyMap(), pagecount = 10, progress = 0,
-            extension = "zip", filename = "f.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-            lastreadtime = 0L, summary = null, serverProfileId = 3L,
+        val archive = testArchive(
+            arcid = "arc",
+            title = "A",
+            pagecount = 10,
+            filename = "f.zip",
+            serverProfileId = 3L,
         )
         assertEquals(3L to "arc", launch(Intent().putExtra(GalleryActivity.KEY_ARCHIVE, archive)).pairingKey())
 

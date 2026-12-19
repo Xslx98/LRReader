@@ -1,10 +1,10 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
-import com.lanraragi.reader.domain.Archive
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,10 +42,14 @@ class HistoryRepositoryMergeTest {
         db.close()
     }
 
-    private fun archive(pagecount: Int, progress: Int, summary: String?, tags: Map<String, List<String>>) = Archive(
-        arcid = "a1", title = "T", tags = tags, pagecount = pagecount, progress = progress,
-        extension = "zip", filename = "a1.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = 0L, summary = summary, serverProfileId = 1L,
+    private fun archive(pagecount: Int, progress: Int, summary: String?, tags: Map<String, List<String>>) = testArchive(
+        arcid = "a1",
+        title = "T",
+        tags = tags,
+        pagecount = pagecount,
+        progress = progress,
+        filename = "a1.zip",
+        summary = summary,
     )
 
     @Test

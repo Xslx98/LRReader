@@ -1,13 +1,13 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DownloadDbRepository
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.dao.toArchiveJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -62,10 +62,12 @@ class DownloadDirMarkerTest {
         db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(
                 arcid = arcid, serverProfileId = 7L,
-                archiveJson = Archive(
-                    arcid = arcid, title = title, tags = emptyMap(), pagecount = 12, progress = 0,
-                    extension = "zip", filename = "$arcid.zip", thumbnailUrl = "", rating = 0f,
-                    isnew = false, lastreadtime = 0L, summary = null, serverProfileId = 7L,
+                archiveJson = testArchive(
+                    arcid = arcid,
+                    title = title,
+                    pagecount = 12,
+                    filename = "$arcid.zip",
+                    serverProfileId = 7L,
                 ).toArchiveJson(),
                 downloadState = DownloadState.FINISH, downloadTime = 1L,
             )

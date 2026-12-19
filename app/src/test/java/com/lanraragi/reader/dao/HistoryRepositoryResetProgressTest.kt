@@ -1,6 +1,7 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
@@ -50,20 +51,14 @@ class HistoryRepositoryResetProgressTest {
         db.close()
     }
 
-    private fun archive(arcid: String): Archive = Archive(
+    private fun archive(arcid: String): Archive = testArchive(
         arcid = arcid,
         title = "Title $arcid",
-        tags = emptyMap(),
         pagecount = 42,
         progress = 17,
-        extension = "zip",
         filename = "$arcid.zip",
-        thumbnailUrl = "",
         rating = 4f,
-        isnew = false,
         lastreadtime = 1_600_000_000L,
-        summary = null,
-        serverProfileId = 1L,
     )
 
     private fun decodeStored(row: ArchiveLocalState): Archive =

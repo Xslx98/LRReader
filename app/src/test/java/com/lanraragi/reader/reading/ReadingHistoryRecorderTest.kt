@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.domain.Archive
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -75,21 +76,7 @@ class ReadingHistoryRecorderTest {
         assertEquals(archive, rows.single())
     }
 
-    private fun archive(arcid: String) = Archive(
-        arcid = arcid,
-        title = "t",
-        tags = emptyMap(),
-        pagecount = 4,
-        progress = 0,
-        extension = "zip",
-        filename = "t.zip",
-        thumbnailUrl = "",
-        rating = 0f,
-        isnew = false,
-        lastreadtime = 0L,
-        summary = null,
-        serverProfileId = 1L,
-    )
+    private fun archive(arcid: String) = testArchive(arcid = arcid, title = "t", pagecount = 4, filename = "t.zip")
 
     private companion object {
         const val TANK_ID = "TANK_1700000000"

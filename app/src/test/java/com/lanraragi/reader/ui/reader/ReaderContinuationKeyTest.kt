@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.reader
 
 import android.os.Bundle
+import com.lanraragi.reader.testArchive
 import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
@@ -16,7 +17,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.NextArchiveResolver
 import com.lanraragi.reader.reading.ReadingContext
 import com.lanraragi.reader.reading.ReadingContextStore
@@ -333,10 +333,12 @@ class ReaderContinuationKeyTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun archive(arcid: String = ARCID) = Archive(
-        arcid = arcid, title = "t", tags = emptyMap(), pagecount = 3, progress = 0,
-        extension = "zip", filename = "f", thumbnailUrl = "", rating = 0f,
-        isnew = false, lastreadtime = 0L, summary = null, serverProfileId = 3L,
+    private fun archive(arcid: String = ARCID) = testArchive(
+        arcid = arcid,
+        title = "t",
+        pagecount = 3,
+        filename = "f",
+        serverProfileId = 3L,
     )
 
     private companion object {

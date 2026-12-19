@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
@@ -19,7 +20,6 @@ import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.server.ServerCapabilityCache
 import com.lanraragi.reader.server.TankoubonSupportGate
 import com.lanraragi.reader.tankoubon.TankRepository
-import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.TagGroup
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadInfo
@@ -786,10 +786,12 @@ class TankDetailViewModelTest {
         assertEquals(0, deletes.get())
     }
 
-    private fun archive(id: String, title: String, pages: Int) = Archive(
-        arcid = id, title = title, tags = emptyMap(), pagecount = pages, progress = 0,
-        extension = "zip", filename = "$id.zip", thumbnailUrl = "", rating = 0f, isnew = false,
-        lastreadtime = 0L, summary = null, serverProfileId = 0L,
+    private fun archive(id: String, title: String, pages: Int) = testArchive(
+        arcid = id,
+        title = title,
+        pagecount = pages,
+        filename = "$id.zip",
+        serverProfileId = 0L,
     )
 
     private companion object {
