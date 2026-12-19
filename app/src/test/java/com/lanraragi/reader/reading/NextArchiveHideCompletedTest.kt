@@ -223,7 +223,40 @@ class NextArchiveHideCompletedTest {
         assertEquals(4, next(3)) // 3 is not completed yet
     }
 
+    @Test
+    fun `new archives before a finished one whose windows do not meet do not send next backwards`() = runTest {
+        // Row 1: the window at the remembered index starts at 1 and the one
+        // before it at 0, so the two overlap instead of forming one run. The
+        // row before the opened one is then only found from the index on.
+        open(1, hide = true)
+
+        library.addAll(0, listOf(50, 51, 52))
+        completed += 1
+        assertEquals(2, next(1))
+    }
+
     // Tankoubon rows: counted in the index, never a reading target.
+
+    @Test
+    fun `tank rows are passed over for as many as three server pages`() = runTest {
+        // Rows 3..10 are tanks: the window at the opened row ends in two of
+        // them, two whole pages follow, and the third page starts with archive 3.
+        library.addAll(3, (0 until 8).map { FIRST_TANK + it })
+        open(2, hide = true)
+
+        assertEquals(3, next(2))
+    }
+
+    @Test
+    fun `a longer run of tank rows ends the list after three more server pages`() = runTest {
+        // Rows 3..13 are tanks: three whole pages of them follow the window
+        // at the opened row, and archive 3 only comes on the fourth.
+        library.addAll(3, (0 until 11).map { FIRST_TANK + it })
+        open(2, hide = true)
+
+        assertEquals(NextArchiveResolver.NextResult.EndOfList, resolver.resolve(arcid(2)))
+        assertEquals("the window at the opened row and three more", 4, server.requestCount)
+    }
 
     @Test
     fun `a server page of tank rows after a finished archive is passed over`() = runTest {

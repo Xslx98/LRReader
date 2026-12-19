@@ -170,6 +170,40 @@ class ArchiveProgressOutboxTest {
     }
 
     @Test
+    fun `a page queued while a flush pushes an older one survives that flush`() = runBlocking {
+        ArchiveProgressOutbox.markPending(base, "arc", 41)
+
+        ArchiveProgressOutbox.flush(
+            fetch = { _, _ -> ArchiveProgressOutbox.ServerProgress(0L) },
+            put = { b, a, p ->
+                puts += Triple(b, a, p)
+                // While page 41 is on its way, the reader shows page 50 and its own PUT fails.
+                now += 10
+                ArchiveProgressOutbox.markPending(base, "arc", 50)
+            },
+        )
+
+        assertEquals(listOf(Triple(base, "arc", 42)), puts)
+        assertEquals(listOf(ArchiveProgressOutbox.Entry(base, "arc", 50, now)), ArchiveProgressOutbox.entries())
+    }
+
+    @Test
+    fun `a page queued while a flush is refused for good survives that flush`() = runBlocking {
+        ArchiveProgressOutbox.markPending(base, "arc", 41)
+
+        ArchiveProgressOutbox.flush(
+            fetch = { _, _ ->
+                now += 10
+                ArchiveProgressOutbox.markPending(base, "arc", 50)
+                throw LRRHttpException(400)
+            },
+            put = { _, _, _ -> },
+        )
+
+        assertEquals(listOf(ArchiveProgressOutbox.Entry(base, "arc", 50, now)), ArchiveProgressOutbox.entries())
+    }
+
+    @Test
     fun `shouldPush tolerates clock skew within the grace window`() {
         val grace = ReadingProgressReconciler.CLOCK_SKEW_GRACE_SECONDS
         assertTrue(ArchiveProgressOutbox.shouldPush(readAtSeconds = 1000, serverLastReadSeconds = 1000 + grace))

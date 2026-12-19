@@ -25,22 +25,15 @@ import kotlinx.coroutines.CancellationException
  */
 object HistoryTankRedirect {
 
-    /** First tank id containing the archive per [fetchTankIds], null on none / failure. */
-    suspend fun memberTankId(fetchTankIds: suspend () -> List<String>): String? = try {
-        fetchTankIds().firstOrNull()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
-
-    /** Whole-tank session anchored on [arcid], or null → open the detail page. */
+    /**
+     * Whole-tank session anchored on [arcid] in the first tank that holds it,
+     * or null → open the detail page.
+     */
     suspend fun resumeLaunchOrNull(context: Context, arcid: String, profileId: Long): TankLaunch? {
-        val tankId = memberTankId {
-            val conn = ServerConnections.forProfile(profileId)
-            LRRTankoubonApi.getArchiveTankoubons(conn.client, conn.baseUrl, arcid)
-        } ?: return null
         return try {
+            val conn = ServerConnections.forProfile(profileId)
+            val tankId = LRRTankoubonApi.getArchiveTankoubons(conn.client, conn.baseUrl, arcid).firstOrNull()
+                ?: return null
             TankSessionRouter.resumeLaunch(context, tankId, profileId, anchorArcid = arcid)
         } catch (e: CancellationException) {
             throw e

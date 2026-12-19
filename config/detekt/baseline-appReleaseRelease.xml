@@ -209,8 +209,6 @@
     <ID>NoNameShadowing:LRRUtils.kt$LRRUtils$title</ID>
     <ID>NoNameShadowing:ListCheckBoxDialogBuilder.kt$ListCheckBoxDialogBuilder$view</ID>
     <ID>NoNameShadowing:NaturalComparator.kt$NaturalComparator.Companion$index</ID>
-    <ID>NoNameShadowing:Pipe.kt$Pipe.&lt;no name provided&gt;$len</ID>
-    <ID>NoNameShadowing:Pipe.kt$Pipe.&lt;no name provided&gt;$off</ID>
     <ID>PrintStackTrace:FileUtils.kt$FileUtils.Companion$e</ID>
     <ID>PrintStackTrace:LogCat.kt$LogCat$e</ID>
     <ID>PrintStackTrace:ThumbDataContainer.kt$ThumbDataContainer$e</ID>
