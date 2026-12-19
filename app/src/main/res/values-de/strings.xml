@@ -991,6 +991,7 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="backup_done">Sicherung gespeichert</string>
     <string name="backup_failed">Sicherung konnte nicht gespeichert werden</string>
     <string name="restore_invalid">Diese Datei ist keine LR-Reader-Sicherung oder stammt aus einer neueren Version</string>
+    <string name="restore_unreadable">Diese Datei konnte nicht gelesen werden</string>
     <string name="restore_confirm_title">Diese Sicherung wiederherstellen?</string>
     <string name="restore_confirm_message">Sicherung vom %1$s: %2$d Server, %3$d Archive.\n\nSie wird mit den Daten auf diesem Gerät zusammengeführt; hier wird nichts gelöscht. Sicherungen enthalten keine API-Schlüssel. Danach startet die App neu.</string>
     <string name="restore_action">Wiederherstellen</string>

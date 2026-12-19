@@ -1117,6 +1117,7 @@
     <string name="backup_done">Backup saved</string>
     <string name="backup_failed">Could not save the backup</string>
     <string name="restore_invalid">This file is not an LR Reader backup, or it comes from a newer version</string>
+    <string name="restore_unreadable">Could not read this file</string>
     <string name="restore_confirm_title">Restore this backup?</string>
     <string name="restore_confirm_message">Backup from %1$s\nServers: %2$d\nArchives: %3$d\n\nIt is merged with the data on this device; nothing here is deleted. Backups contain no API keys. The app restarts afterwards.</string>
     <string name="restore_action">Restore</string>

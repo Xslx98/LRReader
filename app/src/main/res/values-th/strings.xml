@@ -1025,6 +1025,7 @@
     <string name="backup_done">บันทึกไฟล์สำรองแล้ว</string>
     <string name="backup_failed">บันทึกไฟล์สำรองไม่ได้</string>
     <string name="restore_invalid">ไฟล์นี้ไม่ใช่ไฟล์สำรองของ LR Reader หรือมาจากเวอร์ชันที่ใหม่กว่า</string>
+    <string name="restore_unreadable">อ่านไฟล์นี้ไม่ได้</string>
     <string name="restore_confirm_title">กู้คืนไฟล์สำรองนี้หรือไม่</string>
     <string name="restore_confirm_message">ไฟล์สำรองจาก %1$s: เซิร์ฟเวอร์ %2$d รายการ อาร์ไคฟ์ %3$d รายการ\n\nข้อมูลจะถูกรวมกับข้อมูลในอุปกรณ์นี้ โดยไม่มีการลบข้อมูลใด ไฟล์สำรองไม่มีคีย์ API แอปจะเริ่มใหม่หลังจากนั้น</string>
     <string name="restore_action">กู้คืน</string>

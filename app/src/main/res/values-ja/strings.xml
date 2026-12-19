@@ -961,6 +961,7 @@
     <string name="backup_done">バックアップを保存しました</string>
     <string name="backup_failed">バックアップを保存できませんでした</string>
     <string name="restore_invalid">このファイルは LR Reader のバックアップではないか、新しいバージョンのものです</string>
+    <string name="restore_unreadable">このファイルを読み込めませんでした</string>
     <string name="restore_confirm_title">このバックアップを復元しますか？</string>
     <string name="restore_confirm_message">%1$s のバックアップ：サーバー %2$d 件、アーカイブ %3$d 件。\n\nこの端末のデータと統合され、ここにあるデータは削除されません。バックアップに API キーは含まれません。復元後にアプリが再起動します。</string>
     <string name="restore_action">復元</string>

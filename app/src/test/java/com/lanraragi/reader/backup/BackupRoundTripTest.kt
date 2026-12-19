@@ -1,6 +1,7 @@
 package com.lanraragi.reader.backup
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.server.ServerSession
@@ -446,5 +447,52 @@ class BackupRoundTripTest {
 
     private companion object {
         const val BIG_FILE_BYTES = 8L * 1024 * 1024
+    }
+
+    /**
+     * Audit 2026-12-18 review: the database part is one transaction, so a
+     * failure inside it leaves the device as it was ("nothing was changed").
+     */
+    @Test
+    fun a_restore_that_fails_inside_the_transaction_changes_nothing() {
+        seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val failing = BackupImporter(
+            target, dstSettings, dstProgress, DownloadRelinker { emptyList() }, { null },
+            // The last step inside the transaction.
+            markKeyless = { throw IllegalStateException("key store broken (test)") },
+        )
+
+        val failure = runCatching { runBlocking { failing.restore(backup) } }.exceptionOrNull()
+
+        assertEquals(IllegalStateException::class.java, failure?.javaClass)
+        runBlocking {
+            assertEquals(emptyList<ServerProfile>(), target.miscDao().getAllServerProfiles())
+            assertEquals(emptyList<ArchiveLocalState>(), target.archiveLocalStateDao().getAllRows())
+        }
+        assertTrue(dstSettings.all.isEmpty() && dstProgress.all.isEmpty())
+    }
+
+    /**
+     * The two preference files are written after the commit. A failure there
+     * must say that the rows are on the device, with their counts, so the
+     * caller can finish like a restore instead of reporting "nothing changed".
+     */
+    @Test
+    fun a_restore_that_fails_after_the_commit_says_what_is_already_on_the_device() {
+        seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val unreadable = object : SharedPreferences by dstProgress {
+            override fun getAll(): MutableMap<String, *> = throw IllegalStateException("progress file broken (test)")
+        }
+        val failing = BackupImporter(target, dstSettings, unreadable, DownloadRelinker { emptyList() }, { null })
+
+        val failure = runCatching { runBlocking { failing.restore(backup) } }.exceptionOrNull()
+
+        val committed = failure as BackupImporter.CommittedRestoreException
+        assertEquals("progress file broken (test)", committed.cause?.message)
+        assertEquals(1, committed.result.profilesAdded)
+        assertEquals(2, committed.result.archivesRestored)
+        runBlocking { assertEquals(1, target.miscDao().getAllServerProfiles().size) }
     }
 }
