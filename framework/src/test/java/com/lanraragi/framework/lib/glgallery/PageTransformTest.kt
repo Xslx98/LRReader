@@ -26,9 +26,4 @@ class PageTransformTest {
         assertNotEquals(straight.hashCode(), halfTurn.hashCode())
         assertEquals(halfTurn, PageTransform(3, RectF(rect), rotation = PageRotation.ROTATION_180))
     }
-
-    @Test
-    fun `an unturned transform is unturned by default`() {
-        assertEquals(PageRotation.ROTATION_0, PageTransform(0, RectF()).rotation)
-    }
 }

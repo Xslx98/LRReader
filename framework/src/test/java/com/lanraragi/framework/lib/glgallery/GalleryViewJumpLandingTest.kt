@@ -89,7 +89,7 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
         view.jumpToPage(TARGET + 2, 2)
         view.render(canvas)
 
-        assertEquals("landed ${TARGET + 2}-${TARGET + 2} #2", listener.events.first())
+        assertEquals(listOf("landed ${TARGET + 2}-${TARGET + 2} #2", "index ${TARGET + 2}"), listener.events)
     }
 
     @Test
@@ -101,7 +101,7 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
         view.jumpToPage(START + 2, 2)
         view.render(canvas)
 
-        assertEquals("landed ${START + 2}-${START + 2} #2", listener.events.first())
+        assertEquals(listOf("landed ${START + 2}-${START + 2} #2", "index ${START + 2}"), listener.events)
     }
 
     @Test
