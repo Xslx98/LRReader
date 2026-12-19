@@ -121,11 +121,14 @@ object SecureCredentialStore {
     internal val keyRevision = AtomicLong(0L)
 
     /**
-     * Monotonic clock for the app-lock lockout (overridable in tests).
-     * Deliberately not wall-clock time: moving the system date forward must
-     * not end a lockout.
+     * The production lockout clock: time since boot, sleep included.
+     * Deliberately not wall-clock time (moving the system date forward must
+     * not end a lockout) and not uptime (which stops while the device sleeps).
      */
-    internal var clockMillis: () -> Long = { SystemClock.elapsedRealtime() }
+    private val defaultClockMillis: () -> Long = { SystemClock.elapsedRealtime() }
+
+    /** Monotonic clock for the app-lock lockout (overridable in tests). */
+    internal var clockMillis: () -> Long = defaultClockMillis
 
     /** Boot counter; a change means [clockMillis] restarted from zero. */
     internal var bootCount: () -> Int = { readBootCount() }
@@ -464,7 +467,7 @@ object SecureCredentialStore {
         plainPrefs = testPrefs
         profileKeyCache.clear()
         needsReauthentication = false
-        clockMillis = { SystemClock.elapsedRealtime() }
+        clockMillis = defaultClockMillis
         openInitGate()
     }
 
