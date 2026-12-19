@@ -9,6 +9,7 @@
  */
 package com.lanraragi.reader.server
 
+import com.lanraragi.reader.client.api.bearerAuthHeaderValue
 import com.lanraragi.reader.client.api.LRRCleartextRefusedException
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.stubNetworkModule
@@ -286,6 +287,10 @@ class ServerConnectorConnectTest {
 
         assertEquals("http://$PUBLIC_HOST:${server.port}", result.resolvedUrl)
         assertTrue(result.usedHttpFallback)
+        // The fallback is a real, authenticated request: the key the user consented to send.
+        val fallback = generateSequence { server.takeRequest(5, TimeUnit.SECONDS) }
+            .first { it.path?.substringBefore('?') == "/api/info" }
+        assertEquals(bearerAuthHeaderValue("secret"), fallback.getHeader("Authorization"))
     }
 
     private companion object {

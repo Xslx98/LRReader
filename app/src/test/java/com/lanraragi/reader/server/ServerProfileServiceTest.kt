@@ -242,6 +242,38 @@ class ServerProfileServiceTest {
         assertEquals(emptyList<DeletedServerProfile>(), purged)
     }
 
+    /**
+     * A deleted server's pinned certificate goes with it, but only once no
+     * other profile is on the same host and port (audit C27 phase 2).
+     */
+    @Test
+    fun delete_forgetsThePinnedCertificate_onceNoProfileUsesItsHostAndPort() = runBlocking {
+        ctx.getSharedPreferences("server_trust", Context.MODE_PRIVATE).edit().clear().commit()
+        ServerTrust.resetForTesting()
+        ServerTrust.attach(ctx)
+        try {
+            ServerTrust.trust(
+                ServerCertificate("nas.example", 8443, "CN=nas", "CN=nas", 0L, 1L, "AA:BB", selfSigned = true, previousSha256 = null)
+            )
+            suspend fun insert(name: String, profileUrl: String): ServerProfile {
+                val id = db.miscDao().insertServerProfile(ServerProfile(name = name, url = profileUrl, isActive = false))
+                return db.miscDao().getAllServerProfiles().single { it.id == id }
+            }
+            val first = insert("A", "https://nas.example:8443/lrr-a")
+            val second = insert("B", "https://nas.example:8443/lrr-b")
+            // Same host, another port: not a user of the pin.
+            insert("C", "https://nas.example:9443")
+
+            withTimeout(10_000) { service.delete(first)!!.await() }
+            assertEquals("still used by the other instance", listOf("nas.example:8443" to "AA:BB"), ServerTrust.pinnedServers())
+
+            withTimeout(10_000) { service.delete(second)!!.await() }
+            assertEquals(emptyList<Pair<String, String>>(), ServerTrust.pinnedServers())
+        } finally {
+            ServerTrust.resetForTesting()
+        }
+    }
+
     private suspend fun editableProfile(profileUrl: String, storedKey: String): ServerProfile {
         val id = db.miscDao().insertServerProfile(ServerProfile(name = "Before", url = profileUrl, isActive = false))
         ServerSession.setApiKeyForProfile(id, storedKey)

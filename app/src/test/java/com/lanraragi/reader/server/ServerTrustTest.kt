@@ -194,8 +194,13 @@ class ServerTrustTest {
         serve(selfSigned())
         val shown = untrusted(failure())!!
         ServerTrust.trust(shown)
+        // One client for both requests, and the one the cleanup evicts: a
+        // connection kept alive in its pool would skip the handshake.
+        val shared = client(ServerTrust.candidateClientTrust)
+        ServiceRegistry.initializeForTest(network = stubNetworkModule(shared))
+        fun call() = shared.newCall(Request.Builder().url(server.url("/api/info")).build()).execute().use { it.code }
         server.enqueue(MockResponse().setBody(SERVER_INFO_JSON))
-        assertEquals(200, get())
+        assertEquals(200, call())
         // The production withdrawal: pooled connections and cached TLS
         // sessions go too (a resumed session would skip the trust check).
         // The SSLContext that holds the trusted session stays as it is.
@@ -204,7 +209,14 @@ class ServerTrustTest {
 
         ServerTrust.forgetPin(shown.host, shown.port)
 
-        assertNotNull("a new connection must not resume the trusted session", untrusted(failure()))
+        server.enqueue(MockResponse().setBody(SERVER_INFO_JSON))
+        val refused = try {
+            call()
+            null
+        } catch (e: IOException) {
+            e
+        }
+        assertNotNull("the pooled connection and the trusted session must both be gone", refused?.let(::untrusted))
     }
 
     @Test
