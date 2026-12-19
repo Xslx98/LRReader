@@ -22,17 +22,17 @@ import org.robolectric.annotation.Config
 class HistoryTankRedirectTest {
 
     @get:Rule
-    internal val reader = ReaderServerHarness()
+    internal val harness = ReaderServerHarness()
 
     private val member = arcid(2)
     private val members = listOf(arcid(1) to 3, member to 4)
 
     private fun redirect(): TankLaunch? =
-        runBlocking { HistoryTankRedirect.resumeLaunchOrNull(reader.context, member, PROFILE) }
+        runBlocking { HistoryTankRedirect.resumeLaunchOrNull(harness.context, member, PROFILE) }
 
     private fun tanksOfMember(vararg tankIds: String) {
         val ids = tankIds.joinToString(",") { "\"$it\"" }
-        reader.route("GET", "/api/archives/$member/tankoubons", """{"tankoubons":[$ids],"success":1}""")
+        harness.route("GET", "/api/archives/$member/tankoubons", """{"tankoubons":[$ids],"success":1}""")
     }
 
     @Test
@@ -40,7 +40,7 @@ class HistoryTankRedirectTest {
         val tankId = ReaderServerHarness.tankId(51)
         // Only the first tank can be rebuilt: taking the other one falls back to the detail page.
         tanksOfMember(tankId, ReaderServerHarness.tankId(52))
-        reader.serveTank(tankId, members)
+        harness.serveTank(tankId, members)
 
         val launch = redirect()
 
@@ -58,7 +58,14 @@ class HistoryTankRedirectTest {
 
     @Test
     fun `a server that cannot say which tanks hold the archive opens the detail page`() {
-        reader.route("GET", "/api/archives/$member/tankoubons", "<html>502 Bad Gateway</html>", code = 502)
+        harness.route("GET", "/api/archives/$member/tankoubons", "<html>502 Bad Gateway</html>", code = 502)
+
+        assertNull(redirect())
+    }
+
+    @Test
+    fun `an answer that is not the tank list opens the detail page`() {
+        harness.route("GET", "/api/archives/$member/tankoubons", "<html>Welcome</html>")
 
         assertNull(redirect())
     }
