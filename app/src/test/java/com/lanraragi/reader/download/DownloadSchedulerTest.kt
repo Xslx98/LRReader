@@ -87,7 +87,10 @@ class DownloadSchedulerTest {
             override fun tankIdFor(arcid: String): String? = tankOf[arcid]
         }, progressTracker)
 
-        scheduler = DownloadScheduler(context, testScope, repo, eventBus, speedTracker, progressTracker)
+        scheduler = DownloadScheduler(
+            context, testScope, repo, eventBus, speedTracker, progressTracker,
+            workerFactory = { context, info -> LRRDownloadWorker(context, info) },
+        )
 
         // Initialize repo collections so getInfoListForLabel works
         repo.publishLoadedData(

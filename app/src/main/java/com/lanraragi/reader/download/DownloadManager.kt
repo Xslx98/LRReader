@@ -47,7 +47,9 @@ import com.lanraragi.reader.dao.DownloadState
 class DownloadManager(
     private val mContext: Context,
     private val scope: CoroutineScope = ServiceRegistry.coroutineModule.ioScope,
-    internal val eventBus: DownloadEventBus = DownloadEventBus()
+    internal val eventBus: DownloadEventBus = DownloadEventBus(),
+    /** Builds each download's worker; tests pass one whose workers they can steer. */
+    workerFactory: DownloadWorkerFactory = { context, info -> LRRDownloadWorker(context, info) },
 ) {
 
     internal val repo = DownloadRepository(mContext, scope)
@@ -69,7 +71,7 @@ class DownloadManager(
             override fun getDownloadListener(): DownloadListener? = eventBus.getDownloadListener()
             override fun tankIdFor(arcid: String): String? = tankIndex[arcid]?.tankId
         }, progressTracker)
-        scheduler = DownloadScheduler(mContext, scope, repo, eventBus, mSpeedReminder, progressTracker)
+        scheduler = DownloadScheduler(mContext, scope, repo, eventBus, mSpeedReminder, progressTracker, workerFactory)
         repo.startLoading {
             syncRatingsFromServer()
         }

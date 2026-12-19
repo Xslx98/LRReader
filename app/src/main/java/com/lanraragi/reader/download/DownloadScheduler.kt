@@ -24,6 +24,9 @@ import kotlinx.coroutines.CoroutineScope
 import com.lanraragi.reader.dao.DownloadFailureReason
 import com.lanraragi.reader.dao.DownloadState
 
+/** Builds the [LRRDownloadWorker] that downloads one archive. */
+typealias DownloadWorkerFactory = (context: Context, info: DownloadInfo) -> LRRDownloadWorker
+
 /**
  * Owns worker scheduling, concurrency management, and the download event
  * dispatch loop.
@@ -42,7 +45,9 @@ internal class DownloadScheduler(
     private val speedTracker: DownloadSpeedTracker,
     // No default: every construction site must thread the shared tracker, or
     // scheduler writes and UI reads would silently split into two instances.
-    private val progressTracker: DownloadProgressTracker
+    private val progressTracker: DownloadProgressTracker,
+    /** Builds the worker of each promoted download. No default, like the tracker: the manager decides. */
+    private val workerFactory: DownloadWorkerFactory,
 ) {
 
     /** Downloads queued to start. */
@@ -89,7 +94,7 @@ internal class DownloadScheduler(
         val maxConcurrent = DownloadSettings.getConcurrentDownloads()
         while (activeTasks.size < maxConcurrent && waitList.isNotEmpty()) {
             val info = waitList.removeAt(0)
-            val worker = LRRDownloadWorker(context, info)
+            val worker = workerFactory(context, info)
             activeTasks.add(info)
             activeWorkers[info] = worker
             val listener = PerTaskListener(info, worker)
