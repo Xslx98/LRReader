@@ -1028,9 +1028,8 @@ class DownloadManagerTest {
     }
 
     /**
-     * "Delete with files" down to the disk (audit 2026-12-18 L-G9), with the
-     * allocator and root resolver production uses, on this test's database:
-     * the directory goes from the root the row was stored with, although
+     * "Delete with files" down to the disk (audit 2026-12-18 L-G9), through
+     * the manager's own deleter and the process's allocator: the directory goes from the root the row was stored with, although
      * the row (and with it the stored root) is deleted first.
      */
     @Test
@@ -1041,13 +1040,11 @@ class DownloadManagerTest {
             finishedRow("del_real", 100L).apply { downloadRootUri = storedRoot },
             finishedRow("del_other", 50L).apply { downloadRootUri = storedRoot },
         )
-        val allocator = DownloadDirAllocator(fixture.dbRepo, DownloadDirs::resolveRootDir)
         val (dir, neighbour) = listOf("del_real" to "Vol 1", "del_other" to "Vol 2").map { (arcid, title) ->
-            runBlocking { allocator.allocate(arcid, title, storedRoot) }!!.file.also {
+            runBlocking { DownloadDirs.allocateGalleryDownloadDir(arcid, title, storedRoot) }!!.file.also {
                 java.io.File(it, "00000001.jpg").writeBytes(ByteArray(10))
             }
         }
-        manager.dirDeleter = { arcid, root -> allocator.delete(arcid, root) }
 
         manager.deleteDownloadAndFiles("del_real", deleteFiles = true)
 
@@ -1056,6 +1053,28 @@ class DownloadManagerTest {
         assertTrue("another download's files stay", java.io.File(neighbour, "00000001.jpg").exists())
         runBlocking { manager.repo.awaitDbWrites() }
         assertEquals(listOf("del_other"), storedRows().map { it.arcid })
+    }
+
+    /**
+     * The allocator lives as long as the process and used to keep the
+     * repository it first saw: after the data module was replaced it went
+     * on reading the old database.
+     */
+    @Test
+    fun downloadDirs_askTheDataModuleOfTheMoment_notTheFirstOneTheySaw() {
+        val root = tmp.newFolder("location").toURI().toString()
+        fixture.seedRows(finishedRow("dd_1", 100L).apply { downloadRootUri = root })
+        val dir = runBlocking { DownloadDirs.allocateGalleryDownloadDir("dd_1", "One", root) }
+        assertEquals("One", dir?.file?.name)
+
+        // Another data module over another database, with a pointer of its own.
+        fixture.close()
+        fixture = DownloadEngineFixture(context, env)
+        fixture.seedRows(finishedRow("dd_2", 100L).apply { downloadRootUri = root })
+        runBlocking { fixture.dbRepo.putDownloadDirname("dd_2", "Two") }
+
+        assertNull("the first database's pointer is not in this one", runBlocking { DownloadDirs.findGalleryDownloadDir("dd_1", root) })
+        assertEquals("Two", runBlocking { DownloadDirs.findGalleryDownloadDir("dd_2", root) }?.file?.name)
     }
 
     @Test
