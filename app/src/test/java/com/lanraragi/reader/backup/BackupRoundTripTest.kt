@@ -333,6 +333,32 @@ class BackupRoundTripTest {
         BackupCodec.read(ByteArrayInputStream("""{"format":"something-else"}""".toByteArray()))
     }
 
+    /**
+     * Audit 2026-12-18 D-G2: the restore screen catches only IOException, so a
+     * file that is not JSON, or a backup cut short by a failed copy, has to
+     * come out of the codec as the "not a backup" IOException and nothing else.
+     */
+    @Test
+    fun a_file_that_is_not_json_or_was_cut_short_is_refused_as_not_a_backup() {
+        seedSource()
+        val whole = backupBytes()
+        val files = mapOf(
+            "empty" to ByteArray(0),
+            "zip" to byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00),
+            "text" to "not a backup".toByteArray(),
+            "truncated" to whole.copyOf(whole.size / 2),
+            "wrong value type" to """{"format":"lrreader-backup","archives":7}""".toByteArray(),
+        )
+        for ((name, bytes) in files) {
+            try {
+                BackupCodec.read(ByteArrayInputStream(bytes))
+                org.junit.Assert.fail("$name was accepted")
+            } catch (e: BackupFormatException) {
+                assertEquals(name, "Not a backup file", e.message)
+            }
+        }
+    }
+
     @Test
     fun a_file_over_the_cap_is_refused_without_reading_it_whole() {
         // A wrongly picked video or archive must not be pulled into memory (SCAL-03).
