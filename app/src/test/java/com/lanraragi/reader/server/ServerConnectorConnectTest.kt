@@ -240,4 +240,55 @@ class ServerConnectorConnectTest {
 
         assertTrue(result.errorOrNull() is LRRCleartextRefusedException)
     }
+
+    // ── Schemeless input to a public host: HTTPS first, HTTP only with consent ──
+
+    /** [client] resolving [PUBLIC_HOST] to the local plaintext server, whose HTTPS attempt fails the handshake. */
+    private fun clientReachingThePublicHost() = client.newBuilder()
+        .dns(object : okhttp3.Dns {
+            override fun lookup(hostname: String) = listOf(java.net.InetAddress.getByName(server.hostName))
+        })
+        .build()
+
+    private fun answerInfoOnly() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.path?.substringBefore('?') == "/api/info") {
+                    MockResponse().setResponseCode(200).setBody(infoJson)
+                } else {
+                    MockResponse().setResponseCode(400)
+                }
+        }
+    }
+
+    @Test
+    fun schemeless_toWanHost_httpsFails_refusesTheHttpFallback() = runBlocking {
+        answerInfoOnly()
+
+        val result = ServerConnector.connectWithFallback(
+            clientReachingThePublicHost(), "$PUBLIC_HOST:${server.port}", "secret"
+        )
+
+        assertTrue("got $result", result.errorOrNull() is LRRCleartextRefusedException)
+        val keyed = generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }
+            .filter { it.getHeader("Authorization") != null }
+            .toList()
+        assertTrue("the key must not leave over plain HTTP: $keyed", keyed.isEmpty())
+    }
+
+    @Test
+    fun schemeless_toWanHost_httpsFails_fallsBackOnceTheUserAllowedPlainHttp() = runBlocking {
+        answerInfoOnly()
+
+        val result = ServerConnector.connectWithFallback(
+            clientReachingThePublicHost(), "$PUBLIC_HOST:${server.port}", "secret", allowCleartext = true
+        ).asSuccess()
+
+        assertEquals("http://$PUBLIC_HOST:${server.port}", result.resolvedUrl)
+        assertTrue(result.usedHttpFallback)
+    }
+
+    private companion object {
+        const val PUBLIC_HOST = "lrr.example.com"
+    }
 }
