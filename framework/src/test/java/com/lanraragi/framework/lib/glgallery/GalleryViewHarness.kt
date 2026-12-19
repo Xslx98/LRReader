@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.AnimationTime
+import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.lib.image.Image
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowSystemClock
+import java.lang.reflect.Proxy
 import java.time.Duration
 
 /**
@@ -182,6 +184,15 @@ internal open class StubGalleryProvider(
 
     override fun getError(): String? = null
 }
+
+/** A GLRoot whose idle listeners run at once on the calling thread; its other calls do nothing. */
+internal fun immediateGlRoot(): GLRoot =
+    Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
+        if (method.name == "addOnGLIdleListener") {
+            (args!![0] as GLRoot.OnGLIdleListener).onGLIdle(null, false)
+        }
+        null
+    } as GLRoot
 
 /** A decoded [width] x [height] page image (ARGB_8888: four bytes a pixel). */
 internal fun pageImage(width: Int, height: Int): Image {

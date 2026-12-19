@@ -1,10 +1,7 @@
 package com.lanraragi.framework.lib.glgallery
 
-import android.content.res.Resources
-import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.RectF
-import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.view.GLRootView
 import com.lanraragi.framework.lib.image.Image
@@ -56,19 +53,15 @@ class SplitPagerTest(private val layoutMode: Int) {
         fun remap() = forgetPageAspects()
     }
 
-    private class RecordingListener : GalleryView.Listener {
-        var index = GalleryPageView.INVALID_INDEX
+    private class RecordingListener : RecordingGalleryListener() {
         var half = GalleryView.HALF_WHOLE
         var splitIndex = GalleryPageView.INVALID_INDEX
         var splitReports = 0
-        var longPressed = GalleryPageView.INVALID_INDEX
-        var shown: PageShown? = null
-        var transferDone = 0
         // Off by default: "half turns allocate nothing" counts this listener's allocations too.
         var recordEvents = false
         val events = mutableListOf<String>()
         override fun onUpdateCurrentIndex(index: Int) {
-            this.index = index
+            super.onUpdateCurrentIndex(index)
             if (recordEvents) events += "index($index)"
         }
         override fun onUpdateCurrentSplit(index: Int, half: Int) {
@@ -82,17 +75,6 @@ class SplitPagerTest(private val layoutMode: Int) {
         }
         override fun onUpdateCurrentSpread(first: Int, last: Int) {
             if (recordEvents) events += "spread($first-$last)"
-        }
-        override fun onTapSliderArea() {}
-        override fun onTapMenuArea() {}
-        override fun onTapErrorText(index: Int) {}
-        override fun onLongPressPage(index: Int, shown: PageShown?) {
-            longPressed = index
-            this.shown = shown
-        }
-        override fun onPageTransformsChanged() {}
-        override fun onAutoTransferDone() {
-            transferDone++
         }
     }
 
@@ -129,7 +111,7 @@ class SplitPagerTest(private val layoutMode: Int) {
     /** What the reader is on: "page", or "page.half" for a half. */
     private fun shown(): String {
         val half = listener.half
-        return if (half == GalleryView.HALF_WHOLE) "${listener.index}" else "${listener.index}.$half"
+        return if (half == GalleryView.HALF_WHOLE) "${listener.currentIndex}" else "${listener.currentIndex}.$half"
     }
 
     private inline fun render(block: () -> Unit) {
@@ -148,8 +130,7 @@ class SplitPagerTest(private val layoutMode: Int) {
     private fun jump(page: Int) = render { view.jumpToPage(page, 1) }
 
     private fun image(width: Int = IMAGE_W, height: Int = IMAGE_H): ImageWrapper {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        return ImageWrapper(Image.decode(BitmapDrawable(Resources.getSystem(), bitmap), hardware = false)!!)
+        return ImageWrapper(pageImage(width, height))
     }
 
     private fun deliver(page: Int, image: ImageWrapper = image()): ImageWrapper {
@@ -196,7 +177,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         tapPrevious()
         keyPrevious()
         assertEquals("3.2", shown())
-        assertEquals("a half turn keeps the page", 3, listener.index)
+        assertEquals("a half turn keeps the page", 3, listener.currentIndex)
     }
 
     @Test
@@ -442,7 +423,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         assertEquals("3", shown())
         deliver(3)
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
-        assertEquals(PageShown.SPLIT_UNSPLIT, listener.shown?.split)
+        assertEquals(PageShown.SPLIT_UNSPLIT, listener.longPressShown?.split)
         keyNext()
         assertEquals("4.1", shown())
 
@@ -451,7 +432,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         // The landing rebinds the page; this test's images bypass the provider's cache.
         deliver(3)
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
-        assertEquals(PageShown.SPLIT_HALF, listener.shown?.split)
+        assertEquals(PageShown.SPLIT_HALF, listener.longPressShown?.split)
     }
 
     @Test
@@ -624,7 +605,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         jump(6)
         deliver(6, image(IMAGE_H, IMAGE_W))
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
-        val shown = listener.shown!!
+        val shown = listener.longPressShown!!
         assertTrue(shown.canRotate)
         assertEquals(PageRotation.ROTATION_270, shown.rotation)
         assertEquals(PageShown.SPLIT_HALF, shown.split)
@@ -635,8 +616,8 @@ class SplitPagerTest(private val layoutMode: Int) {
         resize(HEIGHT, WIDTH)
         view.findPageByIndex(6, 0)!!.imageView.getMaxDx()
         render { view.onLongPress(HEIGHT / 2f, WIDTH / 2f) }
-        assertFalse("no turn outside split", listener.shown!!.canRotate)
-        assertEquals(PageRotation.ROTATION_0, listener.shown!!.rotation)
+        assertFalse("no turn outside split", listener.longPressShown!!.canRotate)
+        assertEquals(PageRotation.ROTATION_0, listener.longPressShown!!.rotation)
     }
 
     @Test
@@ -646,7 +627,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         render { view.onLongPress(WIDTH / 2f, HEIGHT / 2f) }
 
         assertEquals(3, listener.longPressed)
-        val shown = listener.shown!!
+        val shown = listener.longPressShown!!
         assertEquals("the whole page's height over its width", IMAGE_H.toFloat() / IMAGE_W, shown.aspect, 0.01f)
         assertTrue(shown.isWhole)
     }
@@ -703,11 +684,11 @@ class SplitPagerTest(private val layoutMode: Int) {
     }
 
     /** Binds nothing it has to draw: SimpleAdapter's page number text allocates on every bind. */
-    private class SilentAdapter : GalleryView.Adapter() {
-        override fun onBind(view: GalleryPageView, index: Int) = Unit
-        override fun onUnbind(view: GalleryPageView, index: Int) = Unit
-        override fun getError(): String? = null
-        override fun size(): Int = SIZE
+    private class SilentAdapter : FakeGalleryAdapter(SIZE) {
+        init {
+            record = false
+        }
+
         override fun pageAspect(index: Int): Float =
             if (index == 3 || index == 4 || index == SIZE - 1) WIDE_W.toFloat() / WIDE_H else 0.7f
     }

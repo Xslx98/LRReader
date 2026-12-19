@@ -1,10 +1,7 @@
 package com.lanraragi.framework.lib.glgallery
 
-import android.content.res.Resources
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
-import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
 import org.junit.After
@@ -24,7 +21,6 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.lang.reflect.Proxy
 
 /**
  * A reader page decoded for one page fit must not outlive a change to
@@ -40,17 +36,6 @@ class GalleryProviderPageFitTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private class TestProvider : GalleryProvider(64 * 1024 * 1024) {
-        val requested = mutableListOf<Int>()
-        override fun size(): Int = 10
-        override fun onRequest(index: Int) {
-            requested += index
-        }
-        override fun onForceRequest(index: Int) = Unit
-        override fun onCancelRequest(index: Int) = Unit
-        override fun getError(): String? = null
-    }
-
     private class RecordingListener : GalleryProvider.Listener {
         val succeeded = mutableListOf<Int>()
         override fun onDataChanged() = Unit
@@ -63,16 +48,7 @@ class GalleryProviderPageFitTest {
         override fun onDataChanged(index: Int) = Unit
     }
 
-    /** GLRoot whose idle listeners run immediately on the calling thread. */
-    private fun immediateGlRoot(): GLRoot =
-        Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
-            if (method.name == "addOnGLIdleListener") {
-                (args!![0] as GLRoot.OnGLIdleListener).onGLIdle(null, false)
-            }
-            null
-        } as GLRoot
-
-    private val provider = TestProvider()
+    private val provider = StubGalleryProvider(10)
     private val listener = RecordingListener()
     private var readerFit = PageFit.FIT
     private var splitWide = false
@@ -160,8 +136,7 @@ class GalleryProviderPageFitTest {
 
     @Test
     fun `image outside the reader is never refused`() {
-        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-        val drawn = Image.decode(BitmapDrawable(Resources.getSystem(), bitmap), hardware = false)!!
+        val drawn = pageImage(10, 10)
         assertNull(drawn.readerFit)
         readerFit = PageFit.FIT_WIDTH
 

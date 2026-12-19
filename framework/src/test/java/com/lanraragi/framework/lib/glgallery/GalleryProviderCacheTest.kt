@@ -2,7 +2,6 @@ package com.lanraragi.framework.lib.glgallery
 
 import android.content.ComponentCallbacks2
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
-import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.util.MemoryTrim
 import org.junit.After
@@ -13,7 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.lang.reflect.Proxy
 
 /**
  * The reader's decoded-page cache gives pages back when it is full and when
@@ -54,12 +52,7 @@ class GalleryProviderCacheTest {
         provider = StubGalleryProvider(SIZE, cacheMaxBytes = pages * PAGE_BYTES)
         provider.setListener(screen)
         // The render thread's idle listeners run at once on the test thread.
-        provider.setGLRoot(
-            Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
-                if (method.name == "addOnGLIdleListener") (args!![0] as GLRoot.OnGLIdleListener).onGLIdle(null, false)
-                null
-            } as GLRoot,
-        )
+        provider.setGLRoot(immediateGlRoot())
         provider.start()
     }
 

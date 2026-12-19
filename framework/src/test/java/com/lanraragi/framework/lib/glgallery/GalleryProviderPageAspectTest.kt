@@ -1,9 +1,5 @@
 package com.lanraragi.framework.lib.glgallery
 
-import android.content.res.Resources
-import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import com.lanraragi.framework.lib.image.Image
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,14 +30,9 @@ class GalleryProviderPageAspectTest {
 
     private val provider = TestProvider()
 
-    private fun image(width: Int, height: Int): Image {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        return Image.decode(BitmapDrawable(Resources.getSystem(), bitmap), hardware = false)!!
-    }
-
     @Test
     fun aDecodedPageIsKnown_othersAreUnknown() {
-        provider.notifyPageSucceed(200, image(160, 100))
+        provider.notifyPageSucceed(200, pageImage(160, 100))
 
         assertEquals(1.6f, provider.pageAspect(200), 1e-4f)
         assertEquals(SpreadPlanner.UNKNOWN_ASPECT, provider.pageAspect(199), 0f)
@@ -53,7 +44,7 @@ class GalleryProviderPageAspectTest {
     fun theDecodedSizeWinsOverTheHeader() {
         // A header read can disagree with the decode (EXIF rotation, say).
         provider.header(3, 140, 100)
-        provider.notifyPageSucceed(3, image(70, 100))
+        provider.notifyPageSucceed(3, pageImage(70, 100))
 
         assertEquals(0.7f, provider.pageAspect(3), 1e-4f)
     }
@@ -74,7 +65,7 @@ class GalleryProviderPageAspectTest {
         // index now means another page, so neither its size nor its image count.
         val before = provider.generation
         provider.remap()
-        val late = image(160, 100)
+        val late = pageImage(160, 100)
 
         assertFalse(provider.notifyPageSucceed(7, late, before))
         provider.header(8, 160, 100, before)
@@ -86,7 +77,7 @@ class GalleryProviderPageAspectTest {
         late.recycle()
 
         // Located under the current map: published as usual.
-        assertTrue(provider.notifyPageSucceed(7, image(70, 100), provider.generation))
+        assertTrue(provider.notifyPageSucceed(7, pageImage(70, 100), provider.generation))
         assertEquals(0.7f, provider.pageAspect(7), 1e-4f)
         assertTrue(provider.hasCache(7))
     }
