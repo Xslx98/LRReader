@@ -270,7 +270,15 @@ class TankMembersViewModelTest {
         assertEquals(listOf(ID_EP1, ID_EP2, ID_EXTRA), vm.members.map { it.arcid })
         assertEquals(listOf(ID_EP1, ID_EP2, ID_EXTRA), vm.memberIds)
         awaitViewModelIdle(vm)
-        assertTrue("non-undoable reorders emit no OrderApplied", events.none { it is TankDetailUiEvent.OrderApplied })
+        // Events arrive in order, so one sent now is behind anything the reorder sent:
+        // sorting the sorted list answers at once.
+        vm.sortByTitle()
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(
+            "a non-undoable reorder offers no undo",
+            listOf<TankDetailUiEvent>(TankDetailUiEvent.ShowSuccess(R.string.tank_already_sorted)),
+            events.toList(),
+        )
     }
 
     /**
@@ -389,10 +397,29 @@ class TankMembersViewModelTest {
 
         vm.sortByTitle()
 
-        awaitUntil { events.any { it is TankDetailUiEvent.ShowError } }
+        awaitUntil { events.isNotEmpty() }
         awaitUntil { vm.members.map { it.arcid } == listOf(ID_EP2, ID_EXTRA, ID_EP1) }
         assertEquals(listOf(ID_EP2, ID_EXTRA, ID_EP1), vm.memberIds)
-        assertTrue(events.none { it is TankDetailUiEvent.OrderApplied })
+        // The undo offer of a success would have been sent before the error.
+        assertEquals(
+            listOf<TankDetailUiEvent>(TankDetailUiEvent.ShowError(ctx.getString(R.string.tank_reorder_failed))),
+            events.toList(),
+        )
+    }
+
+    @Test
+    fun applyOrder_onALockedTank_saysTheTankIsBusy() {
+        putStatus = 423
+        val vm = loadedVm()
+        val events = vm.uiEvent.collectInto(eventScope)
+
+        vm.sortByTitle()
+
+        awaitUntil { events.isNotEmpty() }
+        assertEquals(
+            listOf<TankDetailUiEvent>(TankDetailUiEvent.ShowError(ctx.getString(R.string.tank_locked))),
+            events.toList(),
+        )
     }
 
     @Test
