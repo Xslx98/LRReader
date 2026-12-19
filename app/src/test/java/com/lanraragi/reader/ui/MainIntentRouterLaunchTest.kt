@@ -1,12 +1,14 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
+import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import com.lanraragi.framework.scene.Announcer
 import com.lanraragi.reader.ui.scene.SecurityScene
 import com.lanraragi.reader.ui.scene.SolidScene
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
+import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -91,5 +93,57 @@ class MainIntentRouterLaunchTest {
         val announcer = router.onStartSceneFromIntent(DownloadsScene::class.java, null)
 
         assertEquals(DownloadsScene::class.java, announcer!!.clazz)
+    }
+
+    // ── A gate scene (lock prompt, server config) is on top ──
+
+    /** The stack once [top] is the only scene on it. */
+    private fun showing(top: Class<*>) {
+        stage.started.clear()
+        stage.started += Announcer(top)
+    }
+
+    private fun startedScenes(): List<Class<*>> = stage.started.map { it.clazz }
+
+    @Test
+    fun `a deep link over the lock screen waits for the unlock`() {
+        showing(SecurityScene::class.java)
+        val args = Bundle().apply { putString("k", "v") }
+
+        assertNull(router.onStartSceneFromIntent(DownloadsScene::class.java, args))
+        // Scene transactions while the lock prompt stays on top replay nothing.
+        router.maybeReplayPendingGateRequest()
+        assertEquals(listOf<Class<*>>(SecurityScene::class.java), startedScenes())
+
+        // Unlocked: the prompt left the stack.
+        showing(MainLaunchMarker::class.java)
+        router.maybeReplayPendingGateRequest()
+        router.maybeReplayPendingGateRequest()
+
+        assertEquals(listOf(MainLaunchMarker::class.java, DownloadsScene::class.java), startedScenes())
+        assertEquals("v", stage.started.last().args!!.getString("k"))
+    }
+
+    @Test
+    fun `a deep link over the server setup screen waits for the setup`() {
+        showing(com.lanraragi.reader.ui.scene.ServerConfigScene::class.java)
+
+        assertNull(router.onStartSceneFromIntent(DownloadsScene::class.java, null))
+
+        assertEquals(1, stage.started.size)
+    }
+
+    @Test
+    fun `shared text over the lock screen becomes a search after the unlock`() {
+        showing(SecurityScene::class.java)
+        val shared = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "word")
+
+        router.onUnrecognizedIntent(shared)
+        assertEquals(listOf<Class<*>>(SecurityScene::class.java), startedScenes())
+
+        showing(MainLaunchMarker::class.java)
+        router.maybeReplayPendingGateRequest()
+
+        assertEquals(listOf(MainLaunchMarker::class.java, GalleryListScene::class.java), startedScenes())
     }
 }
