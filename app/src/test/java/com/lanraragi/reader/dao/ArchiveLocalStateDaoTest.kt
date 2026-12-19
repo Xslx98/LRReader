@@ -83,8 +83,13 @@ class ArchiveLocalStateDaoTest {
             downloadTime = 1700000000000L,
             downloadLabel = "lab",
             downloadArchiveUri = "content://x",
+            downloadRootUri = "content://root",
+            downloadTankId = "TANK_1700000000",
+            downloadFailureReason = DownloadFailureReason.NO_SPACE,
             historyTime = 1700000001000L,
             historyMode = 2,
+            historyScrollFraction = 0.25f,
+            historyScrollPage = 4,
             favoriteTime = 1700000002000L,
         )
         dao.upsert(state)
