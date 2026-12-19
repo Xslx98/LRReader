@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -124,18 +125,22 @@ class ContinueReadingLauncherTest {
     }
 
     /**
-     * The history cannot be read at all (the database failed): the link ends
-     * as the "no longer available" notice on the main list, not as a crash.
+     * The history cannot be read at all (the database failed): that says
+     * nothing about the target, so the shortcut stays for the next try and
+     * the link ends with a notice on the main list, not as a crash and not
+     * as "no longer exists".
      */
     @Test
-    fun aHistoryThatCannotBeRead_endsAsTheUnavailableNotice_andOpensNothing() {
+    fun aHistoryThatCannotBeRead_keepsTheShortcut_andOpensNothing() {
         read(ARCID)
         fixture.historyFailure = SQLiteException("disk I/O error")
 
         ContinueReadingLauncher.open(activity, ARCID, profileId)
 
-        assertEquals(context.getString(R.string.continue_reading_unavailable), awaitToast())
+        val notice = awaitToast()
+        assertNotEquals(context.getString(R.string.continue_reading_unavailable), notice)
         assertNull(startedReader())
+        assertEquals(ARCID to profileId, ContinueReadingShortcut.currentTarget(context))
     }
 
     @Test
