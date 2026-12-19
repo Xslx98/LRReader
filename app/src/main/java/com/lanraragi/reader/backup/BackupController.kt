@@ -23,6 +23,7 @@ import com.lanraragi.reader.diagnostics.Analytics
 import com.lanraragi.reader.diagnostics.Crash
 import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.settings.DownloadSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,8 +94,16 @@ class BackupController(private val fragment: Fragment) {
                 val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
                 out.use { BackupCodec.write(backup, it) }
                 true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IOException) {
                 Log.e(TAG, "Backup export failed", e)
+                false
+            } catch (e: Exception) {
+                // A revoked grant is a SecurityException and the snapshot can fail in
+                // SQLite: either used to end the job without telling the user.
+                Log.e(TAG, "Backup export failed", e)
+                recordFailure(e)
                 false
             }
             withContext(Dispatchers.Main) {
