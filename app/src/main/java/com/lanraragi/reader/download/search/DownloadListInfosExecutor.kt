@@ -40,18 +40,9 @@ class DownloadListInfosExecutor {
                 R.id.waiting -> filterDownloadState(DownloadState.WAIT)
                 R.id.downloading -> filterDownloadState(DownloadState.DOWNLOAD)
                 R.id.failed -> filterDownloadState(DownloadState.FAILED)
-                R.id.sort_by_gallery_id_asc,
-                R.id.sort_by_gallery_id_desc,
-                R.id.sort_by_create_time_asc,
-                R.id.sort_by_create_time_desc,
-                R.id.sort_by_rating_asc,
-                R.id.sort_by_rating_desc,
-                R.id.sort_by_name_asc,
-                R.id.sort_by_name_desc,
-                R.id.sort_by_file_size_asc,
-                R.id.sort_by_file_size_desc -> sortByType(id)
                 R.id.all, R.id.sort_by_default -> mList
-                else -> mList
+                // ORDERS is the one list of the sort items.
+                else -> ORDERS[id]?.let { sorted(id, it) } ?: mList
             }
 
             withContext(Dispatchers.Main) {
@@ -61,20 +52,19 @@ class DownloadListInfosExecutor {
     }
 
     /**
-     * The list in the order of menu item [type]. Rows with equal keys keep
-     * their order in the list (the sort is stable), in both directions.
+     * The list in [order], the order of menu item [id]. Rows with equal keys
+     * keep their order in the list (the sort is stable), in both directions.
      */
-    private suspend fun sortByType(type: Int): List<DownloadInfo> {
+    private suspend fun sorted(id: Int, order: Comparator<DownloadInfo>): List<DownloadInfo> {
         if (mList == null) {
             return ArrayList()
         }
         // If sorting by file size, calculate all file sizes first
-        if (type == R.id.sort_by_file_size_asc || type == R.id.sort_by_file_size_desc) {
+        if (id == R.id.sort_by_file_size_asc || id == R.id.sort_by_file_size_desc) {
             for (info in mList) {
                 info.fileSize = DownloadStorageUsage.sizeOf(DownloadStorageUsage.Target.of(info))
             }
         }
-        val order = ORDERS[type] ?: return mList
         return mList.sortedWith(order)
     }
 

@@ -186,7 +186,6 @@ interface ArchiveLocalStateDao {
     )
     suspend fun getAllDownloads(): List<ArchiveLocalState>
 
-
     /**
      * Reset transient WAIT (1) / DOWNLOAD (2) states to NONE (0). Run once at process
      * start: an in-flight download cannot survive process death, so any such persisted

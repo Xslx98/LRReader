@@ -63,6 +63,8 @@ class DownloadListInfosExecutorTest {
 
     /** Runs menu item [id] over [rows] and returns the tags of the list handed to the screen. */
     private fun pass(id: Int, rows: List<DownloadInfo>): List<String?> {
+        // Nothing measured yet in this pass: a size left by an earlier pass must not stand in.
+        rows.forEach { it.fileSize = DownloadInfo().fileSize }
         var result: List<DownloadInfo>? = null
         val executor = DownloadListInfosExecutor(rows, null)
         executor.setDownloadSearchingListener(object : DownloadSearchCallback {
