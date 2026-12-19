@@ -325,147 +325,13 @@ class DownloadRepository(
     fun getLabelCount(label: String?): Long {
         assertMainThread()
         // Derive live from the in-memory list so the drawer count stays correct across
-        // adds, deletes, label changes, imports and reloads (a separate counter went stale).
+        // adds, deletes, label changes and imports (a separate counter went stale).
         return getInfoListForLabel(label)?.size?.toLong() ?: 0L
     }
 
     // ═══════════════════════════════════════════════════════════
     // Info mutations
     // ═══════════════════════════════════════════════════════════
-
-    /**
-     * Add [info] to all collections (allInfoList, allInfoMap, per-label list).
-     * Inserts at position 0 (newest-first) without sorting.
-     */
-    fun addInfo(info: DownloadInfo) {
-        assertMainThread()
-        allInfoList.add(0, info)
-        allInfoMap[info.arcid] = info
-        val list = getInfoListForLabel(info.label)
-        list?.add(0, info)
-    }
-
-    /**
-     * Add [info] to all collections using binary-insertion to maintain
-     * [DATE_DESC_COMPARATOR] order in allInfoList and the per-label list.
-     */
-    fun addInfoSorted(info: DownloadInfo) {
-        assertMainThread()
-        insertSorted(allInfoList, info)
-        allInfoMap[info.arcid] = info
-        val list = getInfoListForLabel(info.label)
-        if (list != null) {
-            insertSorted(list, info)
-        }
-    }
-
-    /**
-     * Remove [info] from all collections.
-     * Returns the index in the per-label list where it was found, or -1.
-     */
-    fun removeInfo(info: DownloadInfo): Int {
-        assertMainThread()
-        allInfoList.remove(info)
-        allInfoMap.remove(info.arcid)
-        val list = getInfoListForLabel(info.label)
-        if (list != null) {
-            val index = list.indexOf(info)
-            if (index >= 0) {
-                list.removeAt(index)
-                return index
-            }
-        }
-        return -1
-    }
-
-    /**
-     * Batch-remove infos by arcid set. More efficient than N individual [removeInfo] calls.
-     */
-    fun removeInfoBatch(arcidSet: Set<String>) {
-        assertMainThread()
-        for (arcid in arcidSet) {
-            val info = allInfoMap.remove(arcid)
-            if (info != null) {
-                val list = getInfoListForLabel(info.label)
-                list?.remove(info)
-            }
-        }
-        allInfoList.removeAll { it.arcid in arcidSet }
-    }
-
-    /**
-     * Replace [oldInfo] with [newInfo] in all collections.
-     */
-    fun replaceInfo(newInfo: DownloadInfo, oldInfo: DownloadInfo) {
-        assertMainThread()
-        for (i in allInfoList.indices) {
-            if (oldInfo.arcid == allInfoList[i].arcid) {
-                allInfoList[i] = newInfo
-                break
-            }
-        }
-        val infoList = getInfoListForLabel(oldInfo.label)
-        if (infoList != null) {
-            for (i in infoList.indices) {
-                if (oldInfo.arcid == infoList[i].arcid) {
-                    infoList[i] = newInfo
-                    break
-                }
-            }
-        }
-        allInfoMap.remove(oldInfo.arcid)
-        allInfoMap[newInfo.arcid] = newInfo
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // Batch import helpers
-    // ═══════════════════════════════════════════════════════════
-
-    /**
-     * Import a batch of [DownloadInfo] objects (e.g., from file import).
-     * Inserts into collections in sorted order, creates missing per-label
-     * lists, and persists to DB. Returns the set of new label strings that
-     * need to be persisted.
-     */
-    fun importInfoBatch(infos: List<DownloadInfo>): List<String> {
-        assertMainThread()
-        val newLabels = mutableListOf<String>()
-        for (info in infos) {
-            if (containDownloadInfo(info.arcid)) continue
-            if (DownloadState.WAIT == info.state || DownloadState.DOWNLOAD == info.state) {
-                info.state = DownloadState.NONE
-            }
-            var list = getInfoListForLabel(info.label)
-            if (list == null) {
-                list = ArrayList()
-                labelInfoMap[info.label] = list
-                if (!containLabel(info.label) && info.label != null) {
-                    newLabels.add(info.label!!)
-                }
-            }
-            insertSorted(list, info)
-            insertSorted(allInfoList, info)
-            allInfoMap[info.arcid] = info
-        }
-        return newLabels
-    }
-
-    /**
-     * Import a batch of [DownloadLabel] objects. Skips duplicates.
-     * Returns the labels that need to be persisted (not yet in labelSet).
-     */
-    fun importLabelBatch(labels: List<DownloadLabel>): List<DownloadLabel> {
-        assertMainThread()
-        val toAdd = mutableListOf<DownloadLabel>()
-        for (label in labels) {
-            val s = label.label
-            if (!containLabel(s)) {
-                labelInfoMap[s] = ArrayList()
-                toAdd.add(label)
-            }
-        }
-        return toAdd
-    }
 
     private var lastDownloadTime = 0L
 
@@ -507,29 +373,6 @@ class DownloadRepository(
         allInfoMap[archive.arcid] = info
         persistInfo(info)
         return Pair(info, list)
-    }
-
-    /**
-     * Add download info without notifying (for sync/import). Returns true if added.
-     */
-    fun addInfoOnly(archive: Archive, label: String?): Boolean {
-        assertMainThread()
-        if (containDownloadInfo(archive.arcid)) return false
-        val info = archive.toDownloadInfoView()
-        info.label = label
-        info.state = DownloadState.NONE
-        if (info.time == 0L) info.time = nextDownloadTime()
-        if (info.downloadRootUri == null) {
-            info.downloadRootUri = com.lanraragi.reader.settings.DownloadSettings.getCurrentDownloadRootUri()
-        }
-        val list = getInfoListForLabel(info.label) ?: run {
-            Log.e(TAG, "Can't find download info list with label: $label")
-            return false
-        }
-        list.add(0, info)
-        persistInfo(info)
-        allInfoMap[archive.arcid] = info
-        return true
     }
 
     /**
@@ -617,33 +460,6 @@ class DownloadRepository(
         return true
     }
 
-    /**
-     * Persist a backup import after [importInfoBatch]: the new [labels],
-     * then the rows of [infos] that were actually imported, as one item of
-     * the ordered write queue (audit 2026-10-06b STAB-01). Rows skipped as
-     * duplicates are not written — their stale backup values would
-     * overwrite the live download. Saved labels are published on Main.
-     */
-    fun persistImport(labels: List<String>, infos: List<DownloadInfo>) {
-        assertMainThread()
-        val labelsToSave = labels.toList()
-        val rows = infos.filter { allInfoMap[it.arcid] === it }.map { it.snapshot() }
-        if (labelsToSave.isEmpty() && rows.isEmpty()) return
-        enqueueDbWrite("Failed to persist imported downloads") {
-            val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
-            val saved = labelsToSave.map { dbRepo.addDownloadLabel(it) }
-            dbRepo.putDownloadInfoBatch(rows)
-            if (saved.isNotEmpty()) {
-                runOnMainThread {
-                    for (s in saved) {
-                        labelList.add(s)
-                        s.label?.let { labelSet.add(it) }
-                    }
-                }
-            }
-        }
-    }
-
     // ═══════════════════════════════════════════════════════════
     // DB persistence helpers
     // ═══════════════════════════════════════════════════════════
@@ -726,56 +542,6 @@ class DownloadRepository(
     }
 
     // ═══════════════════════════════════════════════════════════
-    // Reload
-    // ═══════════════════════════════════════════════════════════
-
-    /**
-     * Clear all in-memory collections and reload from DB.
-     * [onComplete] is called on the main thread after reload finishes.
-     *
-     * The read runs as an item of the ordered write queue (audit 2026-10-06
-     * N7), so every persist/delete issued before this call reaches Room first:
-     * a read on its own coroutine could overtake them, dropping a new row or
-     * bringing a deleted one back in memory until the next cold start.
-     * Labels are not reloaded: the label table is not per server and the
-     * in-memory label list is kept in step with it by the same queue.
-     */
-    fun reload(onComplete: () -> Unit) {
-        assertMainThread()
-
-        allInfoList.clear()
-        allInfoMap.clear()
-        defaultInfoList.clear()
-        for ((_, value) in labelInfoMap) {
-            value.clear()
-        }
-
-        enqueueDbWrite("Failed to reload download data from DB", onFailure = { runOnMainThread(onComplete) }) {
-            val reloadedInfos = ServiceRegistry.dataModule.downloadDbRepository.getAllDownloadInfo()
-            runOnMainThread {
-                publishReloadedInfos(reloadedInfos)
-                onComplete()
-            }
-        }
-    }
-
-    private fun publishReloadedInfos(reloadedInfos: List<DownloadInfo>) {
-        for (info in reloadedInfos) {
-            // A row added on the main thread while the read was queued is
-            // already in memory (and its write is queued after the read).
-            if (allInfoMap.containsKey(info.arcid)) continue
-            allInfoList.add(info)
-            allInfoMap[info.arcid] = info
-            var list = getInfoListForLabel(info.label)
-            if (list == null) {
-                list = ArrayList()
-                labelInfoMap[info.label] = list
-            }
-            list.add(info)
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════
     // Label CRUD
     // ═══════════════════════════════════════════════════════════
 
@@ -847,7 +613,9 @@ class DownloadRepository(
         val labelToUpdate = rawLabel
         val infosToUpdate = list.map { it.snapshot() }
         enqueueDbWrite("Failed to persist label rename") {
-            ServiceRegistry.dataModule.downloadDbRepository.updateDownloadLabel(labelToUpdate)
+            // The id is read here, not above: a label made a moment ago
+            // gets it from its own queued write.
+            labelToUpdate.id?.let { ServiceRegistry.dataModule.downloadDbRepository.renameDownloadLabel(it, to) }
             ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfoBatch(infosToUpdate)
         }
 

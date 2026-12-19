@@ -16,14 +16,7 @@
 
 package com.lanraragi.reader.download
 
-import com.lanraragi.reader.dao.DownloadInfo
-
 interface DownloadInfoListener {
-
-    /**
-     * [newInfo] took the place of [oldInfo] (same arcid, another row).
-     */
-    fun onReplace(newInfo: DownloadInfo, oldInfo: DownloadInfo)
 
     /**
      * The list is gone, use default list please

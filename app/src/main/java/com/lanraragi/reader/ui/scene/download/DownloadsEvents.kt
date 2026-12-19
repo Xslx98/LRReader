@@ -69,10 +69,6 @@ class DownloadsEvents(
         // label events have no row to carry them.
         collectFlow(owner, viewModel.downloadEvent) { event ->
             when (event) {
-                is DownloadUiEvent.Replaced -> {
-                    scene.updateForLabel()
-                    scene.updateView()
-                }
                 is DownloadUiEvent.LabelRenamed -> {
                     viewModel.handleLabelRenamed(event.from, event.to)
                     scene.updateForLabel()

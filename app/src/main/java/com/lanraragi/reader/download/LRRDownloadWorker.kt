@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -62,6 +63,26 @@ class LRRDownloadWorker(
         suspend fun serverUrl(info: DownloadInfo): String
         suspend fun downloadDir(info: DownloadInfo): File?
         fun isNetworkAvailable(): Boolean
+
+        /** Network availability over time: a step paused by an outage waits on it. */
+        val networkAvailability: StateFlow<Boolean>
+
+        /** How long one continuous outage may pause this run before it fails. */
+        fun networkWaitBudget(): NetworkWaitBudget
+
+        /**
+         * Settle delay after the network returns before the step is tried
+         * again, so a rapidly flapping link cannot hot-spin the
+         * download→fail→wait→resume loop (the "never time out" mode has no
+         * budget bound otherwise).
+         */
+        val networkResumeBackoffMillis: Long
+
+        /** The archive's last-known page count, or null when there is none; see [reportIfLocallyComplete]. */
+        suspend fun knownPagecount(info: DownloadInfo): Int?
+
+        /** The archive's download directory if it has one. Lookup only: never creates it. */
+        suspend fun existingDownloadDir(info: DownloadInfo): File?
         val listClient: OkHttpClient
         val pageClient: OkHttpClient
 
@@ -81,6 +102,21 @@ class LRRDownloadWorker(
             override suspend fun downloadDir(info: DownloadInfo): File? = allocateDownloadDir(info)
 
             override fun isNetworkAvailable(): Boolean = ServiceRegistry.networkModule.networkMonitor.isAvailable
+
+            override val networkAvailability: StateFlow<Boolean>
+                get() = ServiceRegistry.networkModule.networkMonitor.isAvailableFlow
+
+            override fun networkWaitBudget(): NetworkWaitBudget =
+                NetworkWaitBudget.fromMinutes(DownloadSettings.getNetworkResumeTimeoutMinutes())
+
+            override val networkResumeBackoffMillis: Long get() = NETWORK_RESUME_BACKOFF_MS
+
+            override suspend fun knownPagecount(info: DownloadInfo): Int? =
+                ServiceRegistry.dataModule.historyRepository
+                    .getArchiveSnapshot(info.arcid, info.serverProfileId)?.pagecount
+
+            override suspend fun existingDownloadDir(info: DownloadInfo): File? =
+                DownloadDirs.findGalleryDownloadDir(info.arcid)?.file
 
             override val listClient: OkHttpClient get() = ServiceRegistry.networkModule.longReadClient
 
@@ -137,8 +173,6 @@ class LRRDownloadWorker(
     private val timedOut = AtomicBoolean(false)
 
     private lateinit var waitBudget: NetworkWaitBudget
-
-    private val networkMonitor get() = ServiceRegistry.networkModule.networkMonitor
 
     // The handler is the worker's last line of containment: start()'s
     // `catch (e: Exception)` already swallows worker failures, but a Throwable
@@ -234,7 +268,7 @@ class LRRDownloadWorker(
     }
 
     private suspend fun doDownload() {
-        waitBudget = NetworkWaitBudget.fromMinutes(DownloadSettings.getNetworkResumeTimeoutMinutes())
+        waitBudget = env.networkWaitBudget()
 
         // Step 0: Route this worker to the archive's source profile. If the
         // user has switched the active profile (or no profile is active),
@@ -577,13 +611,10 @@ class LRRDownloadWorker(
      * source is reachable again.
      */
     private suspend fun reportIfLocallyComplete(): Boolean {
-        val pagecount = suspendRunCatching {
-            ServiceRegistry.dataModule.historyRepository
-                .getArchiveSnapshot(arcId, info.serverProfileId)?.pagecount
-        }.getOrNull() ?: return false
+        val pagecount = suspendRunCatching { env.knownPagecount(info) }.getOrNull() ?: return false
         if (pagecount <= 0) return false
         // Lookup only: a verifier must not create a directory it then reports on.
-        val dir = suspendRunCatching { DownloadDirs.findGalleryDownloadDir(arcId) }.getOrNull()?.file ?: return false
+        val dir = suspendRunCatching { env.existingDownloadDir(info) }.getOrNull() ?: return false
         if (!LocalArchiveVerifier.isComplete(dir, pagecount)) return false
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "Page-list fetch failed but archive is complete on disk; reporting finish")
@@ -606,7 +637,7 @@ class LRRDownloadWorker(
             onNetworkWaitEvent?.invoke(NetworkWaitEvent.WAITING)
         }
         val resumed = try {
-            waitBudget.awaitNetworkOrExpire(networkMonitor.isAvailableFlow)
+            waitBudget.awaitNetworkOrExpire(env.networkAvailability)
         } finally {
             if (waitingPages.decrementAndGet() == 0 && env.isNetworkAvailable()) {
                 onNetworkWaitEvent?.invoke(NetworkWaitEvent.RESUMED)
@@ -616,7 +647,7 @@ class LRRDownloadWorker(
             onNetworkWaitEvent?.invoke(NetworkWaitEvent.TIMED_OUT)
         }
         if (resumed) {
-            delay(NETWORK_RESUME_BACKOFF_MS)
+            delay(env.networkResumeBackoffMillis)
         }
         return resumed
     }
@@ -794,9 +825,7 @@ class LRRDownloadWorker(
          */
         internal const val MIN_FREE_BYTES = DurablePageWrite.MIN_FREE_BYTES
         private const val MAX_PAGE_SIZE = DurablePageWrite.MAX_PAGE_SIZE // 200MB per page
-        /** Settle delay after the network returns before re-attempting, so a
-         *  rapidly flapping link cannot hot-spin the download→fail→wait→resume
-         *  loop (the "never time out" mode has no budget bound otherwise). */
+        /** Production value of [Env.networkResumeBackoffMillis]. */
         private const val NETWORK_RESUME_BACKOFF_MS = 1000L
         /**
          * Minimum wall time between progress notifications per page. Each

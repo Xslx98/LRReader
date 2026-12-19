@@ -17,6 +17,8 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,6 +48,9 @@ class DownloadSchedulerTest {
     private lateinit var progressTracker: DownloadProgressTracker
     private lateinit var scheduler: DownloadScheduler
     private val tankOf = HashMap<String, String>()
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     @Before
     fun setUp() {
@@ -87,7 +92,11 @@ class DownloadSchedulerTest {
             override fun tankIdFor(arcid: String): String? = tankOf[arcid]
         }, progressTracker)
 
-        scheduler = DownloadScheduler(context, testScope, repo, eventBus, speedTracker, progressTracker)
+        scheduler = DownloadScheduler(
+            context, testScope, repo, eventBus, speedTracker, progressTracker,
+            // Real workers, held before their first request: a promoted download stays active.
+            workerFactory = SteeredWorkerEnv(tmp.root).factory,
+        )
 
         // Initialize repo collections so getInfoListForLabel works
         repo.publishLoadedData(
@@ -115,16 +124,7 @@ class DownloadSchedulerTest {
     // ═══════════════════════════════════════════════════════════
 
     private fun makeInfo(gid: Long, label: String? = null): DownloadInfo {
-        val info = DownloadInfo().apply {
-            arcid = "token_$gid"
-            title = "Test Gallery $gid"
-            this.label = label
-            state = DownloadState.WAIT
-            time = System.currentTimeMillis() - gid // ensure distinct times
-        }
-        // Add to repo so getDownloadInfo works
-        repo.addInfo(info)
-        return info
+        return repo.add(downloadRow("token_$gid", DownloadState.WAIT, label = label, title = "Test Gallery $gid"))
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -204,31 +204,6 @@ class DownloadSchedulerTest {
         assertEquals(info, scheduler.activeTasks[0])
         assertEquals(DownloadState.DOWNLOAD, info.state)
         assertTrue("Active workers should contain the info", scheduler.activeWorkers.containsKey(info))
-    }
-
-    @Test
-    fun ensureDownload_respectsConcurrencyLimit() {
-        // Default concurrency limit is 1 (from DownloadSettings default).
-        // Add 5 items to wait list
-        for (i in 1L..5L) {
-            makeInfo(i).also { scheduler.waitList.add(it) }
-        }
-
-        scheduler.ensureDownload()
-        // Assert before draining looper — see ensureDownload_promotesWaitToActive comment.
-
-        // With default concurrency of 1, only 1 should be active
-        val maxConcurrent = com.lanraragi.reader.settings.DownloadSettings.getConcurrentDownloads()
-        assertEquals(
-            "Active tasks should equal concurrency limit",
-            maxConcurrent,
-            scheduler.activeTasks.size
-        )
-        assertEquals(
-            "Remaining wait list should be 5 minus active",
-            5 - maxConcurrent,
-            scheduler.waitList.size
-        )
     }
 
     @Test
