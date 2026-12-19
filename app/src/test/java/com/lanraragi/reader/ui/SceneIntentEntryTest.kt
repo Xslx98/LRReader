@@ -6,11 +6,13 @@ import com.lanraragi.framework.scene.SceneApplication
 import com.lanraragi.framework.scene.SceneFactory
 import com.lanraragi.framework.scene.SceneFragment
 import com.lanraragi.framework.scene.StageActivity
+import com.lanraragi.reader.SourceManifest
+import com.lanraragi.reader.android
+import com.lanraragi.reader.elements
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -18,9 +20,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import org.w3c.dom.Element
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * The two things that keep another app from opening any scene through the
@@ -95,20 +94,10 @@ class SceneIntentEntryTest {
 
     @Test
     fun `the manifest keeps the internal alias unreachable from other apps`() {
-        val file = File("src/main/AndroidManifest.xml")
-        assertTrue("run from the app module dir: ${file.absolutePath}", file.isFile)
-        val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-            .newDocumentBuilder().parse(file)
-        val aliases = doc.getElementsByTagName("activity-alias")
-        val alias = (0 until aliases.length).map { aliases.item(it) as Element }
-            .single { it.getAttributeNS(ANDROID_NS, "name") == MainActivity.INTERNAL_SCENE_ENTRY }
+        val alias = SourceManifest.component("activity-alias", MainActivity.INTERNAL_SCENE_ENTRY)
 
-        assertEquals("false", alias.getAttributeNS(ANDROID_NS, "exported"))
-        assertEquals(MainActivity::class.java.name, alias.getAttributeNS(ANDROID_NS, "targetActivity"))
-        assertEquals("another app must not be offered the alias", 0, alias.getElementsByTagName("intent-filter").length)
-    }
-
-    private companion object {
-        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
+        assertEquals("false", alias.android("exported"))
+        assertEquals(MainActivity::class.java.name, alias.android("targetActivity"))
+        assertEquals("another app must not be offered the alias", 0, alias.elements("intent-filter").size)
     }
 }

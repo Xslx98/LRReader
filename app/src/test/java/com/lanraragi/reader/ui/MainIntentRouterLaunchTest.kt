@@ -181,7 +181,7 @@ class MainIntentRouterLaunchTest {
     }
 
     @Test
-    fun `a deep link after shared text over the lock screen replaces it`() {
+    fun `of shared text and then a deep link over the lock screen only the deep link opens`() {
         showing(SecurityScene::class.java)
         router.onUnrecognizedIntent(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "word"))
         assertNull(router.onStartSceneFromIntent(DownloadsScene::class.java, null))

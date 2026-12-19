@@ -6,12 +6,13 @@ import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.DatabaseQuarantine
 import com.lanraragi.reader.dao.DatabaseResetNotice
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -19,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -38,6 +40,8 @@ import java.io.File
 @Config(sdk = [28], application = Application::class)
 class DatabaseResetFlowTest {
 
+    @get:Rule val appState = AppStateResetRule()
+
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val dbFile: File = context.getDatabasePath(AppDatabase.DB_NAME)
     private lateinit var controller: ActivityController<HostActivity>
@@ -48,6 +52,7 @@ class DatabaseResetFlowTest {
         Settings.getPreferences().edit().remove(DatabaseResetNotice.KEY_SEEN_STAMP).commit()
         ShadowDialog.reset()
         restarts = 0
+        io = StandardTestDispatcher()
         dbFile.parentFile!!.mkdirs()
         dbFile.parentFile!!.listFiles().orEmpty().forEach { it.delete() }
         dbFile.writeBytes(CONTENT)
@@ -68,9 +73,17 @@ class DatabaseResetFlowTest {
         ShadowLooper.idleMainLooper()
     }
 
+    /** The reset's file work, then what follows it on the main thread. */
+    private fun runTheReset() {
+        io.scheduler.advanceUntilIdle()
+        ShadowLooper.idleMainLooper()
+    }
+
     @Test
     fun `a confirmed reset moves the database aside, marks it as known and restarts`() {
         answerConfirm(DialogInterface.BUTTON_POSITIVE)
+        assertEquals("no restart before the database is moved", 0, restarts)
+        runTheReset()
 
         assertFalse("the next start must build an empty database", dbFile.exists())
         assertFalse(File(dbFile.path + "-wal").exists())
@@ -88,6 +101,7 @@ class DatabaseResetFlowTest {
     @Test
     fun `a declined reset leaves the database alone and does not restart`() {
         answerConfirm(DialogInterface.BUTTON_NEGATIVE)
+        runTheReset()
 
         assertArrayEquals(CONTENT, dbFile.readBytes())
         assertNull(DatabaseQuarantine.newestStamp(dbFile))
@@ -100,12 +114,13 @@ class DatabaseResetFlowTest {
         override fun onCreate(savedInstanceState: Bundle?) {
             setTheme(R.style.AppTheme)
             super.onCreate(savedInstanceState)
-            flow = DatabaseResetFlow(this, restart = { restarts++ }, ioDispatcher = Dispatchers.Unconfined)
+            flow = DatabaseResetFlow(this, restart = { restarts++ }, ioDispatcher = io)
         }
     }
 
     private companion object {
         val CONTENT = byteArrayOf(5, 4, 3, 2, 1)
         var restarts = 0
+        var io = StandardTestDispatcher()
     }
 }

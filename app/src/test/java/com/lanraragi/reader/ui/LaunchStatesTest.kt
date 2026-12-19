@@ -87,7 +87,8 @@ class LaunchStatesTest {
     fun `profiles that never load open the main list at the bound, not onboarding`() = runTest {
         val state = async { LaunchStates.await(io = StandardTestDispatcher(testScheduler)) }
 
-        advanceTimeBy(LaunchStates.PROFILE_WAIT_MS - 1)
+        // The profile wait is bounded at 8 s.
+        advanceTimeBy(7_999)
         assertFalse(state.isCompleted)
         advanceTimeBy(2)
 
@@ -115,7 +116,7 @@ class LaunchStatesTest {
         val seen = ArrayList<Boolean>()
 
         LaunchStates.whenConfiguredKnown(CoroutineScope(StandardTestDispatcher(scheduler))) { seen += it }
-        scheduler.advanceTimeBy(LaunchStates.PROFILE_WAIT_MS - 1)
+        scheduler.advanceTimeBy(7_999)
         assertEquals(emptyList<Boolean>(), seen)
         scheduler.advanceUntilIdle()
 

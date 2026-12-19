@@ -2,6 +2,7 @@ package com.lanraragi.reader.updater
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.sha256Hex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
-import java.security.MessageDigest
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import com.lanraragi.reader.awaitRequest
@@ -127,8 +127,7 @@ class ApkDownloadTest {
         start()
     }
 
-    private fun sha256(bytes: ByteArray) =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun sha256(bytes: ByteArray) = sha256Hex(bytes)
 
     private fun runDownload(server: MockWebServer, asset: GhReleaseAsset, dest: File): List<DownloadProgress> =
         runBlocking {

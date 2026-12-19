@@ -4,8 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * The component names other apps and the system store: launcher icons and
@@ -18,28 +16,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 class ManifestComponentNamesTest {
 
-    private val application: Element = run {
-        val file = File("src/main/AndroidManifest.xml")
-        assertTrue("run from the app module dir: ${file.absolutePath}", file.isFile)
-        val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(file)
-        doc.getElementsByTagName("application").item(0) as Element
-    }
+    private fun component(tag: String, name: String): Element = SourceManifest.component(tag, name)
 
-    private fun components(tag: String): List<Element> {
-        val nodes = application.getElementsByTagName(tag)
-        return (0 until nodes.length).map { nodes.item(it) as Element }
-    }
-
-    private fun Element.android(attribute: String): String = getAttributeNS(ANDROID_NS, attribute)
-
-    private fun component(tag: String, name: String): Element =
-        components(tag).singleOrNull { it.android("name") == name }
-            ?: throw AssertionError("<$tag android:name=\"$name\"> is gone from the manifest: it must never be renamed")
-
-    private fun Element.names(tag: String): List<String> {
-        val nodes = getElementsByTagName(tag)
-        return (0 until nodes.length).map { (nodes.item(it) as Element).android("name") }
-    }
+    private fun Element.names(tag: String): List<String> = elements(tag).map { it.android("name") }
 
     @Test
     fun `the launcher entry is the alias users have on their home screen`() {
@@ -71,9 +50,5 @@ class ManifestComponentNamesTest {
         val provider = component("receiver", "com.lanraragi.reader.appwidget.ContinueReadingWidgetProvider")
 
         assertTrue("android.appwidget.action.APPWIDGET_UPDATE" in provider.names("action"))
-    }
-
-    private companion object {
-        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
     }
 }

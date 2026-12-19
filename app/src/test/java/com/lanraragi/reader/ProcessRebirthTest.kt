@@ -24,10 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowProcess
-import org.w3c.dom.Element
-import java.io.File
 import java.time.Duration
-import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Audit 2026-10-06b STAB-10: `LRReaderApplication.restart()` scheduled an
@@ -146,21 +143,14 @@ class ProcessRebirthTest {
 
     @Test
     fun manifestDeclaresThePhoenixNonExportedInItsOwnProcess() {
-        val file = File("src/main/AndroidManifest.xml")
-        assertTrue("run from the app module dir: ${file.absolutePath}", file.isFile)
-        val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-            .newDocumentBuilder().parse(file)
-        val activities = doc.getElementsByTagName("activity")
-        val phoenix = (0 until activities.length).map { activities.item(it) as Element }
-            .single { it.getAttributeNS(ANDROID_NS, "name") == PhoenixActivity::class.java.name }
-        assertEquals("false", phoenix.getAttributeNS(ANDROID_NS, "exported"))
-        assertEquals(ProcessRebirth.PROCESS_SUFFIX, phoenix.getAttributeNS(ANDROID_NS, "process"))
-        assertEquals("true", phoenix.getAttributeNS(ANDROID_NS, "excludeFromRecents"))
+        val phoenix = SourceManifest.component("activity", PhoenixActivity::class.java.name)
+        assertEquals("false", phoenix.android("exported"))
+        assertEquals(ProcessRebirth.PROCESS_SUFFIX, phoenix.android("process"))
+        assertEquals("true", phoenix.android("excludeFromRecents"))
     }
 
     private companion object {
         const val MAIN_PID = 1234
         const val PHOENIX_PID = 5678
-        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
     }
 }

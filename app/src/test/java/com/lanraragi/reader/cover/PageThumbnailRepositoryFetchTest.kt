@@ -1,14 +1,16 @@
 package com.lanraragi.reader.cover
 
 import android.graphics.Bitmap
+import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.client.api.LRRHttpException
+import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.ICoroutineModule
 import com.lanraragi.reader.stubNetworkModule
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -24,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,6 +48,8 @@ import java.util.concurrent.atomic.AtomicInteger
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PageThumbnailRepositoryFetchTest {
+
+    @get:Rule val appState = AppStateResetRule()
 
     private val server = MockWebServer()
     private lateinit var baseUrl: String
@@ -73,14 +78,18 @@ class PageThumbnailRepositoryFetchTest {
 
     /** Runs [block] with the repository's fetches on the test's virtual clock. */
     private fun onVirtualTime(block: suspend TestScope.() -> Unit) = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
+        val fetches = containedTestScope() + StandardTestDispatcher(testScheduler)
         ServiceRegistry.initializeForTest(
             coroutine = object : ICoroutineModule by CoroutineModule() {
-                override val ioScope = CoroutineScope(SupervisorJob() + dispatcher)
+                override val ioScope = fetches
             },
             network = stubNetworkModule(OkHttpClient()),
         )
-        block()
+        try {
+            block()
+        } finally {
+            fetches.cancel()
+        }
     }
 
     @After

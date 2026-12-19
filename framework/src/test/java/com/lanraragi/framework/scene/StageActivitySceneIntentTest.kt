@@ -5,7 +5,6 @@ import android.os.Bundle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -22,16 +21,29 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class StageActivitySceneIntentTest {
 
-    /** Set by [NamedScene]'s static initialiser: the class was loaded. */
-    object LoadProbe {
-        @JvmField var loaded = false
+    /**
+     * Names of the scene classes whose static initialiser ran. A class is
+     * initialised once per class loader, so each test names a class of its
+     * own and asks about that one only.
+     */
+    object Loaded {
+        val names: MutableSet<String> = HashSet()
     }
 
-    /** Stands for whatever class the intent names; only ever referred to by name here. */
-    class NamedScene {
+    /** Named only by the refused intent; never referred to in code, so only the stage could load it. */
+    class RefusedScene {
         companion object {
             init {
-                LoadProbe.loaded = true
+                Loaded.names += "RefusedScene"
+            }
+        }
+    }
+
+    /** Named only by the accepted intent. */
+    class AcceptedScene {
+        companion object {
+            init {
+                Loaded.names += "AcceptedScene"
             }
         }
     }
@@ -49,7 +61,7 @@ class StageActivitySceneIntentTest {
 
         override fun acceptSceneIntent(intent: Intent, clazzName: String): Boolean {
             asked += clazzName
-            loadedWhenAsked += LoadProbe.loaded
+            loadedWhenAsked += clazzName.substringAfterLast('$') in Loaded.names
             return accept
         }
 
@@ -67,40 +79,35 @@ class StageActivitySceneIntentTest {
     private val controller = Robolectric.buildActivity(Stage::class.java)
     private val stage: Stage = controller.get()
 
-    private fun startSceneIntent() = Intent(StageActivity.ACTION_START_SCENE)
-        .putExtra(StageActivity.KEY_SCENE_NAME, NAMED_SCENE)
+    private fun startSceneIntent(sceneName: String) = Intent(StageActivity.ACTION_START_SCENE)
+        .putExtra(StageActivity.KEY_SCENE_NAME, sceneName)
         .putExtra(StageActivity.KEY_SCENE_ARGS, Bundle().apply { putString("k", "v") })
-
-    @Before
-    fun setUp() {
-        LoadProbe.loaded = false
-    }
 
     @Test
     fun `a refused start_scene intent loads no class and starts nothing`() {
         stage.accept = false
-        val intent = startSceneIntent()
+        val intent = startSceneIntent("$NESTED\$RefusedScene")
 
         controller.newIntent(intent)
 
-        assertEquals(listOf(NAMED_SCENE), stage.asked)
-        assertFalse("the named class must not be loaded for a refused intent", LoadProbe.loaded)
+        assertEquals(listOf("$NESTED\$RefusedScene"), stage.asked)
+        assertFalse("the named class must not be loaded for a refused intent", "RefusedScene" in Loaded.names)
         assertEquals(emptyList<Pair<String, Bundle?>>(), stage.offered)
         assertEquals("it is handled like any other intent", listOf<Intent?>(intent), stage.unrecognized)
     }
 
     @Test
     fun `an accepted start_scene intent is asked about before its class is loaded`() {
-        controller.newIntent(startSceneIntent())
+        controller.newIntent(startSceneIntent("$NESTED\$AcceptedScene"))
 
-        assertEquals(listOf(NAMED_SCENE), stage.asked)
+        assertEquals(listOf("$NESTED\$AcceptedScene"), stage.asked)
         assertEquals("the question came before the class was loaded", listOf(false), stage.loadedWhenAsked)
-        assertTrue(LoadProbe.loaded)
-        assertEquals(NAMED_SCENE, stage.offered.single().first)
+        assertTrue("AcceptedScene" in Loaded.names)
+        assertEquals("$NESTED\$AcceptedScene", stage.offered.single().first)
         assertEquals("v", stage.offered.single().second!!.getString("k"))
     }
 
     private companion object {
-        const val NAMED_SCENE = "com.lanraragi.framework.scene.StageActivitySceneIntentTest\$NamedScene"
+        const val NESTED = "com.lanraragi.framework.scene.StageActivitySceneIntentTest"
     }
 }

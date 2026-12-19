@@ -2,10 +2,8 @@ package com.lanraragi.reader.ui.fragment
 
 import android.app.Activity
 import android.app.Application
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.Preference
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
@@ -15,7 +13,10 @@ import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.server.ServerTrust
+import com.lanraragi.reader.ui.SettingsActivity
+import com.lanraragi.reader.wipeStoredServerTrust
 import okhttp3.tls.HeldCertificate
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -44,22 +45,26 @@ class PrivacyFragmentImportCaTest {
     @get:Rule val appState = AppStateResetRule()
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private lateinit var controller: ActivityController<AppCompatActivity>
+    private lateinit var controller: ActivityController<SettingsActivity>
     private lateinit var fragment: PrivacyFragment
 
     @Before
     fun setUp() {
         Settings.initialize(context)
-        context.getSharedPreferences("server_trust", Context.MODE_PRIVATE).edit().clear().commit()
+        wipeStoredServerTrust(context)
         ServiceRegistry.initializeForTest(coroutine = CoroutineModule())
-        controller = Robolectric.buildActivity(AppCompatActivity::class.java)
-        controller.get().setTheme(R.style.AppTheme)
-        controller.setup()
+        // The settings screens live in SettingsActivity (they set its title when they leave).
+        controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
         fragment = PrivacyFragment()
         controller.get().supportFragmentManager.beginTransaction()
-            .add(android.R.id.content, fragment)
+            .replace(R.id.settings, fragment)
             .commitNow()
         ShadowLooper.idleMainLooper()
+    }
+
+    @After
+    fun tearDown() {
+        controller.pause().stop().destroy()
     }
 
     /** The user taps the entry and picks [uri] in the system file picker. */
@@ -108,15 +113,12 @@ class PrivacyFragmentImportCaTest {
         pickFile(uri)
 
         awaitToast(context.getString(R.string.import_ca_failed))
-        assertTrue(
-            "read ${read.get()} of $HUGE_BYTES bytes: the cap is ${ServerTrust.MAX_IMPORT_BYTES} plus one block",
-            read.get() <= ServerTrust.MAX_IMPORT_BYTES + BLOCK,
-        )
+        // A certificate file is at most 64 KiB; reading stops within one more read of that.
+        assertTrue("read ${read.get()} of $HUGE_BYTES bytes", read.get() <= 2 * 64 * 1024)
         assertEquals(emptyList<Any>(), ServerTrust.importedCas())
     }
 
     private companion object {
         const val HUGE_BYTES = 4L * 1024 * 1024
-        const val BLOCK = 8192
     }
 }

@@ -1,17 +1,18 @@
 package com.lanraragi.reader.ui.dialog
 
 import android.content.DialogInterface
-import android.content.pm.PackageInfo
-import android.content.pm.Signature
-import android.content.pm.SigningInfo
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.apkSignedBy
 import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.installedAppSignedBy
 import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.sha256Hex
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.updater.GhReleaseAsset
 import okhttp3.OkHttpClient
@@ -27,18 +28,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadow.api.Shadow
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * Unit tests for [UpdateDialog] button wiring. Robolectric inflates the AppCompat
@@ -50,6 +50,8 @@ import java.security.MessageDigest
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class UpdateDialogTest {
+
+    @get:Rule val appState = AppStateResetRule()
 
     private lateinit var controller: ActivityController<AppCompatActivity>
     private lateinit var activity: AppCompatActivity
@@ -76,11 +78,6 @@ class UpdateDialogTest {
     private val apk = ByteArray(4_096) { (it % 127).toByte() }
     private val downloaded get() = File(activity.cacheDir, "updates/LRReader-v1.99.0.apk")
 
-    private fun signedBy(certificate: String): SigningInfo =
-        Shadow.newInstanceOf(SigningInfo::class.java).also {
-            shadowOf(it).setSignatures(arrayOf(Signature(certificate.toByteArray())))
-        }
-
     /**
      * Taps "update" on a release whose APK the (stubbed) network serves
      * intact, with the installed app signed by "release-key" and the
@@ -96,16 +93,9 @@ class UpdateDialogTest {
             }
             .build()
         ServiceRegistry.initializeForTest(coroutine = CoroutineModule(), network = stubNetworkModule(servesTheApk))
-        val packages = shadowOf(activity.packageManager)
-        packages.getInternalMutablePackageInfo(activity.packageName).signingInfo = signedBy("release-key")
-        packages.setPackageArchiveInfo(
-            downloaded.path,
-            PackageInfo().apply {
-                packageName = activity.packageName
-                signingInfo = signedBy(apkSigner)
-            },
-        )
-        val digest = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }
+        activity.installedAppSignedBy("release-key")
+        activity.apkSignedBy(downloaded, apkSigner)
+        val digest = sha256Hex(apk)
         val release = GhRelease(
             tagName = "v1.99.0", name = "v1.99.0",
             assets = listOf(

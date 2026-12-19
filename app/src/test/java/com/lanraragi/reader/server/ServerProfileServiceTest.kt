@@ -17,6 +17,7 @@ import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
 import java.io.File
 import java.util.concurrent.TimeUnit
+import com.lanraragi.reader.wipeStoredServerTrust
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -248,7 +249,7 @@ class ServerProfileServiceTest {
      */
     @Test
     fun delete_forgetsThePinnedCertificate_onceNoProfileUsesItsHostAndPort() = runBlocking {
-        ctx.getSharedPreferences("server_trust", Context.MODE_PRIVATE).edit().clear().commit()
+        wipeStoredServerTrust(ctx)
         ServerTrust.resetForTesting()
         ServerTrust.attach(ctx)
         try {

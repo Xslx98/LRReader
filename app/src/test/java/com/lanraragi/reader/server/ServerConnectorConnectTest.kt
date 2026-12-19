@@ -12,6 +12,7 @@ package com.lanraragi.reader.server
 import com.lanraragi.reader.client.api.bearerAuthHeaderValue
 import com.lanraragi.reader.client.api.LRRCleartextRefusedException
 import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.resolving
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.awaitRequest
 import android.content.Context
@@ -245,11 +246,7 @@ class ServerConnectorConnectTest {
     // ── Schemeless input to a public host: HTTPS first, HTTP only with consent ──
 
     /** [client] resolving [PUBLIC_HOST] to the local plaintext server, whose HTTPS attempt fails the handshake. */
-    private fun clientReachingThePublicHost() = client.newBuilder()
-        .dns(object : okhttp3.Dns {
-            override fun lookup(hostname: String) = listOf(java.net.InetAddress.getByName(server.hostName))
-        })
-        .build()
+    private fun clientReachingThePublicHost() = client.resolving(address = server.hostName)
 
     private fun answerInfoOnly() {
         server.dispatcher = object : Dispatcher() {
@@ -288,7 +285,7 @@ class ServerConnectorConnectTest {
         assertEquals("http://$PUBLIC_HOST:${server.port}", result.resolvedUrl)
         assertTrue(result.usedHttpFallback)
         // The fallback is a real, authenticated request: the key the user consented to send.
-        val fallback = generateSequence { server.takeRequest(5, TimeUnit.SECONDS) }
+        val fallback = generateSequence { server.awaitRequest(5) }
             .first { it.path?.substringBefore('?') == "/api/info" }
         assertEquals(bearerAuthHeaderValue("secret"), fallback.getHeader("Authorization"))
     }
