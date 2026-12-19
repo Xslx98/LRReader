@@ -188,12 +188,19 @@ class PageThumbnailsViewModelTest {
         vm.requestPage(0)
         vm.requestPage(2)
         assertEquals(mapOf(0 to PageState.Loading, 2 to PageState.Loading), vm.pageStates.value)
+        awaitUntil(message = "the two fetches never started") { PageThumbnailRepository.inFlightCount() == 2 }
 
         vm.retainWindow(2..2)
+
         assertEquals(mapOf(2 to PageState.Loading), vm.pageStates.value)
+        // Not only gone from the grid's state: the fetch itself is given up.
+        awaitUntil(message = "the fetch of the page scrolled away kept running") {
+            PageThumbnailRepository.inFlightCount() == 1
+        }
 
         vm.requestPage(0)
         assertEquals(mapOf(0 to PageState.Loading, 2 to PageState.Loading), vm.pageStates.value)
+        awaitUntil(message = "the page asked for again was not fetched") { PageThumbnailRepository.inFlightCount() == 2 }
     }
 
     @Test

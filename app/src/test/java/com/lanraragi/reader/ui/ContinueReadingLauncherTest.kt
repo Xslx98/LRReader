@@ -177,11 +177,10 @@ class ContinueReadingLauncherTest {
 
         ContinueReadingLauncher.open(activity, TANK, profileId)
 
-        val told = awaitToast()
+        // The server's failure, not the "no longer exists" notice: the target is still there.
+        assertEquals(context.getString(R.string.lrr_server_error_code, 500), awaitToast())
         assertEquals(TANK to profileId, ContinueReadingShortcut.currentTarget(context))
         assertNull(startedReader())
-        // Not the "no longer exists" notice: the target is still there.
-        assertEquals(false, told == context.getString(R.string.continue_reading_unavailable))
     }
 
     private companion object {

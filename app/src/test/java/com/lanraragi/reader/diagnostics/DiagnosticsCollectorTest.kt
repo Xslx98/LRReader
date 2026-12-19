@@ -114,6 +114,20 @@ class DiagnosticsCollectorTest {
         assertTrue(entries(zip).getValue("info.txt"), "unavailable\n" in entries(zip).getValue("info.txt"))
     }
 
+    /** What the settings screen calls: the same zip, built on the process IO scope and awaited. */
+    @Test
+    fun buildInBackground_returnsTheFinishedZip_withEverySection() {
+        Settings.getPreferences().edit().putInt("theme", 2).commit()
+
+        val zip = runBlocking { DiagnosticsCollector.buildInBackground(context, downloads = null) }!!
+
+        assertEquals(File(context.cacheDir, "diagnostics"), zip.parentFile)
+        val files = entries(zip)
+        assertEquals(setOf("info.txt", "settings.txt", "events.txt", "logcat.txt"), files.keys)
+        assertEquals("theme=2\n", files.getValue("settings.txt"))
+        assertTrue(files.getValue("info.txt"), "Package=${context.packageName}\n" in files.getValue("info.txt"))
+    }
+
     /**
      * The zip is shared through the FileProvider, which hands out only the
      * folders `res/xml/filepaths.xml` lists: the folder [DiagnosticsCollector]
