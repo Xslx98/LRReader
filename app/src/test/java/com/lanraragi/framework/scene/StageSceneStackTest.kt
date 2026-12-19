@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import com.lanraragi.reader.Settings
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -78,6 +79,13 @@ class StageSceneStackTest {
         SceneFactory.register(DetailScene::class.java.name) { DetailScene() }
         SceneFactory.register(CommentsScene::class.java.name) { CommentsScene() }
         controller = Robolectric.buildActivity(TestStage::class.java).setup()
+    }
+
+    // The launch modes and factories registered above stay: neither registry
+    // has an unregister, and both are keyed by this test's own scene classes.
+    @After
+    fun tearDown() {
+        controller.close()
     }
 
     private fun start(clazz: Class<out TestScene>) {
