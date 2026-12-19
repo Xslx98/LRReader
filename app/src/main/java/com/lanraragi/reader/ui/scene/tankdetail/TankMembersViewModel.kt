@@ -60,6 +60,12 @@ class TankMembersViewModel(
         { id, arcid -> ServiceRegistry.dataModule.downloadManager.untagTankMemberAsync(id, arcid) },
     private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
     private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
+    /**
+     * Membership follow (spec 2026-09-21 §1/§3): a successful detail fetch or
+     * reorder hands the server's member list to [TankMembershipSync]. The
+     * default no-ops outside a live app.
+     */
+    private val membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely(),
 ) : ViewModel() {
 
     // -------------------------------------------------------------------------
@@ -200,13 +206,6 @@ class TankMembersViewModel(
      * recreation over a retained ViewModel keeps the loaded state intact.
      * Seeds [tankName] from the nav arg for an instant toolbar title.
      */
-    /**
-     * Membership follow seam (spec 2026-09-21 §1/§3): a successful detail
-     * fetch hands the server's member list to [TankMembershipSync].
-     * Replaceable for tests; the default no-ops outside a live app.
-     */
-    internal var membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely()
-
     /** Remembered cover choice (spec 2026-09-22-tank-cover §4); injectable for tests. */
     internal var coverChoices: TankCoverChoiceStore = TankCoverChoiceStore.default
 
@@ -215,10 +214,6 @@ class TankMembersViewModel(
 
     /** Delay before the second best-effort cover re-apply (Minion dequeues every ~5 s). */
     internal var coverReapplyDelayMs: Long = COVER_REAPPLY_DELAY_MS
-
-    /** The tank as it was before a removal (category promotion's rule 3); replaceable for tests. */
-    internal var snapshotBeforeRemoval: suspend (OkHttpClient, String, String) -> TankSnapshot? =
-        { client, url, id -> TankSnapshot.fetch(client, url, id) }
 
     /** Static-category promotion seam (spec 2026-09-22 §6); replaceable for tests. */
     internal var categorySyncAfterRemove: suspend (OkHttpClient, String, TankSnapshot, List<String>) -> Boolean =
@@ -331,7 +326,7 @@ class TankMembersViewModel(
             val client = conn.client
             val url = conn.baseUrl
             // Category promotion's rule 3 (spec 2026-09-22 §6) needs the pre-removal members.
-            val before = snapshotBeforeRemoval(client, url, tankId)
+            val before = TankSnapshot.fetch(client, url, tankId)
             for (arcid in arcids) {
                 tanks.removeMember(conn, tankId, arcid)
                 // Downloaded-tank grouping follows: the member's download row (if
