@@ -1,13 +1,10 @@
 package com.lanraragi.framework.lib.glgallery
 
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.GLView
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -22,15 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GalleryViewJumpLandingTest(private val layoutMode: Int) {
 
-    private class FakeAdapter : GalleryView.Adapter() {
-        override fun onBind(view: GalleryPageView, index: Int) = Unit
-        override fun onUnbind(view: GalleryPageView, index: Int) = Unit
-        override fun getError(): String? = null
-        override fun size(): Int = SIZE
-    }
-
     /** Every report in order, as "landed first-last #token", "spread first-last" or "index i". */
-    private class RecordingListener : GalleryView.Listener {
+    private class RecordingListener : RecordingGalleryListener() {
         val events = mutableListOf<String>()
         override fun onJumpLanded(first: Int, last: Int, token: Int) {
             events += "landed $first-$last #$token"
@@ -41,38 +31,19 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
         override fun onUpdateCurrentIndex(index: Int) {
             events += "index $index"
         }
-        override fun onTapSliderArea() {}
-        override fun onTapMenuArea() {}
-        override fun onTapErrorText(index: Int) {}
-        override fun onLongPressPage(index: Int, shown: PageShown?) {}
-        override fun onPageTransformsChanged() {}
-        override fun onAutoTransferDone() {}
     }
 
-    private val canvas = NoOpCanvas()
     private val listener = RecordingListener()
-    private lateinit var view: GalleryView
+    private lateinit var harness: GalleryViewHarness
+    private val canvas get() = harness.canvas
+    private val view get() = harness.view
 
     @Before
     fun setUp() {
-        // The test thread plays both the UI thread and the GL render thread.
-        GalleryUtils.setRenderThread()
-        view = GalleryView.Builder(RuntimeEnvironment.getApplication(), FakeAdapter())
-            .setListener(listener)
-            .setLayoutMode(layoutMode)
-            .setStartPage(START)
-            .build()
+        harness = GalleryViewHarness(layoutMode, START, FakeGalleryAdapter(SIZE), listener)
     }
 
-    private fun attach() {
-        view.onAttachToRootInternal()
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(WIDTH, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(HEIGHT, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, WIDTH, HEIGHT)
-        view.render(canvas)
-    }
+    private fun attach() = harness.attach(WIDTH, HEIGHT)
 
     private fun attachedAtStart() {
         attach()

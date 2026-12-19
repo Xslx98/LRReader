@@ -6,10 +6,7 @@ import android.graphics.ImageDecoder
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.AnimationTime
 import com.lanraragi.framework.lib.glview.view.GLRootView
-import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.Assert.assertEquals
@@ -25,9 +22,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowSystemClock
 import java.nio.ByteBuffer
-import java.time.Duration
 import java.util.Base64
 
 /**
@@ -107,39 +102,29 @@ class SplitPagerTest(private val layoutMode: Int) {
         override fun isAnimatedPage(index: Int): Boolean = index in animatedPages || super.isAnimatedPage(index)
     }
 
-    private val canvas = NoOpCanvas()
     private val provider = TestProvider()
     private val listener = RecordingListener()
     private lateinit var adapter: TestAdapter
-    private lateinit var view: GalleryView
+    private lateinit var harness: GalleryViewHarness
+    private val canvas get() = harness.canvas
+    private val view get() = harness.view
 
     private val rtl get() = layoutMode == GalleryView.LAYOUT_RIGHT_TO_LEFT
 
     @Before
     fun setUp() {
-        // The test thread plays both the UI thread and the GL render thread.
-        GalleryUtils.setRenderThread()
         for (p in WIDE_PAGES) provider.learn(p, WIDE_W, WIDE_H)
-        val app = RuntimeEnvironment.getApplication()
-        adapter = TestAdapter(GLRootView(app), provider)
-        view = GalleryView.Builder(app, adapter)
-            .setListener(listener)
-            .setLayoutMode(layoutMode)
-            .setStartPage(START)
-            .build()
-        view.setSplitMode(GalleryView.SPLIT_PORTRAIT)
-        view.onAttachToRootInternal()
-        resize(WIDTH, HEIGHT)
+        adapter = TestAdapter(GLRootView(RuntimeEnvironment.getApplication()), provider)
+        attach(adapter)
     }
 
-    private fun resize(width: Int, height: Int) {
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(width, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(height, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, width, height)
-        view.render(canvas)
+    private fun attach(adapter: GalleryView.Adapter) {
+        harness = GalleryViewHarness(layoutMode, START, adapter, listener)
+        view.setSplitMode(GalleryView.SPLIT_PORTRAIT)
+        harness.attach(WIDTH, HEIGHT)
     }
+
+    private fun resize(width: Int, height: Int) = harness.resize(width, height)
 
     /** What the reader is on: "page", or "page.half" for a half. */
     private fun shown(): String {
@@ -433,15 +418,7 @@ class SplitPagerTest(private val layoutMode: Int) {
         )
     }
 
-    private fun settle() {
-        repeat(SETTLE_FRAMES) {
-            AnimationTime.update()
-            view.render(canvas)
-            ShadowSystemClock.advanceBy(Duration.ofMillis(SETTLE_FRAME_MS))
-        }
-        AnimationTime.update()
-        view.render(canvas)
-    }
+    private fun settle() = harness.settle()
 
     @Test
     fun `stamps see the whole page, clipped to the half on screen`() {
@@ -737,14 +714,7 @@ class SplitPagerTest(private val layoutMode: Int) {
 
     @Test
     fun `half turns allocate nothing`() {
-        view = GalleryView.Builder(RuntimeEnvironment.getApplication(), SilentAdapter())
-            .setListener(listener)
-            .setLayoutMode(layoutMode)
-            .setStartPage(START)
-            .build()
-        view.setSplitMode(GalleryView.SPLIT_PORTRAIT)
-        view.onAttachToRootInternal()
-        resize(WIDTH, HEIGHT)
+        attach(SilentAdapter())
         walk() // warm up: pools, first planner calls
         assertEquals("2", shown())
         val bytes = minAllocatedBytes(RUNS) { repeat(TURNS) { walk() } }
@@ -772,8 +742,6 @@ class SplitPagerTest(private val layoutMode: Int) {
         private const val RIGHT_ZONE_X = WIDTH / 6f * 5f
         private const val TURNS = 20
         private const val RUNS = 5
-        private const val SETTLE_FRAMES = 4
-        private const val SETTLE_FRAME_MS = 500L
         private const val ANIMATED_GIF =
             "R0lGODlhKAAeAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAKAAeAAAIOgABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgz" +
                 "atzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzAxBgQAIfkEAQoAAQAsAAAAACgAHgCBAAD/AAAAAAAAAAAACDoAAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rc" +

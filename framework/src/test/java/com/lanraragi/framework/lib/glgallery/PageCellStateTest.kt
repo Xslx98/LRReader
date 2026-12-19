@@ -3,9 +3,7 @@ package com.lanraragi.framework.lib.glgallery
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.GLRootView
-import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import org.junit.Assert.assertEquals
@@ -34,27 +32,15 @@ class PageCellStateTest {
         override fun getError(): String? = null
     }
 
-    private val canvas = NoOpCanvas()
     private lateinit var adapter: SimpleAdapter
     private lateinit var view: GalleryView
 
     @Before
     fun setUp() {
-        // The test thread plays both the UI thread and the GL render thread.
-        GalleryUtils.setRenderThread()
-        val app = RuntimeEnvironment.getApplication()
-        adapter = SimpleAdapter(GLRootView(app), TestProvider())
-        view = GalleryView.Builder(app, adapter)
-            .setLayoutMode(GalleryView.LAYOUT_LEFT_TO_RIGHT)
-            .setStartPage(0)
-            .build()
-        view.onAttachToRootInternal()
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(WIDTH, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(HEIGHT, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, WIDTH, HEIGHT)
-        view.render(canvas)
+        adapter = SimpleAdapter(GLRootView(RuntimeEnvironment.getApplication()), TestProvider())
+        val harness = GalleryViewHarness(GalleryView.LAYOUT_LEFT_TO_RIGHT, adapter = adapter)
+        view = harness.view
+        harness.attach(WIDTH, HEIGHT)
     }
 
     private fun cell(index: Int = 0): GalleryPageView = view.findPageByIndex(index)!!

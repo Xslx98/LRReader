@@ -2,9 +2,6 @@ package com.lanraragi.framework.lib.glgallery
 
 import android.graphics.Rect
 import android.view.ViewConfiguration
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.AnimationTime
-import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,8 +14,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowSystemClock
-import java.time.Duration
 
 /**
  * Two-page spreads in the pager as the reader sees them, in both reading
@@ -31,84 +26,35 @@ import java.time.Duration
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SpreadPagerTest(private val layoutMode: Int) {
 
-    private class FakeAdapter : GalleryView.Adapter() {
-        val bound = mutableSetOf<GalleryPageView>()
-
-        // Off in the allocation tests: the set itself allocates a node per bind.
-        var record = true
+    private class FakeAdapter : FakeGalleryAdapter(SIZE) {
         val aspects = FloatArray(SIZE) { PORTRAIT }
 
         // Tank member starts; an array, as a set would box the index.
         val breaks = BooleanArray(SIZE)
-        override fun onBind(view: GalleryPageView, index: Int) {
-            if (record) bound += view
-        }
-        override fun onUnbind(view: GalleryPageView, index: Int) {
-            if (record) bound -= view
-        }
-        override fun getError(): String? = null
-        override fun size(): Int = SIZE
         override fun pageAspect(index: Int): Float = aspects[index]
         override fun isPairBreak(index: Int): Boolean = breaks[index]
     }
 
-    private class RecordingListener : GalleryView.Listener {
-        var currentIndex = GalleryPageView.INVALID_INDEX
-        // Ints, not a string: the allocation tests count the listener too.
-        var spreadFirst = -1
-        var spreadLast = -1
-        val spread get() = "$spreadFirst-$spreadLast"
-        var longPressed = GalleryPageView.INVALID_INDEX
-        var transferDone = 0
-        override fun onUpdateCurrentIndex(index: Int) {
-            currentIndex = index
-        }
-        override fun onUpdateCurrentSpread(first: Int, last: Int) {
-            spreadFirst = first
-            spreadLast = last
-        }
-        override fun onTapSliderArea() {}
-        override fun onTapMenuArea() {}
-        override fun onTapErrorText(index: Int) {}
-        override fun onLongPressPage(index: Int, shown: PageShown?) {
-            longPressed = index
-        }
-        override fun onPageTransformsChanged() {}
-        override fun onAutoTransferDone() {
-            transferDone++
-        }
-    }
-
-    private val canvas = NoOpCanvas()
     private val adapter = FakeAdapter()
-    private val listener = RecordingListener()
-    private lateinit var view: GalleryView
+    private val listener = RecordingGalleryListener()
+    private lateinit var harness: GalleryViewHarness
+    private val canvas get() = harness.canvas
+    private val view get() = harness.view
+
+    // Read only after a report: the allocation tests never build the string.
+    private val reportedSpread get() = "${listener.spreadFirst}-${listener.spreadLast}"
 
     private val rtl get() = layoutMode == GalleryView.LAYOUT_RIGHT_TO_LEFT
 
     @Before
     fun setUp() {
-        // The test thread plays both the UI thread and the GL render thread.
-        GalleryUtils.setRenderThread()
         adapter.aspects[WIDE_PAGE] = WIDE
-        view = GalleryView.Builder(RuntimeEnvironment.getApplication(), adapter)
-            .setListener(listener)
-            .setLayoutMode(layoutMode)
-            .setStartPage(START)
-            .build()
+        harness = GalleryViewHarness(layoutMode, START, adapter, listener)
         view.setSpreadMode(GalleryView.SPREAD_LANDSCAPE)
-        view.onAttachToRootInternal()
-        resize(WIDTH, HEIGHT)
+        harness.attach(WIDTH, HEIGHT)
     }
 
-    private fun resize(width: Int, height: Int) {
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(width, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(height, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, width, height)
-        view.render(canvas)
-    }
+    private fun resize(width: Int, height: Int) = harness.resize(width, height)
 
     /** The screen shows [first]..[last] filling the view, and the long press tells which half is which. */
     private fun assertShowing(first: Int, last: Int = first) {
@@ -119,7 +65,7 @@ class SpreadPagerTest(private val layoutMode: Int) {
         // Right to left, the first page in reading order is on the right half.
         assertEquals("page under the right half", if (rtl) first else last, longPressAt(WIDTH * 3 / 4f))
         assertEquals("page under the left half", if (rtl) last else first, longPressAt(WIDTH / 4f))
-        if (last > first) assertEquals("reported spread", "$first-$last", listener.spread)
+        if (last > first) assertEquals("reported spread", "$first-$last", reportedSpread)
     }
 
     private fun longPressAt(x: Float): Int {
@@ -220,13 +166,7 @@ class SpreadPagerTest(private val layoutMode: Int) {
         view.onDown(WIDTH / 2f, HEIGHT / 2f)
         for ((dx, dy) in moves) render { view.onScroll(forward * dx, dy, forward * dx, dy, WIDTH / 2f, HEIGHT / 2f) }
         view.onUp()
-        repeat(SETTLE_FRAMES) {
-            AnimationTime.update()
-            view.render(canvas)
-            ShadowSystemClock.advanceBy(Duration.ofMillis(SETTLE_FRAME_MS))
-        }
-        AnimationTime.update()
-        view.render(canvas)
+        harness.settle()
     }
 
     @Test
@@ -315,7 +255,7 @@ class SpreadPagerTest(private val layoutMode: Int) {
         resize(HEIGHT, WIDTH)
         assertEquals("portrait shows the first page alone", 5, listener.currentIndex)
         assertNull("no partner bound", view.findPageByIndex(6)?.takeIf { it.bounds().left == 0 })
-        assertEquals("spread report ends with the single page", "5-5", listener.spread)
+        assertEquals("spread report ends with the single page", "5-5", reportedSpread)
         resize(WIDTH, HEIGHT)
         assertShowing(5, 6)
     }
@@ -395,8 +335,6 @@ class SpreadPagerTest(private val layoutMode: Int) {
         private const val TURNS = 200
         private const val DATA_CHANGES = 20
         private const val RUNS = 5
-        private const val SETTLE_FRAMES = 4
-        private const val SETTLE_FRAME_MS = 500L
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "layoutMode={0}")

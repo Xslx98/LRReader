@@ -2,9 +2,6 @@ package com.lanraragi.framework.lib.glgallery
 
 import android.graphics.Rect
 import android.view.ViewConfiguration
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.AnimationTime
-import com.lanraragi.framework.lib.glview.view.GLView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,8 +13,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowSystemClock
-import java.time.Duration
 
 /**
  * The pager's page-turn contract as the reader sees it, in both reading
@@ -30,61 +25,18 @@ import java.time.Duration
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PagerNavigationTest(private val layoutMode: Int) {
 
-    private class FakeAdapter : GalleryView.Adapter() {
-        val bound = mutableSetOf<GalleryPageView>()
-        override fun onBind(view: GalleryPageView, index: Int) {
-            bound += view
-        }
-        override fun onUnbind(view: GalleryPageView, index: Int) {
-            bound -= view
-        }
-        override fun getError(): String? = null
-        override fun size(): Int = SIZE
-    }
-
-    private class RecordingListener : GalleryView.Listener {
-        var currentIndex = GalleryPageView.INVALID_INDEX
-        var longPressed = GalleryPageView.INVALID_INDEX
-        var transferDone = 0
-        override fun onUpdateCurrentIndex(index: Int) {
-            currentIndex = index
-        }
-        override fun onTapSliderArea() {}
-        override fun onTapMenuArea() {}
-        override fun onTapErrorText(index: Int) {}
-        override fun onLongPressPage(index: Int, shown: PageShown?) {
-            longPressed = index
-        }
-        override fun onPageTransformsChanged() {}
-        override fun onAutoTransferDone() {
-            transferDone++
-        }
-    }
-
-    private val canvas = NoOpCanvas()
-    private val adapter = FakeAdapter()
-    private val listener = RecordingListener()
-    private lateinit var view: GalleryView
+    private val adapter = FakeGalleryAdapter(SIZE)
+    private val listener = RecordingGalleryListener()
+    private lateinit var harness: GalleryViewHarness
+    private val canvas get() = harness.canvas
+    private val view get() = harness.view
 
     private val rtl get() = layoutMode == GalleryView.LAYOUT_RIGHT_TO_LEFT
 
     @Before
     fun setUp() {
-        // The test thread plays both the UI thread and the GL render thread.
-        GalleryUtils.setRenderThread()
-        view = GalleryView.Builder(RuntimeEnvironment.getApplication(), adapter)
-            .setListener(listener)
-            .setLayoutMode(layoutMode)
-            .setStartPage(START)
-            .setPagerInterval(PAGER_INTERVAL)
-            .build()
-        view.onAttachToRootInternal()
-        view.measure(
-            GLView.MeasureSpec.makeMeasureSpec(WIDTH, GLView.MeasureSpec.EXACTLY),
-            GLView.MeasureSpec.makeMeasureSpec(HEIGHT, GLView.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, WIDTH, HEIGHT)
-        view.render(canvas)
+        harness = GalleryViewHarness(layoutMode, START, adapter, listener) { setPagerInterval(PAGER_INTERVAL) }
+        harness.attach(WIDTH, HEIGHT)
     }
 
     /** Page to the left on screen: the next page right-to-left, the previous one left-to-right. */
@@ -109,7 +61,7 @@ class PagerNavigationTest(private val layoutMode: Int) {
             assertNull("no page right of $index", right)
         }
         // Exactly the pages on screen and beside it are bound, nothing leaks.
-        assertEquals("bound pages", listOfNotNull(current, left, right).toSet(), adapter.bound)
+        assertEquals("bound pages", listOfNotNull(current, left, right).toSet(), adapter.bound.keys)
     }
 
     private fun keyNext() = if (rtl) view.pageLeft() else view.pageRight()
@@ -190,16 +142,7 @@ class PagerNavigationTest(private val layoutMode: Int) {
         settle()
     }
 
-    /** Runs the settle animation to its end on the Robolectric clock. */
-    private fun settle() {
-        repeat(SETTLE_FRAMES) {
-            AnimationTime.update()
-            view.render(canvas)
-            ShadowSystemClock.advanceBy(Duration.ofMillis(SETTLE_FRAME_MS))
-        }
-        AnimationTime.update()
-        view.render(canvas)
-    }
+    private fun settle() = harness.settle()
 
     @Test
     fun `a jump to a neighbour turns one page`() {
@@ -348,8 +291,6 @@ class PagerNavigationTest(private val layoutMode: Int) {
         // Builder default; a release under it settles back, over it turns.
         private const val PAGER_INTERVAL = 48
         private const val SHORT_DRAG = PAGER_INTERVAL / 2f
-        private const val SETTLE_FRAMES = 4
-        private const val SETTLE_FRAME_MS = 500L
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "layoutMode={0}")
