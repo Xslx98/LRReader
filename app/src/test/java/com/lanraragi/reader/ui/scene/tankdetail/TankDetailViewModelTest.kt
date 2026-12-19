@@ -11,6 +11,7 @@ import com.lanraragi.reader.awaitViewModelIdle
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.Settings
 import com.lanraragi.reader.cover.TankCoverCacheStamp
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.server.SecureCredentialStore
@@ -19,7 +20,15 @@ import com.lanraragi.reader.server.TankoubonSupportGate
 import com.lanraragi.reader.tankoubon.TankRepository
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.TagGroup
-import com.lanraragi.reader.ui.TankMembershipSyncFactory
+import androidx.room.Room
+import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.dao.DownloadDbRepository
+import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.dao.HistoryRepository
+import com.lanraragi.reader.download.TankMembershipSync
+import com.lanraragi.reader.module.IDataModule
+import kotlinx.coroutines.runBlocking
 import com.lanraragi.reader.ui.scene.tankdetail.TankDetailViewModel.LoadState
 import com.lanraragi.reader.ui.scene.tankdetail.TankDetailViewModel.OfflineTank
 import java.io.File
@@ -231,8 +240,8 @@ class TankDetailViewModelTest {
         val vm = TankDetailViewModel(
             baseUrlResolver = { ServerSession.getServerUrl()!! },
             offlineSource = { _, _ -> offline },
+            membershipSync = { profileId, url, tanks -> membershipSyncs.add(Triple(profileId, url, tanks)) },
         )
-        vm.membershipSync = TankMembershipSyncFactory.Runner { _, _, _ -> }
         // Category promotion has its own wire tests (TankCategorySyncerTest); record the calls here.
         vm.tanks = TankRepository(
             { _, _, _ -> },
@@ -246,6 +255,9 @@ class TankDetailViewModelTest {
         vm.init(TANK, "Seed Name", profileId = 0L)
         return vm
     }
+
+    /** Every hand-over to the membership follow: profile id, server URL, what the server holds. */
+    private val membershipSyncs = CopyOnWriteArrayList<Triple<Long, String, List<TankMembershipSync.TankTruth>>>()
 
     private val forgotten = CopyOnWriteArrayList<String>()
     private val dissolved = CopyOnWriteArrayList<String>()
@@ -426,6 +438,84 @@ class TankDetailViewModelTest {
         assertEquals(listOf(0, 20, 30), state.pageOffsets)
         assertEquals("", state.tags)
         assertNull(vm.favoriteState.value)
+    }
+
+    /**
+     * Audit 2026-12-18 V-G5: downloaded group rows, history and the shortcut
+     * follow the tank through this hand-over; the fixture used to discard it.
+     */
+    @Test
+    fun load_handsTheServersMemberListToTheMembershipFollow_butNotAnOfflineSnapshot() {
+        val vm = newVm(offline = OfflineTank("T", listOf(archive(ID_A, "a", 10))))
+        vm.load()
+        awaitSettled(vm)
+        awaitViewModelIdle(vm)
+
+        val url = server.url("").toString().removeSuffix("/")
+        val truth = TankMembershipSync.TankTruth(TANK, "My Tank", listOf(ID_A, ID_B, ID_C), progress = 12, pagecount = 60)
+        assertEquals(listOf(Triple(0L, url, listOf(truth))), membershipSyncs.toList())
+
+        // The downloaded copy is not server truth: following it would undo changes made elsewhere.
+        membershipSyncs.clear()
+        fullStatus = 500
+        vm.load()
+        awaitUntil { vm.state.value?.offline == true }
+        awaitViewModelIdle(vm)
+        assertTrue(membershipSyncs.isEmpty())
+    }
+
+    /**
+     * Audit 2026-12-18 V-G3: tank ids are timestamps and can repeat across
+     * servers. The offline fallback reads the real download tables here, and
+     * must open only the copy downloaded from the tank's own server.
+     */
+    @Test
+    fun load_fetchFailure_opensTheDownloadedCopyOfItsOwnServerOnly() {
+        fullStatus = 500
+        Settings.initialize(ctx)
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db)
+            val history = HistoryRepository(db.archiveLocalStateDao(), db)
+            ServiceRegistry.overrideForTest(
+                data = object : IDataModule by ServiceRegistry.dataModule {
+                    override val downloadDbRepository: DownloadDbRepository get() = downloads
+                    override val historyRepository: HistoryRepository get() = history
+                },
+            )
+            runBlocking {
+                for ((id, pages) in listOf(ID_A to 10, ID_B to 20)) {
+                    downloads.putDownloadInfo(
+                        DownloadInfo().apply {
+                            arcid = id; title = id; serverProfileId = 2L; pagecount = pages; state = DownloadState.FINISH
+                        }
+                    )
+                }
+                downloads.putTankGroup(TANK, serverProfileId = 2L, name = "Saved", memberIdsInOrder = listOf(ID_B, ID_A))
+                // The same archives were read on server 1 (archive ids are content hashes),
+                // so its rows could fill the other server's group.
+                history.putHistoryInfo(archive(ID_A, "a", 10).copy(serverProfileId = 1L))
+                history.putHistoryInfo(archive(ID_B, "b", 20).copy(serverProfileId = 1L))
+            }
+            fun vmFor(profileId: Long) = TankDetailViewModel(
+                baseUrlResolver = { ServerSession.getServerUrl()!! }, membershipSync = { _, _, _ -> },
+            ).also {
+                it.init(TANK, "Seed Name", profileId)
+                it.load()
+                awaitSettled(it)
+            }
+
+            val own = vmFor(2L).state.value!!
+            assertTrue(own.offline)
+            assertEquals("Saved", own.name)
+            assertEquals(listOf(ID_B to 20, ID_A to 10), own.members.map { it.arcid to it.pagecount })
+
+            val other = vmFor(1L)
+            assertTrue("${other.loadState.value}", other.loadState.value is LoadState.Error)
+            assertNull(other.state.value)
+        } finally {
+            db.close()
+        }
     }
 
     @Test

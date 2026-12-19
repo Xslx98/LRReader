@@ -62,6 +62,8 @@ class TankDetailViewModel(
     private val offlineSource: suspend (tankId: String, profileId: Long) -> OfflineTank? = ::downloadedTank,
     private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
     private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
+    /** Membership follow (spec 2026-09-21 §1/§3), fed after a successful online load. */
+    private val membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely(),
 ) : ViewModel() {
 
     /** Immutable render model of a loaded tank. */
@@ -190,9 +192,6 @@ class TankDetailViewModel(
     // -------------------------------------------------------------------------
     // Seams (production defaults; replaceable for tests)
     // -------------------------------------------------------------------------
-
-    /** Membership follow seam (spec 2026-09-21 §1/§3), fed after a successful online load. */
-    internal var membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely()
 
     /** Static-category promotion seam (spec 2026-09-22 §6): reset. */
     internal var resetCategoriesOp: suspend (OkHttpClient, String, String, String, List<String>) -> Boolean =
