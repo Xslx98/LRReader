@@ -50,8 +50,7 @@ class DownloadObserverProjectionTest {
 
     @Test
     fun scrollFractionWrite_doesNotChangeObservedDownloadRows() = runTest {
-        @Suppress("DEPRECATION")
-        dao.upsert(
+        dao.insertNew(
             ArchiveLocalState(
                 arcid = "arc-proj",
                 serverProfileId = 1L,
@@ -77,8 +76,7 @@ class DownloadObserverProjectionTest {
 
     @Test
     fun downloadStateWrite_changesObservedDownloadRows() = runTest {
-        @Suppress("DEPRECATION")
-        dao.upsert(
+        dao.insertNew(
             ArchiveLocalState(
                 arcid = "arc-proj2",
                 serverProfileId = 1L,

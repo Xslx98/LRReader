@@ -34,7 +34,6 @@ import com.lanraragi.reader.dao.legacy.LegacyDb
  *    that does not throw and leaves the Room DB untouched.
  * 2. A real legacy database merges its history rows with epoch-second lastreadtime.
  */
-@Suppress("DEPRECATION") // upsert() seeds live rows directly
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = android.app.Application::class)
 class LegacyDbMergeOldDbTest {
@@ -184,7 +183,7 @@ class LegacyDbMergeOldDbTest {
     @Test
     fun mergeOldDB_neverOverwritesLiveRoomRow() = runTest {
         val liveJson = """{"arcid":"arc-live","title":"Live","tags":{"artist":["x"]}}"""
-        db.archiveLocalStateDao().upsert(
+        db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(
                 arcid = "arc-live", serverProfileId = 0L, archiveJson = liveJson,
                 historyTime = 9_000L, downloadState = DownloadState.FINISH, downloadTime = 5L,
@@ -228,7 +227,7 @@ class LegacyDbMergeOldDbTest {
 
     @Test
     fun mergeOldDB_skipsLegacyDownload_whenAnotherProfileAlreadyDownloadsTheArcid() = runTest {
-        db.archiveLocalStateDao().upsert(
+        db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(
                 arcid = "arc-dl", serverProfileId = 4L, archiveJson = """{"arcid":"arc-dl"}""",
                 downloadState = DownloadState.FINISH, downloadTime = 1L,

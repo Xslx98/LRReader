@@ -60,9 +60,8 @@ class DownloadDirMigrationTest {
         db.close()
     }
 
-    @Suppress("DEPRECATION")
     private suspend fun row(id: String, title: String, state: DownloadState = DownloadState.FINISH) {
-        dao.upsert(
+        dao.insertNew(
             ArchiveLocalState(
                 arcid = id,
                 serverProfileId = 1L,

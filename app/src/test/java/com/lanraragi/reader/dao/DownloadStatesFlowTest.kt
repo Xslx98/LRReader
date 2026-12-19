@@ -48,18 +48,17 @@ class DownloadStatesFlowTest {
         db.close()
     }
 
-    @Suppress("DEPRECATION")
+    /** Writes the row: a new one is inserted, one that exists is updated in place. */
     private fun row(arcid: String, state: DownloadState?, historyTime: Long? = null) = runBlocking {
-        dao.upsert(
-            ArchiveLocalState(
-                arcid = arcid,
-                serverProfileId = 1L,
-                archiveJson = """{"arcid":"$arcid","title":"T"}""",
-                downloadState = state,
-                downloadTime = state?.let { 1000L },
-                historyTime = historyTime,
-            )
+        val row = ArchiveLocalState(
+            arcid = arcid,
+            serverProfileId = 1L,
+            archiveJson = """{"arcid":"$arcid","title":"T"}""",
+            downloadState = state,
+            downloadTime = state?.let { 1000L },
+            historyTime = historyTime,
         )
+        if (dao.loadByArcidAndProfile(arcid, 1L) == null) dao.insertNew(row) else dao.update(row)
     }
 
     private fun collect() {

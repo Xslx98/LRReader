@@ -49,9 +49,8 @@ class RedundantDownloadScannerTest {
         db.close()
     }
 
-    @Suppress("DEPRECATION")
     private suspend fun download(arcid: String, dirname: String) {
-        db.archiveLocalStateDao().upsert(
+        db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(
                 arcid = arcid, serverProfileId = 1L, archiveJson = "{}",
                 downloadState = DownloadState.FINISH, downloadTime = 1L,
