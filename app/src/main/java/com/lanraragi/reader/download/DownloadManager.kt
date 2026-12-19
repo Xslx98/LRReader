@@ -220,11 +220,6 @@ class DownloadManager(
 
     // ── Query methods ─────────────────────────────────────────
 
-    fun replaceInfo(newInfo: DownloadInfo, oldInfo: DownloadInfo) {
-        repo.replaceInfo(newInfo, oldInfo)
-        eventBus.forEachListener { it.onReplace(newInfo, oldInfo) }
-    }
-
     fun containLabel(label: String?): Boolean = repo.containLabel(label)
     fun containDownloadInfo(arcid: String): Boolean = repo.containDownloadInfo(arcid)
     fun getDownloadInfo(arcid: String): DownloadInfo? = repo.getDownloadInfo(arcid)
@@ -405,39 +400,12 @@ class DownloadManager(
         if (update) scheduler.ensureDownload()
     }
 
-    fun addDownload(downloadInfoList: List<DownloadInfo>) {
-        repo.assertMainThread()
-        val newLabels = repo.importInfoBatch(downloadInfoList)
-        repo.persistImport(newLabels, downloadInfoList)
-    }
-
-    fun addDownloadLabel(downloadLabelList: List<DownloadLabel>) {
-        repo.assertMainThread()
-        val toAdd = repo.importLabelBatch(downloadLabelList)
-        if (toAdd.isNotEmpty()) {
-            scope.launch {
-                try {
-                    val saved = ArrayList<DownloadLabel>(toAdd.size)
-                    for (l in toAdd) saved.add(ServiceRegistry.dataModule.downloadDbRepository.addDownloadLabel(l))
-                    repo.runOnMainThread { for (s in saved) { repo.labelList.add(s); s.label?.let { repo.labelSet.add(it) } } }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to persist imported download labels", e)
-                }
-            }
-        }
-    }
-
     fun addDownload(archive: Archive, label: String?, state: DownloadState) {
         repo.assertMainThread()
         repo.addSingleDownload(archive, label, state)
     }
 
     fun addDownload(archive: Archive, label: String?) { addDownload(archive, label, DownloadState.NONE) }
-
-    fun addDownloadInfo(archive: Archive, label: String?) {
-        repo.assertMainThread()
-        repo.addInfoOnly(archive, label)
-    }
 
     // ── Tank download grouping (Track 2) ──────────────────────
 

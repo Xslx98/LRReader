@@ -186,12 +186,6 @@ interface ArchiveLocalStateDao {
     )
     suspend fun getAllDownloads(): List<ArchiveLocalState>
 
-    @Query(
-        "SELECT * FROM ARCHIVE_LOCAL_STATE " +
-            "WHERE DOWNLOAD_STATE IS NOT NULL AND SERVER_PROFILE_ID = :profileId " +
-            "ORDER BY DOWNLOAD_TIME DESC"
-    )
-    suspend fun getDownloadsByServer(profileId: Long): List<ArchiveLocalState>
 
     /**
      * Reset transient WAIT (1) / DOWNLOAD (2) states to NONE (0). Run once at process

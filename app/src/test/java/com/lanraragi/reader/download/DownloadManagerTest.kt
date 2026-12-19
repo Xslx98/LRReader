@@ -4,17 +4,11 @@ import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.awaitUntil
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.server.SecureCredentialStore
-import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.DownloadInfo
-import com.lanraragi.reader.dao.DownloadDbRepository
-import com.lanraragi.reader.module.CoroutineModule
-import com.lanraragi.reader.containedTestScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,6 +18,10 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import kotlinx.coroutines.flow.first
+import com.lanraragi.reader.settings.DownloadSettings
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,10 +39,16 @@ import com.lanraragi.reader.dao.DownloadState
 @Config(sdk = [28], application = android.app.Application::class)
 class DownloadManagerTest {
 
+    @get:Rule
+    val tmp = TemporaryFolder()
+
     private lateinit var context: Context
-    private lateinit var db: AppDatabase
-    private lateinit var manager: DownloadManager
-    private lateinit var testScope: CoroutineScope
+    private lateinit var env: SteeredWorkerEnv
+    private lateinit var fixture: DownloadEngineFixture
+
+    private val manager get() = fixture.manager
+    private val db get() = fixture.db
+    private val testScope get() = fixture.scope
 
     /**
      * Strong references for listeners registered via [listen].
@@ -62,89 +66,26 @@ class DownloadManagerTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-
-        // Initialize Settings (needed by DownloadSettings accessed from DownloadManager)
-        Settings.initialize(context)
-
-        // Initialize CoroutineModule for ServiceRegistry (needed by DownloadManager default scope)
-        // Own the network module too: with a usable client the manager's
-        // background rating sync would run into this test's data module.
-        ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule())
-
-        // Create a test scope that runs on the unconfined dispatcher for synchronous execution
-        // Handler-bearing scope: see containedTestScope's KDoc for why the
-        // handler is load-bearing (throwing fakes + fire-and-forget
-        // coroutines would otherwise poison the whole suite).
-        testScope = containedTestScope()
-
-        // Initialize SecureCredentialStore — KeyStore unavailable under Robolectric,
-        // but sActiveProfileId defaults to 0 which is fine for our tests.
+        // KeyStore is unavailable under Robolectric: plain prefs stand in.
         SecureCredentialStore.initialize(context)
-        // In Robolectric, EncryptedSharedPreferences always fails — inject plain prefs.
         SecureCredentialStore.initializeForTesting(context.getSharedPreferences("lrr_auth_test", Context.MODE_PRIVATE))
-
-        // Create in-memory Room database with synchronous executors so that
-        // `suspend` DAO methods (which Room normally dispatches to its query
-        // executor) resume on the calling thread. Combined with the
-        // `Dispatchers.Unconfined` test scope below, this means the IO phase of
-        // [DownloadManager.loadDataFromDb] completes on the test main thread,
-        // which lets the main-thread publish step run inline (no looper drain
-        // required) and lets `awaitInit` return immediately.
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
-            .build()
-
-        // Provide a DataModule with downloadDbRepository so that
-        // DownloadRepository (the in-memory layer) can resolve DB operations
-        // through ServiceRegistry.
-        ServiceRegistry.overrideForTest(
-            data = object : com.lanraragi.reader.module.IDataModule {
-                override val searchHistoryRepository get() = throw UnsupportedOperationException("not needed")
-                override val downloadDbRepository get() =
-                    DownloadDbRepository(
-                        db.archiveLocalStateDao(), db.downloadDao(), db,
-                        kotlinx.coroutines.Dispatchers.Unconfined
-                    )
-                override val downloadManager get() = throw UnsupportedOperationException("set after init")
-                override val downloadReadingHooks = com.lanraragi.reader.reading.ReadingDownloadHooks(context)
-                override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
-                override val historyRepository get() = com.lanraragi.reader.dao.HistoryRepository(db.archiveLocalStateDao(), db)
-                override val profileRepository get() = throw UnsupportedOperationException("not needed")
-                override val profileLookupCache get() = throw UnsupportedOperationException("not needed")
-                override val quickSearchRepository get() = throw UnsupportedOperationException("not needed")
-                override val favoritesRepository get() = throw UnsupportedOperationException("not needed")
-                override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
-                override fun clearArchiveDetailCache() {}
-            }
-        )
-
-        // Configure a fake server URL so LRRDownloadWorker can be constructed
-        // (ensureDownload creates workers that check for a non-null server URL)
+        // The real manager on an in-memory Room database. Its workers are
+        // real too, but held before their first request (env never serves),
+        // so a started download stays DOWNLOAD and the ones behind it WAIT.
+        env = SteeredWorkerEnv(tmp.root)
+        fixture = DownloadEngineFixture(context, env, com.lanraragi.reader.reading.ReadingDownloadHooks(context))
         installActiveServer("http://localhost:3000")
-
-        // Drain any pending Handler callbacks from prior tests before creating manager
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-
-        // Create the manager under test with test scope and wait for async init to complete
-        manager = DownloadManager(context, testScope)
-        kotlinx.coroutines.runBlocking { manager.awaitInitAsync() }
-
-        // Drain the Handler.post from loadDataFromDb() listener notification
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
     }
 
     @After
     fun tearDown() {
-        // Cancel all pending coroutines launched by DownloadManager (DB writes, etc.)
-        // to prevent async operations from leaking into the next test.
-        testScope.cancel()
-        // Drain any pending Handler callbacks (e.g., from async reload)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        db.close()
+        fixture.close()
         SecureCredentialStore.clear()
+        DownloadSettings.setDownloadOrder(true)
+        DownloadSettings.setConcurrentDownloads(1)
     }
+
+    private fun storedRows() = runBlocking { fixture.dbRepo.getAllDownloadInfo() }
 
     // ═══════════════════════════════════════════════════════════
     // A. Construction & Data Loading
@@ -177,8 +118,8 @@ class DownloadManagerTest {
             ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(info2)
         }
 
-        val freshManager = DownloadManager(context, testScope)
-        kotlinx.coroutines.runBlocking { freshManager.awaitInitAsync() }
+        fixture.restart()
+        val freshManager = manager
 
         assertEquals(2, freshManager.allDownloadInfoList.size)
         assertTrue(freshManager.containDownloadInfo("token1"))
@@ -193,8 +134,8 @@ class DownloadManagerTest {
             ServiceRegistry.dataModule.downloadDbRepository.addDownloadLabel("Manga")
         }
 
-        val freshManager = DownloadManager(context, testScope)
-        kotlinx.coroutines.runBlocking { freshManager.awaitInitAsync() }
+        fixture.restart()
+        val freshManager = manager
 
         val labels = freshManager.labelList.map { it.label }
         assertTrue("Comics" in labels)
@@ -214,13 +155,9 @@ class DownloadManagerTest {
         // Start download with null (default) label
         manager.startDownload(gallery.toArchive(), null)
 
-        assertTrue(manager.containDownloadInfo("tok_2001"))
-        // ensureDownload() may immediately promote WAIT -> DOWNLOAD
-        val state = manager.getDownloadState("tok_2001")
-        assertTrue(
-            "Expected WAIT or DOWNLOAD, got $state",
-            state == DownloadState.WAIT || state == DownloadState.DOWNLOAD
-        )
+        assertEquals(listOf("tok_2001"), env.built)
+        assertEquals("the only download runs at once", DownloadState.DOWNLOAD, manager.getDownloadState("tok_2001"))
+        assertEquals(listOf("tok_2001"), manager.activeArcids)
         // The screens see it through Room.
         awaitUntil(message = "the started download never reached Room") {
             runBlocking { db.archiveLocalStateDao().getAllDownloads() }.any { it.arcid == "tok_2001" }
@@ -254,18 +191,17 @@ class DownloadManagerTest {
      */
     @Test
     fun startDownloads_queuesAllInOneBatchWrite() {
-        val existing = DownloadInfo().apply { arcid = "tok_2100"; title = "Old" }
-        manager.addDownload(existing.toArchive(), null, DownloadState.NONE)
+        fixture.seedRows(downloadRow("tok_2100"))
+        val existing = manager.getDownloadInfo("tok_2100")!!
         val fresh = (1..5).map { i -> DownloadInfo().apply { arcid = "tok_21$i"; title = "New $i" } }
 
         manager.startDownloads(fresh.map { it.toArchive() } + existing.toArchive(), null)
 
-        for (arcid in fresh.map { it.arcid } + "tok_2100") {
-            val state = manager.getDownloadState(arcid)
-            assertTrue(
-                "$arcid: expected WAIT or DOWNLOAD, got $state",
-                state == DownloadState.WAIT || state == DownloadState.DOWNLOAD
-            )
+        // One at a time by default: the first of the selection runs, the rest queue behind it in order.
+        assertEquals(listOf("tok_211"), env.built)
+        assertEquals(DownloadState.DOWNLOAD, manager.getDownloadState("tok_211"))
+        for (arcid in (2..5).map { "tok_21$it" } + "tok_2100") {
+            assertEquals(arcid, DownloadState.WAIT, manager.getDownloadState(arcid))
         }
         val dao = db.archiveLocalStateDao()
         awaitUntil(message = "batch rows were never persisted") {
@@ -288,70 +224,49 @@ class DownloadManagerTest {
 
     @Test
     fun startDownload_existingDownload_restartsIt() {
-        // Add a download first with STATE_NONE via addDownload
-        val gallery = DownloadInfo().apply {
-            arcid = "tok_2002"
-            title = "Existing"
-        }
-        manager.addDownload(gallery.toArchive(), null, DownloadState.NONE)
-        assertEquals(DownloadState.NONE, manager.getDownloadState("tok_2002"))
+        fixture.seedRows(downloadRow("tok_2002", DownloadState.FAILED))
+        val failed = manager.getDownloadInfo("tok_2002")!!
 
-        // Now start it — should set to WAIT (ensureDownload may promote to DOWNLOAD)
-        manager.startDownload(gallery.toArchive(), null)
-        val state = manager.getDownloadState("tok_2002")
-        assertTrue(
-            "Expected WAIT or DOWNLOAD after restart, got $state",
-            state == DownloadState.WAIT || state == DownloadState.DOWNLOAD
-        )
+        manager.startDownload(failed.toArchive(), null)
+
+        assertEquals(DownloadState.DOWNLOAD, manager.getDownloadState("tok_2002"))
+        assertEquals("one row, started again", 1, manager.allDownloadInfoList.size)
+        assertEquals(listOf("tok_2002"), env.built)
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(DownloadState.DOWNLOAD, runBlocking { fixture.dbRepo.observeDownloadStates().first() }["tok_2002"])
     }
 
     @Test
     fun deleteDownload_removesFromAllLists() {
-        val gallery = DownloadInfo().apply {
-            arcid = "tok_2003"
-            title = "To Delete"
-        }
-        manager.addDownload(gallery.toArchive(), null, DownloadState.NONE)
-        assertTrue(manager.containDownloadInfo("tok_2003"))
+        fixture.seedRows(downloadRow("tok_2003", DownloadState.FINISH), downloadRow("tok_keep", DownloadState.FINISH))
+        assertEquals(setOf("tok_2003", "tok_keep"), storedRows().map { it.arcid }.toSet())
 
         manager.deleteDownload("tok_2003")
 
         assertFalse(manager.containDownloadInfo("tok_2003"))
         assertNull(manager.getDownloadInfo("tok_2003"))
+        assertEquals(listOf("tok_keep"), manager.allDownloadInfoList.map { it.arcid })
+        assertEquals(listOf("tok_keep"), manager.defaultDownloadInfoList.map { it.arcid })
+        // The row is gone from Room too, or the next start would bring it back.
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(listOf("tok_keep"), storedRows().map { it.arcid })
     }
 
     @Test
     fun stopAllDownload_stopsAllActive() {
-        // Add some downloads in WAIT state
-        for (i in 1..3) {
-            val gallery = DownloadInfo().apply {
-                arcid = "tok_$i"
-                title = "Gallery $i"
-            }
-            manager.addDownload(gallery.toArchive(), null, DownloadState.NONE)
-        }
-
-        // Put them into wait state via startDownload
-        for (i in 1..3) {
-            val gallery = DownloadInfo().apply {
-                arcid = "tok_$i"
-                title = "Gallery $i"
-            }
-            manager.startDownload(gallery.toArchive(), null)
-        }
-
-        // A worker with no server behind it may already have failed; only the
-        // rows that were still queued or running are the stop's to change.
-        val before = (1..3).associate { "tok_$it" to manager.getDownloadState("tok_$it") }
-        val live = before.filterValues { it == DownloadState.WAIT || it == DownloadState.DOWNLOAD }
-        assertTrue("setup must leave something queued or running to stop", live.isNotEmpty())
+        fixture.seedRows(downloadRow("tok_idle", DownloadState.FINISH))
+        fixture.start("tok_1", "tok_2", "tok_3")
+        assertEquals(
+            listOf(DownloadState.DOWNLOAD, DownloadState.WAIT, DownloadState.WAIT),
+            (1..3).map { manager.getDownloadState("tok_$it") },
+        )
 
         manager.stopAllDownload()
 
-        for ((arcid, state) in before) {
-            val expected = if (arcid in live) DownloadState.NONE else state
-            assertEquals("$arcid (was $state)", expected, manager.getDownloadState(arcid))
-        }
+        for (i in 1..3) assertEquals("tok_$i", DownloadState.NONE, manager.getDownloadState("tok_$i"))
+        assertEquals("a finished download is not the stop's to change", DownloadState.FINISH, manager.getDownloadState("tok_idle"))
+        assertTrue(manager.isIdle)
+        assertEquals("nothing queued was started by the stop", listOf("tok_1"), env.built)
     }
 
     @Test
@@ -596,6 +511,31 @@ class DownloadManagerTest {
             "setDownloadListener" to { manager.setDownloadListener(null) },
             "isIdle" to { manager.isIdle },
             "resetAllReadingProgress" to { manager.resetAllReadingProgress() },
+            // The mutators. Each is called with nothing to do, so only its own
+            // guard can throw: a deeper layer's guard is not reached.
+            "startDownloads" to { manager.startDownloads(emptyList(), null) },
+            "startRangeDownload" to { manager.startRangeDownload(emptyList()) },
+            "stopRangeDownload" to { manager.stopRangeDownload(emptyList()) },
+            "deleteRangeDownloadAndFiles" to { manager.deleteRangeDownloadAndFiles(emptyList(), emptyList(), deleteFiles = false) },
+            "moveDownloadOrder" to { manager.moveDownloadOrder(emptyList(), 0, 0) },
+            "purgeImportedArchiveRows" to { manager.purgeImportedArchiveRows() },
+            "changeLabel" to { manager.changeLabel(emptyList(), null) },
+            // These reach a guarded layer below whatever they are given.
+            "startDownload" to { manager.startDownload(downloadRow("bg_1").toArchive(), null) },
+            "startAllDownload" to { manager.startAllDownload() },
+            "addDownload" to { manager.addDownload(downloadRow("bg_2").toArchive(), null) },
+            "stopDownload" to { manager.stopDownload("bg_1") },
+            "stopCurrentDownload" to { manager.stopCurrentDownload() },
+            "stopAllDownload" to { manager.stopAllDownload() },
+            "pauseAllForSystemBudget" to { manager.pauseAllForSystemBudget() },
+            "deleteDownload" to { manager.deleteDownload("bg_1") },
+            "deleteDownloadAndFiles" to { manager.deleteDownloadAndFiles("bg_1", deleteFiles = false) },
+            "deleteRangeDownload" to { manager.deleteRangeDownload(emptyList()) },
+            "updateDownloadInfo" to { manager.updateDownloadInfo("bg_1") { } },
+            "addLabel" to { manager.addLabel("bg") },
+            "moveLabel" to { manager.moveLabel(0, 0) },
+            "renameLabel" to { manager.renameLabel("a", "b") },
+            "deleteLabel" to { manager.deleteLabel("a") },
         )
 
         for ((name, block) in methodsToCheck) {
@@ -614,6 +554,9 @@ class DownloadManagerTest {
                 thrown is IllegalStateException
             )
         }
+        assertTrue("no call got through to change anything", manager.allDownloadInfoList.isEmpty())
+        assertTrue(manager.labelList.isEmpty())
+        assertTrue(env.built.isEmpty())
     }
 
     @Test
@@ -741,64 +684,28 @@ class DownloadManagerTest {
     // ═══════════════════════════════════════════════════════════
 
     @Test
-    fun addDownloadBatch_producesDateDescSortedAllList() {
-        // Add items with deliberately non-sorted timestamps
+    fun loadedDownloads_areListedNewestFirst_overallAndPerLabel() {
+        manager.addLabel("SortLabel")
+        // Timestamps deliberately out of order; odd ones carry the label.
         val timestamps = listOf(500L, 100L, 900L, 300L, 700L)
-        val infos = timestamps.mapIndexed { i, ts ->
-            DownloadInfo().apply {
-                arcid = "tok_sort_$i"
-                title = "Sort Test $i"
-                state = DownloadState.NONE
-                time = ts
-            }
-        }
-        manager.addDownload(infos)
-        // Drain the handler post from addDownload
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        fixture.seedRows(
+            *timestamps.mapIndexed { i, ts ->
+                downloadRow("tok_sort_$i", time = ts, label = "SortLabel".takeIf { i % 2 == 1 })
+            }.toTypedArray()
+        )
 
-        val allList = manager.allDownloadInfoList
-        assertEquals(5, allList.size)
-        // Verify DATE_DESC order: newest first
-        for (i in 0 until allList.size - 1) {
-            assertTrue(
-                "allDownloadInfoList not in DATE_DESC order at index $i: " +
-                    "${allList[i].time} should >= ${allList[i + 1].time}",
-                allList[i].time >= allList[i + 1].time
-            )
-        }
-        // Verify exact expected order (timestamps 500, 100, 900, 300, 700
-        // → DESC: 900(i=2), 700(i=4), 500(i=0), 300(i=3), 100(i=1))
         assertEquals(
             listOf("tok_sort_2", "tok_sort_4", "tok_sort_0", "tok_sort_3", "tok_sort_1"),
-            allList.map { it.arcid }
+            manager.allDownloadInfoList.map { it.arcid },
         )
-    }
-
-    @Test
-    fun addDownloadBatch_producesDateDescSortedPerLabelList() {
-        manager.addLabel("SortLabel")
-
-        val timestamps = listOf(200L, 800L, 400L, 600L)
-        val infos = timestamps.mapIndexed { i, ts ->
-            DownloadInfo().apply {
-                arcid = "tok_lsort_$i"
-                title = "Label Sort $i"
-                label = "SortLabel"
-                state = DownloadState.NONE
-                time = ts
-            }
-        }
-        manager.addDownload(infos)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-
-        val labelList = manager.getLabelDownloadInfoList("SortLabel")!!
-        assertEquals(4, labelList.size)
-        for (i in 0 until labelList.size - 1) {
-            assertTrue(
-                "Per-label list not in DATE_DESC order at index $i",
-                labelList[i].time >= labelList[i + 1].time
-            )
-        }
+        assertEquals(
+            listOf("tok_sort_3", "tok_sort_1"),
+            manager.getLabelDownloadInfoList("SortLabel")!!.map { it.arcid },
+        )
+        assertEquals(
+            listOf("tok_sort_2", "tok_sort_4", "tok_sort_0"),
+            manager.defaultDownloadInfoList.map { it.arcid },
+        )
     }
 
     @Test
@@ -806,142 +713,199 @@ class DownloadManagerTest {
         manager.addLabel("SourceLabel")
         manager.addLabel("DestLabel")
 
-        // Add items to DestLabel with known timestamps
-        val destInfos = listOf(900L, 300L).mapIndexed { i, ts ->
-            DownloadInfo().apply {
-                arcid = "tok_dest_$i"
-                title = "Dest $i"
-                label = "DestLabel"
-                state = DownloadState.NONE
-                time = ts
-            }
-        }
-        manager.addDownload(destInfos)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-
-        // Add an item to SourceLabel that should land between the two dest items
-        val sourceInfo = DownloadInfo().apply {
-            arcid = "tok_src"
-            title = "Source Item"
-            label = "SourceLabel"
-            state = DownloadState.NONE
-            time = 600L
-        }
-        manager.addDownload(listOf(sourceInfo))
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        // Two rows in DestLabel, and one in SourceLabel whose time falls between them.
+        fixture.seedRows(
+            downloadRow("tok_dest_0", time = 900L, label = "DestLabel"),
+            downloadRow("tok_dest_1", time = 300L, label = "DestLabel"),
+            downloadRow("tok_src", time = 600L, label = "SourceLabel"),
+        )
 
         // Move the source item to DestLabel
         manager.changeLabel(listOf(manager.getDownloadInfo("tok_src")!!), "DestLabel")
 
-        val destList = manager.getLabelDownloadInfoList("DestLabel")!!
-        assertEquals(3, destList.size)
-        for (i in 0 until destList.size - 1) {
-            assertTrue(
-                "DestLabel list not in DATE_DESC order at index $i: " +
-                    "${destList[i].time} should >= ${destList[i + 1].time}",
-                destList[i].time >= destList[i + 1].time
-            )
-        }
-        // Verify the moved item landed in the middle (time=600 between 900 and 300)
-        assertEquals("tok_src", destList[1].arcid)
+        assertEquals(
+            listOf("tok_dest_0", "tok_src", "tok_dest_1"),
+            manager.getLabelDownloadInfoList("DestLabel")!!.map { it.arcid },
+        )
+        assertTrue(manager.getLabelDownloadInfoList("SourceLabel")!!.isEmpty())
     }
 
     @Test
     fun deleteLabel_maintainsSortOrderInDefaultList() {
         manager.addLabel("ToDelete")
 
-        // Add items to default list with known timestamps
-        val defaultGallery = DownloadInfo().apply {
-            arcid = "tok_def"
-            title = "Default Item"
-        }
-        manager.addDownload(defaultGallery.toArchive(), null, DownloadState.NONE)
-        // Manually set time for deterministic ordering
-        manager.getDownloadInfo("tok_def")!!.time = 500L
+        fixture.seedRows(
+            downloadRow("tok_def", time = 500L),
+            downloadRow("tok_del_0", time = 800L, label = "ToDelete"),
+            downloadRow("tok_del_1", time = 200L, label = "ToDelete"),
+        )
 
-        // Add items to the label that will be deleted
-        val labelInfos = listOf(800L, 200L).mapIndexed { i, ts ->
-            DownloadInfo().apply {
-                arcid = "tok_del_$i"
-                title = "Delete Label Item $i"
-                label = "ToDelete"
-                state = DownloadState.NONE
-                time = ts
-            }
-        }
-        manager.addDownload(labelInfos)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-
-        // Delete the label — items should merge into default list in sorted order
+        // Delete the label: its rows merge into the default list by time.
         manager.deleteLabel("ToDelete")
 
-        val defaultList = manager.defaultDownloadInfoList
-        assertEquals(3, defaultList.size)
-        for (i in 0 until defaultList.size - 1) {
-            assertTrue(
-                "Default list not in DATE_DESC order at index $i: " +
-                    "${defaultList[i].time} should >= ${defaultList[i + 1].time}",
-                defaultList[i].time >= defaultList[i + 1].time
-            )
+        assertEquals(listOf("tok_del_0", "tok_def", "tok_del_1"), manager.defaultDownloadInfoList.map { it.arcid })
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // Start a selection / start all (audit 2026-12-18 T-10, L-G3)
+    // ═══════════════════════════════════════════════════════════
+
+    /** Six rows, newest first in the list as the screen shows them: r6 (FINISH) … r1. */
+    private fun seedSixRows() {
+        fixture.seedRows(
+            downloadRow("r1", DownloadState.NONE, time = 100L),
+            downloadRow("r2", DownloadState.FAILED, time = 200L),
+            downloadRow("r3", DownloadState.FINISH, time = 300L),
+            downloadRow("r4", DownloadState.NONE, time = 400L),
+            downloadRow("r5", DownloadState.FAILED, time = 500L),
+            downloadRow("r6", DownloadState.FINISH, time = 600L),
+        )
+    }
+
+    /**
+     * Lets the queue run out, one download at a time, and returns the order
+     * the downloads ran in. (Each ends at once: these ids are not archive ids.)
+     */
+    private fun runOrder(): List<String> {
+        val server = FakeArchiveServer(pageCount = 1)
+        try {
+            env.serve(server.baseUrl)
+            awaitUntil(timeoutMs = 30_000, message = "the queue never drained: ${env.built}") { manager.isIdle }
+        } finally {
+            server.shutdown()
         }
+        return env.built.toList()
+    }
+
+    private fun states() = manager.allDownloadInfoList.associate { it.arcid to it.state }
+
+    @Test
+    fun startRangeDownload_queuesTheSelectionInItsOrder_andLeavesTheRestAlone() {
+        seedSixRows()
+        DownloadResumeBanner.mark("r2", DownloadResumeBanner.Reason.PAUSED)
+        DownloadResumeBanner.mark("r5", DownloadResumeBanner.Reason.PAUSED)
+
+        // A selection also restarts a finished download; an unknown id is skipped.
+        manager.startRangeDownload(listOf("r4", "r2", "gone", "r3"))
+
+        assertEquals(
+            mapOf(
+                "r4" to DownloadState.DOWNLOAD, "r2" to DownloadState.WAIT, "r3" to DownloadState.WAIT,
+                "r1" to DownloadState.NONE, "r5" to DownloadState.FAILED, "r6" to DownloadState.FINISH,
+            ),
+            states(),
+        )
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(
+            mapOf("r4" to DownloadState.DOWNLOAD, "r2" to DownloadState.WAIT, "r3" to DownloadState.WAIT),
+            runBlocking { fixture.dbRepo.observeDownloadStates().first() }.filterKeys { it in setOf("r4", "r2", "r3") },
+        )
+        assertEquals("only r5 is still offered back", DownloadResumeBanner.Snapshot.Paused(1), DownloadResumeBanner.consume())
+        assertEquals(listOf("r4", "r2", "r3"), runOrder())
     }
 
     @Test
-    fun insertSorted_handlesEqualTimestamps() {
-        // Add items with the same timestamp — should not crash or corrupt order
-        val infos = (0..4).map { i ->
-            DownloadInfo().apply {
-                arcid = "tok_eq_$i"
-                title = "Equal Time $i"
-                state = DownloadState.NONE
-                time = 1000L // all same timestamp
-            }
-        }
-        manager.addDownload(infos)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    fun startRangeDownload_withTheReverseOrderSetting_runsTheSelectionBackwards() {
+        seedSixRows()
+        DownloadSettings.setDownloadOrder(false)
 
-        val allList = manager.allDownloadInfoList
-        assertEquals(5, allList.size)
-        // All timestamps equal — just verify no crash and all items present
-        val arcids = allList.map { it.arcid }.toSet()
+        manager.startRangeDownload(listOf("r4", "r2", "r3"))
+
+        assertEquals(listOf("r3", "r2", "r4"), runOrder())
+    }
+
+    @Test
+    fun startRangeDownload_withNothingRestartable_startsNothing() {
+        seedSixRows()
+        fixture.start("r1")
+
+        manager.startRangeDownload(listOf("r1", "gone"))
+
+        assertEquals("the running download was not queued a second time", listOf("r1"), env.built)
+        assertEquals(listOf("r1"), manager.activeArcids)
+        assertEquals(listOf("r1"), runOrder())
+    }
+
+    @Test
+    fun startAllDownload_queuesEveryIdleAndFailedRow_inListOrder_andSkipsFinishedOnes() {
+        seedSixRows()
+        DownloadResumeBanner.mark("r2", DownloadResumeBanner.Reason.PAUSED)
+
+        manager.startAllDownload()
+
         assertEquals(
-            setOf("tok_eq_0", "tok_eq_1", "tok_eq_2", "tok_eq_3", "tok_eq_4"),
-            arcids
+            mapOf(
+                "r5" to DownloadState.DOWNLOAD, "r4" to DownloadState.WAIT, "r2" to DownloadState.WAIT,
+                "r1" to DownloadState.WAIT, "r6" to DownloadState.FINISH, "r3" to DownloadState.FINISH,
+            ),
+            states(),
         )
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(
+            setOf("r5", "r4", "r2", "r1"),
+            runBlocking { fixture.dbRepo.observeDownloadStates().first() }
+                .filterValues { it == DownloadState.DOWNLOAD || it == DownloadState.WAIT }.keys,
+        )
+        assertEquals(DownloadResumeBanner.Snapshot.None, DownloadResumeBanner.consume())
+        assertEquals(listOf("r5", "r4", "r2", "r1"), runOrder())
+    }
+
+    @Test
+    fun startAllDownload_withTheReverseOrderSetting_runsFromTheBottomOfTheList() {
+        seedSixRows()
+        DownloadSettings.setDownloadOrder(false)
+
+        manager.startAllDownload()
+
+        assertEquals(listOf("r1", "r2", "r4", "r5"), runOrder())
+    }
+
+    @Test
+    fun startAllDownload_withOnlyFinishedRows_startsNothing() {
+        fixture.seedRows(downloadRow("done", DownloadState.FINISH, time = 1L))
+
+        manager.startAllDownload()
+
+        assertTrue(env.built.isEmpty())
+        assertTrue(manager.isIdle)
+        assertEquals(DownloadState.FINISH, manager.getDownloadState("done"))
+    }
+
+    @Test
+    fun moveLabel_reordersTheLabels_andTheOrderSurvivesARestart() {
+        listOf("A", "B", "C").forEach(manager::addLabel)
+
+        manager.moveLabel(0, 2)
+
+        assertEquals(listOf("B", "C", "A"), manager.labelList.map { it.label })
+        runBlocking { manager.repo.awaitDbWrites() }
+        fixture.restart()
+        assertEquals(listOf("B", "C", "A"), manager.labelList.map { it.label })
     }
 
     // ═══════════════════════════════════════════════════════════
     // FGS budget pause (Android 15 dataSync 6h cap)
     // ═══════════════════════════════════════════════════════════
 
-    /**
-     * Seeds one running, one queued and one idle row as the scheduler owns
-     * them (a running task sits in activeTasks, a queued one in waitList).
-     * Seeded by hand: startDownload would spawn a real worker whose immediate
-     * failure (unreachable test URL + Unconfined scope) can flip the state
-     * before the pause runs.
-     */
+    /** One running, one queued and one idle download, through the real start path. */
     private fun seedSchedulerOwnedRows() {
-        for (id in listOf("tok_fgs_active", "tok_fgs_waiting", "tok_fgs_idle")) {
-            val info = DownloadInfo().apply { arcid = id; title = id }
-            manager.addDownload(info.toArchive(), null, DownloadState.NONE)
-        }
-        val rows = manager.allDownloadInfoList.associateBy { it.arcid }
-        rows.getValue("tok_fgs_active").state = DownloadState.DOWNLOAD
-        manager.scheduler.activeTasks.add(rows.getValue("tok_fgs_active"))
-        rows.getValue("tok_fgs_waiting").state = DownloadState.WAIT
-        manager.scheduler.waitList.add(rows.getValue("tok_fgs_waiting"))
+        fixture.seedRows(downloadRow("tok_fgs_idle"))
+        fixture.start("tok_fgs_active", "tok_fgs_waiting")
+        assertEquals(DownloadState.DOWNLOAD, manager.getDownloadState("tok_fgs_active"))
+        assertEquals(DownloadState.WAIT, manager.getDownloadState("tok_fgs_waiting"))
     }
 
     private fun assertPausedAndFlagged(arcids: List<String>) {
         // Running and queued downloads are both offered back by the banner...
         assertEquals(setOf("tok_fgs_active", "tok_fgs_waiting"), arcids.toSet())
         // ...and both were stopped resumably.
-        val rows = manager.allDownloadInfoList.associateBy { it.arcid }
-        assertEquals(DownloadState.NONE, rows.getValue("tok_fgs_active").state)
-        assertEquals(DownloadState.NONE, rows.getValue("tok_fgs_waiting").state)
-        assertTrue(manager.scheduler.activeTasks.isEmpty())
-        assertTrue(manager.scheduler.waitList.isEmpty())
+        assertEquals(DownloadState.NONE, manager.getDownloadState("tok_fgs_active"))
+        assertEquals(DownloadState.NONE, manager.getDownloadState("tok_fgs_waiting"))
+        assertEquals(DownloadState.NONE, manager.getDownloadState("tok_fgs_idle"))
+        assertTrue(manager.isIdle)
+        assertTrue(manager.activeArcids.isEmpty())
+        // Nothing queued was promoted into the freed slot.
+        assertEquals(listOf("tok_fgs_active"), env.built)
     }
 
     @Test
@@ -998,8 +962,7 @@ class DownloadManagerTest {
             state = DownloadState.FINISH
             time = 200L
         }
-        manager.addDownload(listOf(imported, normal))
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        fixture.seedRows(imported, normal)
 
         val purged = manager.purgeImportedArchiveRows()
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
@@ -1028,8 +991,8 @@ class DownloadManagerTest {
 
     @Test
     fun deleteDownloadAndFiles_removesTheRowAndTheDirUnderItsStoredRoot() {
+        fixture.seedRows(finishedRow("del_1", 100L).apply { downloadRootUri = "content://old-root" })
         val deleted = recordDirDeletes()
-        manager.addDownload(listOf(finishedRow("del_1", 100L).apply { downloadRootUri = "content://old-root" }))
 
         manager.deleteDownloadAndFiles("del_1", deleteFiles = true)
 
@@ -1042,8 +1005,8 @@ class DownloadManagerTest {
 
     @Test
     fun deleteDownloadAndFiles_keepingFiles_onlyRemovesTheRow() {
+        fixture.seedRows(finishedRow("del_2", 100L))
         val deleted = recordDirDeletes()
-        manager.addDownload(listOf(finishedRow("del_2", 100L)))
 
         manager.deleteDownloadAndFiles("del_2", deleteFiles = false)
 
@@ -1055,6 +1018,7 @@ class DownloadManagerTest {
 
     @Test
     fun resetAllReadingProgress_clearsEachDownloadsLocalPositionUnderItsSourceProfile() {
+        fixture.seedRows(finishedRow("rp_a", 100L), finishedRow("rp_b", 101L).apply { serverProfileId = 2L })
         val cleared = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>()
         val sent = java.util.concurrent.CopyOnWriteArrayList<String>()
         val current = ServiceRegistry.dataModule
@@ -1074,7 +1038,6 @@ class DownloadManagerTest {
                 }
             },
         )
-        manager.addDownload(listOf(finishedRow("rp_a", 100L), finishedRow("rp_b", 101L).apply { serverProfileId = 2L }))
 
         manager.resetAllReadingProgress()
 
@@ -1088,7 +1051,7 @@ class DownloadManagerTest {
         val store = com.lanraragi.reader.reading.ChapterStore.of(context)
         val toc = listOf(com.lanraragi.reader.client.api.data.LRRTocEntry(1, "One"))
         val rows = listOf("ch_a", "ch_b", "ch_c").map { finishedRow(it, 100L) }
-        manager.addDownload(rows)
+        fixture.seedRows(*rows.toTypedArray())
         rows.forEach { store.update(1L, it.arcid, toc) }
         store.update(2L, "ch_a", toc)
 
@@ -1104,12 +1067,12 @@ class DownloadManagerTest {
 
     @Test
     fun deleteRangeDownloadAndFiles_removesRowsAndEachDir() {
-        val deleted = recordDirDeletes()
         val rows = listOf(
             finishedRow("del_a", 100L).apply { downloadRootUri = "content://a" },
             finishedRow("del_b", 200L),
         )
-        manager.addDownload(rows)
+        fixture.seedRows(*rows.toTypedArray())
+        val deleted = recordDirDeletes()
 
         manager.deleteRangeDownloadAndFiles(rows, rows.map { it.arcid }, deleteFiles = true)
 
@@ -1122,7 +1085,7 @@ class DownloadManagerTest {
     @Test
     fun moveDownloadOrder_rotatesTimesOfThePreMoveList() {
         val rows = mutableListOf(finishedRow("mv_a", 300L), finishedRow("mv_b", 200L), finishedRow("mv_c", 100L))
-        manager.addDownload(rows.map { finishedRow(it.arcid, it.time) })
+        fixture.seedRows(*rows.map { finishedRow(it.arcid, it.time) }.toTypedArray())
         runBlocking { manager.repo.awaitDbWrites() }
 
         manager.moveDownloadOrder(rows, 0, 2)
@@ -1142,7 +1105,7 @@ class DownloadManagerTest {
     fun changeLabel_withRoomDecodedCopies_movesTheLiveInstances() {
         manager.addLabel("SrcLabel")
         manager.addLabel("DstLabel")
-        manager.addDownload(listOf(finishedRow("cl_a", 300L).apply { label = "SrcLabel" }))
+        fixture.seedRows(finishedRow("cl_a", 300L).apply { label = "SrcLabel" })
         runBlocking { manager.repo.awaitDbWrites() }
         val live = manager.getDownloadInfo("cl_a")!!
         // The downloads screen hands over fresh Room decodes, not the live objects.
@@ -1163,7 +1126,7 @@ class DownloadManagerTest {
 
     @Test
     fun moveDownloadOrder_appliesTheNewTimesToTheLiveObjects() {
-        manager.addDownload(listOf(finishedRow("mo_a", 300L), finishedRow("mo_b", 200L), finishedRow("mo_c", 100L)))
+        fixture.seedRows(finishedRow("mo_a", 300L), finishedRow("mo_b", 200L), finishedRow("mo_c", 100L))
         runBlocking { manager.repo.awaitDbWrites() }
         val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
         val copies = runBlocking { dbRepo.getAllDownloadInfo() }
@@ -1193,7 +1156,7 @@ class DownloadManagerTest {
 
     @Test
     fun deleteRangeDownload_withTankCard_dropsMemberRowsAndGroupRow() {
-        manager.addDownload(listOf(finishedRow("tank_m1", 100L), finishedRow("tank_m2", 200L)))
+        fixture.seedRows(finishedRow("tank_m1", 100L), finishedRow("tank_m2", 200L))
         val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
         runBlocking {
             manager.repo.awaitDbWrites()
@@ -1213,7 +1176,7 @@ class DownloadManagerTest {
     @Test
     fun deleteRangeDownload_failingTankWrite_postsTheGroupFailureEvent() {
         val events = tankGroupFailures()
-        manager.addDownload(listOf(finishedRow("tank_m1", 100L)))
+        fixture.seedRows(finishedRow("tank_m1", 100L))
         val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
         runBlocking {
             manager.repo.awaitDbWrites()
@@ -1255,15 +1218,13 @@ class DownloadManagerTest {
             state = DownloadState.FINISH
             time = 100L
         }
-        manager.addDownload(listOf(normal))
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        fixture.seedRows(normal)
 
         assertEquals(0, manager.purgeImportedArchiveRows())
         assertTrue(manager.containDownloadInfo("tok_only_normal"))
     }
 
     private open class FakeDownloadInfoListener : DownloadInfoListener {
-        override fun onReplace(newInfo: DownloadInfo, oldInfo: DownloadInfo) {}
         override fun onChange() {}
         override fun onRenameLabel(from: String, to: String) {}
         override fun onUpdateLabels() {}

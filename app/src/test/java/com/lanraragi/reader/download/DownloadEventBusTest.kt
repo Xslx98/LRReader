@@ -170,7 +170,6 @@ class DownloadEventBusTest {
      * Open no-op implementation of [DownloadInfoListener] for test use.
      */
     private open class FakeDownloadInfoListener : DownloadInfoListener {
-        override fun onReplace(newInfo: DownloadInfo, oldInfo: DownloadInfo) {}
         override fun onChange() {}
         override fun onRenameLabel(from: String, to: String) {}
         override fun onUpdateLabels() {}

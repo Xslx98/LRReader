@@ -171,6 +171,7 @@ internal class DownloadEngineFixture(
             }
         )
         ShadowLooper.idleMainLooper()
+        DownloadResumeBanner.clear()
         restart()
     }
 
@@ -208,6 +209,14 @@ internal class DownloadEngineFixture(
         ServiceRegistry.initializeForTest(coroutine = null)
     }
 }
+
+/**
+ * For tests of the repository on its own: adds [info]'s download through the
+ * repository's add path (the one a CSV import takes; the row is queued for
+ * Room) and returns the live row.
+ */
+internal fun DownloadRepository.add(info: DownloadInfo): DownloadInfo =
+    addSingleDownload(info.toArchive(), info.label, info.state)!!.first
 
 /** A download row for [DownloadEngineFixture.seedRows]. */
 internal fun downloadRow(

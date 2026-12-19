@@ -413,7 +413,7 @@ class DownloadsViewModelTest {
             val info = DownloadInfo().apply {
                 arcid = "c"; title = "C"; label = null; state = DownloadState.NONE; time = 3L
             }
-            computeVm.downloadManager.addDownloadInfo(info.toArchive(), null)
+            computeVm.downloadManager.addDownload(info.toArchive(), null)
             ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(info)
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
 
@@ -458,8 +458,8 @@ class DownloadsViewModelTest {
             arcid = "b"; title = "B"; label = "L1"; state = DownloadState.NONE; time = 2L
         }
         dm.addLabel("L1")
-        dm.addDownloadInfo(infoA.toArchive(), null)
-        dm.addDownloadInfo(infoB.toArchive(), "L1")
+        dm.addDownload(infoA.toArchive(), null)
+        dm.addDownload(infoB.toArchive(), "L1")
         ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(infoA)
         ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfo(infoB)
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
