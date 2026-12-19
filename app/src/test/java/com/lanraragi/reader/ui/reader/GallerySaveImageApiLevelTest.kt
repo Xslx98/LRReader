@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.reader
 
 import android.content.Intent
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
@@ -17,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
@@ -62,13 +64,28 @@ class GallerySaveImageApiLevelTest {
     fun android10_saveUsesTheMediaStore() {
         operations().saveImage(0)
 
-        // The MediaStore path always ends with a toast (saved or failed).
         awaitUntil(message = "save did not finish") { ShadowToast.getLatestToast() != null }
+        assertEquals("Image saved to Pictures/LRReader/archive_page_0", ShadowToast.getTextOfLatestToast())
+        val insert = shadowOf(activity.contentResolver).insertStatements.single()
+        assertEquals(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), insert.uri)
+        assertEquals("archive_page_0", insert.contentValues.getAsString(MediaStore.Images.Media.DISPLAY_NAME))
+        assertEquals("Pictures/LRReader", insert.contentValues.getAsString(MediaStore.Images.Media.RELATIVE_PATH))
+        assertEquals("image/jpeg", insert.contentValues.getAsString(MediaStore.Images.Media.MIME_TYPE))
         assertTrue("no picker from API 29", launcher.launched.isEmpty())
     }
 
-    private fun operations() = GalleryImageOperations(activity).apply {
-        galleryProvider = OnePageProvider()
+    @Test(timeout = 20_000)
+    @Config(sdk = [29])
+    fun android10_aPageThatCannotBeWrittenSaysSoAndAddsNothingToTheGallery() {
+        operations(OnePageProvider(writable = false)).saveImage(0)
+
+        awaitUntil(message = "save did not finish") { ShadowToast.getLatestToast() != null }
+        assertEquals("Can't save image", ShadowToast.getTextOfLatestToast())
+        assertTrue(shadowOf(activity.contentResolver).insertStatements.isEmpty())
+    }
+
+    private fun operations(provider: GalleryProvider2 = OnePageProvider()) = GalleryImageOperations(activity).apply {
+        galleryProvider = provider
         saveToLauncher = launcher
     }
 
@@ -86,13 +103,14 @@ class GallerySaveImageApiLevelTest {
     }
 
     /** One page whose save writes a small file. */
-    private class OnePageProvider : GalleryProvider2() {
+    private class OnePageProvider(private val writable: Boolean = true) : GalleryProvider2() {
         override fun onRequest(index: Int) = Unit
         override fun onForceRequest(index: Int) = Unit
         override fun onCancelRequest(index: Int) = Unit
         override fun getImageFilename(index: Int): String = "page_$index"
         override fun save(index: Int, file: StorageFile): Boolean = false
         override fun save(index: Int, dir: StorageFile, filename: String): StorageFile? {
+            if (!writable) return null
             val file = dir.createFile("$filename.jpg") ?: return null
             file.openOutputStream().use { it.write(byteArrayOf(1, 2, 3)) }
             return file
