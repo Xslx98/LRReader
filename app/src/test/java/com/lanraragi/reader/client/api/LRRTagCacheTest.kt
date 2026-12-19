@@ -2,12 +2,30 @@ package com.lanraragi.reader.client.api
 
 import com.lanraragi.reader.client.api.*
 import com.lanraragi.reader.client.api.data.*
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/** [LRRTagCache.suggest] over tags the cache fetched from a MockWebServer LANraragi. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30], application = android.app.Application::class)
 class LRRTagCacheTest {
 
-    private val cache = LRRTagCache { error("no fetch in these tests") }
+    private val server = MockWebServer()
+    private val client = OkHttpClient()
+    private val cache = LRRTagCache { client }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
 
     @Test
     fun suggestEmptyKeywordReturnsEmpty() {
@@ -37,7 +55,6 @@ class LRRTagCacheTest {
 
     @Test
     fun suggestMatchesTextSubstring() {
-        // Populate cache via reflection for unit testing
         populateCache(
             listOf(
                 LRRTagStat("artist", "test_artist", 10),
@@ -135,26 +152,13 @@ class LRRTagCacheTest {
         assertTrue(cache.isPopulated())
     }
 
-    /**
-     * Populate the cache directly for testing without network calls.
-     * Uses reflection since the snapshot field is private.
-     */
+    /** Fills the cache the way the app does: one fetch of the server's tag statistics. */
     private fun populateCache(tags: List<LRRTagStat>) {
-        val keys = tags.map { "${it.namespace}:${it.text}".lowercase() }
-
-        // Build a CacheSnapshot via reflection (private data class)
-        val snapshotClass = LRRTagCache::class.java.declaredClasses
-            .first { it.simpleName == "CacheSnapshot" }
-        val snapshotConstructor = snapshotClass.declaredConstructors.first()
-        snapshotConstructor.isAccessible = true
-        val snapshotInstance = snapshotConstructor.newInstance(tags, keys)
-
-        val snapshotField = LRRTagCache::class.java.getDeclaredField("snapshot")
-        snapshotField.isAccessible = true
-        snapshotField.set(cache, snapshotInstance)
-
-        val timeField = LRRTagCache::class.java.getDeclaredField("lastFetchTime")
-        timeField.isAccessible = true
-        timeField.set(cache, System.currentTimeMillis())
+        val body = tags.joinToString(",", "[", "]") {
+            """{"namespace":"${it.namespace}","text":"${it.text}","weight":${it.weight}}"""
+        }
+        server.enqueue(MockResponse().setBody(body))
+        val fetched = runBlocking { cache.getTags { server.url("/").toString() } }
+        assertEquals("the stats fetch must have filled the cache", tags, fetched)
     }
 }

@@ -174,7 +174,7 @@ class ServerTrustTest {
     }
 
     @Test
-    fun forgottenPin_isRefusedAgain_andDropsPooledConnections() {
+    fun forgottenPin_isRefusedAgain_andRunsTheWithdrawalCleanupOnce() {
         serve(selfSigned())
         val shown = untrusted(failure())!!
         ServerTrust.trust(shown)
@@ -183,7 +183,10 @@ class ServerTrustTest {
         ServerTrust.forgetPin(shown.host, shown.port)
 
         assertTrue(ServerTrust.pinnedServers().isEmpty())
+        // The cleanup (setUp's counter stands in for it) is what drops pooled
+        // connections; the next test runs the real one.
         assertEquals(1, withdrawn)
+        assertEquals("the certificate is offered for trust again", shown.sha256, untrusted(failure())!!.sha256)
     }
 
     @Test
