@@ -495,4 +495,21 @@ class BackupRoundTripTest {
         assertEquals(2, committed.result.archivesRestored)
         runBlocking { assertEquals(1, target.miscDao().getAllServerProfiles().size) }
     }
+
+    /** An Error after the commit (out of memory copying a large progress file) is no different. */
+    @Test
+    fun a_restore_that_dies_with_an_error_after_the_commit_still_says_it_is_committed() {
+        seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val tooLarge = object : SharedPreferences by dstProgress {
+            override fun getAll(): MutableMap<String, *> = throw OutOfMemoryError("progress file too large (test)")
+        }
+        val failing = BackupImporter(target, dstSettings, tooLarge, DownloadRelinker { emptyList() }, { null })
+
+        val failure = runCatching { runBlocking { failing.restore(backup) } }.exceptionOrNull()
+
+        val committed = failure as BackupImporter.CommittedRestoreException
+        assertEquals("progress file too large (test)", committed.cause?.message)
+        assertEquals(2, committed.result.archivesRestored)
+    }
 }

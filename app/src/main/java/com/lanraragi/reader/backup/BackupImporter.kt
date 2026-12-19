@@ -52,7 +52,7 @@ class BackupImporter(
      * The database part of a restore is committed and a later step failed:
      * [result] is on the device, so the app must reload as after a restore.
      */
-    class CommittedRestoreException(val result: Result, cause: Exception) :
+    class CommittedRestoreException(val result: Result, cause: Throwable) :
         Exception("Restore failed after its database commit", cause)
 
     suspend fun restore(backup: LrrBackup): Result {
@@ -81,8 +81,9 @@ class BackupImporter(
         return try {
             mergeReadingProgress(backup.readingProgress, ids, legacyOwner)
             result.copy(settingsApplied = BackupSettings.apply(settings, backup.settings))
-        } catch (e: Exception) {
-            // Neither call suspends, so this is never a cancellation.
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            // Neither call suspends, so this is never a cancellation. An
+            // Error counts too: the rows are committed whatever went wrong.
             throw CommittedRestoreException(result, e)
         }
     }
