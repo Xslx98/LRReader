@@ -574,9 +574,6 @@ interface ArchiveLocalStateDao {
     )
     suspend fun clearHistorySubsystemForProfile(arcid: String, profileId: Long)
 
-    @Query("UPDATE ARCHIVE_LOCAL_STATE SET FAVORITE_TIME = NULL WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId")
-    suspend fun clearFavoriteSubsystemForProfile(arcid: String, profileId: Long)
-
     @Query(
         "DELETE FROM ARCHIVE_LOCAL_STATE " +
             "WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId " +
@@ -647,12 +644,6 @@ interface ArchiveLocalStateDao {
     @Transaction
     suspend fun clearHistoryAndPruneForProfile(arcid: String, profileId: Long) {
         clearHistorySubsystemForProfile(arcid, profileId)
-        deleteIfNoSubsystemForProfile(arcid, profileId)
-    }
-
-    @Transaction
-    suspend fun clearFavoriteAndPruneForProfile(arcid: String, profileId: Long) {
-        clearFavoriteSubsystemForProfile(arcid, profileId)
         deleteIfNoSubsystemForProfile(arcid, profileId)
     }
 
