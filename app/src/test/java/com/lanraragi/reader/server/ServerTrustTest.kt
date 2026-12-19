@@ -51,6 +51,9 @@ class ServerTrustTest {
     private lateinit var ctx: Context
     private lateinit var server: MockWebServer
     private var withdrawn = 0
+
+    /** What production runs when trust is withdrawn; setUp swaps in a counter. */
+    private lateinit var realCleanup: () -> Unit
     private var db: AppDatabase? = null
     private var scope: CoroutineScope? = null
 
@@ -63,6 +66,7 @@ class ServerTrustTest {
         ctx.getSharedPreferences("server_trust", Context.MODE_PRIVATE).edit().clear().commit()
         ServerTrust.resetForTesting()
         ServerTrust.attach(ctx)
+        realCleanup = ServerTrust.onTrustWithdrawn
         ServerTrust.onTrustWithdrawn = { withdrawn++ }
         server = MockWebServer()
     }
@@ -191,9 +195,9 @@ class ServerTrustTest {
         assertEquals(200, get())
         // The production withdrawal: pooled connections and cached TLS
         // sessions go too (a resumed session would skip the trust check).
-        ServerTrust.resetForTesting()
-        ServerTrust.attach(ctx)
-        Thread.sleep(1_100) // older than the 1 s purge window
+        // The SSLContext that holds the trusted session stays as it is.
+        ServerTrust.onTrustWithdrawn = realCleanup
+        Thread.sleep(1_100) // the purge drops sessions older than 1 s
 
         ServerTrust.forgetPin(shown.host, shown.port)
 
