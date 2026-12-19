@@ -159,7 +159,6 @@ class GalleryDetailViewModelTest {
 
     /** Only [IDataModule.archiveDetailCache] is live; everything else is unreachable here. */
     private fun detailCacheOnly(cache: LruCache<String, ArchiveDetail>): IDataModule = object : IDataModule {
-        override val favouriteStatusRouter get() = throw UnsupportedOperationException()
         override val downloadManager get() = throw UnsupportedOperationException()
         override val historyRepository get() = throw UnsupportedOperationException()
         override val profileRepository get() = throw UnsupportedOperationException()

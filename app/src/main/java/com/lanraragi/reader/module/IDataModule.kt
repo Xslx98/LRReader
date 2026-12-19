@@ -1,7 +1,6 @@
 package com.lanraragi.reader.module
 
 import androidx.collection.LruCache
-import com.lanraragi.reader.dao.FavouriteStatusRouter
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.FavoritesRepository
@@ -20,9 +19,6 @@ import com.lanraragi.reader.domain.FavoriteState
  * in-memory stubs and fake download managers.
  */
 interface IDataModule {
-
-    /** Fan-out channel notifying listeners of favourite-slot changes. */
-    val favouriteStatusRouter: FavouriteStatusRouter
 
     /** Global download state manager and persistence gateway. */
     val downloadManager: DownloadManager

@@ -2,7 +2,6 @@ package com.lanraragi.reader.module
 
 import android.content.Context
 import androidx.collection.LruCache
-import com.lanraragi.reader.dao.FavouriteStatusRouter
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.dao.AppDatabase
@@ -23,12 +22,11 @@ import com.lanraragi.reader.domain.FavoriteState
 
 /**
  * Manages data-layer singletons: DownloadManager, GalleryDetailCache,
- * the repositories, and FavouriteStatusRouter.
+ * and the repositories.
  * Extracted from LRReaderApplication to reduce its responsibility scope.
  */
 class DataModule(private val context: Context) : IDataModule, Cacheable {
 
-    override val favouriteStatusRouter: FavouriteStatusRouter by lazy { FavouriteStatusRouter() }
 
     override val downloadManager: DownloadManager by lazy { DownloadManager(context) }
 

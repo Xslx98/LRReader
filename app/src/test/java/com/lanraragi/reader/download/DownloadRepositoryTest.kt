@@ -105,7 +105,6 @@ class DownloadRepositoryTest {
                     )
                 }
                 override val downloadManager get() = throw UnsupportedOperationException("not needed")
-                override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
                 override val historyRepository get() = com.lanraragi.reader.dao.HistoryRepository(db.archiveLocalStateDao(), db)
                 override val profileRepository get() = throw UnsupportedOperationException("not needed")
                 override val profileLookupCache get() = throw UnsupportedOperationException("not needed")

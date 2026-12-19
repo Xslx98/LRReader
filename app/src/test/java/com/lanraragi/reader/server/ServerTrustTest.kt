@@ -382,7 +382,6 @@ class ServerTrustTest {
         override val searchHistoryRepository get() = unset()
         override val downloadDbRepository get() = unset()
         override val downloadManager get() = unset()
-        override val favouriteStatusRouter get() = unset()
         override val historyRepository get() = unset()
         override val profileRepository get() = unset()
         override val profileLookupCache get() = unset()

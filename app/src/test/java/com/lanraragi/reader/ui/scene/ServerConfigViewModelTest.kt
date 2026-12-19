@@ -115,7 +115,6 @@ class ServerConfigViewModelTest {
             override val favoritesRepository get() = throw UnsupportedOperationException("not needed")
             override val downloadDbRepository get() = throw UnsupportedOperationException("not needed")
             override val downloadManager get() = throw UnsupportedOperationException("not needed")
-            override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
             override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
             override fun clearArchiveDetailCache() {}
         }
@@ -392,7 +391,6 @@ class ServerConfigViewModelTest {
         override val favoritesRepository get() = throw UnsupportedOperationException("not needed")
         override val downloadDbRepository get() = throw UnsupportedOperationException("not needed")
         override val downloadManager get() = throw UnsupportedOperationException("not needed")
-        override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
         override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
         override fun clearArchiveDetailCache() {}
     }

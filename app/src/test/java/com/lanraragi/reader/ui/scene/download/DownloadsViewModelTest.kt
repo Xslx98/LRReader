@@ -6,7 +6,6 @@ import android.content.Context
 import androidx.collection.LruCache
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.dao.FavouriteStatusRouter
 import java.io.File
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
@@ -101,7 +100,6 @@ class DownloadsViewModelTest {
             data = object : IDataModule {
                 override val searchHistoryRepository get() = throw UnsupportedOperationException("Not needed for these tests")
                 override val downloadManager: DownloadManager get() = manager
-                override val favouriteStatusRouter get() = FavouriteStatusRouter()
                 override val historyRepository get() =
                     com.lanraragi.reader.dao.HistoryRepository(db.archiveLocalStateDao(), db)
                 override val profileRepository get() = ProfileRepository(db.miscDao())
