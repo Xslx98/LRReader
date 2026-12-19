@@ -1,6 +1,7 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
+import org.robolectric.shadows.ShadowLog
 import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,22 +25,24 @@ import kotlin.coroutines.CoroutineContext
  * live on the main thread (`viewModelScope` in [DownloadsViewModel]), and an
  * O(N) kotlinx-serialization parse of the whole download list on main is a
  * jank source on every structural emission.
+ *
+ * The decode has no hook, so the test reads where it ran off its one trace:
+ * a row whose `archive_json` does not parse is logged (debug builds) with the
+ * parse failure, and that failure's stack holds the frames of whoever ran the
+ * decode. Room's own query runs on the injected dispatcher wherever the
+ * decode sits, so "the dispatcher was used" proves nothing.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = android.app.Application::class)
 class DownloadDbRepositoryDecodeDispatcherTest {
 
     /**
-     * Inline-executing dispatcher that records whether flowOn actually
-     * routed upstream work through it. isDispatchNeeded defaults to true,
-     * so any flowOn(this) upstream must call [dispatch].
+     * Runs its work inline, so everything it runs has [dispatch] on its
+     * stack. isDispatchNeeded defaults to true: whatever flowOn(this) puts
+     * upstream goes through [dispatch].
      */
     private class RecordingDispatcher : CoroutineDispatcher() {
-        @Volatile var dispatched = false
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            dispatched = true
-            block.run()
-        }
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
     }
 
     private lateinit var db: AppDatabase
@@ -66,7 +69,7 @@ class DownloadDbRepositoryDecodeDispatcherTest {
             ArchiveLocalState(
                 arcid = "arc-flowon",
                 serverProfileId = 1L,
-                archiveJson = """{"arcid":"arc-flowon","title":"T"}""",
+                archiveJson = "not json",
                 downloadState = DownloadState.FINISH,
                 downloadTime = 1000L,
             )
@@ -74,11 +77,12 @@ class DownloadDbRepositoryDecodeDispatcherTest {
 
         val list = repo.observeDownloads().first()
 
-        assertEquals(1, list.size)
-        assertEquals("arc-flowon", list[0].arcid)
+        assertEquals(listOf("arc-flowon"), list.map { it.arcid })
+        val decodes = ShadowLog.getLogsForTag("EntityMapper").mapNotNull { it.throwable }
+        assertEquals("one row was decoded, and its parse failure logged", 1, decodes.size)
         assertTrue(
-            "archive_json decode must be routed through the injected decode dispatcher",
-            decodeDispatcher.dispatched
+            "archive_json was decoded outside the injected dispatcher:\n" + decodes[0].stackTraceToString(),
+            decodes[0].stackTrace.any { it.className == RecordingDispatcher::class.java.name },
         )
     }
 }
