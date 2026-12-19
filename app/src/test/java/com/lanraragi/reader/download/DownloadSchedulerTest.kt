@@ -123,6 +123,17 @@ class DownloadSchedulerTest {
         return repo.add(downloadRow("token_$gid", DownloadState.WAIT, label = label, title = "Test Gallery $gid"))
     }
 
+    /**
+     * Starts [info] the way the manager does: queued, then promoted. Its
+     * worker is a real one that stays at its first step, so the download
+     * stays DOWNLOAD until the test reports an event or stops it.
+     */
+    private fun start(info: DownloadInfo): DownloadInfo {
+        scheduler.waitList.add(info)
+        scheduler.ensureDownload()
+        return info
+    }
+
     // ═══════════════════════════════════════════════════════════
     // Tests
     // ═══════════════════════════════════════════════════════════
@@ -221,10 +232,8 @@ class DownloadSchedulerTest {
     fun eventsFromAWorkerThatIsNoLongerActive_areDropped() {
         val info = makeInfo(7L)
         val stale = LRRDownloadWorker(context, info)
-        val current = LRRDownloadWorker(context, info)
-        scheduler.activeTasks.add(info)
-        scheduler.activeWorkers[info] = current
-        info.state = DownloadState.DOWNLOAD
+        start(info)
+        val current = scheduler.activeWorkers.getValue(info)
 
         scheduler.PerTaskListener(info, stale).onFinish(WorkerResult.of(10, 10, 10, null))
         scheduler.PerTaskListener(info, stale).onGetPages(99)
@@ -242,9 +251,7 @@ class DownloadSchedulerTest {
     @Test
     fun dispatchEvent_onFinish_removesFromActive() {
         val info = makeInfo(1L)
-        // Manually add to activeTasks to simulate an in-progress download
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
 
         // Dispatch an OnFinish event where all pages succeeded
         scheduler.dispatchEvent(
@@ -266,8 +273,7 @@ class DownloadSchedulerTest {
     @Test
     fun dispatchEvent_onFinish_zeroPages_marksFailedNotFinish() {
         val info = makeInfo(5L)
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
 
         // Extract failure / offline-at-start reports onFinish(0, 0, 0).
         scheduler.dispatchEvent(
@@ -285,8 +291,7 @@ class DownloadSchedulerTest {
     @Test
     fun dispatchEvent_onFinish_partial_marksFailed() {
         val info = makeInfo(6L)
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
 
         scheduler.dispatchEvent(
             DownloadScheduler.DownloadEvent.OnFinish(info, WorkerResult.of(8, 8, 10, null))
@@ -301,8 +306,7 @@ class DownloadSchedulerTest {
     fun dispatchEvent_onFinish_failed_keepsWorkerReason() {
         // Audit C21: the reason travels with OnFinish onto the row for the card/notification.
         val info = makeInfo(7L)
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
 
         scheduler.dispatchEvent(
             DownloadScheduler.DownloadEvent.OnFinish(info, WorkerResult.of(3, 3, 10, DownloadFailureReason.NO_SPACE))
@@ -317,9 +321,8 @@ class DownloadSchedulerTest {
     fun dispatchEvent_onFinish_success_clearsReason() {
         // A page that failed once and then succeeded leaves no reason behind.
         val info = makeInfo(8L)
+        start(info)
         info.failureReason = DownloadFailureReason.AUTH
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
 
         scheduler.dispatchEvent(
             DownloadScheduler.DownloadEvent.OnFinish(info, WorkerResult.of(10, 10, 10, DownloadFailureReason.SERVER))
@@ -336,8 +339,7 @@ class DownloadSchedulerTest {
         // each queued download in turn, and offers one "Resume".
         DownloadResumeBanner.clear()
         val failed = makeInfo(9L)
-        scheduler.activeTasks.add(failed)
-        failed.state = DownloadState.DOWNLOAD
+        start(failed)
         val waiting = makeInfo(10L)
         scheduler.waitList.add(waiting)
 
@@ -361,8 +363,7 @@ class DownloadSchedulerTest {
     @Test
     fun dispatchEvent_onGetPages_updatesProgressTracker() {
         val info = makeInfo(2L)
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
 
         scheduler.dispatchEvent(
             DownloadScheduler.DownloadEvent.OnGetPages(taskInfo = info, pages = 42)
@@ -375,8 +376,7 @@ class DownloadSchedulerTest {
     @Test
     fun dispatchEvent_onPageSuccess_mirrorsProgressIntoTracker() {
         val info = makeInfo(3L)
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
 
         scheduler.dispatchEvent(
             DownloadScheduler.DownloadEvent.OnPageSuccess(
@@ -394,8 +394,7 @@ class DownloadSchedulerTest {
     @Test
     fun dispatchEvent_onPageSuccess_republishesPartialExcludingDonePage() {
         val info = makeInfo(8L)
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
 
         // Two pages in flight; page 0 completes.
         speedTracker.onDownload(info.arcid, 0, 1000L, 1000L, 1000)
@@ -418,8 +417,7 @@ class DownloadSchedulerTest {
     @Test
     fun stoppingTheLastActiveDownload_stopsSpeedTracking() {
         val info = makeInfo(9L)
-        info.state = DownloadState.DOWNLOAD
-        scheduler.activeTasks.add(info)
+        start(info)
         speedTracker.start()
         speedTracker.onDownload(info.arcid, 0, 1000L, 500L, 500)
 
@@ -439,8 +437,7 @@ class DownloadSchedulerTest {
         val next = makeInfo(21L)
         tankOf[first.arcid] = "TANK_1"
         tankOf[next.arcid] = "TANK_1"
-        first.state = DownloadState.DOWNLOAD
-        scheduler.activeTasks.add(first)
+        start(first)
         scheduler.waitList.add(next)
         speedTracker.start()
         speedTracker.onDownload(first.arcid, 0, 1000L, 1000L, 1000)
@@ -470,8 +467,7 @@ class DownloadSchedulerTest {
     @Test
     fun stopDownload_clearsNetworkPauseBanner() {
         val info = makeInfo(7L)
-        scheduler.activeTasks.add(info)
-        info.state = DownloadState.DOWNLOAD
+        start(info)
         // Simulate a network pause having recorded this arcid.
         DownloadResumeBanner.mark(info.arcid, DownloadResumeBanner.Reason.PAUSED)
 
