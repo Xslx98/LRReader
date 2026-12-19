@@ -8,6 +8,9 @@ import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DailyReadingAggregate
+import com.lanraragi.reader.dao.DownloadLabel
+import com.lanraragi.reader.dao.QuickSearch
+import com.lanraragi.reader.dao.TankDownloadGroup
 import com.lanraragi.reader.dao.SearchHistoryEntry
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.DownloadState
@@ -162,6 +165,61 @@ class BackupRoundTripTest {
         }
         assertEquals(0.4f, restored.historyScrollFraction)
         assertNull(restored.historyScrollPage)
+    }
+
+    /**
+     * Audit 2026-12-18 T-23: download labels, tank groups and quick searches
+     * are three of the collections a backup holds, and no test seeded one.
+     */
+    @Test
+    fun labels_tank_groups_and_quick_searches_come_back_once() {
+        val home = seedSource()
+        runBlocking {
+            source.downloadDao().insertLabel(DownloadLabel().apply { label = "Later"; time = 11 })
+            source.archiveLocalStateDao().insertNew(
+                ArchiveLocalState(
+                    arcid = "vol1", serverProfileId = home, archiveJson = "{}",
+                    downloadState = DownloadState.FINISH, downloadRootUri = "file:///old", downloadTankId = "TANK_kept",
+                )
+            )
+            val groups = source.tankDownloadGroupDao()
+            groups.upsert(TankDownloadGroup("TANK_kept", home, "Series", """["vol1","vol2"]""", 21))
+            // None of its members is a download on the target device.
+            groups.upsert(TankDownloadGroup("TANK_empty", home, "Unread", """["x"]""", 22))
+            source.browsingDao().insertQuickSearch(
+                QuickSearch().apply {
+                    name = "Long ones"; mode = 1; category = 2; keyword = "artist:a"; categoryId = "SET_1"
+                    categoryName = "Shelf"; advanceSearch = 3; minRating = 4; pageFrom = 50; pageTo = 300; time = 31
+                }
+            )
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        val importer = BackupImporter(
+            target, dstSettings, dstProgress,
+            relinker = DownloadRelinker { listOf("Volume 1" to "vol1") },
+            currentRootUri = { "file:///new" },
+        )
+
+        runBlocking { importer.restore(backup) }
+        // A second restore of the same file must not double any of them.
+        runBlocking { importer.restore(backup) }
+
+        runBlocking {
+            val restored = target.miscDao().getAllServerProfiles().single().id
+            assertEquals(listOf("Later" to 11L), target.downloadDao().getAllDownloadLabels().map { it.label to it.time })
+            assertEquals(
+                listOf(TankDownloadGroup("TANK_kept", restored, "Series", """["vol1","vol2"]""", 21)),
+                target.tankDownloadGroupDao().getAll(),
+            )
+            val search = target.browsingDao().getAllQuickSearch().single()
+            assertEquals(
+                BackupQuickSearch("Long ones", 1, 2, "artist:a", "SET_1", "Shelf", 3, 4, 50, 300, 31),
+                BackupQuickSearch(
+                    search.name, search.mode, search.category, search.keyword, search.categoryId, search.categoryName,
+                    search.advanceSearch, search.minRating, search.pageFrom, search.pageTo, search.time,
+                ),
+            )
+        }
     }
 
     /** Audit 2026-11-30 F-06: a backup file does not carry cleartext consent to a WAN address. */
