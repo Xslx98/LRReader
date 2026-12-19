@@ -97,5 +97,32 @@ class LocalReadingProgressTest {
         assertEquals(LocalReadingProgress.TRIM_TARGET, kept)
         assertEquals("the newest survives", 1, LocalReadingProgress.load(ctx, "arc${over - 1}"))
         assertEquals("the oldest is gone", 0, LocalReadingProgress.load(ctx, "arc0"))
+        assertFalse("with its timestamp", LocalReadingProgress.prefs(ctx).contains("1:arc0_ts"))
+    }
+
+    @Test
+    fun the_archive_being_saved_is_kept_by_the_trim_even_when_it_is_the_oldest() {
+        for (i in 0 until LocalReadingProgress.MAX_ENTRIES) {
+            LocalReadingProgress.save(ctx, "arc$i", 1, nowSeconds = 1_000L + i)
+        }
+
+        // The save that crosses the cap carries the oldest time of all (a clock set back).
+        LocalReadingProgress.save(ctx, "reading-now", 7, nowSeconds = 1L)
+
+        assertEquals(7, LocalReadingProgress.load(ctx, "reading-now"))
+        assertEquals("older ones went instead", 0, LocalReadingProgress.load(ctx, "arc0"))
+    }
+
+    @Test
+    fun an_entry_without_a_timestamp_counts_as_the_oldest() {
+        // Written by a build that kept no timestamps.
+        LocalReadingProgress.prefs(ctx).edit { putInt("1:no-timestamp", 3) }
+
+        for (i in 0 until LocalReadingProgress.MAX_ENTRIES) {
+            LocalReadingProgress.save(ctx, "arc$i", 1, nowSeconds = 1_000L + i)
+        }
+
+        assertEquals(0, LocalReadingProgress.load(ctx, "no-timestamp"))
+        assertEquals("the newest survives", 1, LocalReadingProgress.load(ctx, "arc${LocalReadingProgress.MAX_ENTRIES - 1}"))
     }
 }
