@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 class TankoubonProgressSyncTest {
 
     @get:Rule
-    internal val reader = ReaderServerHarness()
+    internal val harness = ReaderServerHarness()
 
     @Test
     fun `a page of the second member is sent as the tank's page across the first`() {
@@ -29,15 +29,34 @@ class TankoubonProgressSyncTest {
         // Members of 3, 4 and 5 pages.
         ReadingContextStore.publish(
             ReadingContext.Tankoubon(
-                PROFILE, reader.url, tankId, listOf(arcid(1), member, arcid(3)),
+                PROFILE, harness.url, tankId, listOf(arcid(1), member, arcid(3)),
                 pageOffsets = listOf(0, 3, 7, 12), anchorArcid = member,
             )
         )
-        reader.answerProgressWith(200)
+        harness.answerProgressWith(200)
 
         TankoubonProgressSync(member).onPageShown(2)
 
-        awaitUntil(message = "no tank progress PUT") { reader.progressPuts().isNotEmpty() }
-        assertEquals(listOf("/api/tankoubons/$tankId/progress/6"), reader.progressPuts())
+        awaitUntil(message = "no tank progress PUT") { harness.progressPuts().isNotEmpty() }
+        assertEquals(listOf("/api/tankoubons/$tankId/progress/6"), harness.progressPuts())
+    }
+
+    @Test
+    fun `a member the page offsets do not reach sends nothing`() {
+        val tankId = ReaderServerHarness.tankId(32)
+        val member = arcid(2)
+        // The offsets end after the first member: the second one's last page is unknown.
+        ReadingContextStore.publish(
+            ReadingContext.Tankoubon(
+                PROFILE, harness.url, tankId, listOf(arcid(1), member, arcid(3)),
+                pageOffsets = listOf(0, 3), anchorArcid = member,
+            )
+        )
+        harness.answerProgressWith(200)
+
+        TankoubonProgressSync(member).onPageShown(2)
+
+        harness.awaitBackgroundIdle()
+        assertEquals(emptyList<String>(), harness.progressPuts())
     }
 }

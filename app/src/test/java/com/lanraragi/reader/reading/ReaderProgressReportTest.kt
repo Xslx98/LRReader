@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 class ReaderProgressReportTest {
 
     @get:Rule
-    internal val reader = ReaderServerHarness()
+    internal val harness = ReaderServerHarness()
 
     private val arcid = ReaderServerHarness.arcid(0xa1)
     private val tankId = ReaderServerHarness.tankId(7)
@@ -33,67 +33,93 @@ class ReaderProgressReportTest {
     }
 
     private fun openArchive(): LRRGalleryProvider {
-        reader.serveArchive(arcid, pages = 40)
-        return reader.start(LRRGalleryProvider(reader.context, arcid, PROFILE)).also { provider = it }
+        harness.serveArchive(arcid, pages = 40)
+        return harness.start(LRRGalleryProvider(harness.context, arcid, PROFILE)).also { provider = it }
     }
 
     private fun openTank(profileId: Long = PROFILE): TankGalleryProvider {
         val members = listOf(ReaderServerHarness.arcid(1) to 10, ReaderServerHarness.arcid(2) to 10)
-        reader.serveTank(tankId, members)
+        harness.serveTank(tankId, members)
         val seed = TankSessionSeed(tankId, "Saga", profileId, members.map { TankMemberSeed(it.first, "Volume", it.second) })
-        return reader.start(TankGalleryProvider(reader.context, seed)).also { provider = it }
+        return harness.start(TankGalleryProvider(harness.context, seed)).also { provider = it }
     }
 
-    private fun pendingTankPages() = TankProgress.outboxEntries(reader.context)
+    private fun pendingTankPages() = TankProgress.outboxEntries(harness.context)
 
     @Test
     fun `a page read in an archive is sent to the server as its 1-based page`() {
-        reader.answerProgressWith(200)
+        harness.answerProgressWith(200)
 
         openArchive().onPageRead(4)
 
-        awaitUntil(message = "no progress PUT") { reader.progressPuts().isNotEmpty() }
-        assertEquals(listOf("/api/archives/$arcid/progress/5"), reader.progressPuts())
+        awaitUntil(message = "no progress PUT") { harness.progressPuts().isNotEmpty() }
+        assertEquals(listOf("/api/archives/$arcid/progress/5"), harness.progressPuts())
     }
 
     @Test
     fun `an archive page the server did not take waits in the outbox until a later page gets through`() {
-        reader.answerProgressWith(500)
+        harness.answerProgressWith(500)
         val provider = openArchive()
 
         provider.onPageRead(4)
 
         awaitUntil(message = "the failed page was not queued") { ArchiveProgressOutbox.entries().isNotEmpty() }
         val queued = ArchiveProgressOutbox.entries().single()
-        assertEquals(Triple(reader.url, arcid, 4), Triple(queued.baseUrl, queued.arcid, queued.page0))
+        assertEquals(Triple(harness.url, arcid, 4), Triple(queued.baseUrl, queued.arcid, queued.page0))
 
-        reader.answerProgressWith(200)
+        harness.answerProgressWith(200)
         provider.onPageRead(5)
 
         awaitUntil(message = "the later success did not clear the queue") { ArchiveProgressOutbox.entries().isEmpty() }
         assertEquals(
             listOf("/api/archives/$arcid/progress/5", "/api/archives/$arcid/progress/6"),
-            reader.progressPuts(),
+            harness.progressPuts(),
         )
     }
 
     @Test
-    fun `a page read in a tank is sent as the tank's 1-based page and recorded as held by the server`() {
-        reader.answerProgressWith(200)
+    fun `a page read in a tank is pending while its PUT is out and recorded as held by the server after it`() {
+        val answer = harness.holdProgressPuts()
         val provider = openTank()
 
         provider.onPageRead(12)
 
-        assertEquals("pending until the server takes it", 12, TankProgress.pendingPage0(reader.context, PROFILE, tankId))
-        awaitUntil(message = "the page stayed pending") { TankProgress.pendingPage0(reader.context, PROFILE, tankId) < 0 }
-        assertEquals(listOf("/api/tankoubons/$tankId/progress/13"), reader.progressPuts())
-        assertEquals(13, TankProgress.known(reader.context, PROFILE, tankId).page1)
+        harness.awaitRequest("PUT /api/tankoubons/$tankId/progress/13")
+        assertEquals("pending until the server takes it", 12, TankProgress.pendingPage0(harness.context, PROFILE, tankId))
+        answer.countDown()
+
+        awaitUntil(message = "the page stayed pending") { TankProgress.pendingPage0(harness.context, PROFILE, tankId) < 0 }
+        assertEquals(listOf("/api/tankoubons/$tankId/progress/13"), harness.progressPuts())
+        assertEquals(13, TankProgress.known(harness.context, PROFILE, tankId).page1)
         assertEquals(emptyList<TankProgress.PendingEntry>(), pendingTankPages())
     }
 
     @Test
+    fun `the server showing this device's own page in flight does not drop the page read since`() {
+        val now = System.currentTimeMillis()
+        // The tank was last seen on the server at page 5.
+        TankProgress.reconcile(harness.context, PROFILE, tankId, TankProgress.Server(5, now - 60_000))
+        val answer = harness.holdProgressPuts()
+        val provider = openTank()
+        provider.onPageRead(12)
+        harness.awaitRequest("PUT /api/tankoubons/$tankId/progress/13")
+
+        // The user reads on while that PUT is out, and another fetch already shows it on the server.
+        provider.onPageRead(15)
+        TankProgress.reconcile(harness.context, PROFILE, tankId, TankProgress.Server(13, now))
+
+        assertEquals("13 is our own PUT, not another device", 15, TankProgress.pendingPage0(harness.context, PROFILE, tankId))
+        answer.countDown()
+        awaitUntil(message = "the later page stayed pending") { TankProgress.pendingPage0(harness.context, PROFILE, tankId) < 0 }
+        assertEquals(
+            listOf("/api/tankoubons/$tankId/progress/13", "/api/tankoubons/$tankId/progress/16"),
+            harness.progressPuts(),
+        )
+    }
+
+    @Test
     fun `a tank page the server did not take is left for the tank outbox`() {
-        reader.answerProgressWith(500)
+        harness.answerProgressWith(500)
 
         openTank().onPageRead(12)
 
@@ -110,6 +136,6 @@ class ReaderProgressReportTest {
 
         awaitUntil(message = "the page was not handed to the outbox") { pendingTankPages().isNotEmpty() }
         assertEquals(listOf(TankProgress.PendingEntry(orphan, tankId, 3)), pendingTankPages())
-        assertEquals(emptyList<String>(), reader.progressPuts())
+        assertEquals(emptyList<String>(), harness.progressPuts())
     }
 }
