@@ -1,69 +1,62 @@
 package com.lanraragi.reader.ui
 
-import android.os.Bundle
-import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.scene.SceneApplication
-import com.lanraragi.reader.AppStateResetRule
+import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.settings.AppLockGate
 import com.lanraragi.reader.ui.scene.SecurityScene
 import com.lanraragi.reader.ui.scene.ServerConfigScene
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 /**
- * A scene stack restored after process death must not show before the app
- * lock: the real [MainActivity], recreated from its saved state with a lock
- * set, ends up behind the lock screen.
+ * The real [MainActivity] puts its own lock prompt over a scene stack that
+ * must not show: one restored after process death, and one that returns
+ * from the background with a lock due.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = SceneApplication::class)
 class MainActivityRelockTest {
 
-    @get:Rule val appState = AppStateResetRule()
-
-    private val context = ApplicationProvider.getApplicationContext<SceneApplication>()
-
-    @Before
-    fun setUp() {
-        prepareMainActivityHost(context)
-    }
-
-    @After
-    fun tearDown() {
-        AppLockGate.resetForTesting()
-    }
+    @get:Rule val host = MainActivityHostRule()
 
     @Test
     fun `a stack restored after process death with a lock set ends up behind the lock screen`() {
-        val first = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val first = host.launch().setup()
         ShadowLooper.idleMainLooper()
-        assertEquals(ServerConfigScene::class.java, first.get().topSceneClass)
-        val saved = Bundle()
-        first.saveInstanceState(saved).pause().stop().destroy()
+        assertEquals(listOf<Class<*>>(ServerConfigScene::class.java), first.get().sceneClasses())
+        val saved = first.savedState()
+        first.pause().stop().destroy()
 
         // The process died; meanwhile nothing changed but a lock is set.
         AppLockCredentials.setPattern("0147")
         AppLockGate.resetForTesting()
-        val restored = Robolectric.buildActivity(MainActivity::class.java).create(saved)
+        val restored = host.launch().create(saved)
         ShadowLooper.idleMainLooper()
 
         // Already in onCreate, before the restored stack can be shown.
-        assertEquals(SecurityScene::class.java, restored.get().topSceneClass)
-        assertEquals(2, restored.get().sceneCount)
+        assertEquals(
+            listOf(ServerConfigScene::class.java, SecurityScene::class.java),
+            restored.get().sceneClasses(),
+        )
+    }
 
-        // Coming to the foreground checks again and must not stack a second lock screen.
-        restored.start().postCreate(saved).resume()
-        ShadowLooper.idleMainLooper()
-        assertEquals(SecurityScene::class.java, restored.get().topSceneClass)
-        assertEquals(2, restored.get().sceneCount)
+    @Test
+    fun `an unlocked stack that returns from the background with a lock due gets the lock prompt on top`() {
+        installActiveServer("http://127.0.0.1:1")
+        val controller = host.resumedOverHomeProbe()
+
+        host.backgroundAndReturnWithALock(controller)
+
+        assertEquals(
+            listOf(HomeProbeScene::class.java, SecurityScene::class.java),
+            controller.get().sceneClasses(),
+        )
+        assertEquals(SecurityScene::class.java, controller.get().topSceneClass)
     }
 }

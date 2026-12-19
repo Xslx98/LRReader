@@ -42,6 +42,9 @@ import kotlin.math.min
 abstract class StageActivity : AppCompatActivity() {
 
     private val sceneTagList = ArrayList<String>()
+
+    /** Class by tag of the scenes started here: their fragment transaction may not have run yet ([topSceneClass]). */
+    private val startedSceneClasses = HashMap<String, Class<*>>()
     private val delaySceneTagList = ArrayList<String>()
     private val idGenerator = AtomicInteger()
 
@@ -345,6 +348,7 @@ abstract class StageActivity : AppCompatActivity() {
 
         // Add new tag to list
         sceneTagList.add(newTag)
+        startedSceneClasses[newTag] = newScene.javaClass
         delaySceneTagList.add(newTag)
 
         val transaction = supportFragmentManager.beginTransaction()
@@ -982,8 +986,16 @@ abstract class StageActivity : AppCompatActivity() {
     fun findSceneByTag(tag: String?): SceneFragment? =
         supportFragmentManager.findFragmentByTag(tag) as SceneFragment?
 
+    /**
+     * The class of the scene on top of the stack. A scene counts from the
+     * moment it is started, not from when its fragment transaction runs: a
+     * caller asking "is a gate on top?" in between must not get "no scene".
+     */
     val topSceneClass: Class<*>?
-        get() = sceneTagList.lastOrNull()?.let { supportFragmentManager.findFragmentByTag(it) }?.javaClass
+        get() {
+            val tag = sceneTagList.lastOrNull() ?: return null
+            return supportFragmentManager.findFragmentByTag(tag)?.javaClass ?: startedSceneClasses[tag]
+        }
 
     override fun applyOverrideConfiguration(overrideConfiguration: Configuration?) {
         if (overrideConfiguration != null) {

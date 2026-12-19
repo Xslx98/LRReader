@@ -2,22 +2,22 @@ package com.lanraragi.reader.ui
 
 import android.content.Context
 import android.content.Intent
-import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.scene.SceneApplication
+import com.lanraragi.framework.scene.SceneFactory
+import com.lanraragi.framework.scene.SceneFragment
 import com.lanraragi.framework.scene.StageActivity
-import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
-import com.lanraragi.reader.ui.scene.history.HistoryScene
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -32,45 +32,65 @@ import javax.xml.parsers.DocumentBuilderFactory
 @Config(sdk = [34], application = SceneApplication::class)
 class SceneIntentEntryTest {
 
-    @get:Rule val appState = AppStateResetRule()
+    @get:Rule val host = MainActivityHostRule()
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val context: Context get() = host.context
+
+    /** Created in place of DownloadsScene, the one scene other apps may name (it needs the download manager). */
+    class DownloadsStandIn : SceneFragment()
+
+    @Before
+    fun setUp() {
+        SceneFactory.register(DownloadsScene::class.java.name) { DownloadsStandIn() }
+    }
+
+    @After
+    fun tearDown() {
+        MainScenes.register()
+    }
 
     /**
-     * Whether the real MainActivity, showing its main list, started a scene
-     * when handed [intent] through onNewIntent. The scene stack is counted
-     * and the main looper is never run: the fragment transactions stay
-     * queued, so no scene is created (each would need its own data fakes).
+     * The scenes on the real MainActivity, showing [HomeProbeScene], after
+     * it was handed [intent] through onNewIntent.
      */
-    private fun startsAScene(intent: Intent): Boolean {
-        prepareMainActivityHost(context)
+    private fun scenesAfter(intent: Intent): List<Class<*>> {
         installActiveServer("http://127.0.0.1:1")
-        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
-        assertEquals("the main list is the launch scene", 1, controller.get().sceneCount)
+        val controller = host.resumedOverHomeProbe()
 
         controller.newIntent(intent)
+        ShadowLooper.idleMainLooper()
 
-        return when (val scenes = controller.get().sceneCount) {
-            1 -> false
-            2 -> true
-            else -> throw AssertionError("unexpected scene count $scenes")
-        }
+        assertEquals(controller.get().sceneClasses().size, controller.get().sceneCount)
+        return controller.get().sceneClasses()
     }
 
     private fun Intent.naming(scene: Class<*>): Intent =
         setAction(StageActivity.ACTION_START_SCENE).putExtra(StageActivity.KEY_SCENE_NAME, scene.name)
 
-    @Test
-    fun `MainActivity opens only the allow list for an intent sent to its exported name`() {
-        val exported = { Intent(context, MainActivity::class.java) }
+    private fun exported() = Intent(context, MainActivity::class.java)
 
-        assertFalse(startsAScene(exported().naming(HistoryScene::class.java)))
-        assertTrue(startsAScene(exported().naming(DownloadsScene::class.java)))
+    @Test
+    fun `MainActivity refuses a registered scene off the allow list for an intent sent to its exported name`() {
+        assertEquals(
+            listOf<Class<*>>(HomeProbeScene::class.java),
+            scenesAfter(exported().naming(LinkedProbeScene::class.java)),
+        )
+    }
+
+    @Test
+    fun `MainActivity opens an allow-listed scene for an intent sent to its exported name`() {
+        assertEquals(
+            listOf(HomeProbeScene::class.java, DownloadsStandIn::class.java),
+            scenesAfter(exported().naming(DownloadsScene::class.java)),
+        )
     }
 
     @Test
     fun `MainActivity opens any registered scene for an intent sent to the internal alias`() {
-        assertTrue(startsAScene(MainActivity.internalSceneIntent(context).naming(HistoryScene::class.java)))
+        assertEquals(
+            listOf(HomeProbeScene::class.java, LinkedProbeScene::class.java),
+            scenesAfter(MainActivity.internalSceneIntent(context).naming(LinkedProbeScene::class.java)),
+        )
     }
 
     @Test

@@ -135,8 +135,10 @@ class MainIntentRouter(private val activity: AppCompatActivity, private val stag
         }
         if (isGateSceneShowing()) {
             // Defer while the security/config gate is showing; replayed by
-            // maybeReplayPendingGateRequest once the gate clears (#57).
-            if (intent != null && intent.action != null) {
+            // maybeReplayPendingGateRequest once the gate clears (#57). A
+            // start_scene intent is here because onStartSceneFromIntent just
+            // queued its announcer (or it was refused): it must not replace it.
+            if (intent != null && intent.action != null && intent.action != StageActivity.ACTION_START_SCENE) {
                 pendingGateIntent = intent
                 pendingGateAnnouncer = null
             }
