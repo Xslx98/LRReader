@@ -1,10 +1,10 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.GalleryActivity
 import com.lanraragi.reader.ui.reader.ReaderLaunch
 import org.junit.Assert.assertEquals

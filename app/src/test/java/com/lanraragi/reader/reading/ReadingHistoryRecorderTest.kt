@@ -1,9 +1,8 @@
 package com.lanraragi.reader.reading
 
 import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.domain.Archive
-import java.util.concurrent.CopyOnWriteArrayList
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * [ReadingHistoryRecorder]: a single archive enters history as itself, a tank

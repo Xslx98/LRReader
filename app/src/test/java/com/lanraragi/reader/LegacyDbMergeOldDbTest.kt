@@ -6,8 +6,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
-import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.ArchiveLocalStateJson
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.dao.legacy.LegacyDb
 import com.lanraragi.reader.domain.Archive
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -21,7 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.lanraragi.reader.dao.legacy.LegacyDb
 
 /**
  * Tests for [LegacyDb.mergeOldDB] after W1-7: the legacy SQLite-to-Room merge is now

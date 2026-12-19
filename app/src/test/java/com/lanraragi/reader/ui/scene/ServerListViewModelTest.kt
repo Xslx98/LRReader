@@ -1,34 +1,36 @@
 package com.lanraragi.reader.ui.scene
 
-import com.lanraragi.reader.stubAppModule
-import com.lanraragi.reader.inMemoryAppDatabase
-import com.lanraragi.reader.stubClientModule
-import com.lanraragi.reader.stubNetworkModule
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.ProfilePurgeRegistrations
+import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.awaitViewModelIdle
 import com.lanraragi.reader.collectInto
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DailyReadingAggregate
+import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.MiscRoomDao
-import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.module.Cacheable
 import com.lanraragi.reader.module.IClientModule
 import com.lanraragi.reader.module.IDataModule
-import com.lanraragi.reader.module.Cacheable
-import com.lanraragi.reader.ProfilePurgeRegistrations
+import com.lanraragi.reader.reading.ArchiveProgressOutbox
+import com.lanraragi.reader.reading.LocalReadingProgress
 import com.lanraragi.reader.reading.ReaderPageCache
-import java.util.concurrent.atomic.AtomicInteger
-import com.lanraragi.reader.server.ServerSession
-import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.server.ProfileLookupCache
 import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.server.ServerCapabilityCache
+import com.lanraragi.reader.server.ServerSession
+import com.lanraragi.reader.stubAppModule
+import com.lanraragi.reader.stubClientModule
+import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,9 +54,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.TimeUnit
-import com.lanraragi.reader.reading.ArchiveProgressOutbox
-import com.lanraragi.reader.reading.LocalReadingProgress
-import com.lanraragi.reader.server.ServerCapabilityCache
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Unit tests for [ServerListViewModel].

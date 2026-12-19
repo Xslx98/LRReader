@@ -1,7 +1,6 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.DownloadState
@@ -9,6 +8,7 @@ import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadRequests.Feedback
 import com.lanraragi.reader.download.DownloadRequests.LabelDecision
 import com.lanraragi.reader.download.DownloadRequests.Outcome
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail

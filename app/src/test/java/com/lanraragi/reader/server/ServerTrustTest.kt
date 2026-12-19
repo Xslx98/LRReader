@@ -1,7 +1,6 @@
 package com.lanraragi.reader.server
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.exception.isCertificateTrustFailure
@@ -9,6 +8,7 @@ import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubNetworkModule
 import com.lanraragi.reader.wipeStoredServerTrust

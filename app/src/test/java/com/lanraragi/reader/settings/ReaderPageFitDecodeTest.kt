@@ -1,16 +1,13 @@
 package com.lanraragi.reader.settings
 
 import android.content.Context
-import com.lanraragi.reader.resetReaderStatics
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
 import com.lanraragi.reader.Settings
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
+import com.lanraragi.reader.resetReaderStatics
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -23,6 +20,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 
 /**
  * The reader's scale mode reaches the page decode (owner decision 2026-10-06):

@@ -1,7 +1,6 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
 import androidx.lifecycle.viewModelScope
-import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitUntil
@@ -9,6 +8,7 @@ import com.lanraragi.reader.cover.PageThumbnailCache
 import com.lanraragi.reader.cover.PageThumbnailRepository
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.scene.gallery.detail.PageThumbnailsViewModel.PageState
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.cancel

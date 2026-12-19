@@ -1,19 +1,20 @@
 package com.lanraragi.reader.download
 
-import com.lanraragi.reader.installActiveServer
-import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.Settings
-import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadInfo
-import com.lanraragi.reader.containedTestScope
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.server.SecureCredentialStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -27,7 +28,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.lanraragi.reader.dao.DownloadState
 
 /**
  * Unit tests for [DownloadRepository] — collection management and DB persistence.

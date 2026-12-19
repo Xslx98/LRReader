@@ -1,7 +1,6 @@
 package com.lanraragi.reader.ui
 
 import androidx.lifecycle.lifecycleScope
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.room.Room
 import com.lanraragi.framework.scene.SceneApplication
 import com.lanraragi.reader.R
@@ -9,11 +8,12 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.HistoryRepository
+import com.lanraragi.reader.dao.ProfileRepository
+import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.module.IDataModule
-import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.ui.scene.SecurityScene
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking

@@ -1,11 +1,11 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray

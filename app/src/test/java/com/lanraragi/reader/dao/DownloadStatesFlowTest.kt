@@ -1,11 +1,10 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.containedTestScope
-import java.util.Collections
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -17,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.Collections
 
 /**
  * [DownloadDbRepository.observeDownloadStates], what the detail page and the

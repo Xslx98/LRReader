@@ -1,12 +1,12 @@
 package com.lanraragi.reader.server
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.MiscRoomDao
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

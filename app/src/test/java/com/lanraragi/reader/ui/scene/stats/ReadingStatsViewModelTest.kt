@@ -1,8 +1,6 @@
 package com.lanraragi.reader.ui.scene.stats
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
@@ -10,7 +8,9 @@ import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.server.ServerConnection
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.list.ListScreenState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

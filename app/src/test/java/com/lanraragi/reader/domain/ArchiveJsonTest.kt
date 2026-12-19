@@ -20,43 +20,29 @@ class ArchiveJsonTest {
     // a change to its forward-compat settings must fail these tests.
     private val json = ArchiveLocalStateJson
 
-    private fun sampleArchive(
-        arcid: String = "deadbeef",
-        title: String = "Sample",
-        tags: Map<String, List<String>> = mapOf(
+    private val sample = testArchive(
+        arcid = "deadbeef",
+        title = "Sample",
+        tags = mapOf(
             "artist" to listOf("alice", "bob"),
             "language" to listOf("english"),
             "misc" to listOf("standalone"),
         ),
-        pagecount: Int = 24,
-        progress: Int = 6,
-        extension: String = "zip",
-        filename: String = "sample.zip",
-        thumbnailUrl: String = "https://example.test/api/archives/deadbeef/thumbnail",
-        rating: Float = 4.5f,
-        isnew: Boolean = false,
-        lastreadtime: Long = 1_700_000_000L,
-        summary: String? = "a quick brown fox",
-        serverProfileId: Long = 7L,
-    ) = testArchive(
-        arcid = arcid,
-        title = title,
-        tags = tags,
-        pagecount = pagecount,
-        progress = progress,
-        extension = extension,
-        filename = filename,
-        thumbnailUrl = thumbnailUrl,
-        rating = rating,
-        isnew = isnew,
-        lastreadtime = lastreadtime,
-        summary = summary,
-        serverProfileId = serverProfileId,
+        pagecount = 24,
+        progress = 6,
+        extension = "zip",
+        filename = "sample.zip",
+        thumbnailUrl = "https://example.test/api/archives/deadbeef/thumbnail",
+        rating = 4.5f,
+        isnew = false,
+        lastreadtime = 1_700_000_000L,
+        summary = "a quick brown fox",
+        serverProfileId = 7L,
     )
 
     @Test
     fun `round-trip preserves every field`() {
-        val original = sampleArchive()
+        val original = sample
         val encoded = json.encodeToString(Archive.serializer(), original)
         val decoded = json.decodeFromString(Archive.serializer(), encoded)
 
@@ -65,7 +51,7 @@ class ArchiveJsonTest {
 
     @Test
     fun `round-trip preserves nested tag map order`() {
-        val original = sampleArchive(
+        val original = sample.copy(
             tags = linkedMapOf(
                 "artist" to listOf("z", "a"),
                 "language" to listOf("english"),
@@ -109,7 +95,7 @@ class ArchiveJsonTest {
     @Test
     fun `decode populates default summary when omitted`() {
         // Producer encoded with encodeDefaults=false so summary is absent.
-        val original = sampleArchive(summary = null)
+        val original = sample.copy(summary = null)
         val encoded = json.encodeToString(Archive.serializer(), original)
         // summary should not be in the JSON at all
         assertTrue("summary should be omitted", !encoded.contains("\"summary\""))

@@ -1,11 +1,11 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.SearchHistoryRepository
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After

@@ -1,7 +1,6 @@
 package com.lanraragi.reader.widget
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.View
@@ -17,6 +16,7 @@ import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.MiscRoomDao
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.server.ProfileLookupCache
 import com.lanraragi.reader.stubDataModule

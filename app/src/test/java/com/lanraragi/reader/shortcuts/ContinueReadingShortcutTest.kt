@@ -1,12 +1,12 @@
 package com.lanraragi.reader.shortcuts
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.withAppLock
 import kotlinx.coroutines.runBlocking
 import org.junit.After

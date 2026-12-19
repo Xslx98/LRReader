@@ -1,8 +1,6 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
@@ -10,9 +8,11 @@ import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubDataModule
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After

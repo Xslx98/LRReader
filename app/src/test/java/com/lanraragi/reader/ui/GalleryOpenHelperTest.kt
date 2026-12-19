@@ -1,8 +1,6 @@
 package com.lanraragi.reader.ui
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -16,6 +14,7 @@ import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.module.INetworkModule
@@ -24,6 +23,7 @@ import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.stubDataModule
 import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After

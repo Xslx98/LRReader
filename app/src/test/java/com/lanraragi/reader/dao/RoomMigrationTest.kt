@@ -1,8 +1,8 @@
 package com.lanraragi.reader.dao
 
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.inMemoryAppDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*

@@ -1,8 +1,6 @@
 package com.lanraragi.reader.appwidget
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.inMemoryAppDatabase
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -15,7 +13,11 @@ import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
 import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.dao.toArchiveJson
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.security.AppLockCredentials
+import com.lanraragi.reader.server.SecureCredentialStore
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,8 +27,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.lanraragi.reader.server.SecureCredentialStore
-import com.lanraragi.reader.security.AppLockCredentials
 
 /**
  * Rendering + content-selection contract of the continue-reading widget

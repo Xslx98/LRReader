@@ -1,7 +1,6 @@
 package com.lanraragi.reader.download
 
 import android.app.Notification
-import com.lanraragi.reader.withAppLock
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -16,6 +15,7 @@ import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.settings.SecuritySettings
+import com.lanraragi.reader.withAppLock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After

@@ -1,11 +1,11 @@
 package com.lanraragi.reader.reading
 
 import android.graphics.Bitmap
-import com.lanraragi.reader.resetReaderStatics
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
+import com.lanraragi.reader.resetReaderStatics
 import com.lanraragi.reader.storage.StorageFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

@@ -1,7 +1,6 @@
 package com.lanraragi.reader.reading
 
 import android.content.Context
-import com.lanraragi.reader.resetReaderStatics
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryPageView
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
@@ -16,6 +15,7 @@ import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.installActiveServer
 import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.resetReaderStatics
 import com.lanraragi.reader.stubDataModule
 import com.lanraragi.reader.stubNetworkModule
 import kotlinx.coroutines.job

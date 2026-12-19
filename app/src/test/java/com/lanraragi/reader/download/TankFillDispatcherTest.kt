@@ -1,10 +1,10 @@
 package com.lanraragi.reader.download
 
+import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.lanraragi.reader.dao.DownloadState
 
 /**
  * Pure "fill the tank" split shared by the tank detail overflow, the

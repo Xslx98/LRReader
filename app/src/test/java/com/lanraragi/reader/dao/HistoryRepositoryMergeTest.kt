@@ -1,10 +1,11 @@
 package com.lanraragi.reader.dao
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.server.SecureCredentialStore
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -13,7 +14,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.lanraragi.reader.server.SecureCredentialStore
 
 /**
  * A history write must not wipe what the shared row's `archive_json`

@@ -1,18 +1,13 @@
 package com.lanraragi.reader.ui.scene.gallery.detail
 
 import androidx.collection.LruCache
-import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.server.ServerConnection
-import java.util.concurrent.atomic.AtomicInteger
-import com.lanraragi.reader.domain.ArchiveDetail
-import com.lanraragi.reader.module.IDataModule
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import com.lanraragi.reader.domain.FavoriteState
 import com.lanraragi.reader.archive.ArchiveRatingWriter
+import com.lanraragi.reader.domain.ArchiveDetail
+import com.lanraragi.reader.domain.FavoriteState
+import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.server.ServerConnection
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,10 +15,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Unit tests of [GalleryDetailViewModel]; each detail scene owns its instance. */
 class GalleryDetailViewModelTest {

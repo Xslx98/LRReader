@@ -1,16 +1,18 @@
 package com.lanraragi.reader.download
 
-import com.lanraragi.reader.installActiveServer
-import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
-import com.lanraragi.reader.server.SecureCredentialStore
-import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.dao.DownloadInfo
-import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.containedTestScope
+import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.dao.DownloadFailureReason
+import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.inMemoryAppDatabase
+import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.server.SecureCredentialStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -18,15 +20,13 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
-import org.junit.rules.TemporaryFolder
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.lang.ref.WeakReference
-import com.lanraragi.reader.dao.DownloadFailureReason
-import com.lanraragi.reader.dao.DownloadState
 
 /**
  * Unit tests for [DownloadScheduler] -- worker scheduling, state machine,

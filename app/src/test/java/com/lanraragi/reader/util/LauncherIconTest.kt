@@ -1,14 +1,14 @@
 package com.lanraragi.reader.util
 
-import androidx.test.core.app.ApplicationProvider
 import android.graphics.Color
-import org.robolectric.annotation.GraphicsMode
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * D-Icons regression lock: notification large icons must be rendered from the

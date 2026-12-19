@@ -1,7 +1,6 @@
 package com.lanraragi.reader.ui.reader
 
 import android.os.Bundle
-import com.lanraragi.reader.testArchive
 import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
@@ -20,6 +19,7 @@ import com.lanraragi.reader.Settings
 import com.lanraragi.reader.reading.NextArchiveResolver
 import com.lanraragi.reader.reading.ReadingContext
 import com.lanraragi.reader.reading.ReadingContextStore
+import com.lanraragi.reader.testArchive
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals

@@ -1,7 +1,7 @@
 package com.lanraragi.reader.tankoubon
 
-import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.domain.TagGroup
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

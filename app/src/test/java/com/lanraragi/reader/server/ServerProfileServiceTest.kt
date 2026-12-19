@@ -1,7 +1,6 @@
 package com.lanraragi.reader.server
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.awaitRequest
@@ -11,12 +10,11 @@ import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.SearchHistoryRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.module.DeletedServerProfile
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubAppModule
 import com.lanraragi.reader.stubNetworkModule
-import java.io.File
-import java.util.concurrent.TimeUnit
 import com.lanraragi.reader.wipeStoredServerTrust
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -44,6 +42,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * [ServerProfileService]: a profile change the user started is committed in

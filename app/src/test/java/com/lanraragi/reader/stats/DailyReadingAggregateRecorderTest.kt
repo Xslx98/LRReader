@@ -1,9 +1,9 @@
 package com.lanraragi.reader.stats
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.reading.ReadingSessionEnd
 import kotlinx.coroutines.runBlocking
 import org.junit.After

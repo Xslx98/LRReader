@@ -1,9 +1,9 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
 import android.content.Context
-import com.lanraragi.reader.testArchive
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.reading.GalleryProvider2
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

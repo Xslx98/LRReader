@@ -1,8 +1,8 @@
 package com.lanraragi.reader.stats
 
 import com.lanraragi.reader.dao.HistoryStatsRow
-import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.testArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

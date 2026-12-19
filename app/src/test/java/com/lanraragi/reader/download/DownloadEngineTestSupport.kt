@@ -1,7 +1,6 @@
 package com.lanraragi.reader.download
 
 import android.content.Context
-import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.NoOpDownloadReadingHooks
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
@@ -12,6 +11,7 @@ import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.dao.toArchive
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.stubDataModule

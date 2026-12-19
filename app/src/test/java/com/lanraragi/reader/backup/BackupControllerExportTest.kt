@@ -15,6 +15,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.module.CoroutineModule
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -23,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import java.io.ByteArrayInputStream
@@ -58,6 +60,7 @@ class BackupControllerExportTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
     private val uncaught = CopyOnWriteArrayList<Throwable>()
     private val document = Uri.parse("content://documents.test/backup.json")
+    private lateinit var host: ActivityController<FragmentActivity>
     private lateinit var activity: FragmentActivity
     private lateinit var screen: Screen
 
@@ -65,9 +68,16 @@ class BackupControllerExportTest {
     fun setUp() {
         Settings.initialize(context)
         ServiceRegistry.initializeForTest(CoroutineModule(nonFatalSink = { uncaught += it }))
-        activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        host = Robolectric.buildActivity(FragmentActivity::class.java).setup()
+        activity = host.get()
         screen = Screen()
         activity.supportFragmentManager.beginTransaction().add(screen, "screen").commitNow()
+    }
+
+    @After
+    fun tearDown() {
+        host.pause().stop().destroy()
+        assertEquals("the export left an uncaught failure", emptyList<Throwable>(), uncaught.toList())
     }
 
     /** The user taps "Back up" and picks [document] in the system picker. */
