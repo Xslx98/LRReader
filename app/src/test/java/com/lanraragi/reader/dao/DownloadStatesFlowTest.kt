@@ -31,13 +31,20 @@ class DownloadStatesFlowTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: ArchiveLocalStateDao
     private lateinit var repo: DownloadDbRepository
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val seen = Collections.synchronizedList(ArrayList<Map<String, DownloadState>>())
 
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        // Inline executors and an unconfined collector: every write has been
+        // through the flow when it returns, so two writes are never merged
+        // into one emission and "no emission" is a fact, not a race.
+        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
+            .build()
         dao = db.archiveLocalStateDao()
         repo = DownloadDbRepository(dao, db.downloadDao(), db, Dispatchers.Unconfined)
     }

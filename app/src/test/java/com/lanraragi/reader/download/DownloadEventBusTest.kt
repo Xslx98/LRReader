@@ -50,23 +50,22 @@ class DownloadEventBusTest {
             }
         }
 
-        // Add a listener that we will lose the strong reference to
-        var weakListener: FakeDownloadInfoListener? = object : FakeDownloadInfoListener() {
+        // A listener the collector has taken: its reference is still in the
+        // list, cleared. (Cleared by hand: a test cannot make the GC run.)
+        val collected = object : FakeDownloadInfoListener() {
             override fun onUpdateLabels() {
-                fail("GC'd listener should not be called")
+                fail("a collected listener must not be called")
             }
         }
-        eventBus.addDownloadInfoListener(weakListener!!)
+        eventBus.addDownloadInfoListener(collected)
         eventBus.addDownloadInfoListener(strongListener)
-
-        // Lose the strong reference and request GC
-        @Suppress("UNUSED_VALUE")
-        weakListener = null
-        System.gc()
-        System.runFinalization()
+        eventBus.mDownloadInfoListeners.first { it.get() === collected }.clear()
 
         eventBus.forEachListener { it.onUpdateLabels() }
+
         assertEquals(1, strongCallCount)
+        assertEquals("the dead reference was dropped", 1, eventBus.mDownloadInfoListeners.size)
+        assertSame(strongListener, eventBus.mDownloadInfoListeners.single().get())
     }
 
     @Test

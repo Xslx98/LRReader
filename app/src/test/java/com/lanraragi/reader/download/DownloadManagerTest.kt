@@ -873,7 +873,14 @@ class DownloadManagerTest {
 
     @Test
     fun moveLabel_reordersTheLabels_andTheOrderSurvivesARestart() {
-        listOf("A", "B", "C").forEach(manager::addLabel)
+        // Stored with distinct times, as labels made at different moments have.
+        runBlocking {
+            listOf("A", "B", "C").forEachIndexed { i, name ->
+                fixture.dbRepo.addDownloadLabel(com.lanraragi.reader.dao.DownloadLabel().apply { label = name; time = 100L + i })
+            }
+        }
+        fixture.restart()
+        assertEquals(listOf("A", "B", "C"), manager.labelList.map { it.label })
 
         manager.moveLabel(0, 2)
 
@@ -1001,6 +1008,37 @@ class DownloadManagerTest {
         awaitUntil { deleted.isNotEmpty() }
         assertEquals(listOf("del_1" to "content://old-root"), deleted.toList())
         assertTrue(com.lanraragi.reader.settings.DownloadSettings.getRemoveImageFiles())
+    }
+
+    /**
+     * "Delete with files" down to the disk (audit 2026-12-18 L-G9), with the
+     * allocator and root resolver production uses, on this test's database:
+     * the directory goes from the root the row was stored with, although
+     * the row (and with it the stored root) is deleted first.
+     */
+    @Test
+    fun deleteDownloadAndFiles_removesTheDirectoryFromTheRowsStoredRoot_andLeavesItsNeighbour() {
+        val earlier = tmp.newFolder("earlier-location")
+        val storedRoot = earlier.toURI().toString()
+        fixture.seedRows(
+            finishedRow("del_real", 100L).apply { downloadRootUri = storedRoot },
+            finishedRow("del_other", 50L).apply { downloadRootUri = storedRoot },
+        )
+        val allocator = DownloadDirAllocator(fixture.dbRepo, DownloadDirs::resolveRootDir)
+        val (dir, neighbour) = listOf("del_real" to "Vol 1", "del_other" to "Vol 2").map { (arcid, title) ->
+            runBlocking { allocator.allocate(arcid, title, storedRoot) }!!.file.also {
+                java.io.File(it, "00000001.jpg").writeBytes(ByteArray(10))
+            }
+        }
+        manager.dirDeleter = { arcid, root -> allocator.delete(arcid, root) }
+
+        manager.deleteDownloadAndFiles("del_real", deleteFiles = true)
+
+        assertEquals("allocated under the stored root", earlier.canonicalFile, dir.parentFile.canonicalFile)
+        awaitUntil(message = "the download's directory was never deleted") { !dir.exists() }
+        assertTrue("another download's files stay", java.io.File(neighbour, "00000001.jpg").exists())
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(listOf("del_other"), storedRows().map { it.arcid })
     }
 
     @Test
