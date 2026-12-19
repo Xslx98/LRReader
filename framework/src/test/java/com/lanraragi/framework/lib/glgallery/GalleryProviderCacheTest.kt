@@ -1,0 +1,166 @@
+package com.lanraragi.framework.lib.glgallery
+
+import android.content.ComponentCallbacks2
+import com.lanraragi.framework.lib.glview.image.ImageWrapper
+import com.lanraragi.framework.lib.glview.view.GLRoot
+import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.framework.util.MemoryTrim
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.lang.reflect.Proxy
+
+/**
+ * The reader's decoded-page cache gives pages back when it is full and when
+ * the system asks for memory, but never the image of a page on screen: the
+ * page view holds its own reference, and the image is recycled only when both
+ * the cache and the screen have let go of it.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30], application = android.app.Application::class)
+class GalleryProviderCacheTest {
+
+    /** Stands in for the reader's adapter: takes a reference for each page in [onScreen], as a page view does. */
+    private class Screen : GalleryProvider.Listener {
+        val onScreen = mutableSetOf<Int>()
+        val shown = mutableMapOf<Int, ImageWrapper>()
+        override fun onDataChanged() = Unit
+        override fun onPageWait(index: Int) = Unit
+        override fun onPagePercent(index: Int, percent: Float) = Unit
+        override fun onPageSucceed(index: Int, image: ImageWrapper) {
+            if (index in onScreen && image.obtain()) shown[index] = image
+        }
+        override fun onPageFailed(index: Int, error: String?) = Unit
+        override fun onDataChanged(index: Int) = Unit
+
+        /** The page scrolls away: its view lets go of the image. */
+        fun leave(index: Int) {
+            onScreen -= index
+            shown.remove(index)?.release()
+        }
+    }
+
+    private val screen = Screen()
+    private val images = mutableMapOf<Int, Image>()
+    private lateinit var provider: StubGalleryProvider
+
+    /** A cache with room for [pages] pages. */
+    private fun open(pages: Int) {
+        provider = StubGalleryProvider(SIZE, cacheMaxBytes = pages * PAGE_BYTES)
+        provider.setListener(screen)
+        // The render thread's idle listeners run at once on the test thread.
+        provider.setGLRoot(
+            Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
+                if (method.name == "addOnGLIdleListener") (args!![0] as GLRoot.OnGLIdleListener).onGLIdle(null, false)
+                null
+            } as GLRoot,
+        )
+        provider.start()
+    }
+
+    @After
+    fun tearDown() {
+        provider.stop()
+    }
+
+    private fun decoded(index: Int) {
+        val image = pageImage(SIDE, SIDE)
+        assertEquals(PAGE_BYTES, image.byteCount)
+        images[index] = image
+        assertTrue(provider.notifyPageSucceed(index, image))
+    }
+
+    private fun recycled(): Set<Int> = images.filterValues { it.isRecycled }.keys
+
+    /** Whether the cache still serves [index]: a request for it needs no new decode. */
+    private fun servedFromCache(index: Int): Boolean {
+        provider.requested.clear()
+        provider.request(index)
+        return provider.requested.isEmpty()
+    }
+
+    @Test
+    fun `a full cache recycles the oldest page that is off screen`() {
+        open(pages = 2)
+        decoded(0)
+        decoded(1)
+        assertEquals(emptySet<Int>(), recycled())
+
+        decoded(2)
+
+        assertEquals(setOf(0), recycled())
+    }
+
+    @Test
+    fun `a page on screen keeps its image when the cache drops it, until it leaves the screen`() {
+        open(pages = 2)
+        screen.onScreen += 0
+        decoded(0)
+
+        decoded(1)
+        decoded(2)
+
+        assertEquals("page 0 is still drawn from its image", emptySet<Int>(), recycled())
+        assertFalse("but the cache no longer has it", servedFromCache(0))
+
+        screen.leave(0)
+        assertTrue("nobody holds page 0 now", 0 in recycled())
+    }
+
+    @Test
+    fun `a page in the cache keeps its image after it leaves the screen`() {
+        open(pages = 2)
+        screen.onScreen += 0
+        decoded(0)
+
+        screen.leave(0)
+
+        assertEquals(emptySet<Int>(), recycled())
+        assertTrue(servedFromCache(0))
+    }
+
+    @Test
+    fun `under memory pressure in the background the cache keeps its most recent quarter`() {
+        open(pages = 8)
+        for (index in 0 until 8) decoded(index)
+
+        MemoryTrim.dispatch(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+
+        assertEquals((0..5).toSet(), recycled())
+        assertTrue(servedFromCache(6))
+        assertTrue(servedFromCache(7))
+    }
+
+    @Test
+    fun `about to be killed the cache drops every page but the one on screen stays drawn`() {
+        open(pages = 8)
+        screen.onScreen += 3
+        for (index in 0 until 8) decoded(index)
+
+        MemoryTrim.dispatch(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+
+        assertEquals((0 until 8).toSet() - 3, recycled())
+        assertFalse(servedFromCache(3))
+    }
+
+    @Test
+    fun `a moderate warning while running drops nothing`() {
+        open(pages = 8)
+        for (index in 0 until 8) decoded(index)
+
+        MemoryTrim.dispatch(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE)
+
+        assertEquals(emptySet<Int>(), recycled())
+    }
+
+    private companion object {
+        const val SIZE = 10
+        const val SIDE = 100
+        const val PAGE_BYTES = SIDE * SIDE * 4
+    }
+}
