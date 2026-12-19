@@ -6,13 +6,14 @@
 #
 # Needs the JaCoCo XML report: ./gradlew app:jacocoTestReport
 # Usage, from the repo root: bash scripts/ci/check-coverage.sh [report.xml]
-# `--print` prints the current numbers in floor-file format instead.
+# `--print` prints the current numbers in floor-file format instead;
+# `--print-all` does so for every package in the report, each alone (`=`).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 MODE=check
-if [ "${1:-}" = "--print" ]; then
-  MODE=print
+if [ "${1:-}" = "--print" ] || [ "${1:-}" = "--print-all" ]; then
+  MODE="${1#--}"
   shift
 fi
 REPORT="${1:-app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml}"
@@ -49,12 +50,19 @@ per_package() {
 
 PACKAGES="$(per_package)"
 
-# Line coverage (percent, one decimal) of a package and its sub-packages.
+# Line coverage (percent, one decimal) of a package and its sub-packages, or
+# of the package alone when the name starts with `=`.
 coverage_of() {
   printf '%s\n' "$PACKAGES" | awk -v p="$1" '
-    $1 == p || index($1, p "/") == 1 { m += $2; c += $3 }
+    BEGIN { exact = sub(/^=/, "", p) }
+    $1 == p || (!exact && index($1, p "/") == 1) { m += $2; c += $3 }
     END { if (m + c == 0) print "none"; else printf "%.1f\n", 100 * c / (m + c) }'
 }
+
+if [ "$MODE" = print-all ]; then
+  printf '%s\n' "$PACKAGES" | awk '$2 + $3 > 0 { printf "=%s %.1f %d\n", $1, 100 * $3 / ($2 + $3), $2 + $3 }'
+  exit 0
+fi
 
 if [ "$MODE" = print ]; then
   grep -v '^\s*#' "$FLOOR" | while read -r pkg _; do
