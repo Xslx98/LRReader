@@ -63,6 +63,10 @@ class TankMembershipServiceTest {
     @Volatile
     private var serverMembers: List<Pair<String, String>> = listOf(other to "t")
 
+    /** Body of GET /api/categories. */
+    @Volatile
+    private var categoriesJson = "[]"
+
     /** Tank ids whose membership writes answer 423 Locked. */
     @Volatile
     private var lockedTanks: Set<String> = emptySet()
@@ -77,7 +81,7 @@ class TankMembershipServiceTest {
                 request.body.readUtf8().takeIf { it.contains("\"archives\"") }?.let(orderPuts::add)
                 val tankId = path.removePrefix("/api/tankoubons/").substringBefore('/')
                 return when {
-                    request.method == "GET" && path == "/api/categories" -> MockResponse().setBody("[]")
+                    request.method == "GET" && path == "/api/categories" -> MockResponse().setBody(categoriesJson)
                     request.method == "GET" && (path == "/api/tankoubons" || path.startsWith("/api/tankoubons?")) ->
                         MockResponse().setBody("""{"result":[],"total":0,"filtered":0}""")
                     request.method == "GET" && path.endsWith("/full?page=-1") -> MockResponse().setBody(fullJson(tankId))
@@ -162,6 +166,33 @@ class TankMembershipServiceTest {
         requests.clear()
         TankListCache.get(conn.client, conn.baseUrl)
         assertTrue(requests.toString(), requests.any { it.startsWith("GET /api/tankoubons") && !it.contains("/full") })
+    }
+
+    /**
+     * Audit 2026-12-18 T-17 (ADR-004 hook): a tank follows its members into
+     * their static categories. Joining puts the tank into the archive's
+     * category; leaving takes it out when no remaining member explains it.
+     */
+    @Test
+    fun apply_afterTheMembershipWrites_theTanksFollowTheArchivesStaticCategory() = runTest {
+        val joinedTank = "TANK_1700000001"
+        val leftTank = "TANK_1700000002"
+        serverMembers = listOf(arcid to "t", other to "t")
+        categoriesJson =
+            """[{"id":"SET_1700000009","name":"Favs","archives":["$arcid","$leftTank"],"pinned":"0","search":""}]"""
+        val tanks = listOf(tank(joinedTank), tank(leftTank, arcid, other))
+
+        service.apply(conn, arcid, tanks, originalIds = setOf(leftTank), checkedIds = setOf(joinedTank))
+
+        assertEquals(
+            listOf("PUT /api/categories/SET_1700000009/$joinedTank", "DELETE /api/categories/SET_1700000009/$leftTank"),
+            requests.filter { it.contains("/api/categories/") },
+        )
+        assertTrue(
+            "categories follow the membership writes: $requests",
+            requests.indexOf("PUT /api/categories/SET_1700000009/$joinedTank") >
+                requests.indexOf("DELETE /api/tankoubons/$leftTank/$arcid"),
+        )
     }
 
     @Test
