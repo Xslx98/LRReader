@@ -121,10 +121,24 @@ class DiagnosticsBundleTest {
         )
     }
 
+    /**
+     * The oldest versions kept the lock pattern in plain text under the key
+     * "security"; it stays there while its migration into the secure store
+     * cannot run. Neither it nor the biometric switch may be shared.
+     */
+    @Test
+    fun renderSettings_dropsTheLegacyLockPatternAndTheBiometricSwitch() {
+        val out = DiagnosticsBundle.renderSettings(
+            mapOf("security" to "0125", "enable_fingerprint" to true, "theme" to "dark")
+        )
+
+        assertEquals("theme=dark\n", out)
+    }
+
     /** The preferences the app really writes whose key or value says where, what or who. */
     @Test
     fun renderSettings_dropsTheAppsOwnPrivatePreferences() {
-        val private = mapOf(
+        val privateKeys = mapOf(
             "proxy_ip" to "10.0.0.5",
             "proxy_port" to 8080,
             "proxy_type" to 2,
@@ -139,13 +153,19 @@ class DiagnosticsBundleTest {
             "default_categories" to "SET_1",
             "list_url_builder" to "x",
             "server_name" to "home",
+            "server_configured" to true,
+            "tank_name" to "Series",
+            "token" to "abc",
+            "history_info_size" to 100,
+            "search_hide_completed" to true,
             "perf_server_url" to "x",
             "pattern_lockout_until" to 12L,
             "last_update_time" to 12L,
-            "skip_update_version" to "2.9.0",
         )
+        // Not private: plain choices stay readable next to them.
+        val plain = mapOf("skip_update_version" to "2.9.0", "theme" to "dark")
 
-        val out = DiagnosticsBundle.renderSettings(private + ("theme" to "dark"))
+        val out = DiagnosticsBundle.renderSettings(privateKeys + plain)
 
         assertEquals("skip_update_version=2.9.0\ntheme=dark\n", out)
     }
