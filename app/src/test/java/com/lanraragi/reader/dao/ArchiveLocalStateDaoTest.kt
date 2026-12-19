@@ -30,9 +30,6 @@ import org.robolectric.annotation.Config
     sdk = [30],
     application = android.app.Application::class
 )
-// dao.upsert() is @Deprecated for production (REPLACE wipes sibling columns)
-// but is the right primitive for seeding fresh, distinct rows in these tests.
-@Suppress("DEPRECATION")
 class ArchiveLocalStateDaoTest {
 
     private lateinit var db: AppDatabase
@@ -73,7 +70,7 @@ class ArchiveLocalStateDaoTest {
     )
 
     @Test
-    fun upsertAndLoad_roundTripsAllFields() = runTest {
+    fun insertAndLoad_roundTripsAllFields() = runTest {
         val state = ArchiveLocalState(
             arcid = "arc-1",
             serverProfileId = 7L,
@@ -83,11 +80,16 @@ class ArchiveLocalStateDaoTest {
             downloadTime = 1700000000000L,
             downloadLabel = "lab",
             downloadArchiveUri = "content://x",
+            downloadRootUri = "content://root",
+            downloadTankId = "TANK_1700000000",
+            downloadFailureReason = DownloadFailureReason.NO_SPACE,
             historyTime = 1700000001000L,
             historyMode = 2,
+            historyScrollFraction = 0.25f,
+            historyScrollPage = 4,
             favoriteTime = 1700000002000L,
         )
-        dao.upsert(state)
+        dao.insertNew(state)
         val loaded = dao.loadByArcidAndProfile("arc-1", 7L)
         assertNotNull(loaded)
         assertEquals(state, loaded)
@@ -100,10 +102,10 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun downloadList_filtersByDownloadStateNotNull() = runTest {
-        dao.upsert(row("d-only", downloadState = DownloadState.NONE, downloadTime = 1000L))
-        dao.upsert(row("h-only", historyTime = 2000L))
-        dao.upsert(row("f-only", favoriteTime = 3000L))
-        dao.upsert(row(
+        dao.insertNew(row("d-only", downloadState = DownloadState.NONE, downloadTime = 1000L))
+        dao.insertNew(row("h-only", historyTime = 2000L))
+        dao.insertNew(row("f-only", favoriteTime = 3000L))
+        dao.insertNew(row(
             "all-three",
             downloadState = DownloadState.FINISH,
             downloadTime = 4000L,
@@ -117,10 +119,10 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun historyList_filtersByHistoryTimeNotNull_orderDesc() = runTest {
-        dao.upsert(row("h-old", historyTime = 1000L))
-        dao.upsert(row("h-new", historyTime = 5000L))
-        dao.upsert(row("h-mid", historyTime = 3000L))
-        dao.upsert(row("not-h", downloadState = DownloadState.NONE, downloadTime = 9999L))
+        dao.insertNew(row("h-old", historyTime = 1000L))
+        dao.insertNew(row("h-new", historyTime = 5000L))
+        dao.insertNew(row("h-mid", historyTime = 3000L))
+        dao.insertNew(row("not-h", downloadState = DownloadState.NONE, downloadTime = 9999L))
 
         val list = dao.getAllHistory().map { it.arcid }
         assertEquals(listOf("h-new", "h-mid", "h-old"), list)
@@ -128,12 +130,12 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun resetTransientDownloadStates_clearsWaitAndDownloadOnly() = runTest {
-        dao.upsert(row("waiting", downloadState = DownloadState.WAIT, downloadTime = 1L))
-        dao.upsert(row("active", downloadState = DownloadState.DOWNLOAD, downloadTime = 2L))
-        dao.upsert(row("done", downloadState = DownloadState.FINISH, downloadTime = 3L))
-        dao.upsert(row("failed", downloadState = DownloadState.FAILED, downloadTime = 4L))
-        dao.upsert(row("nonez", downloadState = DownloadState.NONE, downloadTime = 5L))
-        dao.upsert(row("history", historyTime = 6L)) // not a download
+        dao.insertNew(row("waiting", downloadState = DownloadState.WAIT, downloadTime = 1L))
+        dao.insertNew(row("active", downloadState = DownloadState.DOWNLOAD, downloadTime = 2L))
+        dao.insertNew(row("done", downloadState = DownloadState.FINISH, downloadTime = 3L))
+        dao.insertNew(row("failed", downloadState = DownloadState.FAILED, downloadTime = 4L))
+        dao.insertNew(row("nonez", downloadState = DownloadState.NONE, downloadTime = 5L))
+        dao.insertNew(row("history", historyTime = 6L)) // not a download
 
         val reset = dao.resetTransientDownloadStates()
 
@@ -151,9 +153,9 @@ class ArchiveLocalStateDaoTest {
     @Test
     fun resetTransientDownloadStates_reportsTheQueueOldestFirst() = runTest {
         // Inserted out of order: rowid order must not decide (A47).
-        dao.upsert(row("third", downloadState = DownloadState.WAIT, downloadTime = 30L))
-        dao.upsert(row("first", downloadState = DownloadState.DOWNLOAD, downloadTime = 10L))
-        dao.upsert(row("second", downloadState = DownloadState.WAIT, downloadTime = 20L))
+        dao.insertNew(row("third", downloadState = DownloadState.WAIT, downloadTime = 30L))
+        dao.insertNew(row("first", downloadState = DownloadState.DOWNLOAD, downloadTime = 10L))
+        dao.insertNew(row("second", downloadState = DownloadState.WAIT, downloadTime = 20L))
 
         assertEquals(listOf("first", "second", "third"), dao.resetTransientDownloadStates())
     }
@@ -164,7 +166,7 @@ class ArchiveLocalStateDaoTest {
         val initial = dao.observeAllDownloads().first()
         assertEquals(0, initial.size)
 
-        dao.upsert(row("d-1", downloadState = DownloadState.NONE, downloadTime = 1000L))
+        dao.insertNew(row("d-1", downloadState = DownloadState.NONE, downloadTime = 1000L))
 
         val afterInsert = dao.observeAllDownloads().first()
         assertEquals(1, afterInsert.size)
@@ -181,7 +183,7 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun updateHistoryFields_isProfileScoped_leavesOtherProfileDownloadRowIntact() = runTest {
-        dao.upsert(row("mirror", serverProfileId = 7L, downloadState = DownloadState.FINISH, downloadTime = 1L))
+        dao.insertNew(row("mirror", serverProfileId = 7L, downloadState = DownloadState.FINISH, downloadTime = 1L))
 
         // Reading the mirror copy through profile 9 records history on its
         // OWN (mirror, 9) row; the profile-7 download row is untouched.
@@ -201,7 +203,7 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun historyWrite_underDifferentProfile_createsSeparateRow() = runTest {
-        dao.upsert(row("h-row", serverProfileId = 7L, historyTime = 1000L))
+        dao.insertNew(row("h-row", serverProfileId = 7L, historyTime = 1000L))
 
         dao.insertOrIgnoreHistory("h-row", 9L, """{"arcid":"h-row"}""", 2000L, 0)
         dao.updateHistoryFields("h-row", 9L, """{"arcid":"h-row"}""", 2000L, 0)
@@ -214,7 +216,7 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun fillFavoriteIfAbsent_isProfileScoped_leavesOtherProfileDownloadRowIntact() = runTest {
-        dao.upsert(row("mirror-f", serverProfileId = 7L, downloadState = DownloadState.FINISH, downloadTime = 1L))
+        dao.insertNew(row("mirror-f", serverProfileId = 7L, downloadState = DownloadState.FINISH, downloadTime = 1L))
 
         dao.insertOrIgnoreFavorite("mirror-f", 9L, """{"arcid":"mirror-f"}""", 3000L)
         dao.fillFavoriteIfAbsent("mirror-f", 9L, 3000L)
@@ -270,7 +272,6 @@ class ArchiveLocalStateDaoTest {
             "one archive" to { dao.clearHistorySubsystemForProfile("z", 1L) },
             "all" to { dao.clearAllHistorySubsystems() },
             "a profile" to { dao.clearHistorySubsystemsForProfile(1L) },
-            "trim" to { dao.clearHistorySubsystemBeyond(0) },
             "trim a profile" to { dao.clearHistorySubsystemBeyondForProfile(1L, 0) },
         )
         for ((name, clear) in clears) {
@@ -286,7 +287,7 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun loadDownloadRowByArcid_returnsDownloadRow_ignoringOtherProfileRows() = runTest {
-        dao.upsert(row("d", serverProfileId = 5L, downloadState = DownloadState.FINISH, downloadTime = 1L))
+        dao.insertNew(row("d", serverProfileId = 5L, downloadState = DownloadState.FINISH, downloadTime = 1L))
         dao.insertOrIgnoreHistory("d", 6L, "{}", 2L, 0)
         dao.updateHistoryFields("d", 6L, "{}", 2L, 0)
 
@@ -297,7 +298,7 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun getDownloadProfileIdByArcid_matchesDownloadRow_ignoresOthers() = runTest {
-        dao.upsert(row("pid", serverProfileId = 5L, downloadState = DownloadState.FINISH, downloadTime = 1L))
+        dao.insertNew(row("pid", serverProfileId = 5L, downloadState = DownloadState.FINISH, downloadTime = 1L))
         dao.insertOrIgnoreHistory("pid", 6L, "{}", 2L, 0)
         dao.updateHistoryFields("pid", 6L, "{}", 2L, 0)
 
@@ -307,7 +308,7 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun updateArchiveJson_profileVsDownload_targetTheRightRow() = runTest {
-        dao.upsert(row("j", serverProfileId = 5L, downloadState = DownloadState.FINISH, downloadTime = 1L))
+        dao.insertNew(row("j", serverProfileId = 5L, downloadState = DownloadState.FINISH, downloadTime = 1L))
         dao.insertOrIgnoreHistory("j", 6L, """{"arcid":"j","v":0}""", 2L, 0)
         dao.updateHistoryFields("j", 6L, """{"arcid":"j","v":0}""", 2L, 0)
 
@@ -325,7 +326,7 @@ class ArchiveLocalStateDaoTest {
         // Pre-existing history-bearing row: the batch download upsert must
         // keep its history columns (same contract as the per-row upsert),
         // and the row builder must see each row's stored state to merge on.
-        dao.upsert(row("b-hist", serverProfileId = 1L, historyTime = 777L))
+        dao.insertNew(row("b-hist", serverProfileId = 1L, historyTime = 777L))
         val sawStoredRow = mutableMapOf<String, Boolean>()
 
         dao.upsertDownloadBatchMerged(
@@ -374,8 +375,8 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun clearDownloadAndPruneBatch_clearsPresent_skipsAbsent_preservesHistoryRows() = runTest {
-        dao.upsert(row("c-dl", serverProfileId = 1L, downloadState = DownloadState.FINISH, downloadTime = 1L))
-        dao.upsert(row(
+        dao.insertNew(row("c-dl", serverProfileId = 1L, downloadState = DownloadState.FINISH, downloadTime = 1L))
+        dao.insertNew(row(
             "c-mixed",
             serverProfileId = 1L,
             downloadState = DownloadState.FINISH,
@@ -402,12 +403,12 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun trimHistoryForProfile_overLimit_clearsOldestAndCollapsesEmptyRows() = runTest {
-        dao.upsert(row("t-old", serverProfileId = 1L, historyTime = 1000L))
-        dao.upsert(row("t-mid", serverProfileId = 1L, historyTime = 2000L))
-        dao.upsert(row("t-new", serverProfileId = 1L, historyTime = 3000L))
+        dao.insertNew(row("t-old", serverProfileId = 1L, historyTime = 1000L))
+        dao.insertNew(row("t-mid", serverProfileId = 1L, historyTime = 2000L))
+        dao.insertNew(row("t-new", serverProfileId = 1L, historyTime = 3000L))
         // Oldest row also has a download subsystem — trim must clear its
         // history columns but keep the row alive.
-        dao.upsert(row(
+        dao.insertNew(row(
             "t-dl",
             serverProfileId = 1L,
             historyTime = 500L,
@@ -431,8 +432,8 @@ class ArchiveLocalStateDaoTest {
 
     @Test
     fun trimHistoryForProfile_atLimit_keepsEverything() = runTest {
-        dao.upsert(row("a1", serverProfileId = 1L, historyTime = 1000L))
-        dao.upsert(row("a2", serverProfileId = 1L, historyTime = 2000L))
+        dao.insertNew(row("a1", serverProfileId = 1L, historyTime = 1000L))
+        dao.insertNew(row("a2", serverProfileId = 1L, historyTime = 2000L))
 
         dao.trimHistoryForProfile(1L, 2)
 
@@ -443,10 +444,10 @@ class ArchiveLocalStateDaoTest {
     fun trimHistoryForProfile_onlyCountsTargetProfile() = runTest {
         // Profile 1 is under its limit; profile 2's rows must neither be
         // counted against profile 1 nor trimmed by profile 1's pass.
-        dao.upsert(row("p1-a", serverProfileId = 1L, historyTime = 1000L))
-        dao.upsert(row("p2-a", serverProfileId = 2L, historyTime = 100L))
-        dao.upsert(row("p2-b", serverProfileId = 2L, historyTime = 200L))
-        dao.upsert(row("p2-c", serverProfileId = 2L, historyTime = 300L))
+        dao.insertNew(row("p1-a", serverProfileId = 1L, historyTime = 1000L))
+        dao.insertNew(row("p2-a", serverProfileId = 2L, historyTime = 100L))
+        dao.insertNew(row("p2-b", serverProfileId = 2L, historyTime = 200L))
+        dao.insertNew(row("p2-c", serverProfileId = 2L, historyTime = 300L))
 
         dao.trimHistoryForProfile(1L, 2)
 

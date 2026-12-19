@@ -39,8 +39,7 @@ class DownloadDbRepositoryTrackedTest {
         db.close()
     }
 
-    @Suppress("DEPRECATION")
-    private suspend fun row(arcid: String, state: DownloadState?) = dao.upsert(
+    private suspend fun row(arcid: String, state: DownloadState?) = dao.insertNew(
         ArchiveLocalState(
             arcid = arcid,
             serverProfileId = 1L,

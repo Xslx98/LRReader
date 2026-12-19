@@ -41,9 +41,8 @@ class DuplicateDirPointerRepairTest {
         db.close()
     }
 
-    @Suppress("DEPRECATION")
     private suspend fun row(id: String, state: DownloadState) {
-        db.archiveLocalStateDao().upsert(
+        db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(arcid = id, serverProfileId = 1L, archiveJson = "{}", downloadState = state, downloadTime = 1L)
         )
     }

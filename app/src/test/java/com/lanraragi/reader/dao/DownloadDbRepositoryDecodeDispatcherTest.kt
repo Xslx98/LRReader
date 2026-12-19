@@ -66,8 +66,7 @@ class DownloadDbRepositoryDecodeDispatcherTest {
 
     @Test
     fun observeDownloads_decodesRowsOnInjectedDispatcher() = runTest {
-        @Suppress("DEPRECATION")
-        dao.upsert(
+        dao.insertNew(
             ArchiveLocalState(
                 arcid = "arc-flowon",
                 serverProfileId = 1L,

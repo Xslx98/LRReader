@@ -52,11 +52,10 @@ class HistoryRepositoryMergeTest {
         lastreadtime = 0L, summary = summary, serverProfileId = 1L,
     )
 
-    @Suppress("DEPRECATION")
     @Test
     fun lossyHistoryWriteKeepsTheDownloadRowsPagecountProgressAndSummary() = runTest {
         val full = archive(pagecount = 50, progress = 12, summary = "S", tags = mapOf("artist" to listOf("x")))
-        dao.upsert(
+        dao.insertNew(
             ArchiveLocalState(
                 arcid = "a1", serverProfileId = 1L, archiveJson = full.toArchiveJson(),
                 downloadState = DownloadState.DOWNLOAD, downloadTime = 1L,

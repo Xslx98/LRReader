@@ -397,8 +397,8 @@ class GalleryListViewModel @JvmOverloads constructor(
         ServerConnections.forProfile(profileId)
     }
 
-    /** Where batch writes run: the process scope, so they outlive this screen. Replaceable for tests. */
-    internal var batchWrites = ListBatchWrites()
+    /** Where batch writes run: the process scope, so they outlive this screen. */
+    private val batchWrites = ListBatchWrites()
 
     /**
      * Batch download is main-thread queueing through

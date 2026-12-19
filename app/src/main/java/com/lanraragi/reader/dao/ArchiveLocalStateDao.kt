@@ -100,14 +100,6 @@ interface ArchiveLocalStateDao {
 
     // ── Row-level CRUD ─────────────────────────────────────────
 
-    /**
-     * REPLACE = DELETE + INSERT, which resets *every* column of an existing
-     * row to the values in [state] — including the sibling-subsystem columns
-     * (DOWNLOAD_STATE / HISTORY_TIME / FAVORITE_TIME / archive_json) that the
-     * caller didn't intend to touch. Production code must never round-trip a
-     * partial row through here; use [update] or a read-modify-write merge
-     * instead. Retained only as a test-seeding convenience for fresh inserts.
-     */
     /** Every row with all subsystems: the backup export (audit C05). */
     @Query("SELECT * FROM ARCHIVE_LOCAL_STATE")
     suspend fun getAllRows(): List<ArchiveLocalState>
@@ -115,10 +107,6 @@ interface ArchiveLocalStateDao {
     /** A row that must not exist yet: a restored archive new to this device (audit C05). */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertNew(state: ArchiveLocalState)
-
-    @Deprecated("REPLACE wipes sibling-subsystem columns; use update() or a merge-write")
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(state: ArchiveLocalState)
 
     @Update
     suspend fun update(state: ArchiveLocalState)
@@ -282,28 +270,11 @@ interface ArchiveLocalStateDao {
     suspend fun clearFavoriteSubsystemsForProfile(profileId: Long)
 
     /**
-     * Trim history: clear the history subsystem on every row that
-     * isn't in the top [maxCount] by HISTORY_TIME desc. Pair with
-     * [deleteAllEmptyRows] to remove rows that lose their last
-     * subsystem.
-     */
-    @Query(
-        "UPDATE ARCHIVE_LOCAL_STATE " +
-            "SET HISTORY_TIME = NULL, HISTORY_MODE = 0, HISTORY_SCROLL_FRACTION = NULL, HISTORY_SCROLL_PAGE = NULL " +
-            "WHERE HISTORY_TIME IS NOT NULL " +
-            "AND ARCID NOT IN (" +
-            "  SELECT ARCID FROM ARCHIVE_LOCAL_STATE " +
-            "  WHERE HISTORY_TIME IS NOT NULL " +
-            "  ORDER BY HISTORY_TIME DESC LIMIT :maxCount" +
-            ")"
-    )
-    suspend fun clearHistorySubsystemBeyond(maxCount: Int)
-
-    /**
-     * Per-profile variant of [clearHistorySubsystemBeyond]: keeps only the top [maxCount]
-     * history rows for [profileId]. The history list is shown per active profile, so a
-     * global trim let heavy reading on one profile evict another profile's still-visible
-     * history; this bounds each profile independently.
+     * Trim history: clear the history subsystem on every row of [profileId] that is not
+     * in its top [maxCount] by HISTORY_TIME desc. Pair with [deleteAllEmptyRows] to
+     * remove rows that lose their last subsystem. The history list is shown per active
+     * profile, so a global trim let heavy reading on one profile evict another profile's
+     * still-visible history; this bounds each profile independently.
      */
     @Query(
         "UPDATE ARCHIVE_LOCAL_STATE " +
@@ -574,9 +545,6 @@ interface ArchiveLocalStateDao {
     )
     suspend fun clearHistorySubsystemForProfile(arcid: String, profileId: Long)
 
-    @Query("UPDATE ARCHIVE_LOCAL_STATE SET FAVORITE_TIME = NULL WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId")
-    suspend fun clearFavoriteSubsystemForProfile(arcid: String, profileId: Long)
-
     @Query(
         "DELETE FROM ARCHIVE_LOCAL_STATE " +
             "WHERE ARCID = :arcid AND SERVER_PROFILE_ID = :profileId " +
@@ -647,12 +615,6 @@ interface ArchiveLocalStateDao {
     @Transaction
     suspend fun clearHistoryAndPruneForProfile(arcid: String, profileId: Long) {
         clearHistorySubsystemForProfile(arcid, profileId)
-        deleteIfNoSubsystemForProfile(arcid, profileId)
-    }
-
-    @Transaction
-    suspend fun clearFavoriteAndPruneForProfile(arcid: String, profileId: Long) {
-        clearFavoriteSubsystemForProfile(arcid, profileId)
         deleteIfNoSubsystemForProfile(arcid, profileId)
     }
 
