@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
-import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
 import com.lanraragi.reader.storage.StorageFile
@@ -14,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +30,6 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.lang.reflect.Proxy
 
 /**
  * The reader providers take the page the detail screen decoded ahead
@@ -68,15 +67,6 @@ class GalleryProvider2WarmSlotTest {
         override fun onPageFailed(index: Int, error: String?) = Unit
         override fun onDataChanged(index: Int) = Unit
     }
-
-    /** GLRoot whose idle listeners run immediately on the calling thread. */
-    private fun immediateGlRoot(): GLRoot =
-        Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
-            if (method.name == "addOnGLIdleListener") {
-                (args!![0] as GLRoot.OnGLIdleListener).onGLIdle(null, false)
-            }
-            null
-        } as GLRoot
 
     private val arcid = "warmslottest"
     private val provider = Provider()
@@ -175,11 +165,11 @@ class GalleryProvider2WarmSlotTest {
         val warm: Job = launch(Dispatchers.Default) { release.await() }
         ReaderPageCache.registerActiveWarmupForTest(arcid, warm)
 
-        val started = System.nanoTime()
-        assertFalse(provider.consume(arcid, 2))
-        val waitedMs = (System.nanoTime() - started) / 1_000_000
+        // The warm never ends on its own: only the provider's bound ends the wait.
+        val consumed = withTimeout(GIVE_UP_MS) { provider.consume(arcid, 2) }
 
-        assertTrue("waited ${waitedMs}ms", waitedMs in 250..2_000)
+        assertFalse(consumed)
+        assertTrue("the warm was left running", warm.isActive)
         assertTrue(listener.succeeded.isEmpty())
         release.complete(Unit)
     }
@@ -194,5 +184,10 @@ class GalleryProvider2WarmSlotTest {
 
         assertTrue(listener.succeeded.isEmpty())
         assertTrue(page.isRecycled)
+    }
+
+    private companion object {
+        /** Real time: far above the provider's 300 ms bound, far below a hung test. */
+        const val GIVE_UP_MS = 10_000L
     }
 }

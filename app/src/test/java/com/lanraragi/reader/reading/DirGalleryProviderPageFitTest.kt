@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryProvider
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
-import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
 import com.lanraragi.reader.ServiceRegistry
@@ -24,7 +23,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.FileOutputStream
-import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -58,15 +56,6 @@ class DirGalleryProviderPageFitTest {
         override fun onPageFailed(index: Int, error: String?) = Unit
         override fun onDataChanged(index: Int) = Unit
     }
-
-    /** GLRoot whose idle listeners run immediately on the calling thread. */
-    private fun immediateGlRoot(): GLRoot =
-        Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
-            if (method.name == "addOnGLIdleListener") {
-                (args!![0] as GLRoot.OnGLIdleListener).onGLIdle(null, false)
-            }
-            null
-        } as GLRoot
 
     @Before
     fun setUp() {
