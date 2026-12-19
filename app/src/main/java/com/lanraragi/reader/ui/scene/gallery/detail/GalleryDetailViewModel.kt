@@ -60,6 +60,8 @@ class GalleryDetailViewModel(
     private val data: () -> IDataModule = { ServiceRegistry.dataModule },
     private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
     private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
+    /** Writes ratings to the server; the app's process-wide instance. */
+    private val ratingWriter: ArchiveRatingWriter = ArchiveRatingWriter.default,
 ) : ViewModel() {
 
     // -------------------------------------------------------------------------
@@ -515,9 +517,6 @@ class GalleryDetailViewModel(
 
     /** Cancels the previous detail fetch when refresh is invoked twice in a row. */
     private var requestJob: Job? = null
-
-    /** Writes ratings to the server; the app's process-wide instance unless a test swaps it. */
-    internal var ratingWriter: ArchiveRatingWriter = ArchiveRatingWriter.default
 
     /**
      * Per-archive favorite-state cache (process-wide, next to `archiveDetailCache`,

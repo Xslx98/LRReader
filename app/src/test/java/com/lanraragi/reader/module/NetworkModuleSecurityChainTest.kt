@@ -8,11 +8,15 @@ import com.lanraragi.reader.awaitRequest
 import com.lanraragi.reader.client.api.LRRCleartextRefusedException
 import com.lanraragi.reader.client.api.bearerAuthHeaderValue
 import com.lanraragi.reader.installActiveServer
-import okhttp3.Dns
+import com.lanraragi.reader.resolving
+import com.lanraragi.reader.server.ServerTrust
+import com.lanraragi.reader.server.untrustedCertificateIn
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
@@ -22,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.net.InetAddress
+import java.io.IOException
 
 /**
  * The client [NetworkModule] really builds carries the key and the cleartext
@@ -37,6 +41,7 @@ class NetworkModuleSecurityChainTest {
 
     private val configured = MockWebServer()
     private val elsewhere = MockWebServer()
+    private lateinit var module: NetworkModule
     private lateinit var client: OkHttpClient
 
     @Before
@@ -48,13 +53,24 @@ class NetworkModuleSecurityChainTest {
         installActiveServer("http://${configured.hostName}:${configured.port}", apiKey = "profile-key")
         // The production client; only name resolution is replaced, so that a
         // public host name reaches the second local server.
-        client = NetworkModule(ctx).okHttpClient.newBuilder()
-            .dns(object : Dns {
-                override fun lookup(hostname: String): List<InetAddress> =
-                    if (hostname == PUBLIC_HOST) listOf(InetAddress.getByName(elsewhere.hostName)) else Dns.SYSTEM.lookup(hostname)
-            })
-            .build()
+        module = NetworkModule(ctx)
+        client = module.okHttpClient.reachingThePublicHost()
     }
+
+    private fun OkHttpClient.reachingThePublicHost(): OkHttpClient =
+        resolving(onlyHost = PUBLIC_HOST, address = elsewhere.hostName)
+
+    /**
+     * Every client the module hands out besides the base one, by name: all
+     * of them send requests to the user's server. Read off the module's
+     * public interface, so a client added later is covered without a change here.
+     */
+    private fun derivedClients(): Map<String, OkHttpClient> = INetworkModule::class.java.methods
+        .filter { it.returnType == OkHttpClient::class.java && it.parameterCount == 0 }
+        .associate { it.name.removePrefix("get").replaceFirstChar(Char::lowercase) to it.invoke(module) as OkHttpClient }
+        .filterKeys { it != "okHttpClient" }
+        .mapValues { it.value.reachingThePublicHost() }
+        .also { assertEquals("the derived clients of INetworkModule: ${it.keys}", 5, it.size) }
 
     @After
     fun tearDown() {
@@ -62,8 +78,8 @@ class NetworkModuleSecurityChainTest {
         elsewhere.shutdown()
     }
 
-    private fun get(path: String) =
-        client.newCall(Request.Builder().url(configured.url(path)).build()).execute().use { it.code }
+    private fun get(path: String, with: OkHttpClient = client) =
+        with.newCall(Request.Builder().url(configured.url(path)).build()).execute().use { it.code }
 
     @Test
     fun `a request to the configured server carries its key`() {
@@ -109,6 +125,76 @@ class NetworkModuleSecurityChainTest {
         val redirected = configured.awaitRequest()
         assertEquals("/other-app/info", redirected.path)
         assertEquals(null, redirected.getHeader("Authorization"))
+    }
+
+    @Test
+    fun `every derived client carries the key to the configured server`() {
+        for ((name, derived) in derivedClients()) {
+            configured.enqueue(MockResponse().setBody("{}"))
+
+            assertEquals(name, 200, get("/api/info", derived))
+
+            assertEquals(name, bearerAuthHeaderValue("profile-key"), configured.awaitRequest().getHeader("Authorization"))
+        }
+    }
+
+    @Test
+    fun `every derived client refuses a redirect to plain HTTP on another host`() {
+        for ((name, derived) in derivedClients()) {
+            configured.enqueue(
+                MockResponse().setResponseCode(302).setHeader("Location", "http://$PUBLIC_HOST:${elsewhere.port}/api/info")
+            )
+
+            try {
+                get("/api/info", derived)
+                fail("$name: the redirected hop must be refused")
+            } catch (expected: LRRCleartextRefusedException) {
+                // the hop never left
+            }
+
+            assertEquals(name, 0, elsewhere.requestCount)
+        }
+    }
+
+    /**
+     * The cleartext gate answers before the auth interceptor: a downgrade
+     * of an HTTPS server is reported as refused plain HTTP. With the two
+     * the other way round the auth interceptor's scheme check would answer.
+     */
+    @Test
+    fun `an HTTPS server redirecting to plain HTTP on itself is refused by the cleartext gate`() {
+        val secure = MockWebServer()
+        val certificate = HeldCertificate.Builder()
+            .addSubjectAlternativeName("127.0.0.1")
+            .addSubjectAlternativeName("localhost")
+            .build()
+        secure.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory(), false)
+        secure.start()
+        try {
+            installActiveServer("https://${secure.hostName}:${secure.port}", apiKey = "profile-key")
+            val info = Request.Builder().url(secure.url("/api/info")).build()
+            // Self-signed: trust it the way the user does, from the refused handshake.
+            val refused = try {
+                client.newCall(info).execute().close()
+                null
+            } catch (e: IOException) {
+                e
+            }
+            ServerTrust.trust(untrustedCertificateIn(refused!!, secure.hostName, secure.port)!!)
+            secure.enqueue(
+                MockResponse().setResponseCode(302).setHeader("Location", "http://${secure.hostName}:${secure.port}/api/info")
+            )
+
+            try {
+                client.newCall(info).execute().close()
+                fail("the plain-HTTP hop must be refused")
+            } catch (expected: LRRCleartextRefusedException) {
+                // the hop never left
+            }
+
+        } finally {
+            secure.shutdown()
+        }
     }
 
     private companion object {

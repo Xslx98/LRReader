@@ -2,7 +2,11 @@ package com.lanraragi.reader.download
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import android.net.wifi.WifiManager
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowPowerManager
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,17 +41,30 @@ class DownloadKeepAliveTest {
         assertFalse("a fresh keep-alive must not hold any lock", keepAlive.isHeld)
     }
 
+    /** The CPU lock this keep-alive created (it is the only one made in this test). */
+    private fun cpuLockHeld() = ShadowPowerManager.getLatestWakeLock().isHeld
+
+    private fun wifiLocksHeld() =
+        shadowOf(context.getSystemService(Context.WIFI_SERVICE) as WifiManager).activeLockCount
+
     @Test
-    fun acquire_holdsLock() {
+    fun acquire_holdsTheCpuLockAndTheWifiLock() {
         keepAlive.acquire()
-        assertTrue("acquire() must hold the lock so the CPU stays awake", keepAlive.isHeld)
+
+        // Each on its own: isHeld alone is true with either one.
+        assertTrue("the CPU must stay awake", cpuLockHeld())
+        assertEquals("the Wi-Fi radio must stay up", 1, wifiLocksHeld())
+        assertTrue(keepAlive.isHeld)
     }
 
     @Test
-    fun release_freesLock() {
+    fun release_freesBothLocks() {
         keepAlive.acquire()
         keepAlive.release()
-        assertFalse("release() must free the lock when downloads go idle", keepAlive.isHeld)
+
+        assertFalse("the CPU lock must go when downloads go idle", cpuLockHeld())
+        assertEquals("so must the Wi-Fi lock", 0, wifiLocksHeld())
+        assertFalse(keepAlive.isHeld)
     }
 
     @Test
@@ -57,7 +74,8 @@ class DownloadKeepAliveTest {
         // Non-reference-counted: a single release must fully clear, even after
         // two acquires (a second START intent on an already-running service).
         keepAlive.release()
-        assertFalse("non-reference-counted lock must clear with one release", keepAlive.isHeld)
+        assertFalse("non-reference-counted lock must clear with one release", cpuLockHeld())
+        assertEquals(0, wifiLocksHeld())
     }
 
     @Test

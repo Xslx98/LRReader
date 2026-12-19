@@ -98,10 +98,15 @@
 # (1374000 -> 1398576). Local arm64 release, PR 2 -> PR 3: apk.file 5457799 ->
 # 5514383, apk.download 2612652 -> 2637368, dex 3943956 -> 3969056, res
 # 1392251 -> 1414950. The other budgets stay.
+# 2026-12-19 (owner-approved, fixes from the 2026-12-18 test audit: download
+# engine, reader and scene framework, backup restore, lock gate): dex +8192 B
+# (3917344 -> 3925536). main had 220 B of dex headroom left; the local arm64
+# release with the four batches measures 3976564 vs the 3976104 limit. Only
+# dex moves.
 tolerance.percent 1.5
 apk.file        5443304
 apk.download    2605152
-dex             3917344
+dex             3925536
 lib                6400
 res             1398576
 assets            14512

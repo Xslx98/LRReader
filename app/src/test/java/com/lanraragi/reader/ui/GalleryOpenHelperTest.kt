@@ -15,7 +15,6 @@ import com.lanraragi.reader.dao.ArchiveLocalState
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.download.DownloadDirs
 import com.lanraragi.reader.module.CoroutineModule
 import com.lanraragi.reader.module.IDataModule
 import com.lanraragi.reader.module.INetworkModule
@@ -63,14 +62,18 @@ class GalleryOpenHelperTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val network: Network = ShadowNetwork.newInstance(1)
     private val downloadDir = File(File(ctx.getExternalFilesDir(null), "download"), TITLE)
-    private val db: AppDatabase get() = database
+    private lateinit var db: AppDatabase
     private lateinit var monitor: NetworkMonitor
-    private var restoreDownloadDirs: () -> Unit = {}
 
     @Before
     fun setUp() {
         Settings.initialize(ctx)
         DownloadSettings.putDownloadLocation(StorageFile(tmp.root))
+        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
+            .build()
         val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
         monitor = NetworkMonitor(ctx)
         // Start from "no network", whatever Robolectric's default network seeded.
@@ -86,35 +89,12 @@ class GalleryOpenHelperTest {
                 override val downloadDbRepository: DownloadDbRepository = downloads
             },
         )
-        restoreDownloadDirs = pointDownloadDirsAt(downloads)
     }
 
     @After
     fun tearDown() {
-        restoreDownloadDirs()
         downloadDir.deleteRecursively()
-        // Not closed: see [database].
-        db.clearAllTables()
-    }
-
-    /**
-     * [DownloadDirs] keeps, for the life of the process, the repository of
-     * whichever caller first asked it for a directory: in a test run that is
-     * some earlier test's, with its database closed. Nothing public reaches
-     * it, so reflection points it at [repo]; the returned action puts the
-     * earlier one back. When this class is the first to ask, the "earlier
-     * one" is this class's own, which is why [database] is never closed.
-     *
-     * Temporary: the download batch of audit 2026-12-18 makes DownloadDirs
-     * resolve the repository per call; this reflection goes when both are merged.
-     */
-    private fun pointDownloadDirsAt(repo: DownloadDbRepository): () -> Unit {
-        val delegate = DownloadDirs::class.java.getDeclaredField("allocator\$delegate").apply { isAccessible = true }
-        val allocator = checkNotNull((delegate.get(null) as Lazy<*>).value)
-        val captured = allocator.javaClass.getDeclaredField("repo").apply { isAccessible = true }
-        val before = captured.get(allocator)
-        captured.set(allocator, repo)
-        return { captured.set(allocator, before) }
+        db.close()
     }
 
     private fun archive(pagecount: Int = 3) = Archive(
@@ -132,9 +112,8 @@ class GalleryOpenHelperTest {
     private fun online() = monitor.handleAvailable(network)
 
     /** The archive is in the download list (queued), with nothing on disk yet. */
-    @Suppress("DEPRECATION")
     private fun trackDownload() = runBlocking {
-        db.archiveLocalStateDao().upsert(
+        db.archiveLocalStateDao().insertNew(
             ArchiveLocalState(
                 arcid = ARCID, serverProfileId = 1L, archiveJson = """{"arcid":"$ARCID","title":"$TITLE"}""",
                 downloadState = DownloadState.WAIT, downloadTime = 1_000L,
@@ -233,21 +212,6 @@ class GalleryOpenHelperTest {
     }
 
     private companion object {
-        /**
-         * One database for the class, for the life of the JVM and never
-         * closed: DownloadDirs may keep this class's repository after the
-         * last test (see [pointDownloadDirsAt]), and a later test class that
-         * reaches DownloadDirs must find an open, empty database there, not a
-         * closed one.
-         */
-        val database: AppDatabase by lazy {
-            Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
-                .allowMainThreadQueries()
-                .setQueryExecutor { it.run() }
-                .setTransactionExecutor { it.run() }
-                .build()
-        }
-
         const val ARCID = "00000000000000000000000000000000000000c9"
         const val TITLE = "Open Helper Volume"
     }

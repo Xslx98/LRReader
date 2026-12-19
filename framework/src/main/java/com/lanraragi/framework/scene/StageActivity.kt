@@ -42,6 +42,12 @@ import kotlin.math.min
 abstract class StageActivity : AppCompatActivity() {
 
     private val sceneTagList = ArrayList<String>()
+
+    /**
+     * By tag, the scenes started whose fragment transaction has not run yet.
+     * A scene counts from the moment it is started ([sceneByTag]).
+     */
+    private val pendingScenes = HashMap<String, SceneFragment>()
     private val delaySceneTagList = ArrayList<String>()
     private val idGenerator = AtomicInteger()
 
@@ -292,7 +298,10 @@ abstract class StageActivity : AppCompatActivity() {
 
     @JvmName("onSceneDestroyed")
     internal fun onSceneDestroyed(scene: SceneFragment) {
-        scene.tag?.let { delaySceneTagList.remove(it) }
+        scene.tag?.let {
+            delaySceneTagList.remove(it)
+            pendingScenes.remove(it)
+        }
     }
 
     @JvmName("onRegister")
@@ -311,6 +320,46 @@ abstract class StageActivity : AppCompatActivity() {
         launchModes[clazz] ?: error("Not register " + clazz.name)
 
     private fun newSceneInstance(clazz: Class<*>): SceneFragment = SceneFactory.create(clazz.name)
+
+    /** Puts a scene that is about to be added on top of the stack. */
+    private fun pushSceneTag(tag: String, scene: SceneFragment) {
+        sceneTagList.add(tag)
+        delaySceneTagList.add(tag)
+        pendingScenes.keys.retainAll(sceneTagList.toSet())
+        pendingScenes[tag] = scene
+    }
+
+    /**
+     * The scene with [tag]: the attached fragment, or the scene started
+     * under that tag whose transaction has not run yet. Asking the fragment
+     * manager alone answers "no scene" for a main-looper turn after a start.
+     */
+    private fun sceneByTag(tag: String): Fragment? {
+        val attached = supportFragmentManager.findFragmentByTag(tag)
+        if (attached != null) {
+            pendingScenes.remove(tag)
+            return attached
+        }
+        return pendingScenes[tag]
+    }
+
+    /**
+     * New arguments for a scene found again ([sceneByTag]). A scene the
+     * fragment manager knows, attached or detached under another one, is
+     * told through [SceneFragment.onNewArguments]. Only one whose own
+     * transaction has not run yet has no lifecycle to tell: it starts with
+     * them instead.
+     */
+    private fun deliverNewArguments(scene: SceneFragment, args: Bundle) {
+        if (!pendingScenes.containsValue(scene)) {
+            scene.onNewArguments(args)
+        } else if (!supportFragmentManager.isStateSaved) {
+            // The pending scene belongs to its transaction's manager already: setArguments throws after a save.
+            scene.arguments = args
+        } else {
+            Log.w(TAG, "New arguments dropped: the scene is not attached yet and the state is saved")
+        }
+    }
 
     fun startScene(announcer: Announcer) {
         val clazz = announcer.clazz
@@ -331,7 +380,7 @@ abstract class StageActivity : AppCompatActivity() {
             launchMode == SceneFragment.LAUNCH_MODE_SINGLE_TOP
         ) {
             if (args != null) {
-                currentScene.onNewArguments(args)
+                deliverNewArguments(currentScene, args)
             }
             return
         }
@@ -344,8 +393,7 @@ abstract class StageActivity : AppCompatActivity() {
         val newTag = idGenerator.getAndIncrement().toString()
 
         // Add new tag to list
-        sceneTagList.add(newTag)
-        delaySceneTagList.add(newTag)
+        pushSceneTag(newTag, newScene)
 
         val transaction = supportFragmentManager.beginTransaction()
         // Animation
@@ -394,7 +442,7 @@ abstract class StageActivity : AppCompatActivity() {
         val n = sceneTagList.size
         for (i in 0 until n) {
             val tag = sceneTagList[i]
-            val fragment = fragmentManager.findFragmentByTag(tag)
+            val fragment = sceneByTag(tag)
             if (fragment == null) {
                 Log.e(TAG, "Can't find fragment with tag: $tag")
             } else if (fragment.javaClass == clazz) { // Get it
@@ -409,8 +457,9 @@ abstract class StageActivity : AppCompatActivity() {
                 // Remove tag from index i+1
                 sceneTagList.subList(i + 1, sceneTagList.size).clear()
 
-                // Attach fragment
-                if (fragment.isDetached) {
+                // Attach fragment. A scene that had one above it is detached,
+                // or will be once the transaction that covered it runs.
+                if (fragment.isDetached || i < n - 1) {
                     transaction.attach(fragment)
                 }
 
@@ -421,7 +470,7 @@ abstract class StageActivity : AppCompatActivity() {
 
                 // New arguments
                 if (args != null && fragment is SceneFragment) {
-                    fragment.onNewArguments(args)
+                    deliverNewArguments(fragment, args)
                 }
 
                 return true
@@ -432,10 +481,9 @@ abstract class StageActivity : AppCompatActivity() {
 
     /** Adds the removal of the scenes tagged at `sceneTagList[from until to]` to [transaction]. */
     private fun removeScenes(transaction: FragmentTransaction, from: Int, to: Int) {
-        val fragmentManager = supportFragmentManager
         for (j in from until to) {
             val topTag = sceneTagList[j]
-            val topFragment = fragmentManager.findFragmentByTag(topTag)
+            val topFragment = sceneByTag(topTag)
             if (null == topFragment) {
                 Log.e(TAG, "Can't find fragment with tag: $topTag")
                 continue
@@ -453,7 +501,7 @@ abstract class StageActivity : AppCompatActivity() {
             return null
         }
         // Get last tag
-        val fragment = supportFragmentManager.findFragmentByTag(sceneTagList.last()) ?: return null
+        val fragment = sceneByTag(sceneTagList.last()) ?: return null
         AssertUtils.assertTrue(SceneFragment::class.java.isInstance(fragment))
         return fragment as SceneFragment
     }
@@ -476,7 +524,7 @@ abstract class StageActivity : AppCompatActivity() {
         var findSceneTag: String? = null
         for (i in 0 until sceneTagList.size) {
             val tag = sceneTagList[i]
-            val fragment = fragmentManager.findFragmentByTag(tag)
+            val fragment = sceneByTag(tag)
             if (fragment == null) {
                 Log.e(TAG, "Can't find fragment with tag: $tag")
                 continue
@@ -514,8 +562,7 @@ abstract class StageActivity : AppCompatActivity() {
             val tag = idGenerator.getAndIncrement().toString()
 
             // Add tag to list
-            sceneTagList.add(tag)
-            delaySceneTagList.add(tag)
+            pushSceneTag(tag, scene)
 
             // Add scene
             transaction.add(containerViewId, scene, tag)
@@ -527,7 +574,7 @@ abstract class StageActivity : AppCompatActivity() {
         postUpdateBackCallback()
 
         if (!createNewScene && args != null) {
-            scene?.onNewArguments(args)
+            scene?.let { deliverNewArguments(it, args) }
         }
     }
 
@@ -982,8 +1029,16 @@ abstract class StageActivity : AppCompatActivity() {
     fun findSceneByTag(tag: String?): SceneFragment? =
         supportFragmentManager.findFragmentByTag(tag) as SceneFragment?
 
+    /**
+     * The class of the scene on top of the stack. A scene counts from the
+     * moment it is started, not from when its fragment transaction runs: a
+     * caller asking "is a gate on top?" in between must not get "no scene".
+     */
     val topSceneClass: Class<*>?
-        get() = sceneTagList.lastOrNull()?.let { supportFragmentManager.findFragmentByTag(it) }?.javaClass
+        get() {
+            val tag = sceneTagList.lastOrNull() ?: return null
+            return sceneByTag(tag)?.javaClass
+        }
 
     override fun applyOverrideConfiguration(overrideConfiguration: Configuration?) {
         if (overrideConfiguration != null) {

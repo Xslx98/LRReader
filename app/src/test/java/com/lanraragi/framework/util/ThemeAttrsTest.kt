@@ -2,12 +2,12 @@ package com.lanraragi.framework.util
 
 import android.content.res.Resources
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.ContextThemeWrapper
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,9 +44,10 @@ class ThemeAttrsTest {
     }
 
     @Test
-    fun attrDrawable_resolvesTheWindowBackground() {
-        val drawable = themed(R.style.AppTheme).attrDrawable(android.R.attr.windowBackground)
-        assertNotNull(drawable)
+    fun attrDrawable_loadsADrawableResource() {
+        // selectableItemBackground is a ripple, not a colour.
+        val drawable = themed(R.style.AppTheme).attrDrawable(android.R.attr.selectableItemBackground)
+        assertTrue("got $drawable", drawable is RippleDrawable)
     }
 
     @Test

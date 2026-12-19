@@ -41,6 +41,8 @@ class ImageSidewaysDecodeTest {
 
     @After
     fun tearDown() {
+        Image.screenWidth = 0
+        Image.screenHeight = 0
         Image.splitWideSource = { false }
     }
 

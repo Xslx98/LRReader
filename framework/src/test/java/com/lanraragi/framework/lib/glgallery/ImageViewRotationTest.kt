@@ -1,9 +1,6 @@
 package com.lanraragi.framework.lib.glgallery
 
-import android.content.res.Resources
-import android.graphics.Bitmap
 import android.graphics.RectF
-import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.glrenderer.BasicTexture
 import com.lanraragi.framework.lib.glview.glrenderer.GLCanvas
 import com.lanraragi.framework.lib.glview.image.ImageTexture
@@ -11,7 +8,6 @@ import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.glview.view.GLView
-import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.util.minAllocatedBytes
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -104,8 +100,7 @@ class ImageViewRotationTest {
     }
 
     private fun showPage() {
-        val bitmap = Bitmap.createBitmap(PAGE_W, PAGE_H, Bitmap.Config.ARGB_8888)
-        val wrapper = ImageWrapper(Image.decode(BitmapDrawable(Resources.getSystem(), bitmap), hardware = false)!!)
+        val wrapper = ImageWrapper(pageImage(PAGE_W, PAGE_H))
         assertTrue(wrapper.obtain())
         val t = ImageTexture(wrapper)
         texture = t

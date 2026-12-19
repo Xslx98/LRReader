@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
@@ -33,6 +34,12 @@ class ImageTargetSizeDecodeTest {
     fun setUp() {
         Image.screenWidth = 1080
         Image.screenHeight = 1920
+    }
+
+    @After
+    fun forgetTheScreen() {
+        Image.screenWidth = 0
+        Image.screenHeight = 0
     }
 
     private fun pngFile(width: Int, height: Int): File {

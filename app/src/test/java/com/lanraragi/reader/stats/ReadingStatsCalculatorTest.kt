@@ -54,15 +54,16 @@ class ReadingStatsCalculatorTest {
 
     @Test
     fun perServer_groupsAndResolvesNames() {
+        // The smaller server's row comes first in the input: the order below is the calculator's.
         val rows = listOf(
+            row(archive("c".repeat(40), 2L, pagecount = 10, progress = 10)),
             row(archive("a".repeat(40), 1L, pagecount = 10, progress = 10)),
             row(archive("b".repeat(40), 1L, pagecount = 10, progress = 2)),
-            row(archive("c".repeat(40), 2L, pagecount = 10, progress = 10)),
         )
 
         val stats = ReadingStatsCalculator.compute(rows, mapOf(1L to "Home"))
 
-        assertEquals(2, stats.perServer.size)
+        assertEquals("the server with the most archives comes first", listOf(1L, 2L), stats.perServer.map { it.profileId })
         val s1 = stats.perServer.first { it.profileId == 1L }
         assertEquals("Home", s1.serverName)
         assertEquals(2, s1.archives)

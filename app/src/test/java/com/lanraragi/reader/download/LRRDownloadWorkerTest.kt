@@ -5,11 +5,15 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.DownloadInfo
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
+import com.lanraragi.reader.awaitUntil
+import java.util.concurrent.CopyOnWriteArrayList
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,6 +71,24 @@ class LRRDownloadWorkerTest {
     private val chapterFetches = AtomicInteger()
     private var storeChapters: suspend () -> Unit = {}
 
+    /** What the worker sees of the network; the tests of an outage flip it. */
+    private val network = MutableStateFlow(true)
+
+    /** How long one outage may pause the run; [Long.MAX_VALUE] = never give up. */
+    private var waitBudgetMillis = Long.MAX_VALUE
+
+    /** How long the worker settles after the network returned before it tries again. */
+    private var resumeBackoffMillis = 0L
+
+    /** The page count the app last knew for the archive; null = it never had one. */
+    private var knownPagecount: Int? = null
+
+    /** Network-wait edges the worker reported, in order. */
+    private val waitEvents = CopyOnWriteArrayList<LRRDownloadWorker.NetworkWaitEvent>()
+
+    /** 0-based indices of the pages reported as failed. */
+    private val pageFailures = CopyOnWriteArrayList<Int>()
+
     /** Arrival time (ms) of each page-list request. */
     private val filesHitTimes = java.util.Collections.synchronizedList(mutableListOf<Long>())
 
@@ -113,9 +135,17 @@ class LRRDownloadWorkerTest {
         @Volatile var finished = -1
         @Volatile var total = -1
         @Volatile var reason: DownloadFailureReason? = null
+        @Volatile var complete = false
     }
 
     private fun run(): Result {
+        val result = start()
+        assertTrue("worker never finished", result.done.await(30, TimeUnit.SECONDS))
+        return result
+    }
+
+    /** Starts the worker and returns at once; [Result.done] opens when it reports its finish. */
+    private fun start(): Result {
         val result = Result()
         val client = OkHttpClient()
         val baseUrl = server.url("/").toString()
@@ -126,7 +156,12 @@ class LRRDownloadWorkerTest {
         val env = object : LRRDownloadWorker.Env {
             override suspend fun serverUrl(info: DownloadInfo) = baseUrl
             override suspend fun downloadDir(info: DownloadInfo) = dir
-            override fun isNetworkAvailable() = true
+            override fun isNetworkAvailable() = network.value
+            override val networkAvailability = network
+            override fun networkWaitBudget() = NetworkWaitBudget(waitBudgetMillis)
+            override val networkResumeBackoffMillis get() = resumeBackoffMillis
+            override suspend fun knownPagecount(info: DownloadInfo) = knownPagecount
+            override suspend fun existingDownloadDir(info: DownloadInfo) = dir
             override val listClient = client
             override val pageClient = client
             override fun usableBytes(dir: File) = usable
@@ -142,17 +177,20 @@ class LRRDownloadWorkerTest {
             override fun onGet509(index: Int) {}
             override fun onPageDownload(index: Int, contentLength: Long, receivedSize: Long, bytesRead: Int) {}
             override fun onPageSuccess(index: Int, finished: Int, downloaded: Int, total: Int) = onSuccess(index)
-            override fun onPageFailure(index: Int, error: String, finished: Int, downloaded: Int, total: Int) {}
+            override fun onPageFailure(index: Int, error: String, finished: Int, downloaded: Int, total: Int) {
+                pageFailures += index
+            }
             override fun onFinish(result: WorkerResult) = finish(result)
             private fun finish(outcome: WorkerResult) {
                 result.finished = outcome.finished
                 result.total = outcome.total
                 result.reason = (outcome as? WorkerResult.Failed)?.reason
+                result.complete = outcome is WorkerResult.Finished
                 result.done.countDown()
             }
         }
+        worker.onNetworkWaitEvent = { waitEvents += it }
         worker.start()
-        assertTrue("worker never finished", result.done.await(30, TimeUnit.SECONDS))
         return result
     }
 
@@ -410,6 +448,217 @@ class LRRDownloadWorkerTest {
         assertEquals("no second round of retries", PageRetryPolicy.TRANSIENT_ATTEMPTS, hits(2))
         assertTrue("still marked for the next run", DownloadPageRepair.isMarked(pageFile(2)))
         assertEquals(DownloadFailureReason.SERVER, r.reason)
+    }
+
+    // ── A network outage pauses the run; only its budget fails it (audit 2026-12-18 T-02) ──
+
+    private fun deadOnTheWire() = MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)
+
+    /**
+     * The link drops right after the first page landed: the other pages'
+     * requests are held until then and die on the wire while it is down.
+     */
+    private fun cutTheNetworkAfterTheFirstPage() {
+        val cut = CountDownLatch(1)
+        onSuccess = {
+            if (cut.count == 1L) {
+                network.value = false
+                cut.countDown()
+            }
+        }
+        pageAnswer = { page, _ ->
+            if (page == 1) {
+                image()
+            } else {
+                cut.await(10, TimeUnit.SECONDS)
+                if (network.value) image() else deadOnTheWire()
+            }
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun networkLossMidDownload_pausesTheRun_andItFinishesOnceTheNetworkIsBack() {
+        cutTheNetworkAfterTheFirstPage()
+
+        val r = start()
+        awaitUntil(message = "the worker never reported that it waits") { waitEvents.isNotEmpty() }
+        network.value = true
+
+        assertTrue("worker never finished", r.done.await(30, TimeUnit.SECONDS))
+        assertEquals("every page landed after the outage", 3, r.finished)
+        assertEquals(null, r.reason)
+        assertTrue("no page was given up on: $pageFailures", pageFailures.isEmpty())
+        assertEquals(
+            listOf(LRRDownloadWorker.NetworkWaitEvent.WAITING, LRRDownloadWorker.NetworkWaitEvent.RESUMED),
+            waitEvents.toList(),
+        )
+        assertEquals("the page that had landed is not fetched again", 1, hits(1))
+    }
+
+    @Test(timeout = 60_000)
+    fun networkStillDownAfterTheBudget_failsTheRunAsANetworkTimeout() {
+        waitBudgetMillis = 300
+        cutTheNetworkAfterTheFirstPage()
+
+        val r = start()
+
+        assertTrue("the wait never timed out", r.done.await(15, TimeUnit.SECONDS))
+        assertEquals("only the page before the outage counts", 1, r.finished)
+        assertEquals(3, r.total)
+        assertEquals(DownloadFailureReason.NETWORK, r.reason)
+        assertEquals(setOf(1, 2), pageFailures.toSet())
+        // One time-out for the run, however many pages were waiting; never a resume.
+        assertEquals(
+            listOf(LRRDownloadWorker.NetworkWaitEvent.WAITING, LRRDownloadWorker.NetworkWaitEvent.TIMED_OUT),
+            waitEvents.toList(),
+        )
+    }
+
+    @Test(timeout = 60_000)
+    fun networkDownAtThePageList_waitsThenDownloadsTheArchive() {
+        network.value = false
+        filesAnswer = { if (network.value) null else deadOnTheWire() }
+
+        val r = start()
+        awaitUntil(message = "the worker never reported that it waits") { waitEvents.isNotEmpty() }
+        network.value = true
+
+        assertTrue("worker never finished", r.done.await(30, TimeUnit.SECONDS))
+        assertEquals(3, r.finished)
+        assertEquals(null, r.reason)
+        assertTrue("nothing was reported as failed: $pageFailures", pageFailures.isEmpty())
+        assertEquals("the list is asked again after the outage", 2, filesHitTimes.size)
+    }
+
+    /**
+     * A link that flaps must not spin the fail-wait-resume loop: after the
+     * network is back the worker settles for the backoff before it asks
+     * again. The worker runs on Dispatchers.IO, so this is real time; the
+     * bound is one-sided (a delay never ends early), which keeps it exact.
+     */
+    @Test(timeout = 60_000)
+    fun afterTheNetworkReturns_theWorkerSettlesForTheBackoffBeforeItAsksAgain() {
+        resumeBackoffMillis = 1_200
+        network.value = false
+        val askedAgainAt = java.util.concurrent.atomic.AtomicLong()
+        filesAnswer = {
+            if (network.value) {
+                askedAgainAt.compareAndSet(0L, System.nanoTime())
+                null
+            } else {
+                deadOnTheWire()
+            }
+        }
+
+        val r = start()
+        awaitUntil(message = "the worker never reported that it waits") { waitEvents.isNotEmpty() }
+        val networkBackAt = System.nanoTime()
+        network.value = true
+
+        assertTrue("worker never finished", r.done.await(30, TimeUnit.SECONDS))
+        assertEquals(null, r.reason)
+        val settledMillis = TimeUnit.NANOSECONDS.toMillis(askedAgainAt.get() - networkBackAt)
+        assertTrue("asked again after ${settledMillis} ms, before the 1200 ms backoff was over", settledMillis >= 1_200)
+    }
+
+    /** What the app itself gives a worker: the user's "give up after" setting, and a one second settle. */
+    @Test
+    fun theProductionEnv_takesTheWaitBudgetFromTheUsersSetting() {
+        val env = LRRDownloadWorker.Env.Production
+        try {
+            // The values of the setting's list, as the preference screen stores them.
+            Settings.putString("network_resume_timeout", "15")
+            assertEquals(15 * 60_000L, env.networkWaitBudget().totalBudgetMillis)
+            Settings.putString("network_resume_timeout", "1")
+            assertEquals(60_000L, env.networkWaitBudget().totalBudgetMillis)
+            // "Never": the wait has no end.
+            Settings.putString("network_resume_timeout", "0")
+            assertEquals(Long.MAX_VALUE, env.networkWaitBudget().totalBudgetMillis)
+        } finally {
+            Settings.putString("network_resume_timeout", null)
+        }
+        assertEquals("untouched, the setting is five minutes", 5 * 60_000L, env.networkWaitBudget().totalBudgetMillis)
+        assertEquals(1_000L, env.networkResumeBackoffMillis)
+    }
+
+    @Test(timeout = 60_000)
+    fun networkDownAtThePageList_pastTheBudget_failsWithTheNetworkReason() {
+        waitBudgetMillis = 300
+        network.value = false
+        filesAnswer = { deadOnTheWire() }
+
+        val r = start()
+
+        assertTrue("the wait never timed out", r.done.await(15, TimeUnit.SECONDS))
+        assertEquals(0, r.total)
+        assertEquals(DownloadFailureReason.NETWORK, r.reason)
+        assertEquals(
+            listOf(LRRDownloadWorker.NetworkWaitEvent.WAITING, LRRDownloadWorker.NetworkWaitEvent.TIMED_OUT),
+            waitEvents.toList(),
+        )
+        assertEquals("no page is asked for without a list", 0, pageHits.size)
+    }
+
+    // ── The page list is unreachable but the archive is already on disk (audit 2026-12-18 L-G7) ──
+
+    /**
+     * A finished download that is queued again while its server cannot be
+     * reached (the WAN address of a LAN server, or no network at all) must
+     * stay finished: its pages are all here.
+     */
+    @Test(timeout = 60_000)
+    fun unreachablePageList_withTheArchiveCompleteOnDisk_finishesWithoutWaitingOrFailing() {
+        run()
+        pageHits.clear()
+        knownPagecount = 3
+        network.value = false
+        filesAnswer = { deadOnTheWire() }
+
+        val r = run()
+
+        assertTrue("reported as finished", r.complete)
+        assertEquals(3, r.total)
+        assertEquals("no page is fetched", 0, pageHits.size)
+        assertTrue("it does not wait for the network either: $waitEvents", waitEvents.isEmpty())
+    }
+
+    @Test(timeout = 60_000)
+    fun unreachablePageList_withAPageMissingOnDisk_stillFails() {
+        run()
+        knownPagecount = 3
+        assertTrue(pageFile(2).delete())
+        filesAnswer = { MockResponse().setResponseCode(404) }
+
+        val r = run()
+
+        assertFalse(r.complete)
+        assertEquals(DownloadFailureReason.NOT_FOUND, r.reason)
+    }
+
+    // ── Cancel (audit 2026-12-18 L-G7) ──
+
+    /**
+     * A stopped download must stop transferring at once. Coroutine
+     * cancellation cannot interrupt a blocked socket read, so cancel() severs
+     * the in-flight calls; without that this page would sit on its stalled
+     * connection until the server gave up.
+     */
+    @Test(timeout = 60_000)
+    fun cancel_cutsAStalledPageTransferAtOnce_andLeavesNoPartOfItOnDisk() {
+        pageCount = 1
+        // 1 KiB arrives, then the body stalls for longer than the cancel may take.
+        pageAnswer = { _, _ ->
+            image().apply { throttleBody(1024, 4_500, TimeUnit.MILLISECONDS) }
+        }
+        fun partFiles() = dir.listFiles().orEmpty().filter { it.name.endsWith(".tmp") }
+
+        val r = start()
+        awaitUntil(message = "the page transfer never started") { partFiles().isNotEmpty() }
+        worker.cancel()
+
+        awaitUntil(timeoutMs = 3_000, message = "the stalled transfer outlived the cancel") { partFiles().isEmpty() }
+        assertFalse("no page file from a cut transfer", pageFile(1).exists())
+        assertEquals("a cancelled worker reports no finish", 1L, r.done.count)
     }
 
     private companion object {

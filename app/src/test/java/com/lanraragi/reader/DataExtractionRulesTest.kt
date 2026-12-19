@@ -8,11 +8,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.xmlpull.v1.XmlPullParser
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Audit 2026-10-06b REL-01 / SEC-02: allowBackup="false" does not stop
@@ -32,11 +29,11 @@ class DataExtractionRulesTest {
         // Robolectric's package parser does not fill dataExtractionRulesRes and
         // the unit-test merged manifest lacks the app's <application> attributes,
         // so read the source manifest (Gradle runs unit tests in the module dir).
-        val app = sourceManifest().getElementsByTagName("application").item(0) as Element
-        assertEquals("@xml/data_extraction_rules", app.getAttributeNS(ANDROID_NS, "dataExtractionRules"))
-        assertEquals("false", app.getAttributeNS(ANDROID_NS, "allowBackup"))
+        val app = SourceManifest.document().getElementsByTagName("application").item(0) as Element
+        assertEquals("@xml/data_extraction_rules", app.android("dataExtractionRules"))
+        assertEquals("false", app.android("allowBackup"))
         // Still the switch for Android 11 and older, which ignore the rules file.
-        assertEquals("false", app.getAttributeNS(ANDROID_NS, "fullBackupContent"))
+        assertEquals("false", app.android("fullBackupContent"))
     }
 
     /**
@@ -46,15 +43,8 @@ class DataExtractionRulesTest {
      */
     @Test
     fun uninstallOffersToKeepAppData() {
-        val app = sourceManifest().getElementsByTagName("application").item(0) as Element
-        assertEquals("true", app.getAttributeNS(ANDROID_NS, "hasFragileUserData"))
-    }
-
-    private fun sourceManifest(): Document {
-        val file = File("src/main/AndroidManifest.xml")
-        assertTrue("run from the app module dir: ${file.absolutePath}", file.isFile)
-        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-        return factory.newDocumentBuilder().parse(file)
+        val app = SourceManifest.document().getElementsByTagName("application").item(0) as Element
+        assertEquals("true", app.android("hasFragileUserData"))
     }
 
     @Test
@@ -87,7 +77,6 @@ class DataExtractionRulesTest {
     }
 
     private companion object {
-        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
         val ALL_DOMAINS = listOf(
             "root", "file", "database", "sharedpref", "external",

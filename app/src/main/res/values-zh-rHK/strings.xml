@@ -1041,6 +1041,7 @@
     <string name="backup_done">備份已儲存</string>
     <string name="backup_failed">無法儲存備份</string>
     <string name="restore_invalid">此檔案不是 LR Reader 備份，或來自較新的版本</string>
+    <string name="restore_unreadable">無法讀取此檔案</string>
     <string name="restore_confirm_title">還原此備份？</string>
     <string name="restore_confirm_message">備份時間 %1$s：%2$d 個伺服器，%3$d 個檔案。\n\n備份會與本裝置的資料合併，不會刪除這裡的任何資料。備份不含 API 金鑰。完成後應用程式會重新啟動。</string>
     <string name="restore_action">還原</string>

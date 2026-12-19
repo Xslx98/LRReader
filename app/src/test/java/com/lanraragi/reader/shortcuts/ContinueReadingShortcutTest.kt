@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.HistoryRepository
 import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.withAppLock
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,11 +77,7 @@ class ContinueReadingShortcutTest {
 
     @Test
     fun publish_withAnAppLock_showsNoTitleOnTheLauncher() = runBlocking {
-        com.lanraragi.reader.server.SecureCredentialStore.initializeForTesting(
-            context.getSharedPreferences("shortcut_redact_test", Context.MODE_PRIVATE)
-        )
-        try {
-            com.lanraragi.reader.security.AppLockCredentials.setPattern("0123")
+        withAppLock(context) {
             val arcid = "f".repeat(40)
             historyRepository.putHistoryInfo(archive(arcid, 7L, "Private Book"))
 
@@ -90,8 +87,6 @@ class ContinueReadingShortcutTest {
             val generic = context.getString(com.lanraragi.reader.R.string.shortcut_continue_reading)
             assertEquals(generic, s.shortLabel.toString())
             assertEquals(generic, s.longLabel.toString())
-        } finally {
-            com.lanraragi.reader.server.SecureCredentialStore.clear()
         }
     }
 

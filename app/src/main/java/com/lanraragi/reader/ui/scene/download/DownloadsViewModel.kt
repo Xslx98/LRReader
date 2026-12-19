@@ -45,7 +45,6 @@ import com.lanraragi.reader.R
  * [DownloadsViewModel.downloadEvent] and dispatches via `when`.
  */
 sealed interface DownloadUiEvent {
-    data class Replaced(val newInfo: DownloadInfo, val oldInfo: DownloadInfo) : DownloadUiEvent
     data class LabelRenamed(val from: String, val to: String) : DownloadUiEvent
     data object LabelDeleted : DownloadUiEvent
     data object LabelsChanged : DownloadUiEvent
@@ -553,12 +552,6 @@ class DownloadsViewModel @JvmOverloads constructor(
     // -------------------------------------------------------------------------
     // DownloadInfoListener implementation → sealed event emission
     // -------------------------------------------------------------------------
-
-    override fun onReplace(newInfo: DownloadInfo, oldInfo: DownloadInfo) {
-        downloadDirCache.invalidate(oldInfo.arcid)
-        downloadDirCache.invalidate(newInfo.arcid)
-        _downloadEvent.trySend(DownloadUiEvent.Replaced(newInfo, oldInfo))
-    }
 
     override fun onChange() {
         _downloadEvent.trySend(DownloadUiEvent.LabelDeleted)

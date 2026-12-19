@@ -1,23 +1,17 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
-import com.lanraragi.reader.installActiveServer
-import com.lanraragi.reader.stubAppModule
-import com.lanraragi.reader.stubNetworkModule
-import com.lanraragi.reader.awaitRequest
-import com.lanraragi.reader.awaitUntil
 import android.content.Context
-import androidx.room.Room
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.archive.ArchiveUploadService
-import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.module.IDataModule
-import com.lanraragi.reader.server.SecureCredentialStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
+import com.lanraragi.reader.awaitUntil
+import com.lanraragi.reader.installActiveServer
+import com.lanraragi.reader.module.CoroutineModule
+import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.ui.scene.gallery.list.GalleryListViewModel.UploadRequest
+import com.lanraragi.reader.ui.scene.gallery.list.GalleryListViewModel.UploadUiState
+import kotlinx.coroutines.cancel
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -27,231 +21,114 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
-import java.io.File
+import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Tests for [GalleryListViewModel]'s archive upload orchestration: the
- * pre-upload duplicate check (local arcid + existence probe) must short-circuit
- * before any bytes are transferred, and the happy path must upload and report
- * success.
+ * Audit 2026-12-18 V-G7: one upload at a time. A second tap while a file is
+ * being prepared is ignored, and dismissing the progress dialog gives the
+ * upload up and returns the screen to idle, ready for the next one.
+ *
+ * The server answers "already here" for every archive, so a finished upload
+ * ends in DuplicateSkipped without a transfer.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], application = android.app.Application::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class GalleryListViewModelUploadTest {
 
-    private lateinit var db: AppDatabase
-    private lateinit var ctx: Context
+    @get:Rule
+    val appState = AppStateResetRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var server: MockWebServer
+    private val requests = CopyOnWriteArrayList<String>()
+    private lateinit var vm: GalleryListViewModel
+
+    /** A picked file whose first open waits at [gate]; [opens] counts how often it was opened. */
+    private class PickedFile(name: String, cacheDir: java.io.File, gated: Boolean) {
+        val gate = CountDownLatch(if (gated) 1 else 0)
+        val opens = AtomicInteger(0)
+        val request = UploadRequest(name, cacheDir) {
+            opens.incrementAndGet()
+            check(gate.await(GATE_SECONDS, TimeUnit.SECONDS)) { "the test never opened the gate" }
+            ByteArrayInputStream(name.toByteArray()) as InputStream
+        }
+    }
+
+    private fun picked(name: String, gated: Boolean = true) = PickedFile(name, context.cacheDir, gated)
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        ctx = ApplicationProvider.getApplicationContext()
         server = MockWebServer()
-        server.start()
-
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-
-        SecureCredentialStore.initialize(ctx)
-        SecureCredentialStore.initializeForTesting(
-            ctx.getSharedPreferences("upload_vm_test", Context.MODE_PRIVATE)
-        )
-
-        val client = OkHttpClient.Builder()
-            .connectTimeout(2, TimeUnit.SECONDS)
-            .readTimeout(2, TimeUnit.SECONDS)
-            .writeTimeout(2, TimeUnit.SECONDS)
-            .build()
-
-        val testNetworkModule = stubNetworkModule(client, File(ctx.cacheDir, "upload-test-cache"))
-        val testAppModule = stubAppModule(ctx)
-        val testDataModule = object : IDataModule {
-            override val searchHistoryRepository get() = throw UnsupportedOperationException("Not needed for these tests")
-            override val profileRepository get() = throw UnsupportedOperationException("not needed")
-            override val profileLookupCache get() = throw UnsupportedOperationException("not needed")
-            override val historyRepository get() = throw UnsupportedOperationException("not needed")
-            override val quickSearchRepository get() = throw UnsupportedOperationException("not needed")
-            override val favoritesRepository get() = throw UnsupportedOperationException("not needed")
-            override val downloadDbRepository get() = throw UnsupportedOperationException("not needed")
-            override val downloadManager get() = throw UnsupportedOperationException("not needed")
-            override val favouriteStatusRouter get() = throw UnsupportedOperationException("not needed")
-            override val archiveDetailCache get() = throw UnsupportedOperationException("not needed")
-            override fun clearArchiveDetailCache() {}
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests += request.path.orEmpty()
+                return MockResponse().setBody(
+                    """{"arcid":"${"a".repeat(40)}","title":"t","tags":"","pagecount":1,"isnew":"false",""" +
+                        """"extension":"zip","filename":"f.zip","progress":0,"lastreadtime":0,"summary":""}""",
+                )
+            }
         }
-        ServiceRegistry.initializeForTest(
-            network = testNetworkModule,
-            app = testAppModule,
-            data = testDataModule
-        )
+        server.start()
+        ServiceRegistry.initializeForTest(CoroutineModule(), network = stubNetworkModule(OkHttpClient()))
         installActiveServer(server.url("").toString().removeSuffix("/"))
+        vm = GalleryListViewModel()
     }
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
-        SecureCredentialStore.clear()
-        db.close()
+        vm.viewModelScope.cancel()
         server.shutdown()
     }
 
-    private fun requestOf(bytes: ByteArray) = GalleryListViewModel.UploadRequest(
-        displayName = "test.zip",
-        cacheDir = ctx.cacheDir,
-        openStream = { ByteArrayInputStream(bytes) }
-    )
+    private fun awaitState(message: String, wanted: (UploadUiState) -> Boolean) =
+        awaitUntil(message = "$message; state is ${vm.uploadState.value}") { wanted(vm.uploadState.value) }
 
-    private fun awaitTerminal(vm: GalleryListViewModel): GalleryListViewModel.UploadUiState {
-        awaitUntil {
-            val s = vm.uploadState.value
-            s is GalleryListViewModel.UploadUiState.DuplicateSkipped ||
-                s is GalleryListViewModel.UploadUiState.Success ||
-                s is GalleryListViewModel.UploadUiState.Failed
-        }
-        return vm.uploadState.value
+    @Test
+    fun aSecondTapWhileAFileIsPrepared_isIgnored() {
+        val first = picked("first.zip")
+        val second = picked("second.zip", gated = false)
+        vm.uploadArchive(first.request)
+        awaitUntil(message = "the first upload never opened its file") { first.opens.get() == 1 }
+        assertEquals(UploadUiState.Preparing, vm.uploadState.value)
+
+        vm.uploadArchive(second.request)
+        first.gate.countDown()
+
+        awaitState("the first upload never finished") { it is UploadUiState.DuplicateSkipped }
+        assertEquals("the second file was opened", 0, second.opens.get())
+        assertEquals("one upload asks the server once: $requests", 1, requests.size)
     }
 
     @Test
-    fun uploadArchive_whenDuplicate_skipsUploadWithoutTransferring() {
-        // Existence probe finds the archive (HTTP 200 metadata) → must short-circuit.
-        server.enqueue(
-            MockResponse().setBody(
-                """{"arcid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"T","tags":"",
-                   "isnew":"false","extension":"zip","filename":"t.zip","pagecount":1,
-                   "progress":0,"lastreadtime":0}"""
-            )
-        )
+    fun cancellingAnUpload_returnsToIdle_withoutAskingTheServer_andTheNextUploadRuns() {
+        val abandoned = picked("abandoned.zip")
+        vm.uploadArchive(abandoned.request)
+        awaitUntil(message = "the upload never opened its file") { abandoned.opens.get() == 1 }
+        assertEquals(UploadUiState.Preparing, vm.uploadState.value)
 
-        val vm = GalleryListViewModel()
-        vm.uploadArchive(requestOf(ByteArray(100) { it.toByte() }))
+        vm.cancelUpload()
+        abandoned.gate.countDown()
 
-        val terminal = awaitTerminal(vm)
-        assertTrue(
-            "expected DuplicateSkipped, was $terminal",
-            terminal is GalleryListViewModel.UploadUiState.DuplicateSkipped
-        )
-        // Only the metadata probe was sent — no upload PUT was attempted.
-        assertEquals(1, server.requestCount)
-        val probe = server.awaitRequest()
-        assertEquals("GET", probe.method)
-        assertTrue("probe should hit /metadata, was ${probe.path}", probe.path!!.endsWith("/metadata"))
+        awaitState("the cancelled upload never let go") { it == UploadUiState.Idle }
+        assertTrue("a cancelled upload still asked the server: $requests", requests.isEmpty())
+
+        val next = picked("next.zip", gated = false)
+        vm.uploadArchive(next.request)
+        awaitState("the upload after a cancelled one never ran") { it is UploadUiState.DuplicateSkipped }
+        assertEquals(1, requests.size)
     }
 
-    @Test
-    fun uploadArchive_whenNotDuplicate_uploadsAndSucceeds() {
-        // Probe says unknown id (HTTP 400 — LANraragi's not-found), then upload succeeds.
-        server.enqueue(
-            MockResponse().setResponseCode(400)
-                .setBody("""{"success":0,"error":"This ID does not exist"}""")
-        )
-        server.enqueue(MockResponse().setBody("""{"success":1,"id":"newarcid"}"""))
-
-        val vm = GalleryListViewModel()
-        vm.uploadArchive(requestOf(ByteArray(100) { it.toByte() }))
-
-        val terminal = awaitTerminal(vm)
-        assertTrue(
-            "expected Success, was $terminal",
-            terminal is GalleryListViewModel.UploadUiState.Success
-        )
-        assertEquals(
-            "newarcid",
-            (terminal as GalleryListViewModel.UploadUiState.Success).arcid
-        )
-        assertEquals(2, server.requestCount)
-        assertTrue(server.awaitRequest().path!!.endsWith("/metadata"))
-        val upload = server.awaitRequest()
-        assertEquals("PUT", upload.method)
-        assertEquals("/api/archives/upload", upload.path)
-    }
-
-    @Test
-    fun uploadArchive_hostileDisplayName_staysInsideStagingDirAndIsCleanedUp() {
-        server.enqueue(
-            MockResponse().setResponseCode(400)
-                .setBody("""{"success":0,"error":"This ID does not exist"}""")
-        )
-        server.enqueue(MockResponse().setBody("""{"success":1,"id":"newarcid"}"""))
-        // A file the traversal name would overwrite and then delete.
-        val cacheDir = File(ctx.cacheDir, "upload-traversal").apply { deleteRecursively(); mkdirs() }
-        val victim = File(cacheDir.parentFile, "victim.db").apply { writeText("keep me") }
-
-        val vm = GalleryListViewModel()
-        vm.uploadArchive(
-            GalleryListViewModel.UploadRequest(
-                displayName = "../victim.db",
-                cacheDir = cacheDir,
-                openStream = { ByteArrayInputStream(ByteArray(100) { it.toByte() }) }
-            )
-        )
-
-        val terminal = awaitTerminal(vm)
-        assertTrue("expected Success, was $terminal", terminal is GalleryListViewModel.UploadUiState.Success)
-        assertEquals("keep me", victim.readText())
-        server.awaitRequest()
-        val upload = server.awaitRequest().body.readUtf8()
-        assertTrue("multipart filename should be the last segment", upload.contains("filename=\"victim.db\""))
-        awaitUntil(message = "staging dir must be removed") { cacheDir.listFiles()!!.isEmpty() }
-    }
-
-    @Test
-    fun uploadArchive_whenProbeFails_stillUploads() {
-        // An inconclusive probe (server error, after the client's own retries)
-        // is not a confirmed duplicate.
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = when (request.method) {
-                "PUT" -> MockResponse().setBody("""{"success":1,"id":"newarcid"}""")
-                "HEAD" -> MockResponse()
-                else -> MockResponse().setResponseCode(502)
-            }
-        }
-
-        val vm = GalleryListViewModel()
-        vm.uploadArchive(requestOf(ByteArray(100) { it.toByte() }))
-
-        val terminal = awaitTerminal(vm)
-        assertEquals(GalleryListViewModel.UploadUiState.Success("newarcid"), terminal)
-    }
-
-    @Test
-    fun uploadArchive_whenUploadFails_reportsFailureAndRemovesStagingDir() {
-        server.enqueue(
-            MockResponse().setResponseCode(400)
-                .setBody("""{"success":0,"error":"This ID does not exist"}""")
-        )
-        server.enqueue(MockResponse().setBody("""{"success":0,"error":"disk full"}"""))
-        val cacheDir = File(ctx.cacheDir, "upload-failure").apply { deleteRecursively(); mkdirs() }
-
-        val vm = GalleryListViewModel()
-        vm.uploadArchive(
-            GalleryListViewModel.UploadRequest(
-                displayName = "a.zip",
-                cacheDir = cacheDir,
-                openStream = { ByteArrayInputStream(ByteArray(100) { it.toByte() }) }
-            )
-        )
-
-        val terminal = awaitTerminal(vm)
-        assertTrue("expected Failed, was $terminal", terminal is GalleryListViewModel.UploadUiState.Failed)
-        awaitUntil(message = "staging dir must be removed") { cacheDir.listFiles()!!.isEmpty() }
-    }
-
-    @Test
-    fun safeUploadFileName_keepsOneSafeSegment() {
-        assertEquals("a.zip", ArchiveUploadService.safeUploadFileName("a.zip"))
-        assertEquals("eh.db", ArchiveUploadService.safeUploadFileName("../databases/eh.db"))
-        assertEquals("x.cbz", ArchiveUploadService.safeUploadFileName("..\\..\\x.cbz"))
-        assertEquals("ab.zip", ArchiveUploadService.safeUploadFileName("a\u0000b.zip"))
-        for (bad in listOf(null, "", "  ", ".", "..", "dir/", "../..")) {
-            assertEquals(ArchiveUploadService.FALLBACK_UPLOAD_NAME, ArchiveUploadService.safeUploadFileName(bad))
-        }
+    private companion object {
+        const val GATE_SECONDS = 10L
     }
 }

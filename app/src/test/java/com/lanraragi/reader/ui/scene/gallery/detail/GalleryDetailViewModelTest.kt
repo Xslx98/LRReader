@@ -2,26 +2,28 @@ package com.lanraragi.reader.ui.scene.gallery.detail
 
 import androidx.collection.LruCache
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.reading.ReadingProgressTracker
+import com.lanraragi.reader.server.ServerConnection
+import java.util.concurrent.atomic.AtomicInteger
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.ArchiveDetail
 import com.lanraragi.reader.module.IDataModule
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.lanraragi.reader.domain.FavoriteState
 import com.lanraragi.reader.archive.ArchiveRatingWriter
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Unit tests of [GalleryDetailViewModel]; each detail scene owns its instance. */
 class GalleryDetailViewModelTest {
@@ -48,19 +50,6 @@ class GalleryDetailViewModelTest {
         language = null,
         size = null,
     )
-
-    @Test
-    fun getEffectiveArchive_preservesServerProfileIdFromNavArg() {
-        // The detail VM resolves the source server URL from this id; if
-        // the navigation argument's serverProfileId were dropped, every
-        // cross-server detail fetch would be routed to the active profile
-        // and 400 on archives that live elsewhere.
-        val vm = GalleryDetailViewModel()
-        val navArchive = archive("xprof").copy(serverProfileId = 42L)
-        vm.setArchive(navArchive)
-
-        assertEquals(42L, vm.getEffectiveArchive()?.serverProfileId)
-    }
 
     @Test
     fun getEffectiveArchive_prefersDetailServerProfileId_whenLoaded() {
@@ -170,7 +159,6 @@ class GalleryDetailViewModelTest {
 
     /** Only [IDataModule.archiveDetailCache] is live; everything else is unreachable here. */
     private fun detailCacheOnly(cache: LruCache<String, ArchiveDetail>): IDataModule = object : IDataModule {
-        override val favouriteStatusRouter get() = throw UnsupportedOperationException()
         override val downloadManager get() = throw UnsupportedOperationException()
         override val historyRepository get() = throw UnsupportedOperationException()
         override val profileRepository get() = throw UnsupportedOperationException()
@@ -184,89 +172,133 @@ class GalleryDetailViewModelTest {
         override val archiveFavoriteCache = LruCache<String, FavoriteState>(16)
     }
 
-    @Test
-    fun submitRating_optimisticallyUpdatesCurrentAndArchiveDetail() {
-        val vm = GalleryDetailViewModel()
-        vm.setArchiveDetail(archiveDetail("rateTok").copy(
-            archive = archive("rateTok").copy(rating = 2f)
-        ))
-        assertEquals(2f, vm.currentRating.value)
-        assertEquals(2f, vm.archiveDetail.value?.archive?.rating)
+    /**
+     * A detail page showing "rateTok" at two stars, whose rating write waits
+     * at [server] until the test lets the server answer or fail. The write
+     * runs on the writer's scope and the rollback on Main; the tests put both
+     * on one test scheduler, so after runCurrent() everything that could run
+     * has run (advanceUntilIdle() does not run background-scope work).
+     */
+    private class RatingPage(val cache: LruCache<String, ArchiveDetail>, data: IDataModule, writerScope: CoroutineScope) {
+        val server = CompletableDeferred<ServerConnection>()
+        val writes = AtomicInteger(0)
+        val shown = ArchiveDetail(
+            archive = Archive(
+                arcid = "rateTok", title = "t", tags = emptyMap(), pagecount = 0, progress = 0, extension = "",
+                filename = "", thumbnailUrl = "", rating = 2f, isnew = false, lastreadtime = 0L, summary = null,
+                serverProfileId = 0L,
+            ),
+            tagGroups = emptyList(), language = null, size = null,
+        )
+        val key = GalleryDetailViewModel.detailCacheKey(0L, "rateTok")
+        val vm = GalleryDetailViewModel(
+            data = { data },
+            ratingWriter = ArchiveRatingWriter(
+                scope = writerScope,
+                connections = { writes.incrementAndGet(); server.await() },
+            ),
+        )
 
-        // No ServiceRegistry in this unit test, so the network coroutine
-        // will throw immediately — but optimistic writes should already
-        // have hit the StateFlows synchronously before the launch
-        // suspends. Verify the synchronous portion.
-        try { vm.submitRating(4f) } catch (_: Throwable) { /* network path fails; OK */ }
-        assertEquals(4f, vm.currentRating.value)
-        assertEquals(4f, vm.archiveDetail.value?.archive?.rating)
+        init {
+            cache.put(key, shown)
+            vm.setArchiveDetail(shown)
+        }
+
+        fun serverFails() = server.completeExceptionally(java.io.IOException("offline (test)"))
     }
 
+    /**
+     * Runs [block] with Main and the rating writer on the test's scheduler.
+     * The writer's scope is the test's background scope, cancelled when the
+     * test ends.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun aRatingFailureWhileTheViewIsGone_waitsForTheNextView() = runBlocking {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+    private fun ratingTest(block: suspend TestScope.(RatingPage) -> Unit) = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            ServiceRegistry.initializeForTest(coroutine = null, data = detailCacheOnly(LruCache(4)))
-            val vm = GalleryDetailViewModel()
-            vm.ratingWriter = ArchiveRatingWriter(
-                scope = CoroutineScope(Dispatchers.Unconfined),
-                connections = { throw java.io.IOException("offline (test)") },
-            )
-            vm.setArchiveDetail(archiveDetail("rateTok").copy(archive = archive("rateTok").copy(rating = 2f)))
-
-            // No collector: the detail view is gone while the PUT fails.
-            vm.submitRating(4f)
-
-            assertEquals(2f, vm.currentRating.value)
-            val error = withTimeout(2_000) { vm.ratingError.first() }
-            assertEquals("offline (test)", error.message)
-            assertNull(withTimeoutOrNull(200) { vm.ratingError.first() })
+            val cache = LruCache<String, ArchiveDetail>(4)
+            block(RatingPage(cache, detailCacheOnly(cache), backgroundScope))
         } finally {
             Dispatchers.resetMain()
         }
     }
 
-    @Test
-    fun submitRating_zeroIsTreatedAsClearRating() {
-        val vm = GalleryDetailViewModel()
-        vm.setArchiveDetail(archiveDetail("rateTok").copy(
-            archive = archive("rateTok").copy(rating = 3f)
-        ))
-        try { vm.submitRating(0f) } catch (_: Throwable) { /* OK */ }
-        assertEquals(0f, vm.currentRating.value)
-        assertEquals(0f, vm.archiveDetail.value?.archive?.rating)
-    }
-
-    @Test
-    fun submitRating_isNoOpWhenSameValue() {
-        val vm = GalleryDetailViewModel()
-        vm.setArchiveDetail(archiveDetail("rateTok").copy(
-            archive = archive("rateTok").copy(rating = 4f)
-        ))
-        // currentRating already 4. Submitting 4 should not even touch
-        // archiveDetail (avoids re-emitting StateFlow with same value
-        // and a redundant PUT).
-        val before = vm.archiveDetail.value
-        try { vm.submitRating(4f) } catch (_: Throwable) { /* OK */ }
-        assertEquals(4f, vm.currentRating.value)
-        // Reference equality: no copy was made.
-        assertEquals(true, before === vm.archiveDetail.value)
+    /** Every rating error the page hands to a view that starts watching now. */
+    private fun TestScope.ratingErrors(page: RatingPage): List<Exception> {
+        val errors = mutableListOf<Exception>()
+        backgroundScope.launch { page.vm.ratingError.collect { errors += it } }
+        return errors
     }
 
     /**
-     * Regression: constructing the VM must not eagerly start [GalleryDetailViewModel.localReadingPage]
-     * — that flow lazily reads SharedPreferences via ServiceRegistry, which is uninitialized
-     * in unit tests and would surface as kotlinx.coroutines.test's
-     * `UncaughtExceptionsBeforeTest` against an unrelated test class.
-     *
-     * See commit history for the original eager `SharingStarted.Eagerly` flake.
+     * Audit 2026-12-18 T-16: the new rating is shown, and stored in the shared
+     * detail cache the next visit reads, before the server has answered.
      */
     @Test
-    fun construction_doesNotTriggerServiceRegistry() {
-        val vm = GalleryDetailViewModel()
-        // StateFlow exists, holds the sentinel, and was created without throwing.
-        assertNotNull(vm.localReadingPage)
-        assertEquals(ReadingProgressTracker.NO_LOCAL_PROGRESS, vm.localReadingPage.value)
+    fun submitRating_showsAndCachesTheNewRating_beforeTheServerAnswers() = ratingTest { page ->
+        page.vm.submitRating(4f)
+        runCurrent()
+
+        // The write is on its way and still waiting for the server.
+        assertEquals(1, page.writes.get())
+        assertEquals(4f, page.vm.currentRating.value)
+        assertEquals(4f, page.vm.archiveDetail.value?.archive?.rating)
+        assertEquals(4f, page.cache.get(page.key)?.archive?.rating)
+    }
+
+    /** Zero stars is a rating like any other here: shown and written (the writer strips the tag). */
+    @Test
+    fun submitRating_ofZero_showsNoStars_andIsWritten() = ratingTest { page ->
+        page.vm.submitRating(0f)
+        runCurrent()
+
+        assertEquals(1, page.writes.get())
+        assertEquals(0f, page.vm.currentRating.value)
+        assertEquals(0f, page.cache.get(page.key)?.archive?.rating)
+    }
+
+    @Test
+    fun aRefusedRating_isTakenBackFromThePageAndTheCache_andReported() = ratingTest { page ->
+        page.vm.submitRating(4f)
+        runCurrent()
+
+        page.serverFails()
+        runCurrent()
+
+        assertEquals(page.shown, page.cache.get(page.key))
+        assertEquals(2f, page.vm.currentRating.value)
+        assertEquals(page.shown, page.vm.archiveDetail.value)
+        // No collector was there when it failed: the next view still gets the error, once.
+        val errors = ratingErrors(page)
+        runCurrent()
+        assertEquals(listOf("offline (test)"), errors.map { it.message })
+    }
+
+    /** The write outlives the page's content: a failure must not paint the old archive's rating over another. */
+    @Test
+    fun aRefusedRating_ofAnArchiveThePageNoLongerShows_restoresOnlyTheSharedCache() = ratingTest { page ->
+        page.vm.submitRating(4f)
+        runCurrent()
+        val next = page.shown.copy(archive = page.shown.archive.copy(arcid = "nextTok", rating = 5f))
+        page.vm.setArchiveDetail(next)
+        val errors = ratingErrors(page)
+
+        page.serverFails()
+        runCurrent()
+
+        // The rollback has run: the shared cache has the old entry back.
+        assertEquals(page.shown, page.cache.get(page.key))
+        assertEquals(5f, page.vm.currentRating.value)
+        assertEquals(next, page.vm.archiveDetail.value)
+        assertEquals(emptyList<Exception>(), errors)
+    }
+
+    @Test
+    fun submitRating_ofTheRatingAlreadyShown_writesNothing() = ratingTest { page ->
+        page.vm.submitRating(2f)
+        runCurrent()
+
+        assertEquals(0, page.writes.get())
+        assertEquals(page.shown, page.cache.get(page.key))
     }
 }

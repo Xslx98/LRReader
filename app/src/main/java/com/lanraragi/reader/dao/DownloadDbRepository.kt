@@ -523,27 +523,43 @@ class DownloadDbRepository(
         return raw
     }
 
-    suspend fun updateDownloadLabel(raw: DownloadLabel) {
-        downloadDao.updateLabel(raw)
+    /**
+     * Renames one label and leaves its TIME alone: the caller's copy of the
+     * row can hold a time from before a reorder, and writing that back
+     * would undo the reorder.
+     */
+    suspend fun renameDownloadLabel(id: Long, label: String) {
+        downloadDao.renameLabel(id, label)
     }
 
+    /**
+     * Moves the label at [fromPosition] of the label list to [toPosition].
+     * TIME is the order column: the labels' TIME values are handed out
+     * again in the new order, each raised just enough to come after the one
+     * before it. Labels with distinct times keep the same set of values;
+     * labels that shared a time (made in the same millisecond, where a
+     * rotation of equal values changed nothing) get distinct ones. All in
+     * one transaction.
+     */
     suspend fun moveDownloadLabel(fromPosition: Int, toPosition: Int) {
         if (fromPosition == toPosition) return
-        val reverse = fromPosition > toPosition
-        val offset = if (reverse) toPosition else fromPosition
-        val limit = if (reverse) fromPosition - toPosition + 1 else toPosition - fromPosition + 1
-        val list = downloadDao.getLabelsRange(offset, limit)
-        val step = if (reverse) 1 else -1
-        val start = if (reverse) limit - 1 else 0
-        val end = if (reverse) 0 else limit - 1
-        val toTime = list[end].time
-        var i = end
-        while (if (reverse) i < start else i > start) {
-            list[i].time = list[i + step].time
-            i += step
+        database.withTransaction {
+            val labels = downloadDao.getAllDownloadLabels().toMutableList()
+            if (fromPosition !in labels.indices || toPosition !in labels.indices) return@withTransaction
+            val times = labels.map { it.time }
+            labels.add(toPosition, labels.removeAt(fromPosition))
+            var previous = Long.MIN_VALUE
+            val changed = ArrayList<DownloadLabel>()
+            for ((i, label) in labels.withIndex()) {
+                val time = if (i == 0) times[0] else maxOf(times[i], previous + 1)
+                previous = time
+                if (label.time != time) {
+                    label.time = time
+                    changed.add(label)
+                }
+            }
+            if (changed.isNotEmpty()) downloadDao.updateLabels(changed)
         }
-        list[start].time = toTime
-        downloadDao.updateLabels(list)
     }
 
     suspend fun removeDownloadLabel(raw: DownloadLabel) {

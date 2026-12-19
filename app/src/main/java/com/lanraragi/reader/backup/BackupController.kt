@@ -19,8 +19,11 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.diagnostics.Analytics
+import com.lanraragi.reader.diagnostics.Crash
 import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.settings.DownloadSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,8 +94,16 @@ class BackupController(private val fragment: Fragment) {
                 val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
                 out.use { BackupCodec.write(backup, it) }
                 true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IOException) {
                 Log.e(TAG, "Backup export failed", e)
+                false
+            } catch (e: Exception) {
+                // A revoked grant is a SecurityException and the snapshot can fail in
+                // SQLite: either used to end the job without telling the user.
+                Log.e(TAG, "Backup export failed", e)
+                recordFailure(e)
                 false
             }
             withContext(Dispatchers.Main) {
@@ -163,27 +174,33 @@ class BackupController(private val fragment: Fragment) {
         fun restoreSession(app: Context): RestoreSession = shared ?: RestoreSession(
             scope = ServiceRegistry.coroutineModule.applicationScope,
             io = ServiceRegistry.coroutineModule.ioDispatcher,
-            restoreBackup = { backup -> restoreFrom(app, backup) },
+            // Failures are the session's: it knows what to tell the user and whether to restart.
+            restoreBackup = { backup -> importer(app).restore(backup) },
             isAppInForeground = {
                 ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             },
             restartApp = { (app as? LRReaderApplication)?.restart() },
             endProcess = { Process.killProcess(Process.myPid()) },
             notify = { messageId -> Toast.makeText(app, messageId, Toast.LENGTH_LONG).show() },
+            recordFailure = ::recordFailure,
         ).also { shared = it }
 
-        private fun readBackupFile(app: Context, uri: Uri): LrrBackup? = try {
-            app.contentResolver.openInputStream(uri)?.use { BackupCodec.read(it) }
-        } catch (e: IOException) {
-            Log.e(TAG, "Backup file unreadable", e)
-            null
+        /** A failure nobody expected: kept like one the coroutine scope's handler caught. */
+        private fun recordFailure(failure: Throwable) {
+            Analytics.recordException(failure)
+            Crash.saveNonFatal(failure)
         }
 
-        private suspend fun restoreFrom(app: Context, backup: LrrBackup): BackupImporter.Result? = try {
-            importer(app).restore(backup)
-        } catch (e: Exception) {
-            // The database part is one transaction: a failure leaves it unchanged.
-            Log.e(TAG, "Restore failed", e)
+        /**
+         * @return null for a file that was read and is not a backup this version
+         *   takes; a file that could not be read at all throws, and the session
+         *   tells the two apart for the user
+         */
+        private fun readBackupFile(app: Context, uri: Uri): LrrBackup? = try {
+            val input = app.contentResolver.openInputStream(uri) ?: throw IOException("No input stream")
+            input.use { BackupCodec.read(it) }
+        } catch (e: BackupFormatException) {
+            Log.e(TAG, "Not a backup file", e)
             null
         }
 

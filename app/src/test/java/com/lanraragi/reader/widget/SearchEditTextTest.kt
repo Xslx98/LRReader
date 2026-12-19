@@ -2,10 +2,11 @@ package com.lanraragi.reader.widget
 
 import android.view.MotionEvent
 import androidx.test.core.app.ApplicationProvider
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 class SearchEditTextTest {
@@ -24,7 +25,7 @@ class SearchEditTextTest {
 
         view.performClick()
 
-        assertTrue(listener.clicks >= 1)
+        assertEquals(1, listener.clicks)
     }
 
     @Test
@@ -39,7 +40,10 @@ class SearchEditTextTest {
         view.onTouchEvent(up)
         down.recycle()
         up.recycle()
+        ShadowLooper.idleMainLooper()
 
-        assertTrue(listener.clicks >= 1)
+        // The view is not focused: the tap takes focus and View itself reports
+        // no click, so the explicit dispatch is the only one.
+        assertEquals(1, listener.clicks)
     }
 }

@@ -12,6 +12,7 @@ import com.lanraragi.reader.containedTestScope
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.dao.ProfileRepository
 import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.resolving
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -182,11 +183,7 @@ class InterceptorProfilePathTest {
     @Test
     fun cleartext_wanProfileWithConsent_passes() {
         addProfile("http://lrr.example.com:$port", key = null, allowCleartext = true)
-        val reachingTheMock = cleartextClient.newBuilder()
-            .dns(object : okhttp3.Dns {
-                override fun lookup(hostname: String) = listOf(java.net.InetAddress.getByName(host))
-            })
-            .build()
+        val reachingTheMock = cleartextClient.resolving(address = host)
 
         sendThroughMock(reachingTheMock, "http://lrr.example.com:$port/api/info")
 

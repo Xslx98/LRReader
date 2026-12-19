@@ -8,7 +8,6 @@ import com.lanraragi.reader.download.DownloadManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Arrays
 import com.lanraragi.reader.dao.DownloadState
 
 class DownloadListInfosExecutor {
@@ -41,18 +40,9 @@ class DownloadListInfosExecutor {
                 R.id.waiting -> filterDownloadState(DownloadState.WAIT)
                 R.id.downloading -> filterDownloadState(DownloadState.DOWNLOAD)
                 R.id.failed -> filterDownloadState(DownloadState.FAILED)
-                R.id.sort_by_gallery_id_asc,
-                R.id.sort_by_gallery_id_desc,
-                R.id.sort_by_create_time_asc,
-                R.id.sort_by_create_time_desc,
-                R.id.sort_by_rating_asc,
-                R.id.sort_by_rating_desc,
-                R.id.sort_by_name_asc,
-                R.id.sort_by_name_desc,
-                R.id.sort_by_file_size_asc,
-                R.id.sort_by_file_size_desc -> sortByType(id)
                 R.id.all, R.id.sort_by_default -> mList
-                else -> mList
+                // ORDERS is the one list of the sort items.
+                else -> ORDERS[id]?.let { sorted(id, it) } ?: mList
             }
 
             withContext(Dispatchers.Main) {
@@ -61,41 +51,24 @@ class DownloadListInfosExecutor {
         }
     }
 
-    private suspend fun sortByType(type: Int): List<DownloadInfo> {
+    /**
+     * The list in [order], the order of menu item [id]. Rows with equal keys
+     * keep their order in the list (the sort is stable), in both directions.
+     */
+    private suspend fun sorted(id: Int, order: Comparator<DownloadInfo>): List<DownloadInfo> {
         if (mList == null) {
             return ArrayList()
         }
-        val arr = mList.toTypedArray()
-
+        // One copy up front: measuring sizes suspends, and the caller's list
+        // must not be walked across that.
+        val rows = mList.toList()
         // If sorting by file size, calculate all file sizes first
-        if (type == R.id.sort_by_file_size_asc || type == R.id.sort_by_file_size_desc) {
-            for (info in arr) {
+        if (id == R.id.sort_by_file_size_asc || id == R.id.sort_by_file_size_desc) {
+            for (info in rows) {
                 info.fileSize = DownloadStorageUsage.sizeOf(DownloadStorageUsage.Target.of(info))
             }
         }
-
-        val n = arr.size
-        // Sub-array sizes are 1, 2, 4, 8...
-        var i = 1
-        while (i < n) {
-            // Partition the array
-            var left = 0
-            var mid = left + i - 1
-            var right = mid + i
-            // Merge in pairs of sub-arrays of size i
-            while (right < n) {
-                merge(arr, left, mid, right, type)
-                left = right + 1
-                mid = left + i - 1
-                right = mid + i
-            }
-            // Handle remaining unmerged portions
-            if (left < n && mid < n) {
-                merge(arr, left, mid, n - 1, type)
-            }
-            i += i
-        }
-        return Arrays.asList(*arr)
+        return rows.sortedWith(order)
     }
 
     private fun filterDownloadState(state: DownloadState): List<DownloadInfo> {
@@ -103,7 +76,7 @@ class DownloadListInfosExecutor {
         if (mList == null) {
             return list
         }
-        for (info in mList) {
+        for (info in mList.toList()) {
             if (info.state == state) {
                 list.add(info)
             }
@@ -112,84 +85,21 @@ class DownloadListInfosExecutor {
     }
 
     companion object {
-        // Merge function: merge two sorted arrays
-        // arr[left..mid] represents one array, arr[mid+1..right] represents another
-        private fun merge(arr: Array<DownloadInfo>, left: Int, mid: Int, right: Int, sortType: Int) {
-            val a = Array<DownloadInfo?>(right - left + 1) { null }
-            var i = left
-            var j = mid + 1
-            var k = 0
-            while (i <= mid && j <= right) {
-                when (sortType) {
-                    R.id.sort_by_gallery_id_asc -> {
-                        val cmp = (arr[i].arcid ?: "").compareTo(arr[j].arcid ?: "")
-                        if (cmp <= 0) a[k++] = arr[i++] else a[k++] = arr[j++]
-                    }
-                    R.id.sort_by_gallery_id_desc -> {
-                        val cmp = (arr[i].arcid ?: "").compareTo(arr[j].arcid ?: "")
-                        if (cmp >= 0) a[k++] = arr[i++] else a[k++] = arr[j++]
-                    }
-                    R.id.sort_by_create_time_asc -> {
-                        if (arr[i].time < arr[j].time) a[k++] = arr[i++] else a[k++] = arr[j++]
-                    }
-                    R.id.sort_by_create_time_desc -> {
-                        if (arr[i].time > arr[j].time) a[k++] = arr[i++] else a[k++] = arr[j++]
-                    }
-                    R.id.sort_by_rating_asc -> {
-                        if (arr[i].rating < arr[j].rating) a[k++] = arr[i++] else a[k++] = arr[j++]
-                    }
-                    R.id.sort_by_rating_desc -> {
-                        if (arr[i].rating > arr[j].rating) a[k++] = arr[i++] else a[k++] = arr[j++]
-                    }
-                    R.id.sort_by_name_asc -> {
-                        val titleI = arr[i].title
-                        val titleJ = arr[j].title
-                        when {
-                            titleI == null && titleJ == null -> a[k++] = arr[i++]
-                            titleI == null -> a[k++] = arr[j++]
-                            titleJ == null -> a[k++] = arr[i++]
-                            titleI.compareTo(titleJ, ignoreCase = true) < 0 -> a[k++] = arr[i++]
-                            else -> a[k++] = arr[j++]
-                        }
-                    }
-                    R.id.sort_by_name_desc -> {
-                        val titleI = arr[i].title
-                        val titleJ = arr[j].title
-                        when {
-                            titleI == null && titleJ == null -> a[k++] = arr[i++]
-                            titleI == null -> a[k++] = arr[j++]
-                            titleJ == null -> a[k++] = arr[i++]
-                            titleI.compareTo(titleJ, ignoreCase = true) > 0 -> a[k++] = arr[i++]
-                            else -> a[k++] = arr[j++]
-                        }
-                    }
-                    R.id.sort_by_file_size_asc -> {
-                        when {
-                            arr[i].fileSize < 0 && arr[j].fileSize < 0 -> a[k++] = arr[i++]
-                            arr[i].fileSize < 0 -> a[k++] = arr[j++]
-                            arr[j].fileSize < 0 -> a[k++] = arr[i++]
-                            arr[i].fileSize < arr[j].fileSize -> a[k++] = arr[i++]
-                            else -> a[k++] = arr[j++]
-                        }
-                    }
-                    R.id.sort_by_file_size_desc -> {
-                        when {
-                            arr[i].fileSize < 0 && arr[j].fileSize < 0 -> a[k++] = arr[i++]
-                            arr[i].fileSize < 0 -> a[k++] = arr[j++]
-                            arr[j].fileSize < 0 -> a[k++] = arr[i++]
-                            arr[i].fileSize > arr[j].fileSize -> a[k++] = arr[i++]
-                            else -> a[k++] = arr[j++]
-                        }
-                    }
-                }
-            }
-            while (i <= mid) a[k++] = arr[i++]
-            while (j <= right) a[k++] = arr[j++]
-            // Copy temp array back to original
-            var idx = left
-            for (x in 0 until k) {
-                arr[idx++] = a[x]!!
-            }
-        }
+        /** Rows without a title come last whichever way the names run. */
+        private val untitledLast = compareBy<DownloadInfo> { it.title == null }
+
+        private val ORDERS: Map<Int, Comparator<DownloadInfo>> = mapOf(
+            R.id.sort_by_gallery_id_asc to compareBy { it.arcid.orEmpty() },
+            R.id.sort_by_gallery_id_desc to compareByDescending { it.arcid.orEmpty() },
+            R.id.sort_by_create_time_asc to compareBy { it.time },
+            R.id.sort_by_create_time_desc to compareByDescending { it.time },
+            R.id.sort_by_rating_asc to compareBy { it.rating },
+            R.id.sort_by_rating_desc to compareByDescending { it.rating },
+            R.id.sort_by_name_asc to untitledLast.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title.orEmpty() },
+            R.id.sort_by_name_desc to
+                untitledLast.thenByDescending(String.CASE_INSENSITIVE_ORDER) { it.title.orEmpty() },
+            R.id.sort_by_file_size_asc to compareBy { it.fileSize },
+            R.id.sort_by_file_size_desc to compareByDescending { it.fileSize },
+        )
     }
 }

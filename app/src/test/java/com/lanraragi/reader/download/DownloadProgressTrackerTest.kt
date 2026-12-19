@@ -83,7 +83,7 @@ class DownloadProgressTrackerTest {
         tracker.clear("abc")
         yield()
         job.cancel()
-        // initial empty emission + 3 changes
-        assert(emissions.size >= 4) { "expected >=4 emissions, got ${emissions.size}: $emissions" }
+        // The empty start, then one emission per change.
+        assertEquals(listOf(null, 10L, 20L, null), emissions.map { it["abc"]?.speed })
     }
 }

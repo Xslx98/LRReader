@@ -6,16 +6,15 @@ import android.graphics.drawable.BitmapDrawable
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.lang.reflect.Proxy
 
 /**
  * Audit 2026-10-06 N3: a decoded page bigger than the whole reader cache
@@ -26,17 +25,6 @@ import java.lang.reflect.Proxy
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = android.app.Application::class)
 class GalleryProviderOversizedPageTest {
-
-    private class TestProvider(cacheMaxBytes: Int) : GalleryProvider(cacheMaxBytes) {
-        val requested = mutableListOf<Int>()
-        override fun size(): Int = 10
-        override fun onRequest(index: Int) {
-            requested += index
-        }
-        override fun onForceRequest(index: Int) = Unit
-        override fun onCancelRequest(index: Int) = Unit
-        override fun getError(): String? = null
-    }
 
     private class RecordingListener : GalleryProvider.Listener {
         val succeeded = mutableListOf<Pair<Int, ImageWrapper>>()
@@ -50,37 +38,27 @@ class GalleryProviderOversizedPageTest {
         override fun onDataChanged(index: Int) = Unit
     }
 
-    /** GLRoot whose idle listeners run immediately on the calling thread. */
-    private fun immediateGlRoot(): GLRoot =
-        Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
-            if (method.name == "addOnGLIdleListener") {
-                (args!![0] as GLRoot.OnGLIdleListener).onGLIdle(null, false)
-            }
-            null
-        } as GLRoot
-
     @Before
     fun setUp() {
         Image.screenWidth = 1080
         Image.screenHeight = 1920
     }
 
-    private fun image(side: Int): Image {
-        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        val image = Image.decode(BitmapDrawable(Resources.getSystem(), bitmap), hardware = false)
-        assertNotNull(image)
-        return image!!
+    @After
+    fun forgetTheScreen() {
+        Image.screenWidth = 0
+        Image.screenHeight = 0
     }
 
     @Test
     fun `page bigger than the cache budget is delivered alive and not cached`() {
         val pageBytes = 100 * 100 * 4
-        val provider = TestProvider(cacheMaxBytes = pageBytes - 1)
+        val provider = StubGalleryProvider(10, cacheMaxBytes = pageBytes - 1)
         val listener = RecordingListener()
         provider.setListener(listener)
         provider.setGLRoot(immediateGlRoot())
 
-        provider.notifyPageSucceed(3, image(100))
+        provider.notifyPageSucceed(3, pageImage(100, 100))
 
         assertEquals(1, listener.succeeded.size)
         val (index, wrapper) = listener.succeeded.single()
@@ -96,12 +74,12 @@ class GalleryProviderOversizedPageTest {
 
     @Test
     fun `page within the budget stays cached`() {
-        val provider = TestProvider(cacheMaxBytes = 100 * 100 * 4)
+        val provider = StubGalleryProvider(10, cacheMaxBytes = 100 * 100 * 4)
         val listener = RecordingListener()
         provider.setListener(listener)
         provider.setGLRoot(immediateGlRoot())
 
-        provider.notifyPageSucceed(1, image(100))
+        provider.notifyPageSucceed(1, pageImage(100, 100))
 
         val wrapper = listener.succeeded.single().second
         assertFalse(wrapper.isUncached)
@@ -121,7 +99,7 @@ class GalleryProviderOversizedPageTest {
         assertEquals(bitmap.allocationByteCount + 100 * 100 * 4, page.byteCount)
 
         // A budget that holds an ARGB_8888 page of the same size refuses it.
-        val provider = TestProvider(cacheMaxBytes = 100 * 100 * 4)
+        val provider = StubGalleryProvider(10, cacheMaxBytes = 100 * 100 * 4)
         val listener = RecordingListener()
         provider.setListener(listener)
         provider.setGLRoot(immediateGlRoot())
@@ -132,14 +110,14 @@ class GalleryProviderOversizedPageTest {
 
     @Test
     fun `argb8888 page is charged four bytes per pixel`() {
-        assertEquals(100 * 100 * 4, image(100).byteCount)
+        assertEquals(100 * 100 * 4, pageImage(100, 100).byteCount)
     }
 
     @Test
     fun `oversized page dropped during teardown is released`() {
-        val provider = TestProvider(cacheMaxBytes = 16)
+        val provider = StubGalleryProvider(10, cacheMaxBytes = 16)
         // No listener / GLRoot: the provider is being torn down.
-        val page = image(100)
+        val page = pageImage(100, 100)
         provider.notifyPageSucceed(0, page)
         assertFalse(provider.hasCache(0))
         assertTrue("nobody owns the dropped page, so it must be recycled", page.isRecycled)

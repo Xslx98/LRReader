@@ -40,9 +40,8 @@ object DownloadDirs {
     private const val TAG = "DownloadDirs"
 
     /** Process-wide: its mutex is what makes pointer allocation atomic. */
-    private val allocator by lazy {
-        DownloadDirAllocator(ServiceRegistry.dataModule.downloadDbRepository, ::resolveRootDir)
-    }
+    private val allocator =
+        DownloadDirAllocator({ ServiceRegistry.dataModule.downloadDbRepository }, ::resolveRootDir)
 
     /**
      * The download directory [arcid]'s `DOWNLOAD_DIRNAME` pointer names, or
