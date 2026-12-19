@@ -1,33 +1,19 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.stubNetworkModule
-import androidx.core.content.IntentCompat
-import kotlinx.coroutines.Dispatchers
-import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.module.CoroutineModule
-import com.lanraragi.reader.module.NetworkMonitor
-import com.lanraragi.reader.module.INetworkModule
-import com.lanraragi.reader.dao.DownloadDbRepository
-import com.lanraragi.reader.inMemoryAppDatabase
-import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.scene.Announcer
 import com.lanraragi.reader.AppStateResetRule
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.appwidget.ContinueReadingWidget
 import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.dao.AppDatabase
-import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.dao.ProfileRepository
-import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.inMemoryAppDatabase
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
-import com.lanraragi.reader.stubDataModule
+import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.ui.scene.gallery.list.GalleryListScene
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -50,9 +36,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  * The consumer of the continue-reading deep link the widget and the launcher
  * shortcut send ([ContinueReadingWidget.continueIntent]): [MainIntentRouter]
  * hands the archive and its profile to [ContinueReadingLauncher] and still
- * builds the default scene stack underneath. The launcher's own outcomes
- * (stale target, tank) are covered by its test; here the reader it opens
- * shows which archive of which profile it was handed.
+ * builds the default scene stack underneath. What the launcher does with a
+ * target (the reader it opens, a stale target, a tank) is its own test's;
+ * here the reader's archive only tells which history row the router asked
+ * for. The link arriving over the lock screen is MainActivityGateDeepLinkTest's.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -61,12 +48,10 @@ class MainIntentRouterContinueReadingTest {
     @get:Rule val appState = AppStateResetRule()
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private lateinit var db: AppDatabase
+    private lateinit var fixture: ContinueReadingFixture
     private lateinit var activity: AppCompatActivity
     private lateinit var router: MainIntentRouter
     private val started = ArrayList<Announcer>()
-
-    private lateinit var history: HistoryRepository
 
     /** Bind arguments of every query Room ran. */
     private val queryArgs = CopyOnWriteArrayList<Any?>()
@@ -83,29 +68,14 @@ class MainIntentRouterContinueReadingTest {
     @Before
     fun setUp() {
         Settings.initialize(context)
-        db = inMemoryAppDatabase(context, inlineExecutors = false) {
-            setQueryCallback({ _, args -> queryArgs.addAll(args) }, { it.run() })
-        }
-        history = HistoryRepository(db.archiveLocalStateDao(), db)
-        val profiles = ProfileRepository(db.miscDao())
-        // Opening an archive asks whether it is downloaded and whether there is a network.
-        val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
-        val monitor = NetworkMonitor(context)
-        ServiceRegistry.initializeForTest(
-            coroutine = CoroutineModule(),
-            network = object : INetworkModule by stubNetworkModule() {
-                override val networkMonitor = monitor
-            },
-            data = object : IDataModule by stubDataModule() {
-                override val historyRepository = history
-                override val profileRepository = profiles
-                override val downloadDbRepository = downloads
+        fixture = ContinueReadingFixture(
+            context,
+            inMemoryAppDatabase(context, inlineExecutors = false) {
+                setQueryCallback({ _, args -> queryArgs.addAll(args) }, { it.run() })
             },
         )
-        runBlocking {
-            profiles.insert(ServerProfile(id = PROFILE, name = "Home", url = "http://192.168.0.2:3000"))
-            profiles.insert(ServerProfile(id = OTHER_PROFILE, name = "Away", url = "http://192.168.0.3:3000"))
-        }
+        fixture.addProfile("Home", PROFILE)
+        fixture.addProfile("Away", OTHER_PROFILE)
         queryArgs.clear()
         activity = Robolectric.buildActivity(AppCompatActivity::class.java).get()
         router = MainIntentRouter(activity, stage)
@@ -114,20 +84,20 @@ class MainIntentRouterContinueReadingTest {
     @After
     fun tearDown() {
         awaitUntil { activity.lifecycleScope.coroutineContext.job.children.none() }
-        db.close()
+        fixture.close()
     }
 
     private fun startedScenes(): List<Class<*>> = started.map { it.clazz }
 
     /** [arcid] was read on [profile]; [pages] tells the rows apart in what the reader is opened with. */
     private fun read(arcid: String, profile: Long, pages: Int) = runBlocking {
-        history.putHistoryInfo(
+        fixture.history.putHistoryInfo(
             testArchive(arcid = arcid, title = "Book", pagecount = pages, progress = 1, serverProfileId = profile),
         )
     }
 
     @Test(timeout = 30_000)
-    fun `the deep link opens the reader on its archive of its profile, over the default stack`() {
+    fun `the deep link hands its archive and its profile to the launcher, over the default stack`() {
         // The same archive on another server, and another archive on the link's server.
         read(ARCID, PROFILE, pages = 10)
         read(ARCID, OTHER_PROFILE, pages = 20)
@@ -138,10 +108,8 @@ class MainIntentRouterContinueReadingTest {
         assertEquals("the main list is under the reader", listOf<Class<*>>(GalleryListScene::class.java), startedScenes())
         awaitUntil(message = "the reader was never started") { shadowOf(activity).peekNextStartedActivity() != null }
         val reader = shadowOf(activity).nextStartedActivity
-        assertEquals(GalleryActivity::class.java.name, reader.component!!.className)
         val opened = IntentCompat.getParcelableExtra(reader, GalleryActivity.KEY_ARCHIVE, Archive::class.java)!!
         assertEquals(Triple(ARCID, PROFILE, 10), Triple(opened.arcid, opened.serverProfileId, opened.pagecount))
-        assertNull(ShadowToast.getLatestToast())
     }
 
     @Test

@@ -1,43 +1,21 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
-import org.robolectric.shadows.ShadowNetwork
-import kotlinx.coroutines.job
-import kotlinx.coroutines.Dispatchers
-import com.lanraragi.reader.domain.Archive
-import com.lanraragi.reader.reading.ReaderPageCache
-import com.lanraragi.reader.module.NetworkMonitor
-import com.lanraragi.reader.module.INetworkModule
-import com.lanraragi.reader.dao.DownloadDbRepository
-import com.lanraragi.reader.testArchive
-import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
-import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.R
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.awaitUntil
-import com.lanraragi.reader.dao.HistoryRepository
-import com.lanraragi.reader.dao.ProfileRepository
-import com.lanraragi.reader.dao.ServerProfile
-import com.lanraragi.reader.installProfiles
-import com.lanraragi.reader.module.CoroutineModule
-import com.lanraragi.reader.module.IDataModule
+import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.TankSessionSeed
 import com.lanraragi.reader.shortcuts.ContinueReadingShortcut
-import com.lanraragi.reader.stubDataModule
-import com.lanraragi.reader.stubNetworkModule
+import com.lanraragi.reader.testArchive
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -66,10 +44,9 @@ class ContinueReadingLauncherTest {
     val appState = AppStateResetRule()
 
     private val context: Application = ApplicationProvider.getApplicationContext()
-    private lateinit var db: AppDatabase
-    private lateinit var history: HistoryRepository
-    private lateinit var profiles: ProfileRepository
-    private lateinit var server: MockWebServer
+    private lateinit var fixture: ContinueReadingFixture
+    private val history get() = fixture.history
+    private val profiles get() = fixture.profiles
     private lateinit var activity: AppCompatActivity
     private var profileId = 0L
 
@@ -80,47 +57,22 @@ class ContinueReadingLauncherTest {
     fun setUp() {
         Settings.initialize(context)
         ShadowToast.reset()
-        db = inMemoryAppDatabase(context)
-        history = HistoryRepository(db.archiveLocalStateDao(), db)
-        profiles = ProfileRepository(db.miscDao())
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = when {
-                request.path.orEmpty().startsWith("/api/tankoubons/$TANK/full") ->
-                    if (tankStatus == 200) MockResponse().setBody(TANK_JSON) else MockResponse().setResponseCode(tankStatus)
-                else -> MockResponse().setResponseCode(404)
+        fixture = ContinueReadingFixture(context)
+        fixture.answer = { path ->
+            when {
+                !path.startsWith("/api/tankoubons/$TANK/full") -> null
+                tankStatus == 200 -> MockResponse().setBody(TANK_JSON)
+                else -> MockResponse().setResponseCode(tankStatus)
             }
         }
-        server.start()
-        val url = server.url("").toString().removeSuffix("/")
-        profileId = runBlocking { profiles.insert(ServerProfile(name = "Home", url = url, isActive = true)) }
-        // Opening an archive asks whether it is downloaded and whether there is a network.
-        val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
-        val monitor = NetworkMonitor(context).apply { handleAvailable(ShadowNetwork.newInstance(1)) }
-        ServiceRegistry.initializeForTest(
-            CoroutineModule(),
-            network = object : INetworkModule by stubNetworkModule(OkHttpClient()) {
-                override val networkMonitor = monitor
-            },
-            data = object : IDataModule by stubDataModule() {
-                override val historyRepository get() = history
-                override val profileRepository get() = profiles
-                override val downloadDbRepository get() = downloads
-            },
-        )
-        installProfiles(ServerProfile(profileId, "Home", url, true, true))
+        profileId = fixture.addProfile("Home")
         activity = Robolectric.buildActivity(AppCompatActivity::class.java).get()
     }
 
     @After
     fun tearDown() {
         ShortcutManagerCompat.removeAllDynamicShortcuts(context)
-        // The page warm-up an opened archive starts has ended (its server has no such archive).
-        val background = ServiceRegistry.coroutineModule.ioScope.coroutineContext.job
-        awaitUntil(message = "a background job never ended") { background.children.none() }
-        ReaderPageCache.clearCache()
-        server.shutdown()
-        db.close()
+        fixture.close()
     }
 
     private fun read(arcid: String, profile: Long = profileId) = runBlocking {
