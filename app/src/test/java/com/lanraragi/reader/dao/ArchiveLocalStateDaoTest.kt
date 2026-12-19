@@ -30,8 +30,6 @@ import org.robolectric.annotation.Config
     sdk = [30],
     application = android.app.Application::class
 )
-// dao.insertNew() is @Deprecated for production (REPLACE wipes sibling columns)
-// but is the right primitive for seeding fresh, distinct rows in these tests.
 class ArchiveLocalStateDaoTest {
 
     private lateinit var db: AppDatabase
@@ -72,7 +70,7 @@ class ArchiveLocalStateDaoTest {
     )
 
     @Test
-    fun upsertAndLoad_roundTripsAllFields() = runTest {
+    fun insertAndLoad_roundTripsAllFields() = runTest {
         val state = ArchiveLocalState(
             arcid = "arc-1",
             serverProfileId = 7L,
