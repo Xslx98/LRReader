@@ -3,6 +3,8 @@ package com.lanraragi.framework.lib.glgallery
 import com.lanraragi.framework.lib.glview.widget.GLEdgeView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -139,55 +141,68 @@ class ScrollNavigationTest {
         assertEquals("the bottom of page 3 is at the bottom of the screen", topOf(3) + SHORT - HEIGHT, position())
     }
 
-    @Test
-    fun `paging forward through the book never sticks or skips and ends at the bottom of the last page`() {
-        for (height in intArrayOf(TALL, SHORT)) {
-            open(height)
-            listener.transferDone = 0
-            var at = position()
-            var presses = 0
-            while (at < endPosition()) {
-                assertFalse("not the end at row $at", view.isReachEnd)
-                keyNext()
-                val now = position()
-                assertTrue("press ${presses + 1} moved on from row $at to $now", now > at)
-                assertTrue("press ${presses + 1} skipped rows: $at to $now", now - at <= HEIGHT)
-                assertEquals("no end of the book before the end", 0, listener.transferDone)
-                at = now
-                presses++
-                assertTrue("still paging after $presses presses", presses < MAX_PRESSES)
-            }
-            assertEquals("stops with the last page's bottom at the screen's bottom", endPosition(), at)
-            assertTrue("the end of the book", view.isReachEnd)
-
+    private fun pageForwardThroughTheBook(height: Int) {
+        open(height)
+        var at = position()
+        var presses = 0
+        while (at < endPosition()) {
+            assertFalse("not the end at row $at", view.isReachEnd)
             keyNext()
-            assertEquals("a key past the end reports the end once", 1, listener.transferDone)
-            assertEquals("and does not move the strip", endPosition(), position())
+            val now = position()
+            assertTrue("press ${presses + 1} moved on from row $at to $now", now > at)
+            assertTrue("press ${presses + 1} skipped rows: $at to $now", now - at <= HEIGHT)
+            assertEquals("no end of the book before the end", 0, listener.transferDone)
+            at = now
+            presses++
+            assertTrue("still paging after $presses presses", presses < MAX_PRESSES)
         }
+        assertEquals("stops with the last page's bottom at the screen's bottom", endPosition(), at)
+        assertTrue("the end of the book", view.isReachEnd)
+
+        keyNext()
+        assertEquals("a key past the end reports the end once", 1, listener.transferDone)
+        assertEquals("and does not move the strip", endPosition(), position())
     }
 
     @Test
-    fun `paging back through the book never sticks or skips and ends at the top of the first page`() {
-        for (height in intArrayOf(TALL, SHORT)) {
-            open(height, startPage = SIZE - 1)
-            keyNext() // down to the very end
-            var at = position()
-            var presses = 0
-            while (at > 0) {
-                keyPrevious()
-                val now = position()
-                assertTrue("press ${presses + 1} moved back from row $at to $now", now < at)
-                assertTrue("press ${presses + 1} skipped rows: $at to $now", at - now <= HEIGHT)
-                at = now
-                presses++
-                assertTrue("still paging after $presses presses", presses < MAX_PRESSES)
-            }
-            assertEquals(0, listener.currentIndex)
+    fun `paging forward through tall pages never sticks or skips and ends at the bottom of the last page`() {
+        pageForwardThroughTheBook(TALL)
+    }
 
+    @Test
+    fun `paging forward through short pages never sticks or skips and ends at the bottom of the last page`() {
+        pageForwardThroughTheBook(SHORT)
+    }
+
+    private fun pageBackThroughTheBook(height: Int) {
+        open(height, startPage = SIZE - 1)
+        keyNext() // down to the very end
+        var at = position()
+        var presses = 0
+        while (at > 0) {
             keyPrevious()
-            assertEquals("a key before the first page does not move the strip", 0, position())
-            assertFalse("the first page is not the end of the book", view.isReachEnd)
+            val now = position()
+            assertTrue("press ${presses + 1} moved back from row $at to $now", now < at)
+            assertTrue("press ${presses + 1} skipped rows: $at to $now", at - now <= HEIGHT)
+            at = now
+            presses++
+            assertTrue("still paging after $presses presses", presses < MAX_PRESSES)
         }
+        assertEquals(0, listener.currentIndex)
+
+        keyPrevious()
+        assertEquals("a key before the first page does not move the strip", 0, position())
+        assertFalse("the first page is not the end of the book", view.isReachEnd)
+    }
+
+    @Test
+    fun `paging back through tall pages never sticks or skips and ends at the top of the first page`() {
+        pageBackThroughTheBook(TALL)
+    }
+
+    @Test
+    fun `paging back through short pages never sticks or skips and ends at the top of the first page`() {
+        pageBackThroughTheBook(SHORT)
     }
 
     /** The end is the bottom of the last page: its top on screen is not enough when it is taller than the screen. */
@@ -272,7 +287,56 @@ class ScrollNavigationTest {
         assertEquals("a pull past the end is not a page key", 0, listener.transferDone)
     }
 
+    /** A book whose page list can go away, as when the reader reloads it or the server fails. */
+    private class VanishingAdapter : FakeGalleryAdapter(SIZE) {
+        /** [GalleryProvider.STATE_WAIT] or [GalleryProvider.STATE_ERROR] once the pages are gone. */
+        var state = SIZE
+        private var asked = 0
+
+        override fun size(): Int {
+            // A scroll that never ends asks on every pass: fail instead of spinning.
+            if (state != SIZE && ++asked > MAX_ASKS) throw AssertionError("the scroll never ended")
+            return state
+        }
+
+        override fun getError(): String? = if (state == GalleryProvider.STATE_ERROR) "no pages" else null
+    }
+
+    private fun dragBackWhileThePagesGoAway(state: Int) {
+        val adapter = VanishingAdapter()
+        pageHeight = TALL
+        harness = GalleryViewHarness(GalleryView.LAYOUT_TOP_TO_BOTTOM, 3, adapter, listener) {
+            setPageMinHeight(TALL)
+            setScrollInterval(GAP)
+        }
+        harness.attach(WIDTH, HEIGHT)
+        assertEquals(topOf(3), position())
+
+        // Gone between two frames; the drag back needs pages above the ones laid out.
+        adapter.state = state
+        view.onDown(WIDTH / 2f, HEIGHT / 2f)
+        harness.render { view.onScroll(0f, -DRAG, 0f, -DRAG, WIDTH / 2f, HEIGHT / 2f) }
+        view.onUp()
+
+        assertNull("no page is laid out while there is no book", view.findPageByIndex(3))
+
+        adapter.state = SIZE
+        harness.render { view.requestFill() }
+        assertNotNull("the strip is back when the pages are", view.findPageByIndex(3))
+    }
+
+    @Test(timeout = 30_000)
+    fun `a drag back ends when the book goes back to loading under it`() {
+        dragBackWhileThePagesGoAway(GalleryProvider.STATE_WAIT)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a drag back ends when the book fails under it`() {
+        dragBackWhileThePagesGoAway(GalleryProvider.STATE_ERROR)
+    }
+
     private companion object {
+        const val MAX_ASKS = 1000
         const val SIZE = 6
         const val WIDTH = 1080
         const val HEIGHT = 2400

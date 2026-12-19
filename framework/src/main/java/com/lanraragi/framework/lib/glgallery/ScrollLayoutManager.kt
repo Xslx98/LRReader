@@ -710,6 +710,16 @@ internal class ScrollLayoutManager(
         }
     }
 
+    /**
+     * Fills, and says whether that put a page above the ones laid out. It
+     * does not when the book went back to loading or to an error meanwhile.
+     */
+    private fun fillAbove(): Boolean {
+        val indexBefore = index
+        galleryView.forceFill()
+        return pages.isNotEmpty() && index < indexBefore
+    }
+
     // True for get top or bottom
     @Suppress("LongMethod", "NestedBlockDepth") // per-frame scroll step; both edges update the delta and fill flags
     private fun scrollInternal(dx: Float, dy: Float, fling: Boolean, x: Float, y: Float): Boolean {
@@ -769,7 +779,11 @@ internal class ScrollLayoutManager(
                         // Offset one pixel to avoid infinite loop
                         ++offsetY
                         ++remainY
-                        galleryView.forceFill()
+                        if (!fillAbove()) {
+                            // The rest has nowhere to go, and trying
+                            // again would never end.
+                            remainY = 0
+                        }
                         requestFill = false
                         deltaX = 0
                         deltaY = 0
