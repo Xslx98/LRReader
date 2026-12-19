@@ -9,6 +9,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
+import com.lanraragi.reader.ReaderStaticsRule
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.ui.reader.ReaderTestGallery.Companion.BACK
@@ -19,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -38,6 +40,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReaderInputDirectionTest(private val layoutMode: Int) {
+
+    @get:Rule
+    val readerStatics = ReaderStaticsRule()
 
     private val input = GalleryInputHandler(object : GalleryInputHandler.Callback {
         override fun onTapMenuArea() = Unit

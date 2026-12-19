@@ -14,6 +14,7 @@ import com.lanraragi.reader.security.AppLockCredentials
 import com.lanraragi.reader.server.SecureCredentialStore
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import org.junit.rules.ExternalResource
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadow.api.Shadow
 import java.io.File
@@ -139,6 +140,27 @@ fun testArchive(
     summary = summary,
     serverProfileId = serverProfileId,
 )
+
+/**
+ * Makes the test thread the render thread for one test, then
+ * [resetReaderStatics]. ReaderTestGallery refuses to be built without it.
+ */
+class ReaderStaticsRule : ExternalResource() {
+    override fun before() {
+        GalleryUtils.setRenderThread()
+        active = true
+    }
+
+    override fun after() {
+        active = false
+        resetReaderStatics()
+    }
+
+    internal companion object {
+        @Volatile
+        var active = false
+    }
+}
 
 /**
  * Puts back what reader tests set for the whole process, for the next test

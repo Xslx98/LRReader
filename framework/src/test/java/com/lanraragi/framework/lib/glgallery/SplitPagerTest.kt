@@ -13,6 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -33,6 +34,9 @@ import java.util.Base64
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SplitPagerTest(private val layoutMode: Int) {
+
+    @get:Rule
+    val renderThread = RenderThreadRule()
 
     private class TestProvider : GalleryProvider(cacheMaxBytes = 1 shl 20) {
         // Counts per page; arrays, as the allocation test runs through them.

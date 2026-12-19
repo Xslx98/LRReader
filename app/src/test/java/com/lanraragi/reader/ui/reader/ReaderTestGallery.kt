@@ -4,9 +4,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryPageView
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.lib.glview.glrenderer.GLCanvas
-import com.lanraragi.framework.lib.glview.util.GalleryUtils
 import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.glview.view.GLView
+import com.lanraragi.reader.ReaderStaticsRule
 import java.lang.reflect.Proxy
 
 /**
@@ -27,7 +27,7 @@ internal class ReaderTestGallery(val layoutMode: Int) {
     private val canvas = stub<GLCanvas>()
 
     init {
-        GalleryUtils.setRenderThread()
+        check(ReaderStaticsRule.active) { "the test class needs @get:Rule val readerStatics = ReaderStaticsRule()" }
         view = GalleryView.Builder(ApplicationProvider.getApplicationContext(), Pages())
             .setLayoutMode(layoutMode)
             .setStartPage(START)

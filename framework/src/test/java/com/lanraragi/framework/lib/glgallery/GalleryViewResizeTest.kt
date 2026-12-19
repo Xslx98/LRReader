@@ -2,6 +2,7 @@ package com.lanraragi.framework.lib.glgallery
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -18,6 +19,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GalleryViewResizeTest {
+
+    @get:Rule
+    val renderThread = RenderThreadRule()
 
     private fun attachedView(layoutMode: Int): GalleryViewHarness =
         GalleryViewHarness(layoutMode, startPage = 6).also { it.attach() }

@@ -8,10 +8,34 @@ import com.lanraragi.framework.lib.glview.view.AnimationTime
 import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.glview.view.GLView
 import com.lanraragi.framework.lib.image.Image
+import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowSystemClock
 import java.lang.reflect.Proxy
 import java.time.Duration
+
+/**
+ * Makes the test thread the render thread for one test and leaves no live
+ * render thread behind (it becomes a thread that has ended), so that the next
+ * test class in the sandbox does not inherit it. [GalleryViewHarness] refuses
+ * to be built without it.
+ */
+class RenderThreadRule : ExternalResource() {
+    override fun before() {
+        GalleryUtils.setRenderThread()
+        active = true
+    }
+
+    override fun after() {
+        active = false
+        Thread { GalleryUtils.setRenderThread() }.apply { start(); join() }
+    }
+
+    internal companion object {
+        @Volatile
+        var active = false
+    }
+}
 
 /**
  * A [GalleryView] a JVM test can drive without GL: the test thread plays both
@@ -29,7 +53,7 @@ internal class GalleryViewHarness(
     val view: GalleryView
 
     init {
-        GalleryUtils.setRenderThread()
+        check(RenderThreadRule.active) { "the test class needs @get:Rule val renderThread = RenderThreadRule()" }
         view = GalleryView.Builder(RuntimeEnvironment.getApplication(), adapter)
             .setListener(listener)
             .setLayoutMode(layoutMode)

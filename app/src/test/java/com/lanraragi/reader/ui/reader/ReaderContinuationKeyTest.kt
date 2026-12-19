@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.reader.R
+import com.lanraragi.reader.ReaderStaticsRule
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.reading.NextArchiveResolver
 import com.lanraragi.reader.reading.ReadingContext
@@ -26,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -51,6 +53,9 @@ import java.time.Duration
 @Config(sdk = [30], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReaderContinuationKeyTest {
+
+    @get:Rule
+    val readerStatics = ReaderStaticsRule()
 
     /**
      * Stands in for GalleryActivity: the panel over a page, and the reader's
