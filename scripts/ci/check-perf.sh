@@ -3,8 +3,10 @@
 # by scripts/ci/smoke-perf.sh (per metric the lowest pass for pss.*, else
 # the median) against scripts/ci/perf-budget.txt. Each line is
 # `<metric> <budget> tol <N>%` (relative) or `tol +<N>` (absolute), optionally
-# followed by `record` (that metric only warns, even in gate mode); `#` starts
-# a comment; a metric fails above budget + tolerance. The file's `mode` line decides what a breach
+# followed by `min <N>` (a floor: the metric also fails below N, for counters
+# that must not collapse to zero) and by `record` (that metric only warns,
+# even in gate mode); `#` starts a comment; a metric fails above budget +
+# tolerance. The file's `mode` line decides what a breach
 # does: `record` prints a warning and exits 0 (while the emulator's variance is
 # being established), `gate` exits 1. Flip it in its own dated commit.
 # Usage, from the repo root: bash scripts/ci/check-perf.sh [perf.json]
@@ -45,9 +47,23 @@ LEVEL=warning
 FAIL=0
 WARNED=0
 printf '%-32s %10s %10s %8s\n' metric measured budget delta
-while read -r metric budget tolword tol flag; do
+while read -r metric budget tolword tol rest; do
   case "$metric" in ''|'#'*|mode) continue ;; esac
-  if [ "$tolword" != "tol" ] || { [ -n "$flag" ] && [ "$flag" != "record" ]; }; then
+  # After the tolerance: an optional `min <N>`, then an optional `record`.
+  min=""
+  flag=""
+  # shellcheck disable=SC2086
+  set -- $rest
+  if [ "${1:-}" = "min" ] && [ -n "${2:-}" ]; then
+    min="$2"
+    shift 2
+  fi
+  if [ "${1:-}" = "record" ]; then
+    flag=record
+    shift
+  fi
+  if [ "$tolword" != "tol" ] || [ $# -ne 0 ] ||
+    { [ -n "$min" ] && ! printf '%s' "$min" | grep -Eq '^[0-9]+(\.[0-9]+)?$'; }; then
     echo "::error::check-perf: malformed budget line for $metric"
     exit 1
   fi
@@ -70,6 +86,15 @@ while read -r metric budget tolword tol flag; do
       WARNED=1
     else
       echo "::$LEVEL::check-perf: $metric = $value exceeds budget $budget ($tol = $limit)"
+      FAIL=1
+    fi
+  fi
+  if [ -n "$min" ] && awk -v v="$value" -v m="$min" 'BEGIN { exit !(v < m) }'; then
+    if [ "$flag" = "record" ]; then
+      echo "::warning::check-perf: $metric = $value is below its floor $min (record only)"
+      WARNED=1
+    else
+      echo "::$LEVEL::check-perf: $metric = $value is below its floor $min"
       FAIL=1
     fi
   fi
