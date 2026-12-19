@@ -1,6 +1,14 @@
 package com.lanraragi.reader.ui
 
 import android.app.Application
+import org.robolectric.shadows.ShadowNetwork
+import kotlinx.coroutines.job
+import kotlinx.coroutines.Dispatchers
+import com.lanraragi.reader.domain.Archive
+import com.lanraragi.reader.reading.ReaderPageCache
+import com.lanraragi.reader.module.NetworkMonitor
+import com.lanraragi.reader.module.INetworkModule
+import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.testArchive
 import com.lanraragi.reader.inMemoryAppDatabase
 import android.content.Intent
@@ -46,9 +54,9 @@ import org.robolectric.shadows.ShadowToast
 /**
  * Audit 2026-12-18 T-27 / S-G5: the continue-reading shortcut's deep link.
  * A target whose server profile or history row is gone removes the shortcut
- * and says so instead of opening a reader on nothing (issue #16); a tank
- * resumes as the whole tank, and a server that merely fails to answer keeps
- * the shortcut for the next try.
+ * and says so instead of opening a reader on nothing (issue #16); an archive
+ * opens its reader, a tank resumes as the whole tank, and a server that merely
+ * fails to answer keeps the shortcut for the next try.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -86,12 +94,18 @@ class ContinueReadingLauncherTest {
         server.start()
         val url = server.url("").toString().removeSuffix("/")
         profileId = runBlocking { profiles.insert(ServerProfile(name = "Home", url = url, isActive = true)) }
+        // Opening an archive asks whether it is downloaded and whether there is a network.
+        val downloads = DownloadDbRepository(db.archiveLocalStateDao(), db.downloadDao(), db, Dispatchers.Unconfined)
+        val monitor = NetworkMonitor(context).apply { handleAvailable(ShadowNetwork.newInstance(1)) }
         ServiceRegistry.initializeForTest(
             CoroutineModule(),
-            network = stubNetworkModule(OkHttpClient()),
+            network = object : INetworkModule by stubNetworkModule(OkHttpClient()) {
+                override val networkMonitor = monitor
+            },
             data = object : IDataModule by stubDataModule() {
                 override val historyRepository get() = history
                 override val profileRepository get() = profiles
+                override val downloadDbRepository get() = downloads
             },
         )
         installProfiles(ServerProfile(profileId, "Home", url, true, true))
@@ -101,6 +115,10 @@ class ContinueReadingLauncherTest {
     @After
     fun tearDown() {
         ShortcutManagerCompat.removeAllDynamicShortcuts(context)
+        // The page warm-up an opened archive starts has ended (its server has no such archive).
+        val background = ServiceRegistry.coroutineModule.ioScope.coroutineContext.job
+        awaitUntil(message = "a background job never ended") { background.children.none() }
+        ReaderPageCache.clearCache()
         server.shutdown()
         db.close()
     }
@@ -150,6 +168,26 @@ class ContinueReadingLauncherTest {
         assertEquals(context.getString(R.string.continue_reading_unavailable), awaitToast())
         assertNull(ContinueReadingShortcut.currentTarget(context))
         assertNull(startedReader())
+    }
+
+    @Test
+    fun anArchive_opensItsReader_onTheLinksArchive() {
+        read(ARCID)
+
+        ContinueReadingLauncher.open(activity, ARCID, profileId)
+
+        awaitUntil(message = "the reader was never started") { shadowOf(activity).peekNextStartedActivity() != null }
+        val intent = startedReader()!!
+        assertEquals(GalleryActivity::class.java.name, intent.component!!.className)
+        // Not downloaded: read from its server.
+        assertEquals(GalleryActivity.ACTION_LRR, intent.action)
+        val opened = IntentCompat.getParcelableExtra(intent, GalleryActivity.KEY_ARCHIVE, Archive::class.java)!!
+        assertEquals(ARCID, opened.arcid)
+        assertEquals(profileId, opened.serverProfileId)
+        assertEquals("the page count the reader lays out with", 10, opened.pagecount)
+        assertEquals("the page read to", 3, opened.progress)
+        assertEquals(ARCID to profileId, ContinueReadingShortcut.currentTarget(context))
+        assertNull(ShadowToast.getLatestToast())
     }
 
     @Test
