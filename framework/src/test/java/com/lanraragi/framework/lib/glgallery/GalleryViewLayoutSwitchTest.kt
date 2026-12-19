@@ -50,36 +50,50 @@ class GalleryViewLayoutSwitchTest {
         assertEquals("the next page follows below", STRIP_PAGE_HEIGHT, bounds(page + 1)?.top)
     }
 
-    @Test
-    fun `the pager's page opens at the top of the long strip`() {
-        for (pager in intArrayOf(GalleryView.LAYOUT_RIGHT_TO_LEFT, GalleryView.LAYOUT_LEFT_TO_RIGHT)) {
-            open(pager)
-            harness.render { view.pageRight() }
-            val page = listener.currentIndex
-            assertTrue("turned off the start page", page != START)
+    /** The pager turned one page with the right-hand key, then switched to the long strip. */
+    private fun pagerPageOpensInTheStrip(pager: Int, pageOnTheRight: Int) {
+        open(pager)
+        harness.render { view.pageRight() }
+        assertEquals("the page on the right", pageOnTheRight, listener.currentIndex)
 
-            switchTo(GalleryView.LAYOUT_TOP_TO_BOTTOM)
+        switchTo(GalleryView.LAYOUT_TOP_TO_BOTTOM)
 
-            assertStripShows(page)
-        }
+        assertStripShows(pageOnTheRight)
     }
 
     @Test
-    fun `the page at the top of the long strip opens in the pager`() {
-        for (pager in intArrayOf(GalleryView.LAYOUT_RIGHT_TO_LEFT, GalleryView.LAYOUT_LEFT_TO_RIGHT)) {
-            open(GalleryView.LAYOUT_TOP_TO_BOTTOM)
-            // Two pages and a half down the strip: page START + 2 is at the top edge.
-            val dy = STRIP_PAGE_HEIGHT * 2.5f
-            view.onDown(WIDTH / 2f, HEIGHT / 2f)
-            harness.render { view.onScroll(0f, dy, 0f, dy, WIDTH / 2f, HEIGHT / 2f) }
-            view.onUp()
-            harness.render()
-            assertEquals(START + 2, listener.currentIndex)
+    fun `the right-to-left pager's page opens at the top of the long strip`() {
+        pagerPageOpensInTheStrip(GalleryView.LAYOUT_RIGHT_TO_LEFT, pageOnTheRight = START - 1)
+    }
 
-            switchTo(pager)
+    @Test
+    fun `the left-to-right pager's page opens at the top of the long strip`() {
+        pagerPageOpensInTheStrip(GalleryView.LAYOUT_LEFT_TO_RIGHT, pageOnTheRight = START + 1)
+    }
 
-            assertPagerShows(START + 2)
-        }
+    private fun stripPageOpensInThePager(pager: Int) {
+        open(GalleryView.LAYOUT_TOP_TO_BOTTOM)
+        // Two pages and a half down the strip: page START + 2 is at the top edge.
+        val dy = STRIP_PAGE_HEIGHT * 2.5f
+        view.onDown(WIDTH / 2f, HEIGHT / 2f)
+        harness.render { view.onScroll(0f, dy, 0f, dy, WIDTH / 2f, HEIGHT / 2f) }
+        view.onUp()
+        harness.render()
+        assertEquals(START + 2, listener.currentIndex)
+
+        switchTo(pager)
+
+        assertPagerShows(START + 2)
+    }
+
+    @Test
+    fun `the page at the top of the long strip opens in the right-to-left pager`() {
+        stripPageOpensInThePager(GalleryView.LAYOUT_RIGHT_TO_LEFT)
+    }
+
+    @Test
+    fun `the page at the top of the long strip opens in the left-to-right pager`() {
+        stripPageOpensInThePager(GalleryView.LAYOUT_LEFT_TO_RIGHT)
     }
 
     @Test
