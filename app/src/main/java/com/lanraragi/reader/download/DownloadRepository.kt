@@ -663,7 +663,9 @@ class DownloadRepository(
         val labelToUpdate = rawLabel
         val infosToUpdate = list.map { it.snapshot() }
         enqueueDbWrite("Failed to persist label rename") {
-            ServiceRegistry.dataModule.downloadDbRepository.updateDownloadLabel(labelToUpdate)
+            // The id is read here, not above: a label made a moment ago
+            // gets it from its own queued write.
+            labelToUpdate.id?.let { ServiceRegistry.dataModule.downloadDbRepository.renameDownloadLabel(it, to) }
             ServiceRegistry.dataModule.downloadDbRepository.putDownloadInfoBatch(infosToUpdate)
         }
 

@@ -890,6 +890,52 @@ class DownloadManagerTest {
         assertEquals(listOf("B", "C", "A"), manager.labelList.map { it.label })
     }
 
+    /** A rename used to write the whole row back, with the time the label had before the drag. */
+    @Test
+    fun renameLabel_afterAMove_keepsTheNewOrderAcrossARestart() {
+        runBlocking {
+            listOf("A" to 100L, "B" to 200L, "C" to 300L).forEach { (name, at) ->
+                fixture.dbRepo.addDownloadLabel(com.lanraragi.reader.dao.DownloadLabel().apply { label = name; time = at })
+            }
+        }
+        fixture.restart()
+
+        manager.moveLabel(0, 2)
+        manager.renameLabel("A", "Z")
+        runBlocking { manager.repo.awaitDbWrites() }
+        fixture.restart()
+
+        assertEquals(listOf("B", "C", "Z"), manager.labelList.map { it.label })
+        assertEquals("distinct times are kept as a set", listOf(100L, 200L, 300L), manager.labelList.map { it.time })
+    }
+
+    /**
+     * Labels made in the same millisecond share a time. A drag between them
+     * used to rotate equal values: nothing changed in Room and the order
+     * reverted on the next start.
+     */
+    @Test
+    fun moveLabel_betweenLabelsWithTheSameTime_survivesARestart() {
+        runBlocking {
+            listOf("A", "B", "C", "D").forEach { name ->
+                fixture.dbRepo.addDownloadLabel(com.lanraragi.reader.dao.DownloadLabel().apply { label = name; time = 100L })
+            }
+        }
+        fixture.restart()
+        assertEquals("ties show in the order the labels were made", listOf("A", "B", "C", "D"), manager.labelList.map { it.label })
+
+        manager.moveLabel(0, 2)
+        runBlocking { manager.repo.awaitDbWrites() }
+        fixture.restart()
+        assertEquals(listOf("B", "C", "A", "D"), manager.labelList.map { it.label })
+
+        manager.moveLabel(3, 1)
+        runBlocking { manager.repo.awaitDbWrites() }
+        fixture.restart()
+        assertEquals(listOf("B", "D", "C", "A"), manager.labelList.map { it.label })
+        assertEquals("no two labels share a time any more", 4, manager.labelList.map { it.time }.toSet().size)
+    }
+
     // ═══════════════════════════════════════════════════════════
     // FGS budget pause (Android 15 dataSync 6h cap)
     // ═══════════════════════════════════════════════════════════

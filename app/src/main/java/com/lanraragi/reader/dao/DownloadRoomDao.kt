@@ -36,14 +36,16 @@ interface DownloadRoomDao {
 
     // --- DOWNLOAD_LABELS ---
 
-    @Query("SELECT * FROM DOWNLOAD_LABELS ORDER BY TIME ASC")
+    // TIME is the labels' order (a drag rewrites it); labels made in the
+    // same millisecond share one, and _id keeps their order defined.
+    @Query("SELECT * FROM DOWNLOAD_LABELS ORDER BY TIME ASC, _id ASC")
     suspend fun getAllDownloadLabels(): List<DownloadLabel>
 
     @Insert
     suspend fun insertLabel(label: DownloadLabel): Long
 
-    @Update
-    suspend fun updateLabel(label: DownloadLabel)
+    @Query("UPDATE DOWNLOAD_LABELS SET LABEL = :label WHERE _id = :id")
+    suspend fun renameLabel(id: Long, label: String)
 
     @Update
     suspend fun updateLabels(list: List<DownloadLabel>)
@@ -56,7 +58,4 @@ interface DownloadRoomDao {
 
     @Insert
     suspend fun insertLabels(labels: List<DownloadLabel>): List<Long>
-
-    @Query("SELECT * FROM DOWNLOAD_LABELS ORDER BY TIME ASC LIMIT :limit OFFSET :offset")
-    suspend fun getLabelsRange(offset: Int, limit: Int): List<DownloadLabel>
 }
