@@ -316,8 +316,15 @@ class GalleryProviderSidewaysTest {
         val early = readerPage(300, 420)
         assertFalse("decoded before any spread was known", early.readerRotated)
         headers(0, 2, 420, 300)
+        val listener = CountingListener()
+        val glRoot = QueuedGlRoot()
+        provider.setListener(listener)
+        provider.setGLRoot(glRoot.root)
 
         assertFalse(provider.notifyPageSucceed(5, early))
+        glRoot.runIdle()
+        assertEquals(1, listener.sizesChanged)
+        assertTrue(listener.sizesAtSuccess.isEmpty())
         assertTrue(provider.isRefusedAsUnderSampled(5, early))
         assertFalse(provider.hasCache(5))
         early.recycle()
@@ -326,6 +333,7 @@ class GalleryProviderSidewaysTest {
         val again = readerPage(300, 420, provider.sidewaysPredicate(5))
         assertTrue(again.readerRotated)
         assertTrue(provider.notifyPageSucceed(5, again))
+        glRoot.runIdle()
         assertTrue(provider.hasCache(5))
     }
 
