@@ -7969,7 +7969,7 @@ PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->access$getStopped$p(Lc
 PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->cancelRequest(I)V
 PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->hasPageAspect(I)Z
 PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->isUnderSampled(ILcom/lanraragi/framework/lib/image/Image;)Z
-PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->notify(IIFLcom/lanraragi/framework/lib/glview/image/ImageWrapper;Ljava/lang/String;)V
+PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->notify(IIFLcom/lanraragi/framework/lib/glview/image/ImageWrapper;Ljava/lang/String;Z)V
 PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->notifyDataChanged()V
 PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->notifyPageSizesChanged$lambda$0(Lcom/lanraragi/framework/lib/glgallery/GalleryProvider;Lcom/lanraragi/framework/lib/glgallery/GalleryProvider$Listener;Lcom/lanraragi/framework/lib/glview/glrenderer/GLCanvas;Z)Z
 PLcom/lanraragi/framework/lib/glgallery/GalleryProvider;->notifyPageSizesChanged()V

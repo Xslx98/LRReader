@@ -59,10 +59,13 @@ class GalleryProviderSidewaysTest {
 
     private class CountingListener : GalleryProvider.Listener {
         var sizesChanged = 0
+        val sizesAtSuccess = mutableListOf<Int>()
         override fun onDataChanged() = Unit
         override fun onPageWait(index: Int) = Unit
         override fun onPagePercent(index: Int, percent: Float) = Unit
-        override fun onPageSucceed(index: Int, image: ImageWrapper) = Unit
+        override fun onPageSucceed(index: Int, image: ImageWrapper) {
+            sizesAtSuccess += sizesChanged
+        }
         override fun onPageFailed(index: Int, error: String?) = Unit
         override fun onDataChanged(index: Int) = Unit
         override fun onPageSizesChanged() {
@@ -255,6 +258,38 @@ class GalleryProviderSidewaysTest {
     }
 
     @Test
+    fun `a batch of decoded pages leaves the next idle slot free for texture upload`() {
+        val listener = CountingListener()
+        val glRoot = QueuedGlRoot()
+        provider.setListener(listener)
+        provider.setGLRoot(glRoot.root)
+        for (page in 0..1) assertTrue(provider.notifyPageSucceed(page, readerPage(100, 160)))
+        assertEquals("only the two page deliveries", 2, glRoot.queued.size)
+        glRoot.runIdle()
+        assertEquals(listOf(1, 1), listener.sizesAtSuccess)
+
+        assertTrue(provider.notifyPageSucceed(2, readerPage(100, 160)))
+        glRoot.runIdle()
+        assertEquals(listOf(1, 1, 2), listener.sizesAtSuccess)
+    }
+
+    @Test
+    fun `split off keeps sizes for later recognition without queuing a size task`() {
+        val listener = CountingListener()
+        val glRoot = QueuedGlRoot()
+        provider.setListener(listener)
+        provider.setGLRoot(glRoot.root)
+        Image.splitWideSource = { false }
+        headers(0, 3, 160, 100)
+        assertTrue(provider.notifyPageSucceed(3, readerPage(100, 160)))
+        assertEquals(1, glRoot.queued.size)
+        glRoot.runIdle()
+        assertEquals(listOf(0), listener.sizesAtSuccess)
+        Image.splitWideSource = { true }
+        assertTrue(provider.isSidewaysSpread(3))
+    }
+
+    @Test
     fun `size changes reach the render thread once per batch while straightening is on`() {
         val listener = CountingListener()
         val glRoot = QueuedGlRoot()
@@ -281,8 +316,15 @@ class GalleryProviderSidewaysTest {
         val early = readerPage(300, 420)
         assertFalse("decoded before any spread was known", early.readerRotated)
         headers(0, 2, 420, 300)
+        val listener = CountingListener()
+        val glRoot = QueuedGlRoot()
+        provider.setListener(listener)
+        provider.setGLRoot(glRoot.root)
 
         assertFalse(provider.notifyPageSucceed(5, early))
+        glRoot.runIdle()
+        assertEquals(1, listener.sizesChanged)
+        assertTrue(listener.sizesAtSuccess.isEmpty())
         assertTrue(provider.isRefusedAsUnderSampled(5, early))
         assertFalse(provider.hasCache(5))
         early.recycle()
@@ -291,6 +333,7 @@ class GalleryProviderSidewaysTest {
         val again = readerPage(300, 420, provider.sidewaysPredicate(5))
         assertTrue(again.readerRotated)
         assertTrue(provider.notifyPageSucceed(5, again))
+        glRoot.runIdle()
         assertTrue(provider.hasCache(5))
     }
 

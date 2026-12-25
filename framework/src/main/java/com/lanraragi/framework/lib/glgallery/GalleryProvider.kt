@@ -582,6 +582,8 @@ abstract class GalleryProvider protected constructor(
      * now be turned differently. Dropped with no GLRoot or once stopped.
      */
     private fun notifyPageSizesChanged() {
+        // Only the split pager reacts. Sizes are still recorded for a later switch.
+        if (!Image.splitWideSource()) return
         val listener = this.listener ?: return
         val glRoot = this.glRoot ?: return
         if (stopped || !sizesNotifyPending.compareAndSet(false, true)) return
@@ -606,42 +608,42 @@ abstract class GalleryProvider protected constructor(
      * that then empties the cache cannot miss an entry from before it.
      */
     fun notifyPageSucceed(index: Int, image: Image, generation: Int = pageGeneration): Boolean {
-        val imageWrapper: ImageWrapper
-        var sizeChanged = false
-        try {
-            synchronized(aspectsLock) {
-                if (generation != pageGeneration) return false
-                val fit = image.readerFit
-                if (fit != null && (fit != Image.pageFitSource() || image.readerSplitWide != Image.splitWideSource())) {
-                    return false
-                }
-                sizeChanged = recordPageSizeLocked(
-                    index, image.sourceWidth, image.sourceHeight, generation, fromDecode = true,
-                )
-                // Before the under-sampled check: an animated page is never
-                // turned, so it must not be refused as sampled unturned.
-                if (image.animated) recordAnimated(index)
-                if (isUnderSampled(index, image)) {
-                    // Sampled before the page was found to be shown turned.
-                    return false
-                }
-                imageWrapper = ImageWrapper(image)
-                if (stopped) {
-                    // A decode completing after stop() must not repopulate the
-                    // already-evicted cache — nothing would evict the entry again and
-                    // the page would be retained until the provider graph is GC'd.
-                    // Recycle it instead (release at zero references recycles the
-                    // underlying Image, animated or not).
-                    imageWrapper.release()
-                    return true
-                }
-                imageCache.add(index, imageWrapper)
+        val sizeChanged: Boolean
+        val imageWrapper = synchronized(aspectsLock) {
+            if (generation != pageGeneration) return false
+            val fit = image.readerFit
+            if (fit != null && (fit != Image.pageFitSource() || image.readerSplitWide != Image.splitWideSource())) {
+                return false
             }
-        } finally {
-            // Out of the lock: it posts to the render thread.
-            if (sizeChanged && straightenSideways) notifyPageSizesChanged()
+            sizeChanged = recordPageSizeLocked(
+                index, image.sourceWidth, image.sourceHeight, generation, fromDecode = true,
+            )
+            // Before the under-sampled check: an animated page is never
+            // turned, so it must not be refused as sampled unturned.
+            if (image.animated) recordAnimated(index)
+            if (isUnderSampled(index, image)) {
+                // Sampled before the page was found to be shown turned.
+                return@synchronized null
+            }
+            val wrapper = ImageWrapper(image)
+            if (stopped) {
+                // A decode completing after stop() must not repopulate the
+                // already-evicted cache — nothing would evict the entry again and
+                // the page would be retained until the provider graph is GC'd.
+                // Recycle it instead (release at zero references recycles the
+                // underlying Image, animated or not).
+                wrapper.release()
+                return true
+            }
+            imageCache.add(index, wrapper)
+            wrapper
         }
-        notifyPageSucceed(index, imageWrapper)
+        if (imageWrapper == null) {
+            // A refused decode has no delivery to carry the size change.
+            if (sizeChanged && straightenSideways) notifyPageSizesChanged()
+            return false
+        }
+        notify(NotifyTask.TYPE_SUCCEED, index, 0.0f, imageWrapper, null, sizeChanged && straightenSideways)
         return true
     }
 
@@ -653,7 +655,14 @@ abstract class GalleryProvider protected constructor(
         notify(NotifyTask.TYPE_FAILED, index, 0.0f, null, error)
     }
 
-    private fun notify(@NotifyTask.Type type: Int, index: Int, percent: Float, image: ImageWrapper?, error: String?) {
+    private fun notify(
+        @NotifyTask.Type type: Int,
+        index: Int,
+        percent: Float,
+        image: ImageWrapper?,
+        error: String?,
+        sizeChanged: Boolean = false,
+    ) {
         val listener = this.listener
         val glRoot = this.glRoot
         if (listener == null || glRoot == null || stopped) {
@@ -674,6 +683,13 @@ abstract class GalleryProvider protected constructor(
 
         val task = notifyTaskPool.acquire() ?: NotifyTask(listener, notifyTaskPool)
         task.setData(type, index, percent, image, error)
+        // A separate size task can take the uploader's last idle slot before a
+        // pending frame. Recheck split slots in the same callback as the image.
+        if (sizeChanged && Image.splitWideSource() &&
+            sizesNotifyPending.compareAndSet(false, true)
+        ) {
+            task.pendingSizes = sizesNotifyPending
+        }
         glRoot.addOnGLIdleListener(task)
     }
 
@@ -692,6 +708,7 @@ abstract class GalleryProvider protected constructor(
         private var percent = 0f
         private var image: ImageWrapper? = null
         private var error: String? = null
+        var pendingSizes: AtomicBoolean? = null
 
         fun setData(@Type type: Int, index: Int, percent: Float, image: ImageWrapper?, error: String?) {
             this.type = type
@@ -702,6 +719,11 @@ abstract class GalleryProvider protected constructor(
         }
 
         override fun onGLIdle(canvas: GLCanvas?, renderRequested: Boolean): Boolean {
+            pendingSizes?.let {
+                pendingSizes = null
+                it.set(false)
+                listener.onPageSizesChanged()
+            }
             when (type) {
                 TYPE_DATA_CHANGED -> if (index < 0) {
                     listener.onDataChanged()
