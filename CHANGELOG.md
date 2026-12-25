@@ -7,6 +7,19 @@ This file is generated from `fastlane/metadata/android/en-US/changelogs/` by
 `scripts/changelog.py`; edit those files, not this one. Releases before 1.12.1
 have no entry.
 
+## 2.10.0
+
+New:
+
+- Explore your library by tag category in Statistics & analysis. Tap a tag to search the current server.
+
+Fixed:
+
+- Tag searches match exactly, including when using suggestions or several filters.
+- Lists no longer go blank after sorting. Next archive respects Hide completed.
+- Page turns need fewer redraws. Scrolling back in long strips and resuming after unlock keep your place.
+- Backup and restore failures are reported more reliably.
+
 ## 2.9.0
 
 Wide scans read well in portrait.
