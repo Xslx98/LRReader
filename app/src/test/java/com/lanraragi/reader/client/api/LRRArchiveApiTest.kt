@@ -96,6 +96,19 @@ class LRRArchiveApiTest {
         assertTrue(req.path!!.contains("tags="))
     }
 
+    @Test
+    fun tagOnlyUpdatesPreserveEmptyAndEscapedValues() = runTest {
+        for (tags in listOf("", "artist:a+b & c, rating:⭐⭐")) {
+            server.enqueue(MockResponse().setBody("""{"success":1}"""))
+            LRRArchiveApi.updateArchiveMetadata(client, baseUrl, "a".repeat(40), tags)
+            val request = server.awaitRequest()
+            val url = requireNotNull(request.requestUrl)
+            assertEquals(setOf("tags"), url.queryParameterNames)
+            assertEquals(listOf(tags), url.queryParameterValues("tags"))
+            assertEquals(0L, request.bodySize)
+        }
+    }
+
     // ── updateMetadata (query-parameter PUT, per OpenAPI spec) ─────
 
     @Test
