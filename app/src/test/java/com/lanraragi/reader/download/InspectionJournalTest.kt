@@ -13,6 +13,20 @@ class InspectionJournalTest {
     private val store get() = InspectionJournal(root.root)
 
     @Test
+    fun corruptedJournalAndDuplicateStartsPreserveOtherReports() {
+        root.newFile("pending.json").writeText("{")
+        assertNull(store.plan())
+        store.begin(listOf(a), false)
+        store.begin(listOf(b), true)
+        assertEquals(a, store.plan()?.current)
+        store.finish(InspectionReport(a, false, 20, emptyMap()))
+        root.root.listFiles()!!.single { it.extension == "report" }.writeText("{")
+        assertNull(store.report(a))
+        store.begin(listOf(b), true)
+        assertEquals(b, store.plan()?.current)
+    }
+
+    @Test
     fun deletingCurrentBookDiscardsItsPendingResultWithoutSkippingNextBook() {
         store.begin(listOf(a, b), false)
         store.forget(setOf(a.id))

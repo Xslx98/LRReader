@@ -32,7 +32,7 @@ internal class InspectionJournal(private val root: File) {
     private val pending = root.resolve("pending.json")
     private fun reportFile(id: String) = root.resolve(Base64.getUrlEncoder().encodeToString(id.toByteArray()) + ".report")
 
-    fun plan() = read<InspectionPlan>(pending)
+    fun plan() = read<InspectionPlan>(pending)?.takeIf { it.current != null }
     fun report(target: InspectionTarget) = read<InspectionReport>(reportFile(target.id))?.takeIf { it.target == target }
 
     suspend fun runRemaining(check: suspend (InspectionPlan) -> InspectionReport) {
@@ -46,10 +46,14 @@ internal class InspectionJournal(private val root: File) {
     }
 
     @Synchronized
-    fun begin(targets: List<InspectionTarget>, deep: Boolean, repair: Boolean = false) {
-        require(targets.isNotEmpty())
-        check(plan() == null)
-        write(pending, InspectionPlan(targets.distinctBy { it.id }, deep, repair = repair))
+    fun begin(targets: List<InspectionTarget>, deep: Boolean, repair: Boolean = false): Boolean {
+        if (targets.isEmpty() || plan() != null) return false
+        return try {
+            write(pending, InspectionPlan(targets.distinctBy { it.id }, deep, repair = repair))
+            true
+        } catch (_: java.io.IOException) {
+            false
+        }
     }
 
     @Synchronized
@@ -79,8 +83,13 @@ internal class InspectionJournal(private val root: File) {
         for (id in ids) Files.deleteIfExists(reportFile(id).toPath())
     }
 
-    private inline fun <reified T> read(file: File): T? =
+    private inline fun <reified T> read(file: File): T? = try {
         if (file.isFile) Json.decodeFromString<T>(file.readText()) else null
+    } catch (_: IllegalArgumentException) {
+        null // A truncated record is never used for automatic recovery or repair.
+    } catch (_: java.io.IOException) {
+        null
+    }
 
     private inline fun <reified T> write(file: File, value: T) {
         root.mkdirs()

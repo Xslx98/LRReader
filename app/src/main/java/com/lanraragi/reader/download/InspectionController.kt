@@ -50,8 +50,8 @@ internal class InspectionController(private val app: Context) {
 
     suspend fun start(rows: List<DownloadInfo>, deep: Boolean): Boolean {
         if (rows.isEmpty()) return false
-        withContext(io) { journal.begin(targets(rows), deep) }
-        return resume()
+        val ready = withContext(io) { journal.begin(targets(rows), deep) }
+        return ready && resume()
     }
 
     suspend fun repair(report: InspectionReport): Boolean {
@@ -60,7 +60,6 @@ internal class InspectionController(private val app: Context) {
             if (pointer.generation.toString() != report.target.generation) return@withContext false
             if (journal.plan() != null || journal.report(report.target) != report) return@withContext false
             journal.begin(listOf(report.target), report.deep, repair = true)
-            true
         }
         kotlin.coroutines.coroutineContext.ensureActive()
         return ready && resume()

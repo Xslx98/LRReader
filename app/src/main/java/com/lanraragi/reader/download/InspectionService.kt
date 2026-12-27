@@ -21,10 +21,12 @@ import kotlinx.coroutines.launch
 class InspectionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
     private var active: Job? = null
+    private var latestStart = 0
 
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStart = startId
         if (active?.isActive == true) return START_NOT_STICKY
         val manager = getSystemService(NotificationManager::class.java)
         try {
@@ -38,8 +40,10 @@ class InspectionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        active = scope.launch {
+        val previous = active
+        val next = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
+                previous?.join()
                 var notified = 0L
                 ServiceRegistry.inspections?.run { plan ->
                     val now = SystemClock.elapsedRealtime()
@@ -53,10 +57,15 @@ class InspectionService : Service() {
             } catch (e: Exception) {
                 Log.e(CHANNEL, "Inspection paused", e)
             } finally {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                if (active === coroutineContext[Job]) {
+                    active = null
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(latestStart)
+                }
             }
         }
+        active = next
+        next.start()
         return START_NOT_STICKY
     }
 
