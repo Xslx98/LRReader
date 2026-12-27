@@ -1,5 +1,20 @@
 package com.lanraragi.reader.backup
 
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import android.util.Log
+import com.lanraragi.reader.R
+import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.Settings
+import com.lanraragi.reader.diagnostics.Analytics
+import com.lanraragi.reader.diagnostics.Crash
+import com.lanraragi.reader.reading.GalleryProvider2
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.util.CappedInputStream
@@ -151,6 +166,49 @@ class BackupExporter(
     }
 
     companion object {
+        private val exporting = AtomicBoolean()
+
+        internal fun progress(app: Context) =
+            app.getSharedPreferences(GalleryProvider2.SP_READING_PROGRESS, Context.MODE_PRIVATE)
+
+        internal fun export(app: Context, uri: Uri) {
+            ServiceRegistry.coroutineModule.ioScope.launch {
+                if (!exporting.compareAndSet(false, true)) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(app, R.string.backup_busy, Toast.LENGTH_LONG).show()
+                    }
+                    return@launch
+                }
+                val message = try {
+                    val exporter = BackupExporter(AppDatabase.getInstance(app), Settings.getPreferences(), progress(app))
+                    BackupCodec.export(exporter.collect(), app.cacheDir) {
+                        app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+                    }
+                    R.string.backup_done
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: BackupFormatException) {
+                    R.string.backup_too_large
+                } catch (e: IOException) {
+                    Log.e("BackupExporter", "Backup export failed", e)
+                    val errno = (e.cause as? android.system.ErrnoException)?.errno
+                    if (errno == android.system.OsConstants.ENOSPC) R.string.download_failure_no_space else R.string.backup_failed
+                } catch (e: Exception) {
+                    // A revoked grant is a SecurityException and the snapshot can fail in
+                    // SQLite: either used to end the job without telling the user.
+                    Log.e("BackupExporter", "Backup export failed", e)
+                    Analytics.recordException(e)
+                    Crash.saveNonFatal(e)
+                    R.string.backup_failed
+                } finally {
+                    exporting.set(false)
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         const val TS_SUFFIX = "_ts"
         private const val SEP = ":"
 

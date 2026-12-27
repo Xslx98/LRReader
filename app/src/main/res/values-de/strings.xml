@@ -713,10 +713,6 @@
         <item quantity="one">%d Download-Element bereinigt</item>
         <item quantity="other">%d Download-Elemente bereinigt</item>
     </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="one">%d Ordner löschen, der nicht in der Downloadliste ist?</item>
-        <item quantity="other">%d Ordner löschen, die nicht in der Downloadliste sind?</item>
-    </plurals>
     <string name="settings_download_clean_invalid_no_invalid">Keine ungültigen Download-Elemente vorhanden</string>
 
     <string name="nav_server_config">Server wechseln</string>
@@ -991,7 +987,7 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="settings_advanced_restore">Daten wiederherstellen</string>
     <string name="settings_advanced_restore_summary">Eine Sicherungsdatei mit den Daten auf diesem Gerät zusammenführen</string>
     <string name="backup_done">Sicherung gespeichert</string>
-    <string name="backup_failed">Sicherung konnte nicht gespeichert werden</string>
+    <string name="backup_failed">Sicherung konnte nicht gespeichert werden · Unvollständige Datei verwerfen</string>
     <string name="backup_busy">Sicherung läuft bereits</string>
     <string name="backup_too_large">Sicherung größer als 128 MiB</string>
     <string name="restore_invalid">Diese Datei ist keine LR-Reader-Sicherung oder stammt aus einer neueren Version</string>

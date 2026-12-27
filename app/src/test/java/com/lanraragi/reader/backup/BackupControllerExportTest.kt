@@ -139,6 +139,16 @@ class BackupControllerExportTest {
     }
 
     @Test
+    fun aFullDestinationIsReportedAsOutOfSpace() {
+        shadowOf(context.contentResolver).registerOutputStreamSupplier(
+            document,
+            Supplier { throw java.io.IOException("full", android.system.ErrnoException("write", android.system.OsConstants.ENOSPC)) },
+        )
+        backUpToTheDocument()
+        assertEquals(context.getString(R.string.download_failure_no_space), awaitToast())
+    }
+
+    @Test
     fun aDocumentWhoseGrantWasRevoked_isReportedAsAFailedBackup() {
         shadowOf(context.contentResolver).registerOutputStreamSupplier(
             document,

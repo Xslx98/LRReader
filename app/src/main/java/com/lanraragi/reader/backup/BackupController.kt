@@ -21,18 +21,13 @@ import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.diagnostics.Analytics
 import com.lanraragi.reader.diagnostics.Crash
-import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.settings.DownloadSettings
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Settings → Advanced → back up / restore (audit C05, ruling R18). Files go
@@ -54,7 +49,7 @@ class BackupController(private val fragment: Fragment) {
 
     private val createDocument = fragment.registerForActivityResult(
         ActivityResultContracts.CreateDocument(MIME_JSON)
-    ) { uri -> if (uri != null) export(uri) }
+    ) { uri -> if (uri != null) BackupExporter.export(app, uri) }
 
     private val openDocument = fragment.registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -86,42 +81,6 @@ class BackupController(private val fragment: Fragment) {
 
     fun startRestore() {
         openDocument.launch(arrayOf(MIME_JSON, "application/octet-stream", "text/plain"))
-    }
-
-    private fun export(uri: Uri) {
-        ServiceRegistry.coroutineModule.ioScope.launch {
-            if (!exporting.compareAndSet(false, true)) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(app, R.string.backup_busy, Toast.LENGTH_LONG).show()
-                }
-                return@launch
-            }
-            val message = try {
-                BackupCodec.export(exporter(app).collect(), app.cacheDir) {
-                    app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-                }
-                R.string.backup_done
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: BackupFormatException) {
-                R.string.backup_too_large
-            } catch (e: IOException) {
-                Log.e(TAG, "Backup export failed", e)
-                val errno = (e.cause as? android.system.ErrnoException)?.errno
-                if (errno == android.system.OsConstants.ENOSPC) R.string.download_failure_no_space else R.string.backup_failed
-            } catch (e: Exception) {
-                // A revoked grant is a SecurityException and the snapshot can fail in
-                // SQLite: either used to end the job without telling the user.
-                Log.e(TAG, "Backup export failed", e)
-                recordFailure(e)
-                R.string.backup_failed
-            } finally {
-                exporting.set(false)
-            }
-            withContext(Dispatchers.Main) {
-                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
-            }
-        }
     }
 
     private fun render(state: RestoreState) {
@@ -179,7 +138,6 @@ class BackupController(private val fragment: Fragment) {
         private const val TAG = "BackupController"
         private const val MIME_JSON = "application/json"
         private const val MILLIS = 1000L
-        private val exporting = AtomicBoolean()
 
         /** One per process; touched on the main thread only. */
         private var shared: RestoreSession? = null
@@ -217,16 +175,9 @@ class BackupController(private val fragment: Fragment) {
             null
         }
 
-        private fun exporter(app: Context) = BackupExporter(
-            AppDatabase.getInstance(app), Settings.getPreferences(), readingProgress(app),
-        )
-
         private fun importer(app: Context) = BackupImporter(
-            AppDatabase.getInstance(app), Settings.getPreferences(), readingProgress(app),
+            AppDatabase.getInstance(app), Settings.getPreferences(), BackupExporter.progress(app),
             DownloadRelinker.onDisk(), DownloadSettings::getCurrentDownloadRootUri,
         )
-
-        private fun readingProgress(app: Context) =
-            app.getSharedPreferences(GalleryProvider2.SP_READING_PROGRESS, Context.MODE_PRIVATE)
     }
 }

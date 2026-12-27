@@ -18,7 +18,6 @@ package com.lanraragi.reader.preference
 
 import android.content.Context
 import android.util.AttributeSet
-import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
@@ -32,7 +31,6 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.download.RedundantDownloadScanner
 import com.lanraragi.reader.settings.DownloadSettings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -109,29 +107,9 @@ class CleanRedundancyPreference : Preference {
 
     private fun delete(scanner: RedundantDownloadScanner, items: List<Candidate>) {
         val app = context.applicationContext
-        ServiceRegistry.coroutineModule.ioScope.launch {
-            var deleted = 0
-            var failed = 0
-            for (item in items) {
-                val result = suspendRunCatching {
-                    scanner.deleteIfUnclaimed(item, DownloadSettings::getDownloadLocation) { id ->
-                        withContext(Dispatchers.Main) { ServiceRegistry.dataModule.downloadManager.getDownloadInfo(id) != null }
-                    }
-                }.getOrElse {
-                    Log.e("CleanRedundancy", "Cleanup failed", it)
-                    false
-                }
-                when (result) {
-                    true -> deleted++
-                    false -> failed++
-                    null -> Unit
-                }
-            }
-            withContext(Dispatchers.Main) {
-                val skipped = items.size - deleted - failed
-                val message = app.getString(R.string.settings_download_clean_redundancy_done, deleted, skipped, failed)
-                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
-            }
+        scanner.delete(items) { deleted, skipped, failed ->
+            val message = app.getString(R.string.settings_download_clean_redundancy_done, deleted, skipped, failed)
+            Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
         }
     }
 }

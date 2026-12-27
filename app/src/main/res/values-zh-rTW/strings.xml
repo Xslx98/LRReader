@@ -763,9 +763,6 @@
     <plurals name="settings_download_clean_invalid_done">
         <item quantity="other">完成清理 %d 個下載項</item>
     </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="other">刪除 %d 個不在下載清單中的資料夾？</item>
-    </plurals>
     <string name="settings_download_clean_invalid_no_invalid">沒有需要清空的下載項</string>
 
     <string name="nav_server_config">站點切換</string>
@@ -1032,7 +1029,7 @@
     <string name="settings_advanced_restore">還原資料</string>
     <string name="settings_advanced_restore_summary">將備份檔案合併到本裝置的資料中</string>
     <string name="backup_done">備份已儲存</string>
-    <string name="backup_failed">無法儲存備份</string>
+    <string name="backup_failed">無法儲存備份 · 請捨棄不完整的檔案</string>
     <string name="backup_busy">正在備份，請稍候</string>
     <string name="backup_too_large">備份超過 128 MiB 上限</string>
     <string name="restore_invalid">此檔案不是 LR Reader 備份，或來自較新的版本</string>

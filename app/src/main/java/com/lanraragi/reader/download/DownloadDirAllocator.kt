@@ -47,7 +47,7 @@ class DownloadDirAllocator(
      *   with it the stored root) may already be gone.
      */
     suspend fun find(arcid: String, rootUriOverride: String? = null): StorageFile? {
-        val dirname = storedPointer(arcid) ?: return null
+        val dirname = storedPointer(arcid, repair = false) ?: return null
         val root = resolveRoot(rootUriOverride ?: repo.getDownloadRootUri(arcid)) ?: return null
         return root.subFile(dirname)
     }
@@ -66,7 +66,7 @@ class DownloadDirAllocator(
             }
             // Case-insensitive: shared storage is, so "Title" and "title"
             // would be the same directory there.
-            val claimed = repo.getAllDownloadDirnames().mapTo(HashSet()) { it.lowercase() }
+            val claimed = repo.getAllDownloadDirnames().mapTo(HashSet()) { FileUtils.sanitizeFilename(it).lowercase() }
             val name = DownloadDirNaming.uniqueName(DownloadDirNaming.baseName(arcid, title)) { candidate ->
                 candidate.lowercase() in claimed || root.findFile(candidate) != null
             }
@@ -102,13 +102,13 @@ class DownloadDirAllocator(
         return dir.file.canonicalFile.parentFile == root.file.canonicalFile
     }
 
-    private suspend fun storedPointer(arcid: String): String? {
+    private suspend fun storedPointer(arcid: String, repair: Boolean = true): String? {
         val stored = repo.getDownloadDirname(arcid) ?: return null
         // Some dirnames were written unsanitised by old versions; repair
         // the row only when sanitising actually changes it.
         val sanitized = FileUtils.sanitizeFilename(stored)
         if (!DownloadDirNaming.isSafeName(sanitized)) return null
-        if (sanitized != stored) repo.putDownloadDirname(arcid, sanitized)
+        if (repair && sanitized != stored) repo.putDownloadDirname(arcid, sanitized)
         return sanitized
     }
 }

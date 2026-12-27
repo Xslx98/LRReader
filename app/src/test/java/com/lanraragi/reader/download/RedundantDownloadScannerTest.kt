@@ -84,6 +84,31 @@ class RedundantDownloadScannerTest {
     }
 
     @Test
+    fun legacyPointerProtectsItsSanitizedNameWithoutWritingDuringLookup() = runTest {
+        download("legacy", "Vol1")
+        repo.putDownloadDirname("legacy", "Vol:1")
+        val allocator = DownloadDirAllocator({ repo }) { StorageFile(root) }
+        assertEquals("Vol1", allocator.find("legacy")?.name)
+        assertEquals("Vol:1", repo.getDownloadDirname("legacy"))
+        assertEquals(emptyList<String>(), scanNames())
+        val other = File(root, "Vol2").apply { mkdirs() }
+        val scanner = RedundantDownloadScanner(repo)
+        val item = scanner.scan(StorageFile(root)).single()
+        repo.putDownloadDirname("legacy", "Vol:2")
+        assertEquals(null, scanner.deleteIfUnclaimed(item, { StorageFile(root) }) { false })
+        assertEquals(true, other.exists())
+    }
+
+    @Test
+    fun unsupportedVersionAndMalformedUtf8AreNotSelectable() = runTest {
+        val dir = StorageFile(File(root, "Newer").apply { mkdirs() })
+        check(DownloadDirMarker.write(dir, DownloadDirMarker(version = 2, arcid = "a".repeat(40), serverProfileId = 1)))
+        val broken = File(root, "Broken").apply { mkdirs() }
+        File(broken, DownloadDirMarker.FILE_NAME).writeBytes(byteArrayOf(0xff.toByte()))
+        assertEquals(2, RedundantDownloadScanner(repo).scan(StorageFile(root)).count { it.unreadable })
+    }
+
+    @Test
     fun pointerMatchIsCaseInsensitive() = runTest {
         download("a1", "Vol 1")
         File(root, "Vol 1").renameTo(File(root, "VOL 1"))
@@ -122,10 +147,12 @@ class RedundantDownloadScannerTest {
         assertEquals(null, scanner.deleteIfUnclaimed(original, { StorageFile(root) }) { false })
         val next = scanner.scan(StorageFile(root)).single()
         assertEquals(null, scanner.deleteIfUnclaimed(next, { StorageFile(root) }) { it == "new" })
-        check(DownloadDirMarker.write(StorageFile(dir), DownloadDirMarker(arcid = "other", serverProfileId = 2)))
+        val id = "c".repeat(40)
+        check(DownloadDirMarker.write(StorageFile(dir), DownloadDirMarker(arcid = id, serverProfileId = 2)))
         assertEquals(null, scanner.deleteIfUnclaimed(next, { StorageFile(root) }) { false })
         val marked = scanner.scan(StorageFile(root)).single()
-        download("other", "Renamed")
+        assertEquals(true, marked.suggested)
+        download(id, "Renamed")
         assertEquals(null, scanner.deleteIfUnclaimed(marked, { StorageFile(root) }) { false })
         assertEquals("keep", page.readText())
         assertEquals(emptyList<String>(), scanNames())
