@@ -72,6 +72,7 @@ internal class GalleryBatchOpsHelper(
 
         /** The list shows tanks only: Download / Sort / Delete act on tanks. */
         fun isTankMode(): Boolean = false
+        fun editTags() {}
     }
 
     private val countView: TextView = bar.findViewById(R.id.batch_count)
@@ -96,11 +97,13 @@ internal class GalleryBatchOpsHelper(
         downloadButton.setOnClickListener { onDownloadClick() }
         categoryButton.setOnClickListener { onCategoryClick() }
         tankoubonButton.setOnClickListener { onTankoubonClick() }
-        clearNewButton.setOnClickListener { onClearNewClick() }
-        deleteButton.setOnClickListener { onDeleteClick() }
+        deleteButton.visibility = View.GONE
+        clearNewButton.setText(R.string.batch_more)
+        clearNewButton.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.v_dots_vertical_x24, 0, 0)
+        clearNewButton.setOnClickListener { showMore() }
         tankSortButton.setOnClickListener { onTankSortClick() }
         if (callback.isTankMode()) {
-            for (archiveOnly in listOf(categoryButton, tankoubonButton, clearNewButton)) {
+            for (archiveOnly in listOf(categoryButton, tankoubonButton)) {
                 archiveOnly.visibility = View.GONE
             }
             tankSortButton.visibility = View.VISIBLE
@@ -296,6 +299,16 @@ internal class GalleryBatchOpsHelper(
     private fun runAndExit(op: BatchOp, selected: List<Archive>) {
         callback.viewModel.runBatch(op, selected)
         callback.exitSelection()
+    }
+
+    private fun showMore() {
+        val menu = androidx.appcompat.widget.PopupMenu(bar.context, clearNewButton)
+        menu.menu.add(R.string.lrr_edit_tags).setOnMenuItemClickListener { callback.editTags(); true }
+        if (!callback.isTankMode()) {
+            menu.menu.add(R.string.batch_clear_new).setOnMenuItemClickListener { onClearNewClick(); true }
+        }
+        menu.menu.add(R.string.batch_delete).setOnMenuItemClickListener { onDeleteClick(); true }
+        menu.show()
     }
 
     private fun onClearNewClick() {

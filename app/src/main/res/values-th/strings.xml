@@ -1067,4 +1067,25 @@
     <string name="book_inherited">ค่าเริ่มต้น</string>
     <string name="book_reset">รีเซ็ตทั้งหมด</string>
     <string name="book_layout_failed">บันทึกการตั้งค่าหนังสือไม่ได้</string>
+    <string name="batch_more">เพิ่มเติม</string>
+    <string name="tags_preview">ตรวจสอบการเปลี่ยนแปลง</string>
+    <string name="tags_help">กรอกทั้งสองช่องเพื่อแทนที่แท็ก แก้ไขคะแนน แหล่งที่มา และวันที่ไม่ได้</string>
+    <string name="tags_changed">เปลี่ยนแปลง</string>
+    <string name="tags_same">ไม่เปลี่ยน</string>
+    <string name="tags_conflict">ขัดแย้ง</string>
+    <string name="tags_pending">ยังไม่เริ่ม</string>
+    <string name="tags_invalid">ป้อนแท็กที่แก้ไขได้</string>
+    <string name="dynamic_save">บันทึกเป็นหมวดหมู่แบบไดนามิก</string>
+    <string name="dynamic_changed">เซิร์ฟเวอร์เปลี่ยนแล้ว โปรดเปิดการค้นหาใหม่</string>
+    <string name="dynamic_omitted">บันทึกเฉพาะคำค้น ไม่รวมหมวดหมู่ การเรียง ใหม่ ไม่มีแท็ก การจัดกลุ่ม และการซ่อนเล่มที่อ่านจบ</string>
+    <string name="dynamic_required">ป้อนคำค้น</string>
+    <string name="tags_remove">ลบแท็ก</string>
+    <string name="tank_gaps">ตรวจหาตอนที่ขาด</string>
+    <string name="gap_none">ไม่พบตอนที่ขาดอย่างชัดเจน</string>
+    <string name="gap_duplicates">อาจซ้ำกัน</string>
+    <string name="gap_unknown">ชื่อที่ไม่รู้จัก</string>
+    <string name="gap_extras">ตอนพิเศษ</string>
+    <string name="gap_missing">อาจขาดหาย</string>
+    <string name="gap_results">ชุดและหมายเลขตรงกัน · สูงสุด 30 จาก 1,000 รายการ</string>
+    <string name="gap_present">ยืนยันว่าอยู่ในเล่มนี้</string>
 </resources>

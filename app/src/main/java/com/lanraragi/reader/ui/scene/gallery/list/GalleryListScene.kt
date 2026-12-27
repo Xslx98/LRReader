@@ -381,6 +381,7 @@ open class GalleryListScene : BaseScene(),
             return
         }
 
+        renderSearchOverflow(viewModel.searchChrome.value)
         val keyword = builder.keyword
         val category = builder.category
 
@@ -504,7 +505,10 @@ open class GalleryListScene : BaseScene(),
         // The chrome the ViewModel holds (saved with the screen), without animation;
         // later changes animate.
         stateHelper?.render(viewModel.searchChrome.value, false)
-        collectFlow(viewLifecycleOwner, viewModel.searchChrome) { stateHelper?.render(it, true) }
+        collectFlow(viewLifecycleOwner, viewModel.searchChrome) {
+            stateHelper?.render(it, true)
+            renderSearchOverflow(it)
+        }
 
         // The ViewModel keeps the list across a rotation; only a new (or a
         // process-death restored) screen loads.
@@ -515,6 +519,11 @@ open class GalleryListScene : BaseScene(),
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        bindCategoryEditor()
+        com.lanraragi.reader.ui.scene.BatchTagDialog(this) {
+            multiSelectHelper?.exit()
+            mHelper?.refresh()
+        }
         // Batch progress drives the bottom action bar. View-scoped (not
         // fragment-scoped like the onCreate collectors) so a re-created view
         // does not stack duplicate collectors targeting a dead helper.

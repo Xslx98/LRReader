@@ -1083,4 +1083,25 @@
     <string name="book_inherited">跟隨全域</string>
     <string name="book_reset">全部重設</string>
     <string name="book_layout_failed">無法儲存本書設定</string>
+    <string name="batch_more">更多</string>
+    <string name="tags_preview">預覽變更</string>
+    <string name="tags_help">填寫兩欄可取代標籤。評分、來源及時間標籤受保護。</string>
+    <string name="tags_changed">變更</string>
+    <string name="tags_same">無變化</string>
+    <string name="tags_conflict">衝突</string>
+    <string name="tags_pending">未開始</string>
+    <string name="tags_invalid">請輸入有效且可編輯的標籤</string>
+    <string name="dynamic_save">儲存為動態分類</string>
+    <string name="dynamic_changed">伺服器已切換，請重新開啟搜尋。</string>
+    <string name="dynamic_omitted">只儲存搜尋式，不包括分類、排序、僅新書、僅無標籤、分組及隱藏已讀完。</string>
+    <string name="dynamic_required">請輸入搜尋式</string>
+    <string name="tags_remove">移除標籤</string>
+    <string name="tank_gaps">檢查缺集</string>
+    <string name="gap_none">未發現明確缺集</string>
+    <string name="gap_duplicates">疑似重複</string>
+    <string name="gap_unknown">未識別標題</string>
+    <string name="gap_extras">番外</string>
+    <string name="gap_missing">可能缺集</string>
+    <string name="gap_results">系列及集數相符 · 最多從 1,000 項中顯示 30 項</string>
+    <string name="gap_present">已確認收錄</string>
 </resources>

@@ -10,8 +10,8 @@ import java.math.BigDecimal
  */
 object EpisodeMarkers {
 
-    private const val UNITS = "话話回卷章集期"
-    private const val RANGE = "[-~～–—至]"
+    internal const val UNITS = "话話回卷章集期"
+    internal const val RANGE = "[-~～–—至]"
 
     /**
      * An Arabic number with its dotted tail: `25`, `25.5`, `2023.5.1`. One
@@ -20,7 +20,7 @@ object EpisodeMarkers {
      */
     const val ARABIC = "[0-9]+(?:\\.[0-9]+)*"
 
-    private val NUMERAL = "$ARABIC|[${ChineseNumeral.ALPHABET}]+"
+    internal val NUMERAL = "$ARABIC|[${ChineseNumeral.ALPHABET}]+"
 
     /** 第N话 / 第N / N话 / 24.5话, Chinese or Arabic numerals, optional range. Groups 1/2 = the leading numeral. */
     val CJK_EPISODE = Regex(

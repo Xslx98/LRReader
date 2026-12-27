@@ -60,6 +60,11 @@ class BookmarksDraw(
         ) { list ->
             val adapter = ArrayAdapter(context, R.layout.item_simple_list, list)
             listView.adapter = adapter
+            listView.setOnItemLongClickListener { _, _, position, _ ->
+                val quick = list.getOrNull(position) ?: return@setOnItemLongClickListener false
+                scene.categoryEditor().offer(quick.displayName, quick.keyword)
+                true
+            }
             // Quick search click tag event listener
             listView.setOnItemClickListener { _, _, position, _ ->
                 val urlBuilder = scene.mUrlBuilder ?: return@setOnItemClickListener

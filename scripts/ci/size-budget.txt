@@ -113,12 +113,17 @@
 # entity methods (-480 B dex, -3 refs). Download 2642558 -> 2652998,
 # dex 4019440 -> 4041004, refs 26900 -> 26976. Add only 10 KiB download,
 # 20 KiB dex and 72 refs. APK 5514701, res 1354286 and lib 6296 still fit.
+# 2026-12-27 (2.11 R4, owner-approved measured increments). Local arm64
+# vs R3 after removing the duplicate drawer action and trimming tag diffs
+# (-224 B dex, -1 ref): APK 5514701 -> 5560013, download 2653035 -> 2676132,
+# dex 4040920 -> 4079656, refs 26975 -> 27122. Add only 36 KiB APK,
+# 22 KiB download, 38 KiB dex and 152 refs. Res 1366826 and lib 6296 fit.
 tolerance.percent 1.5
-apk.file        5443304
-apk.download    2615392
-dex             3982880
+apk.file        5480168
+apk.download    2637920
+dex             4021792
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   26584
+dex.method_refs   26736

@@ -49,6 +49,17 @@
                 android:maxLines="1"
                 android:ellipsize="end"/>
 
+            <ImageButton
+                android:id="@+id/search_overflow"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_more_options"
+                android:src="@drawable/v_dots_vertical_x24"
+                android:visibility="gone" />
+
             <ImageView
                 android:id="@+id/search_action"
                 android:layout_width="48dp"

@@ -67,6 +67,28 @@ object LRRArchiveApi {
         data class Pending(val jobId: Long?) : PageThumbnailFetchResult()
     }
 
+    /** Never turn an omitted metadata field into an empty tag string for a bulk edit. */
+    internal suspend fun readBatchTags(
+        client: OkHttpClient, baseUrl: String, id: String, tank: Boolean,
+    ): String? = withContext(Dispatchers.IO) {
+        val url = parseBaseUrl(baseUrl).newBuilder()
+        if (tank) {
+            url.addPathSegments("api/tankoubons").addPathSegment(requireValidTankId(id))
+                .addPathSegment("full").addQueryParameter("page", "-1")
+        } else {
+            url.addPathSegments("api/archives").addPathSegment(requireValidArcid(id)).addPathSegment("metadata")
+        }
+        val request = Request.Builder().url(url.build()).cacheControl(okhttp3.CacheControl.FORCE_NETWORK).build()
+        client.newCall(request).awaitBody { response ->
+            ensureSuccess(response)
+            val data = lrrJson.parseToJsonElement(response.archiveText()).jsonObject
+            val row = if (tank) data["result"]?.jsonObject else data
+            val actual = row?.get(if (tank) "id" else "arcid")?.jsonPrimitive
+            val tags = row?.get("tags")?.jsonPrimitive
+            if (actual?.isString == true && actual.content == id && tags?.isString == true) tags.content else null
+        }
+    }
+
     /**
      * GET /api/archives/:id/metadata — Get archive metadata.
      */

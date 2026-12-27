@@ -176,6 +176,10 @@ class TankMembersScene : BaseScene() {
             attachReorder(this)
         }
 
+        com.lanraragi.reader.ui.scene.BatchTagDialog(this) {
+            selection.clear()
+            viewModel.load()
+        }
         observeViewModel()
 
         viewModel.load()
@@ -212,6 +216,11 @@ class TankMembersScene : BaseScene() {
     private fun setupActionCard(root: View) {
         val card = root.findViewById<View>(R.id.member_action_card) ?: return
         mActionCard = card
+        card.findViewById<View>(R.id.member_action_tags).setOnClickListener {
+            val items = mMembers.items.filter { it.arcid in selection.selected }
+            ViewModelProvider(this)[com.lanraragi.reader.ui.scene.BatchTagViewModel::class.java]
+                .start(viewModel.profileId, items, false)
+        }
         mActionCount = card.findViewById(R.id.member_action_count)
         mActionRowMove = card.findViewById(R.id.member_action_row_move)
         mActionRowEdit = card.findViewById(R.id.member_action_row_edit)

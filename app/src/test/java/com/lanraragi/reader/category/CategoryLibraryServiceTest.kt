@@ -85,6 +85,26 @@ class CategoryLibraryServiceTest {
     }
 
     @Test
+    fun dynamicCreationPreservesLiteralFilterAndRefusesStaleDestinationOrEmptySearch() = runBlocking {
+        val service = CategoryLibraryService({ conn }, writeScope)
+        val filter = "artist:foo$ & +#%"
+        val target = conn
+        assertFalse(service.createDynamic(target, "test", "  ", true))
+        assertFalse(service.createDynamic(target, " ", filter, true))
+        conn = target.copy(profileId = 2)
+        assertFalse(service.createDynamic(target, "test", filter, true))
+        conn = target.copy(baseUrl = "https://other.test")
+        assertFalse(service.createDynamic(target, "test", filter, true))
+        assertTrue(writes.isEmpty())
+        conn = target
+        assertTrue(service.createDynamic(target, "test", filter, true))
+        val form = writeBodies.single().split("&").associate {
+            it.substringBefore("=") to java.net.URLDecoder.decode(it.substringAfter("="), "UTF-8")
+        }
+        assertEquals(mapOf("name" to "test", "search" to filter, "pinned" to "true"), form)
+    }
+
+    @Test
     fun load_dropsNamelessEntries_andPutsPinnedFirst() = runBlocking {
         val loaded = CategoryLibraryService({ conn }, writeScope).load()!!
 

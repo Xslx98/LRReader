@@ -66,6 +66,8 @@ class TankDetailViewModel(
     private val membershipSync: TankMembershipSyncFactory.Runner = TankMembershipSyncFactory.runnerSafely(),
 ) : ViewModel() {
 
+    internal var returningFromMembers = false
+
     /** Immutable render model of a loaded tank. */
     data class TankDetailState(
         val tankId: String,

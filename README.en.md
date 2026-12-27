@@ -67,6 +67,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 ### Browsing and search
 
+- Use the search results overflow menu or long-press a quick search to save a dynamic category on the selected server. Review the name, raw expression and pin before saving. Local quick searches are preserved.
 - **Search**: keywords, category filters, several sort orders and a random pick. Search history is kept per server, and you can delete entries one by one or, while the search field is empty, clear them all with the button on its right.
 - **Hide finished**: filter archives you've finished out of the library (LANraragi 0.9.8+).
 - **Long-strip covers**: when the server's thumbnail is a thin strip, the app downloads the original page and crops a card-shaped cover from it (from the top by default). Long-press in the reader and choose **Set as cover** to keep the part that was on screen. Works for archives and tankoubons. Oversized originals fall back to the server thumbnail.
@@ -94,6 +95,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 > Tankoubons need LANraragi 0.9.8+.
 
 - **Browse them like the library**: **Tankoubons** in the drawer is the library list in tankoubon mode, with the same cards, grid and list views, local search, and sorting by name, member count or recently read. Long-press to select several for batch download, member reordering (undoable) or deletion.
+- Choose **Check for missing chapters** in the detail menu to find gaps and possible duplicates from marked titles, even offline. Online, tap a gap to search the same server. Review covers, numbers and matching artists, then select candidates and press **Add** to change membership.
 - **Read them like one book**: each tankoubon has its own detail page with cover, rating, categories, tags, a member strip and page previews. When you read, pages are numbered across the whole book, page turns flow across member boundaries in both directions, and your position is remembered. Any page can become the cover.
 - **Tags and categories**: a tankoubon's tags are its own; members' tags are never merged into it, and they are shown separately for reference. Static categories its members belong to are added to the tankoubon along with them.
 - **Sensible defaults**: creating a tankoubon sorts its members by episode and suggests a name from their shared title text (keeping a circle or artist most members share). Existing tankoubons with similar names are pinned to the top of the picker, and new members added to a title-sorted tankoubon slot into place automatically.
@@ -112,6 +114,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 ### Batch selection
 
+- Choose More → Edit Tags to preview additions, removals or replacements. Tank edits affect the tank itself. In Manage members, only selected archives change. Conflicts are skipped and failed items can be reviewed again.
 - **Slide to select**: long-press a row and keep sliding to select a run of rows. While selecting, long-press any row or swipe sideways on one to slide-select again; starting on a row that's already selected clears the run instead. Hold your finger near the top or bottom edge of the list to auto-scroll.
 - **Batch actions**: download, add to a category, add to a tankoubon, clear NEW marks or delete. **Add to Tankoubon** opens a searchable bottom sheet: recently used tankoubons come first, each shows how much of the selection it already holds ("x/y already in it"), and you can create a new one straight from the name you type. Archives that are already members are skipped, and a short animation shows them merging in.
 

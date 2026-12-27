@@ -9,6 +9,8 @@ import okhttp3.OkHttpClient
  * tankoubon's own `metadata.tags`, spec 2026-09-22 §4.4).
  */
 interface TagWriter {
+    suspend fun readStrict(client: OkHttpClient, baseUrl: String, id: String): String? = readRaw(client, baseUrl, id)
+
     suspend fun write(client: OkHttpClient, baseUrl: String, id: String, tags: String)
 
     /**
@@ -24,6 +26,9 @@ interface TagWriter {
  * contain it: the server already shows member tags on the tank (0.9.80+).
  */
 object ArchiveTagWriter : TagWriter {
+    override suspend fun readStrict(client: OkHttpClient, baseUrl: String, id: String) =
+        LRRArchiveApi.readBatchTags(client, baseUrl, id, tank = false)
+
     override suspend fun write(client: OkHttpClient, baseUrl: String, id: String, tags: String) {
         LRRArchiveApi.updateMetadata(client, baseUrl, id, tags = tags)
     }

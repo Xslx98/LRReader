@@ -1090,4 +1090,25 @@
     <string name="book_inherited">跟随全局</string>
     <string name="book_reset">全部重置</string>
     <string name="book_layout_failed">无法保存本书设置</string>
+    <string name="batch_more">更多</string>
+    <string name="tags_preview">预览更改</string>
+    <string name="tags_help">两栏都填即可替换标签。评分、来源和时间标签受保护。</string>
+    <string name="tags_changed">更改</string>
+    <string name="tags_same">无变化</string>
+    <string name="tags_conflict">冲突</string>
+    <string name="tags_pending">未开始</string>
+    <string name="tags_invalid">请输入有效且可编辑的标签</string>
+    <string name="dynamic_save">保存为动态分类</string>
+    <string name="dynamic_changed">服务器已切换，请重新打开搜索。</string>
+    <string name="dynamic_omitted">仅保存搜索表达式，不含分类、排序、仅新书、仅无标签、分组和隐藏已读完。</string>
+    <string name="dynamic_required">请输入搜索表达式</string>
+    <string name="tags_remove">移除标签</string>
+    <string name="tank_gaps">检测缺集</string>
+    <string name="gap_none">未发现明确缺集</string>
+    <string name="gap_duplicates">疑似重复</string>
+    <string name="gap_unknown">未识别标题</string>
+    <string name="gap_extras">番外</string>
+    <string name="gap_missing">可能缺集</string>
+    <string name="gap_results">系列和集数匹配 · 最多从 1,000 项中显示 30 项</string>
+    <string name="gap_present">已确认收录</string>
 </resources>

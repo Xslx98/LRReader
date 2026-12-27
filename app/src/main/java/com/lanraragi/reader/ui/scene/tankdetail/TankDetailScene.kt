@@ -251,6 +251,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         // Instant header from the nav arg while the fetch runs.
         mTitle?.text = viewModel.seedName
 
+        GapDialog(this, ::reload)
         observeViewModel()
         if (viewModel.loadState.value is LoadState.Idle) {
             viewModel.load()
@@ -299,6 +300,10 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
 
     override fun onResume() {
         super.onResume()
+        if (viewModel.returningFromMembers) {
+            viewModel.returningFromMembers = false
+            reload()
+        }
         // The reader may have changed the cover (stamp bumped) or the
         // downloads list may have changed member states while we were away.
         // The reader may also have moved the reading position since the load.
@@ -595,6 +600,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         args.putString(TankMembersScene.KEY_TANK_ID, s.tankId)
         args.putString(TankMembersScene.KEY_TANK_NAME, s.name)
         args.putLong(TankMembersScene.KEY_PROFILE_ID, s.profileId)
+        viewModel.returningFromMembers = true
         startScene(Announcer(TankMembersScene::class.java).setArgs(args))
     }
 
@@ -859,6 +865,10 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         val ctx = ehContext ?: return
         val s = viewModel.state.value ?: return
         PopupMenu(ctx, anchor).apply {
+            menu.add(R.string.tank_gaps).setOnMenuItemClickListener {
+                ViewModelProvider(this@TankDetailScene)[GapViewModel::class.java].open(s, viewModel.tanks)
+                true
+            }
             menu.add(R.string.tank_manage_members).setOnMenuItemClickListener {
                 openMemberManagement()
                 true

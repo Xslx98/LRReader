@@ -1158,4 +1158,25 @@
     <string name="book_inherited">Default</string>
     <string name="book_reset">Reset all</string>
     <string name="book_layout_failed">Could not save book settings</string>
+    <string name="batch_more">More</string>
+    <string name="tags_preview">Review changes</string>
+    <string name="tags_help">Fill both fields to replace a tag. Ratings, source and dates are protected.</string>
+    <string name="tags_changed">Changes</string>
+    <string name="tags_same">Unchanged</string>
+    <string name="tags_conflict">Conflict</string>
+    <string name="tags_pending">Not started</string>
+    <string name="tags_invalid">Enter a valid, editable tag</string>
+    <string name="dynamic_save">Save as dynamic category</string>
+    <string name="dynamic_changed">Server changed. Reopen the search.</string>
+    <string name="dynamic_omitted">Only the search expression is saved. Category, sort order, NEW, untagged only, grouping and hiding finished books are omitted.</string>
+    <string name="dynamic_required">Enter a search expression</string>
+    <string name="tags_remove">Remove tag</string>
+    <string name="tank_gaps">Check for missing chapters</string>
+    <string name="gap_none">No clear gaps found</string>
+    <string name="gap_duplicates">Possible duplicates</string>
+    <string name="gap_unknown">Unrecognized titles</string>
+    <string name="gap_extras">Extras</string>
+    <string name="gap_missing">Possibly missing</string>
+    <string name="gap_results">Top matches by series and number · up to 30 from 1,000 results</string>
+    <string name="gap_present">Confirmed in this tank</string>
 </resources>

@@ -50,8 +50,17 @@ class CategoryLibraryService(
         LRRCategoryApi.deleteCategory(conn.client, conn.baseUrl, categoryId)
     }
 
-    private suspend fun write(block: suspend (ServerConnection) -> Unit): Boolean {
+    /** The user confirmed this particular destination and a non-empty search. */
+    suspend fun createDynamic(target: ServerConnection, name: String, filter: String, pinned: Boolean): Boolean {
+        if (name.isBlank() || filter.isBlank()) return false
+        return write(target) { LRRCategoryApi.createCategory(it.client, it.baseUrl, name, filter, pinned) }
+    }
+
+    private suspend fun write(
+        expected: ServerConnection? = null, block: suspend (ServerConnection) -> Unit,
+    ): Boolean {
         val conn = connection() ?: return false
+        if (expected != null && (expected.profileId != conn.profileId || expected.baseUrl != conn.baseUrl)) return false
         val scope = writeScope ?: ServiceRegistry.coroutineModule.applicationScope
         scope.async {
             try {
