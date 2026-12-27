@@ -58,6 +58,8 @@ class LRRTagCacheFetchTest {
                 return MockResponse().setBody("""[{"namespace":null,"text":"new","weight":1}]""")
             }
         }
+        assertTrue(cache.requireTags(true, url::get).isEmpty())
+        url.set(server.url("/one").toString())
         cache.getTags(url::get)
         assertTrue(cache.suggest("old").isEmpty())
         cache.getTags(url::get)

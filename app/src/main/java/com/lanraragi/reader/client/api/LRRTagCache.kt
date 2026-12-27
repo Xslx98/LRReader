@@ -113,6 +113,7 @@ class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
      * Drops another server's tags and its failed attempt: adding or editing a
      * server makes another one active without a [clear]. Call with [refreshMutex] held.
      */
+    @Synchronized
     private fun startOverFor(baseUrl: String?) {
         if (serverUrl == baseUrl) return
         clear()
@@ -127,19 +128,19 @@ class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
             val baseUrl = activeBaseUrl() ?: throw IOException("No server configured")
             val fetched = LRRDatabaseApi.getTagStats(client(), baseUrl)
             val next = CacheSnapshot(fetched)
-            val stillActive = activeBaseUrl() == baseUrl
             synchronized(this) {
                 if (generation.get() == startedIn) {
-                    if (stillActive) {
+                    if (activeBaseUrl() == baseUrl) {
                         snapshot = next
                         serverUrl = baseUrl
                         lastFetchTime = System.currentTimeMillis()
+                        return fetched
                     } else {
                         clear()
                     }
                 }
             }
-            return fetched
+            return emptyList()
         } catch (e: CancellationException) {
             // A cancelled fetch (the screen that asked went away) did not
             // reach the server: the next open retries at once, not after RETRY_MS.

@@ -154,6 +154,13 @@ class LRRTagCacheTest {
     }
 
     @Test
+    fun unnamespacedSuggestionsUseTheEmptyPrefix() {
+        val rows = listOf(LRRTagStat(null, "plain", 1))
+        populateCache(rows)
+        assertEquals(baseline(rows, ":plain"), cache.suggest(":plain"))
+    }
+
+    @Test
     fun largeSnapshotsPreserveOrderedResultsAcrossHeapTies() {
         val sizes = listOf(10_000, 50_000, 100_000)
         val namespaces = listOf("artist", "date_added", "parody", "source", "artist", "group")
@@ -177,7 +184,7 @@ class LRRTagCacheTest {
         val lower = term.lowercase()
         for (row in rows) {
             if (row.namespace == "date_added" || row.namespace == "source") continue
-            if ("${row.namespace}:${row.text}".lowercase().contains(lower)) {
+            if ("${row.namespace ?: ""}:${row.text}".lowercase().contains(lower)) {
                 heap.add(row)
                 if (heap.size > 20) heap.remove()
             }
@@ -204,7 +211,7 @@ class LRRTagCacheTest {
     /** Fills the cache the way the app does: one fetch of the server's tag statistics. */
     private fun populateCache(tags: List<LRRTagStat>) {
         val body = tags.joinToString(",", "[", "]") {
-            """{"namespace":"${it.namespace}","text":"${it.text}","weight":${it.weight}}"""
+            """{"namespace":${it.namespace?.let { ns -> "\"$ns\"" }},"text":"${it.text}","weight":${it.weight}}"""
         }
         server.enqueue(MockResponse().setBody(body))
         val fetched = runBlocking { cache.getTags { server.url("/").toString() } }
