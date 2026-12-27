@@ -47,6 +47,12 @@ interface DownloadDirResolver {
      */
     suspend fun pendingDownloadDir(archive: Archive): File?
 
+    /** A legacy association can supply local pages but cannot authorize new writes. */
+    suspend fun hybridDownloadDir(archive: Archive, existing: File?): File? {
+        if (archive.serverProfileId <= 0L) return null
+        return existing ?: pendingDownloadDir(archive)
+    }
+
     /**
      * A local copy is complete when it holds at least [expectedPages] page
      * images. An unknown server pagecount (<= 0) is treated as complete —
@@ -96,7 +102,7 @@ interface DownloadDirResolver {
             // IO coroutine and the in-memory repository asserts the main thread.
             val tracked = suspendRunCatching {
                 val owner = ServiceRegistry.dataModule.downloadDbRepository.downloadOwner(archive.arcid)
-                owner != null && owner == archive.serverProfileId
+                owner != null && owner > 0 && owner == archive.serverProfileId
             }.getOrDefault(false)
             if (!tracked) return null
             return suspendRunCatching {

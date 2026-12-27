@@ -169,7 +169,7 @@ object GalleryOpenHelper {
             // READ right after DOWNLOAD, or a download that failed before
             // its first page) is still a hybrid session: the provider
             // creates the directory and both sides fill it.
-            val hybridDir = downloadDir ?: DownloadDirResolver.pendingDownloadDir(archive)
+            val hybridDir = DownloadDirResolver.hybridDownloadDir(archive, downloadDir)
             if (hybridDir != null) {
                 intent.putExtra(GalleryActivity.KEY_DOWNLOAD_DIR, hybridDir.absolutePath)
             }

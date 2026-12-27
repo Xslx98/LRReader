@@ -1278,6 +1278,23 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun aForeignClaimLegacyOwnerIsReadableWithoutWriteThrough() {
+        val root = tmp.newFolder("legacy-zero").toURI().toString()
+        val row = finishedRow("legacy", 100L).apply { downloadRootUri = root; serverProfileId = 0L }
+        fixture.seedRows(row)
+        val resolver = com.lanraragi.reader.reading.DownloadDirResolver
+        runBlocking {
+            val dir = DownloadDirs.allocateGalleryDownloadDir(row.arcid, "Book", root)!!
+            dir.file.resolve("00000001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+            val archive = row.toArchive()
+            assertEquals(0L, archive.serverProfileId)
+            assertEquals(dir.file, resolver.localDownloadDir(context, archive))
+            assertNull(resolver.hybridDownloadDir(archive, dir.file))
+            assertNull(resolver.pendingDownloadDir(archive))
+        }
+    }
+
+    @Test
     fun aForeignClaimCannotCreateAnEmptyGroupOrWriteThroughLegacyProfile() {
         val root = tmp.newFolder("legacy").toURI().toString()
         val row = finishedRow("pending", 100L).apply { downloadRootUri = root; state = DownloadState.NONE }
@@ -1291,6 +1308,12 @@ class DownloadManagerTest {
             assertNull(resolver.pendingDownloadDir(archive))
         }
         val plan = runBlocking { TankFillDispatcher.planFor(listOf(archive), 2, manager) }
+        val res = context.resources
+        val skipped = res.getQuantityString(com.lanraragi.reader.R.plurals.tank_fill_unreachable, 1, 1)
+        assertEquals(skipped, TankFillDispatcher.feedback(res, plan))
+        val partial = TankFillDispatcher.Plan(emptyList(), listOf("mine"), 0, 1)
+        val queued = res.getQuantityString(com.lanraragi.reader.R.plurals.batch_download_queued, 1, 1)
+        assertEquals("$queued\n$skipped", TankFillDispatcher.feedback(res, partial))
         TankFillDispatcher.dispatch(context, manager, plan, "TANK_2", "Blocked", 2, listOf(row.arcid))
         runBlocking {
             manager.repo.awaitDbWrites()
