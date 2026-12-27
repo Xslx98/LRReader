@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fillViewport="true" android:scrollbars="none">
+        <RadioGroup android:id="@+id/shelf_tabs" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:gravity="center" android:orientation="horizontal">
+            <RadioButton android:id="@+id/shelf_continue" android:text="@string/shortcut_continue_reading"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"/>
+            <RadioButton android:id="@+id/shelf_queues" android:text="@string/queue_title"
+                android:layout_marginStart="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"/>
+        </RadioGroup>
+    </HorizontalScrollView>
+    <HorizontalScrollView android:id="@+id/shelf_controls" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fillViewport="true">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <EditText android:id="@+id/shelf_search" android:layout_width="150dp" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:hint="@string/search" android:inputType="text" android:imeOptions="actionSearch"/>
+            <CheckBox android:id="@+id/shelf_local" android:text="@string/shelf_local"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"/>
+            <CheckBox android:id="@+id/shelf_grid" android:text="@string/shelf_grid"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"/>
+        </LinearLayout>
+    </HorizontalScrollView>
+    <HorizontalScrollView android:id="@+id/queue_controls" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:fillViewport="true" android:visibility="gone">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <Spinner android:id="@+id/queue_selector" android:layout_width="wrap_content" android:layout_height="48dp"
+                android:contentDescription="@string/queue_title" android:spinnerMode="dropdown"/>
+            <Button android:id="@+id/queue_resume" android:text="@string/download_resume_resume_action"
+                style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/queue_manage" android:text="@string/queue_manage"
+                style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/queue_all" android:text="@string/queue_all"
+                style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </HorizontalScrollView>
+    <TextView android:id="@+id/shelf_summary" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="8dp" android:gravity="center"/>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <com.lanraragi.reader.widget.list.EasyRecyclerView android:id="@id/recycler_view"
+            android:layout_width="match_parent" android:layout_height="match_parent"/>
+        <com.lanraragi.reader.widget.list.FastScroller android:id="@id/fast_scroller"
+            android:layout_width="30dp" android:layout_height="match_parent" android:layout_gravity="end"
+            android:paddingStart="20dp" android:paddingEnd="4dp"/>
+        <TextView android:id="@+id/shelf_empty" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:text="@string/error_empty" android:visibility="gone"/>
+    </FrameLayout>
+    <include layout="@layout/widget_batch_action_bar"/>
+</LinearLayout>

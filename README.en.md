@@ -90,6 +90,12 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Progress sync**: reading progress syncs both ways with the server, so you can pick up on another device. Local progress is kept per server, and progress made offline is sent once you're back online.
 - **Statistics**: reading totals, a per-server breakdown and the tags you prefer; the tags of your library by category, with a filter, where a tap on a tag searches it, and a list of the archives without content tags.
 
+### My shelf
+
+- **Continue reading** sorts books by your last page turn or scroll. Search, show only offline books or switch to a grid. A whole tankoubon is one book. Finished books leave the shelf and reappear on rereading. Dismissing a book keeps its position. Removing history also dismisses those books. Clearing history leaves queues intact.
+- **Reading queues** belong to one server. Add books from the library, tankoubons, details, history, downloads or shelf. Select downloads from one server at a time. Create lists, drag to reorder, copy or move a selection, or download an entire queue. You can clear the built-in Later queue.
+- Resume skips finished books. Replay starts from the beginning. Turn past the end of a book to continue or return to the queue. Retry or skip a book if it is unavailable.
+
 ### Tankoubons
 
 > Tankoubons need LANraragi 0.9.8+.

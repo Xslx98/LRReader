@@ -43,6 +43,14 @@ class SceneIntentEntryTest {
         SceneFactory.register(DownloadsScene::class.java.name) { DownloadsStandIn() }
     }
 
+    @Test
+    fun shelfCanBeRecreatedAndIsInternalOnly() {
+        val type = com.lanraragi.reader.ui.scene.shelf.ShelfScene::class.java
+        MainScenes.register()
+        assertEquals(type, SceneFactory.create(type.name).javaClass)
+        assertEquals(listOf(HomeProbeScene::class.java), scenesAfter(Intent().naming(type)))
+    }
+
     @After
     fun tearDown() {
         MainScenes.register()
