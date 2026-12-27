@@ -140,7 +140,7 @@ class RoomSchemaChainTest {
                 if (version >= 34) db.execSQL("INSERT INTO TANK_DOWNLOAD_GROUP VALUES ('t',2,'Second','[\"b\"]',200)")
                 db.execSQL("INSERT INTO DOWNLOAD_DIRNAME (ARCID,DIRNAME) VALUES ('a','folder')")
                 if (version >= 35) db.execSQL("UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES=0,SIZE_GENERATION=8,SIZE_PATH='path'")
-                if (version >= 36) db.execSQL("INSERT INTO BOOK_PREFERENCE VALUES (2,0,'a','f',1,3)")
+                if (version >= 36) db.execSQL("INSERT INTO BOOK_PREFERENCE VALUES (2,0,'a','reading_direction',1,3)")
             }
             upgrade(name) { db ->
                 db.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
@@ -176,7 +176,7 @@ class RoomSchemaChainTest {
                     assertEquals(0.5, it.getDouble(2), 0.0)
                     assertTrue(it.isNull(3) && it.isNull(4))
                 }
-                db.query("SELECT value FROM BOOK_PREFERENCE WHERE profile=2").use {
+                db.query("SELECT value FROM BOOK_PREFERENCE WHERE profile=2 AND field='reading_direction'").use {
                     assertEquals(if (version == 36) 1 else 0, it.count)
                     if (version == 36) {
                         assertTrue(it.moveToFirst())
