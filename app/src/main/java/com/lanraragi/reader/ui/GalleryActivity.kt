@@ -31,7 +31,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.withResumed
+import com.lanraragi.reader.ui.reader.attachVisibleReader
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
@@ -278,10 +278,10 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             bookSettings = session
             lifecycleScope.launch {
                 session.load()
-                lifecycle.withResumed {
+                lifecycle.attachVisibleReader { resumed ->
                     if (!isFinishing) {
                         attachReader(savedInstanceState)
-                        mPageHost.onResume()
+                        if (resumed) mPageHost.onResume()
                     }
                 }
             }

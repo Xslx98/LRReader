@@ -1,6 +1,8 @@
 package com.lanraragi.reader.ui.reader
 
 import android.content.Context
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.withStarted
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.lanraragi.reader.R
@@ -52,3 +54,7 @@ internal class ReaderBookSettings(
         decorate(dialog)
     }
 }
+
+/** A visible pane may be paused. Its GL surface resumes separately when it gains focus. */
+internal suspend inline fun Lifecycle.attachVisibleReader(crossinline attach: (Boolean) -> Unit) =
+    withStarted { attach(currentState == Lifecycle.State.RESUMED) }

@@ -2,6 +2,11 @@ package com.lanraragi.reader.ui.reader
 
 import android.view.ContextThemeWrapper
 import android.widget.Spinner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.appcompat.widget.SwitchCompat
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.R
@@ -18,6 +23,27 @@ import org.robolectric.annotation.Config
 class BookLayoutEditorTest {
     private val context = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), R.style.AppTheme_Gallery)
     private val defaults = ReaderLayout(1, 2, 0, 0, firstAlone = true, split = true, straighten = true)
+
+    @Test
+    fun delayedLayoutAttachesOnceWhenVisibleOrNeverIfDestroyed() {
+        for (visible in listOf(true, false)) {
+            val owner = object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry(this)
+            }
+            val state = owner.lifecycle
+            state.currentState = Lifecycle.State.CREATED
+            val calls = mutableListOf<Boolean>()
+            owner.lifecycleScope.launch { state.attachVisibleReader { calls.add(it) } }
+            assertTrue(calls.isEmpty())
+            if (visible) {
+                state.currentState = Lifecycle.State.STARTED
+                assertEquals(listOf(false), calls)
+                state.currentState = Lifecycle.State.RESUMED
+            }
+            state.currentState = Lifecycle.State.DESTROYED
+            assertEquals(if (visible) listOf(false) else emptyList<Boolean>(), calls)
+        }
+    }
 
     @Test
     fun onlyChosenControlsBecomeLocalAndSplitPreferenceSurvivesStrip() {
