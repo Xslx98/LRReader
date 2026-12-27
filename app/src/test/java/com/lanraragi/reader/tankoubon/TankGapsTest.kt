@@ -124,6 +124,8 @@ class TankGapsTest {
     @Test
     fun partsComplementAndRevisionsOverlap() {
         assertEquals(listOf(2), missing("Story Ch 1 (上)", "Story Ch 1 (下)", "Story Ch 3"))
+        assertEquals(listOf(2), missing("Story Ch 1 (前篇)", "Story Ch 1 (后篇)", "Story Ch 3"))
+        assertTrue(analyze("作品 第1話 (前篇)", "作品 第1話 【後編】").unknown.isEmpty())
         assertTrue(analyze("作品 第1話 上", "作品 第1話 下").duplicates.isEmpty())
         val result = analyze("作品 第1-3話", "作品 第2話 修正版", "作品 番外", "未整理")
         assertEquals(listOf(1), result.duplicates)

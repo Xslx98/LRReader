@@ -32,7 +32,7 @@ internal object TankGaps {
         val clean = revision.replace(EpisodeMarkers.normalizeWidth(title).trim(), "").trim()
         val markerText = clean.trimEnd(')', '）', ']', '】')
         val tail = EpisodeMarkers.SUB_ORDER.findAll(markerText).lastOrNull { it.range.last == markerText.lastIndex }
-        val text = clean.take(tail?.range?.first ?: clean.length).trim()
+        val text = if (tail == null) clean else markerText.take(tail.range.first).trimEnd('(', '（', '[', '【').trim()
         val match = latin.find(text)
         val marker = match ?: east.find(text) ?: return null
         val series = text.take(marker.range.first).trim()
