@@ -26,6 +26,10 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
     /** Every report in order, as "landed first-last #token", "spread first-last" or "index i". */
     private class RecordingListener : RecordingGalleryListener() {
         val events = mutableListOf<String>()
+        val moves = mutableListOf<Int>()
+        override fun onReadingMovement(index: Int, fraction: Float) {
+            moves += index
+        }
         override fun onJumpLanded(first: Int, last: Int, token: Int) {
             events += "landed $first-$last #$token"
         }
@@ -53,6 +57,26 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
         attach()
         assertEquals(listOf("index $START"), listener.events)
         listener.events.clear()
+    }
+
+    @Test
+    fun onlyActualNavigationMovesTheReadingCursor() {
+        attachedAtStart()
+        assertEquals(emptyList<Int>(), listener.moves)
+        view.jumpToPage(START, 2)
+        view.render(canvas)
+        assertEquals(emptyList<Int>(), listener.moves)
+        view.jumpToPage(TARGET, 3)
+        view.render(canvas)
+        assertEquals(listOf(TARGET), listener.moves)
+        view.setCurrentPage(START)
+        view.render(canvas)
+        assertEquals(listOf(TARGET), listener.moves)
+        view.jumpToPage(TARGET, 4)
+        view.render(canvas)
+        view.jumpToPage(START, 5)
+        view.render(canvas)
+        assertEquals(listOf(TARGET, TARGET, START), listener.moves)
     }
 
     @Test

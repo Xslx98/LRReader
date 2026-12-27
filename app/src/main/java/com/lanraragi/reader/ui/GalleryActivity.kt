@@ -119,6 +119,15 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val mLaunch = ReaderLaunch()
+    private val movement = com.lanraragi.reader.reading.ShelfMovement(
+        mainHandler, { com.lanraragi.reader.dao.ShelfStore.eventTime() },
+    ) { page, fraction, at ->
+        com.lanraragi.reader.reading.ReadingHistoryRecorder.default.moved(
+            mLaunch.archive, mLaunch.tankSeed, mGalleryProvider?.size() ?: 0, page, fraction, at,
+        )
+    }
+
+    override fun onReadingMovement(index: Int, fraction: Float) = movement.record(index, fraction)
 
     // The page in the saved state this instance was created from; -1 without one.
     // The visible spread can re-anchor without a page turn. Only reading
@@ -428,6 +437,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mSliderController.destroy()
         // Drop pending posts (queued NotifyTasks + the 300ms onWindowFocusChanged
         // runnable) so none run against a destroyed Activity/window.
+        movement.flush()
         mainHandler.removeCallbacksAndMessages(null)
         window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(updateBackCallback)
 
@@ -484,6 +494,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     override fun onPause() {
+        movement.flush()
         super.onPause()
         val provider = mGalleryProvider
         mPageHost.saveScrollFraction(provider)
