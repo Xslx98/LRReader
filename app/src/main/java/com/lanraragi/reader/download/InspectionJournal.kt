@@ -18,7 +18,6 @@ internal data class InspectionReport(
     val issues: Map<Int, Damage>, val repair: String = "", val expected: Int = 0,
 )
 
-@Serializable
 internal data class InspectionPlan(
     val targets: List<InspectionTarget>, val deep: Boolean, val position: Int = 0,
     val repair: Boolean = false,
@@ -32,8 +31,30 @@ internal class InspectionJournal(private val root: File) {
     private val pending = root.resolve("pending.json")
     private fun reportFile(id: String) = root.resolve(Base64.getUrlEncoder().encodeToString(id.toByteArray()) + ".report")
 
-    fun plan() = read<InspectionPlan>(pending)?.takeIf { it.current != null }
-    fun report(target: InspectionTarget) = read<InspectionReport>(reportFile(target.id))?.takeIf { it.target == target }
+    private val cursor = root.resolve("cursor")
+    private var cached: InspectionPlan? = null
+
+    @Synchronized
+    fun plan(): InspectionPlan? {
+        cached?.let { return it }
+        val data = read(pending) ?: return null
+        val mode = data.firstOrNull()?.digitToIntOrNull()?.takeIf { it in 0..3 } ?: return null
+        val targets = decode<List<InspectionTarget>>(data.substring(1)) ?: return null
+        val position = read(cursor)?.toIntOrNull() ?: 0
+        val plan = InspectionPlan(targets, mode and 1 != 0, position, mode and 2 != 0)
+        return plan.takeIf { it.current != null }?.also { cached = it }
+    }
+
+    // Store the two flags on the first line. The immutable target array is written only on selection changes.
+    private fun save(plan: InspectionPlan) {
+        val mode = (if (plan.deep) 1 else 0) + (if (plan.repair) 2 else 0)
+        Files.deleteIfExists(cursor.toPath())
+        write(pending, "$mode\n" + Json.encodeToString(plan.targets))
+        cached = plan
+    }
+
+    fun report(target: InspectionTarget) =
+        read(reportFile(target.id))?.let { decode<InspectionReport>(it) }?.takeIf { it.target == target }
 
     suspend fun runRemaining(check: suspend (InspectionPlan) -> InspectionReport) {
         while (true) {
@@ -49,7 +70,7 @@ internal class InspectionJournal(private val root: File) {
     fun begin(targets: List<InspectionTarget>, deep: Boolean, repair: Boolean = false): Boolean {
         if (targets.isEmpty() || plan() != null) return false
         return try {
-            write(pending, InspectionPlan(targets.distinctBy { it.id }, deep, repair = repair))
+            save(InspectionPlan(targets.distinctBy { it.id }, deep, repair = repair))
             true
         } catch (_: java.io.IOException) {
             false
@@ -60,14 +81,20 @@ internal class InspectionJournal(private val root: File) {
     fun finish(report: InspectionReport) {
         val plan = plan() ?: return
         if (plan.current != report.target || plan.deep != report.deep) return
-        write(reportFile(report.target.id), report)
+        write(reportFile(report.target.id), Json.encodeToString(report))
         if (plan.position + 1 == plan.targets.size) cancel()
-        else write(pending, plan.copy(position = plan.position + 1))
+        else {
+            val next = plan.copy(position = plan.position + 1)
+            write(cursor, next.position.toString())
+            cached = next
+        }
     }
 
     @Synchronized
     fun cancel() {
         Files.deleteIfExists(pending.toPath())
+        cached = null
+        Files.deleteIfExists(cursor.toPath())
     }
 
     @Synchronized
@@ -77,25 +104,29 @@ internal class InspectionJournal(private val root: File) {
             val remaining = plan.targets.drop(plan.position).filterNot { it.id in ids }
             if (remaining.isEmpty()) cancel()
             else if (remaining.size < plan.targets.size - plan.position) {
-                write(pending, plan.copy(targets = remaining, position = 0))
+                save(plan.copy(targets = remaining, position = 0))
             }
         }
         for (id in ids) Files.deleteIfExists(reportFile(id).toPath())
     }
 
-    private inline fun <reified T> read(file: File): T? = try {
-        if (file.isFile) Json.decodeFromString<T>(file.readText()) else null
+    private inline fun <reified T> decode(data: String): T? = try {
+        Json.decodeFromString<T>(data)
     } catch (_: IllegalArgumentException) {
         null // A truncated record is never used for automatic recovery or repair.
+    }
+
+    private fun read(file: File) = try {
+        if (file.isFile) file.readText() else null
     } catch (_: java.io.IOException) {
         null
     }
 
-    private inline fun <reified T> write(file: File, value: T) {
+    private fun write(file: File, value: String) {
         root.mkdirs()
         val temp = root.resolve(file.name + ".tmp")
         FileOutputStream(temp).use {
-            it.write(Json.encodeToString(value).toByteArray())
+            it.write(value.toByteArray())
             it.fd.sync()
         }
         Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

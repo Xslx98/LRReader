@@ -13,6 +13,22 @@ class InspectionJournalTest {
     private val store get() = InspectionJournal(root.root)
 
     @Test
+    fun checkingOneBookDoesNotRewriteTheThousandBookList() {
+        val batch = List(1000) { a.copy(id = "archive-$it") }
+        store.begin(batch, deep = false)
+        val file = root.root.resolve("pending.json")
+        val original = file.readBytes()
+        store.finish(InspectionReport(batch.first(), false, 100, emptyMap()))
+        org.junit.Assert.assertArrayEquals(original, file.readBytes())
+        assertEquals(batch[1], store.plan()?.current)
+        store.forget(setOf(batch[1].id))
+        assertEquals(batch[2], store.plan()?.current)
+        store.cancel()
+        store.begin(listOf(b), true)
+        assertEquals(b, store.plan()?.current)
+    }
+
+    @Test
     fun corruptedJournalAndDuplicateStartsPreserveOtherReports() {
         root.newFile("pending.json").writeText("{")
         assertNull(store.plan())
