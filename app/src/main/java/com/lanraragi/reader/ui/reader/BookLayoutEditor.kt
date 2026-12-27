@@ -89,14 +89,18 @@ internal class BookLayoutEditor(
         row.addView(control, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val origin = AppCompatButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle)
         row.addView(origin)
+        var rendering = false
         fun render() {
+            rendering = true
             control.isChecked = fields[key]?.let { it == 1 } ?: inherited
+            rendering = false
             origin.setText(if (key in fields) R.string.book_layout else R.string.book_inherited)
             origin.contentDescription = "${control.text} · ${origin.text}"
         }
         render()
-        control.setOnClickListener {
-            edit(key, if (control.isChecked) 1 else 0)
+        control.setOnCheckedChangeListener { _, checked ->
+            if (rendering) return@setOnCheckedChangeListener
+            edit(key, if (checked) 1 else 0)
             render()
         }
         origin.setOnClickListener {

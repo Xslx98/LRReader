@@ -40,6 +40,9 @@ class BookLayoutEditorTest {
         assertEquals(mapOf(Keys.KEY_READING_DIRECTION to null), changes.last())
         split.performClick()
         assertEquals(mapOf(Keys.KEY_SPLIT_WIDE_PAGES to 0), changes.last())
+        split.isChecked = true
+        assertEquals(mapOf(Keys.KEY_SPLIT_WIDE_PAGES to 1), changes.last())
+        assertTrue(editor.view.findViewById<SwitchCompat>(R.id.straighten_sideways).isEnabled)
         editor.reset()
         assertEquals(mapOf(Keys.KEY_SPLIT_WIDE_PAGES to null), changes.last())
     }
