@@ -145,6 +145,7 @@ class BackupExporter(
             downloadLabels = db.downloadDao().getAllDownloadLabels().mapNotNull { l ->
                 l.label?.let { BackupLabel(it, l.time) }
             },
+            shelves = db.miscDao().getAllServerProfiles().associate { it.id to exportShelf(db, it.id) },
             bookFields = db.miscDao().allBookFields().map {
                 BackupBookField(it.profile, it.tank, it.book, it.field, it.value, it.edited)
             },

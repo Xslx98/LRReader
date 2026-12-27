@@ -17,6 +17,7 @@ data class LrrBackup(
     val profiles: List<BackupProfile> = emptyList(),
     val archives: List<BackupArchive> = emptyList(),
     val downloadLabels: List<BackupLabel> = emptyList(),
+    val shelves: Map<Long, BackupShelf> = emptyMap(),
     val bookFields: List<BackupBookField> = emptyList(),
     val tankGroups: List<BackupTankGroup> = emptyList(),
     val quickSearches: List<BackupQuickSearch> = emptyList(),
