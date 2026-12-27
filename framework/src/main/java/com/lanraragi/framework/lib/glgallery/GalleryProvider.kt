@@ -779,10 +779,15 @@ abstract class GalleryProvider protected constructor(
         }
 
         override fun sizeOf(key: Int, value: ImageWrapper): Int {
-            // Real resident bytes (audit PERF-07): a 16-bit PNG or 10-bit
-            // AVIF/HEIF page keeps its source bitmap plus an ARGB_8888 upload
-            // copy, up to 12 bytes per pixel instead of the 4 counted before.
-            return value.byteCount
+            // Charge small pages against a soft byte budget. A pager can bind
+            // three two-page spreads, so cap the surcharge at one sixth of
+            // the device budget. Tiny strip pages can still share a slot.
+            // Never discount resident bytes (including the ARGB upload copy)
+            // or change the oversized-page bypass.
+            val bytes = value.byteCount
+            val scaled = bytes.toLong() * maxSize() / SOFT_CACHE_BYTES
+            val slot = maxSize() / PAGER_PAGES
+            return maxOf(bytes, minOf(scaled, slot.toLong()).toInt())
         }
 
         override fun entryRemoved(evicted: Boolean, key: Int, oldValue: ImageWrapper?, newValue: ImageWrapper?) {
@@ -825,6 +830,8 @@ abstract class GalleryProvider protected constructor(
         const val ROTATION_UNSET = -1
 
         private const val MIN_ASPECTS = 64
+        private const val PAGER_PAGES = 3 * 2
+        private const val SOFT_CACHE_BYTES = 16 * 1024 * 1024
         private const val NOTIFY_TASK_POOL_SIZE = 5
 
         private const val ORIENTATION_TURN_MASK = 0x7

@@ -78,6 +78,37 @@ class GalleryProviderCacheTest {
     }
 
     @Test
+    fun `a long read retains three spreads in recency order without recycling a live view`() {
+        open(pages = 4096)
+        screen.onScreen += 1
+        for (index in 0..5) {
+            val image = pageImage(800, 1200)
+            images[index] = image
+            assertTrue(provider.notifyPageSucceed(index, image))
+        }
+        assertTrue(servedFromCache(0))
+        assertTrue(provider.notifyPageSucceed(6, pageImage(800, 1200)))
+        assertFalse(provider.hasCache(1))
+        assertTrue(recycled().isEmpty())
+        screen.leave(1)
+        assertEquals(setOf(1), recycled())
+        for (index in listOf(0, 2, 3, 4, 5, 6)) assertTrue(servedFromCache(index))
+    }
+
+    @Test
+    fun `small pages in a continuous strip can outnumber the pager slots up to the soft budget`() {
+        open(pages = 4096)
+        for (index in 0 until 8) {
+            val image = pageImage(512, 1024)
+            images[index] = image
+            assertTrue(provider.notifyPageSucceed(index, image))
+        }
+        assertTrue(recycled().isEmpty())
+        assertTrue(provider.notifyPageSucceed(8, pageImage(512, 1024)))
+        assertEquals(setOf(0), recycled())
+    }
+
+    @Test
     fun `a full cache recycles the oldest page that is off screen`() {
         open(pages = 2)
         decoded(0)
