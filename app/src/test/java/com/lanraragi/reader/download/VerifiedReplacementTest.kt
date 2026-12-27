@@ -75,6 +75,27 @@ class VerifiedReplacementTest {
     }
 
     @Test
+    fun fullDiskAfterPartialWriteKeepsDamagedPageMarkedForRetry() = runBlocking {
+        val target = original()
+        val before = target.readBytes()
+        val full = IOException("ENOSPC (No space left on device)")
+        try {
+            VerifiedReplacement.replace(
+                target,
+                { it.writeText("partial"); throw full },
+                { error("Incomplete data reached validation") },
+                { error("Incomplete data reached publication") },
+            )
+            org.junit.Assert.fail("Expected storage failure")
+        } catch (failure: IOException) {
+            org.junit.Assert.assertSame(full, failure)
+        }
+        assertArrayEquals(before, target.readBytes())
+        assertTrue(DownloadPageRepair.isMarked(target))
+        assertTrue(dir.root.listFiles()!!.none { it.extension == "tmp" })
+    }
+
+    @Test
     fun onlyApprovedAtomicReplacementClearsTheMarker() = runBlocking {
         val target = original()
         val saved = VerifiedReplacement.replace(target, { it.writeText("replacement") }, { true }, { true })
