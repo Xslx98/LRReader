@@ -106,9 +106,9 @@ class ReaderPageHost(private val activity: Activity) {
         val splitWide = layout.sampling.splitWide
         // Straightening changes which pages are sampled turned: the provider
         // drops its cached pages itself, the ones on screen reload below.
-        val straighten = layout.straighten
+        val straighten = layout.turnSideways
         val straightenChanged = provider != null && provider.straightenSideways != straighten
-        if (straightenChanged) provider?.setStraightenSideways(straighten)
+        if (straightenChanged) provider.setStraightenSideways(straighten)
         val fitChanged = pageFit != this.pageFit || splitWide != this.splitWide
         if (fitChanged) {
             // Decoded pages are sampled for the old fit (a FIT-sampled wide
@@ -178,6 +178,7 @@ class ReaderPageHost(private val activity: Activity) {
      */
     fun saveScrollFraction(provider: GalleryProvider2?) {
         val gv = galleryView
+        if (gv?.restoringPosition == true) return
         if (provider != null && gv != null && gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) {
             val position = gv.currentScrollPosition
             provider.putScrollFraction(position.page, position.fraction)
@@ -199,7 +200,7 @@ class ReaderPageHost(private val activity: Activity) {
     /** Shows [page0], at [fraction] of its height when that is past its top (vertical mode). */
     fun showPage(page0: Int, fraction: Float) {
         val gv = galleryView ?: return
-        if (fraction > 0f) gv.setCurrentPageScrollFraction(page0, fraction) else gv.setCurrentPage(page0)
+        gv.returnToPage(page0, fraction)
     }
 
     fun onPause() {

@@ -11,6 +11,8 @@ data class ReaderLayout(
 ) {
     val sampling = ReaderSampling(PageFit.of(direction, scale), split && Defaults.splitWideAllowed(direction, spread))
 
+    val turnSideways get() = straighten && sampling.splitWide
+
     fun resolve(fields: Map<String, Int>) = copy(
         direction = fields[Defaults.KEY_READING_DIRECTION] ?: direction,
         scale = fields[Defaults.KEY_PAGE_SCALING] ?: scale,

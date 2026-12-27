@@ -31,6 +31,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
@@ -104,6 +105,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
         // NotifyTask keys
         private const val NOTIFY_KEY_SIZE = 1
+        private const val RECORD_PROGRESS = 1
         private const val NOTIFY_KEY_CURRENT_INDEX = 2
         private const val NOTIFY_KEY_TAP_SLIDER_AREA = 3
         private const val NOTIFY_KEY_TAP_MENU_AREA = 4
@@ -119,6 +121,10 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mLaunch = ReaderLaunch()
 
     // The page in the saved state this instance was created from; -1 without one.
+    // The visible spread can re-anchor without a page turn. Only reading
+    // progress owns the session end, lock resume and saved source position.
+    @Volatile
+    private var readPage = -1
     private var mSavedIndex = -1
     private val mReadingSession = ReadingSessionTracker()
 
@@ -211,7 +217,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         mLaunch.save(outState)
-        outState.putInt(KEY_CURRENT_INDEX, mSliderController.currentIndex)
+        outState.putInt(KEY_CURRENT_INDEX, readPage.takeIf { it >= 0 } ?: mLaunch.page)
         outState.putString(KEY_PENDING_SAVE_FILE, mImageOps.pendingSaveFileName)
         mReturn?.save(outState)
     }
@@ -272,9 +278,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             bookSettings = session
             lifecycleScope.launch {
                 session.load()
-                if (!isFinishing) {
-                    attachReader(savedInstanceState)
-                    if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) mPageHost.onResume()
+                lifecycle.withResumed {
+                    if (!isFinishing) {
+                        attachReader(savedInstanceState)
+                        mPageHost.onResume()
+                    }
                 }
             }
         }
@@ -327,11 +335,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         }
         val layout = effective()
         galleryProvider.configureSampling(layout.sampling)
-        galleryProvider.setStraightenSideways(layout.straighten)
+        galleryProvider.setStraightenSideways(layout.turnSideways)
         galleryProvider.start()
 
         // Get start page
-        val startPage: Int = if (savedInstanceState == null) {
+        val startPage: Int = if (savedInstanceState == null || mSliderController.currentIndex < 0) {
             if (mLaunch.page >= 0) mLaunch.page else galleryProvider.getStartPage()
         } else {
             mSliderController.currentIndex
@@ -348,6 +356,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         val galleryView = mPageHost.attach(galleryProvider, this, startPage, layout, mInputRouter::onGenericMotion) {
             mGalleryProvider?.let { postNotify(NOTIFY_KEY_SIZE, it.size()) }
         }
+
+        if (mSavedIndex >= 0) galleryView.setCurrentPage(startPage)
 
         // Setup helpers
         mInputHandler.galleryView = galleryView
@@ -386,9 +396,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
         val size = galleryProvider.size()
         mSliderController.size = size
-        if (savedInstanceState == null) {
-            mSliderController.currentIndex = startPage
-        }
+        readPage = startPage
+        mSliderController.currentIndex = startPage
         mSliderController.layoutMode = galleryView.layoutMode
         mInputHandler.layoutMode = galleryView.layoutMode
 
@@ -470,7 +479,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     override fun onStop() {
         super.onStop()
         ForegroundReading.exit()
-        val currentPage = mSliderController.currentIndex.takeIf { it >= 0 } ?: mLaunch.page
+        val currentPage = readPage.takeIf { it >= 0 } ?: mLaunch.page
         mReadingSession.stop(currentPage)
     }
 
@@ -507,10 +516,10 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         // reader recreated after its process was killed), else the page the
         // original intent asked for. The slider's index says nothing then:
         // it starts at 0, which would reopen every such launch on the first
-        // page. With a provider it is the page on screen, or negative while
+        // page. With a view it is the page on screen, or negative while
         // no page is laid out (still loading, or an error).
-        val currentPage = if (mGalleryProvider != null) {
-            mSliderController.currentIndex.takeIf { it >= 0 } ?: mLaunch.page
+        val currentPage = if (mGalleryView != null) {
+            readPage.takeIf { it >= 0 } ?: mLaunch.page
         } else {
             mSavedIndex.takeIf { it >= 0 } ?: original.getIntExtra(KEY_PAGE, -1)
         }
@@ -587,7 +596,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         // server, clobbering real (possibly cross-device) progress. Skip
         // persistence for it but still forward to the slider below so the UI
         // tracks the state change.
-        if (index >= 0) {
+        val view = mGalleryView
+        val persist = index >= 0 && view?.restoringPosition != true
+        view?.restoredSourcePage?.takeIf { it >= 0 }?.let { readPage = it }
+        if (persist) {
+            readPage = index
             val provider = mGalleryProvider
             provider?.onPageRead(index)
             // Persist intra-page fraction in lockstep with page-index
@@ -599,7 +612,10 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             mPageHost.saveScrollFraction(provider)
         }
         // Published by this render, before this call: the new index's pairing.
-        postNotify(NOTIFY_KEY_CURRENT_INDEX, index, mGalleryView?.currentSpreadParity ?: GalleryView.PARITY_UNKNOWN)
+        postNotify(
+            NOTIFY_KEY_CURRENT_INDEX, index, mGalleryView?.currentSpreadParity ?: GalleryView.PARITY_UNKNOWN,
+            if (persist) RECORD_PROGRESS else 0,
+        )
     }
 
     override fun onJumpLanded(first: Int, last: Int, token: Int) {
@@ -719,7 +735,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             mPageHost.currentScrollPosition(), page0,
         )
         val view = mGalleryView ?: return
-        if (token != null) view.jumpToPage(page0, token) else view.setCurrentPage(page0)
+        if (token != null) view.jumpToPage(page0, token) else view.returnToPage(page0, 0f)
     }
 
     internal fun showStampedPagesDialog() {
@@ -832,7 +848,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                     // swipe-through jump) is instant on the first forward
                     // attempt instead of showing a loading state.
                     mContinuation?.onPageShown(mValue, mGalleryProvider?.size() ?: 0)
-                    mTankProgress?.onPageShown(mValue)
+                    if (mValue3 == RECORD_PROGRESS) mTankProgress?.onPageShown(mValue)
                     mPageHost.onSpreadShown(mValue2)
                     mReturn?.onPageShown(mValue, mSliderController.lastShownIndex, mGalleryProvider?.size() ?: 0)
                 }

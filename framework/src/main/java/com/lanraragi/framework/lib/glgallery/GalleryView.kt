@@ -149,6 +149,21 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     // Calls posted from the UI thread for the render thread; see RenderCallQueue.
     private val renderCalls = RenderCallQueue()
 
+    /** Sampled with the index on the render thread. A resize cancels earlier navigation intent. */
+    @Volatile
+    var restoringPosition = false
+        private set
+
+    /** The reconciled source page, independent of the spread's first visible index. */
+    var restoredSourcePage = -1
+        private set
+
+    private var hasShownPage = false
+
+    private fun relayout() {
+        if (hasShownPage) restoringPosition = true
+    }
+
     // Render-thread only: the last index reported to onUpdateCurrentIndex.
     private var currentIndex = GalleryPageView.INVALID_INDEX
 
@@ -446,11 +461,13 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun setSpreadModeInternal(@SpreadMode spreadMode: Int) {
+        relayout()
         this.spreadMode = spreadMode
         pagerLayoutManager?.setSpreadMode(spreadMode)
     }
 
     private fun setSplitModeInternal(@SplitMode splitMode: Int) {
+        relayout()
         this.splitMode = splitMode
         pagerLayoutManager?.setSplitMode(splitMode)
     }
@@ -561,6 +578,11 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     private fun postMethod(method: Int, a: Float, b: Float, c: Float, d: Float, e: Float, f: Float) {
         renderCalls.post(method, a, b, c, d, e, f)
         invalidate()
+    }
+
+    /** A user-requested return to a saved point, including its vertical offset. */
+    fun returnToPage(page: Int, fraction: Float) {
+        postMethod(METHOD_RETURN_TO_PAGE, page, fraction)
     }
 
     fun setCurrentPage(page: Int) {
@@ -680,6 +702,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun setSpreadPairingInternal(packed: Int) {
+        relayout()
         spreadPairing = packed
         pagerLayoutManager?.let(::applySpreadPairing)
     }
@@ -768,6 +791,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         // page at the old width (a rotation handled in place left the
         // pages in their portrait geometry, audit PERF-02).
         if (changeSize) {
+            relayout()
             fillRequested = true
         }
         fill()
@@ -854,9 +878,9 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         } else if (menuArea.contains(x.toInt(), y.toInt())) {
             listener?.onTapMenuArea()
         } else if (leftArea.contains(x.toInt(), y.toInt())) {
-            layoutManager.onPageLeft()
+            pageLeftInternal()
         } else if (rightArea.contains(x.toInt(), y.toInt())) {
-            layoutManager.onPageRight()
+            pageRightInternal()
         }
     }
 
@@ -907,10 +931,12 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (gesture != next) firstScroll = true
         gesture = next
 
+        restoringPosition = false
         layoutManager?.onScroll(dx, dy, totalX, totalY, x, y)
     }
 
     private fun onFlingInternal(velocityX: Float, velocityY: Float) {
+        restoringPosition = false
         layoutManager?.onFling(velocityX, velocityY)
     }
 
@@ -946,6 +972,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (currentLayoutMode == layoutMode) {
             return
         }
+        relayout()
         currentLayoutMode = layoutMode
 
         val layoutManager = this.layoutManager ?: return
@@ -1003,6 +1030,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     // A jump the user asked for lands on the page's first half, also when the
     // page is already on screen (setCurrentPage leaves the half alone).
     private fun jumpToPageInternal(page: Int) {
+        restoringPosition = false
         val layoutManager = this.layoutManager
         if (layoutManager != null) {
             layoutManager.jumpToIndex(page)
@@ -1025,28 +1053,36 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun pageLeftInternal() {
+        restoringPosition = false
         layoutManager?.onPageLeft()
     }
 
     private fun pageRightInternal() {
+        restoringPosition = false
         layoutManager?.onPageRight()
     }
 
     private fun setScaleModeInternal(scaleMode: Int) {
+        relayout()
         this.scaleMode = scaleMode
         pagerLayoutManager?.setScaleMode(scaleMode)
     }
 
     private fun setStartPositionInternal(startPosition: Int) {
+        relayout()
         this.startPosition = startPosition
         pagerLayoutManager?.setStartPosition(startPosition)
     }
 
     private fun reloadPagesInternal() {
+        relayout()
         val layoutManager = this.layoutManager ?: return
         val index = layoutManager.internalCurrentIndex
+        (layoutManager as? PagerLayoutManager)?.preserveHalf()
+        val fraction = layoutManager.currentScrollFraction
         layoutManager.onAttach(layoutManager.onDetach())
         layoutManager.setCurrentIndex(index)
+        if (fraction > 0f) layoutManager.setStartScrollFraction(index, fraction)
         requestFill()
     }
 
@@ -1099,13 +1135,24 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     // tap (acted on when confirmed), scale end and pointer up.
                     METHOD_ON_SINGLE_TAP_UP, METHOD_ON_DOUBLE_TAP, METHOD_ON_SCALE_END, METHOD_ON_POINTER_UP -> Unit
                     METHOD_SET_LAYOUT_MODE -> setLayoutModeInternal(calls.intArg(i, 0))
-                    METHOD_SET_CURRENT_PAGE -> setCurrentPageInternal(calls.intArg(i, 0))
+                    METHOD_SET_CURRENT_PAGE -> {
+                        restoringPosition = true
+                        restoredSourcePage = calls.intArg(i, 0)
+                        setCurrentPageInternal(calls.intArg(i, 0))
+                    }
+                    METHOD_RETURN_TO_PAGE -> {
+                        restoringPosition = false
+                        setCurrentPageWithFractionInternal(calls.intArg(i, 0), calls.floatArg(i, 1))
+                    }
                     METHOD_JUMP_TO_PAGE -> {
                         jumpToPageInternal(calls.intArg(i, 0))
                         pendingLandingToken = calls.intArg(i, 1)
                     }
-                    METHOD_SET_CURRENT_PAGE_WITH_FRACTION ->
+                    METHOD_SET_CURRENT_PAGE_WITH_FRACTION -> {
+                        restoringPosition = true
+                        restoredSourcePage = calls.intArg(i, 0)
                         setCurrentPageWithFractionInternal(calls.intArg(i, 0), calls.floatArg(i, 1))
+                    }
                     METHOD_PAGE_LEFT -> pageLeftInternal()
                     METHOD_PAGE_RIGHT -> pageRightInternal()
                     METHOD_SET_SCALE_MODE -> setScaleModeInternal(calls.intArg(i, 0))
@@ -1189,6 +1236,8 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (splitChanged(oldCurrentIndex, oldHalf, newCurrentIndex, newHalf) && listener != null) {
             listener.onUpdateCurrentSplit(newCurrentIndex, newHalf)
         }
+        if (!restoringPosition) restoredSourcePage = -1
+        if (newCurrentIndex >= 0) hasShownPage = true
         if (oldCurrentIndex != newCurrentIndex && listener != null) {
             listener.onUpdateCurrentIndex(newCurrentIndex)
         }
@@ -1716,6 +1765,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         private const val METHOD_SET_SPLIT_MODE = 28
         private const val METHOD_TOGGLE_PAGE_SPLIT = 29
         private const val METHOD_ROTATE_PAGE = 30
+        private const val METHOD_RETURN_TO_PAGE = 31
 
         /** No jumpToPage landing is waiting to be reported. */
         private const val NO_LANDING_TOKEN = 0

@@ -32,6 +32,8 @@ class ReaderLayoutTest {
             ReadingSettings.KEY_SPLIT_WIDE_PAGES to 1,
             ReadingSettings.KEY_START_POSITION to GalleryView.START_POSITION_CENTER,
         ))
+        assertFalse(defaults.copy(split = false).turnSideways)
+        assertTrue(defaults.turnSideways)
         assertTrue(layout.split)
         assertFalse(layout.firstAlone)
         assertFalse(layout.straighten)
