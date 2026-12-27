@@ -150,6 +150,24 @@ class ShelfStoreTest {
     }
 
     @Test
+    fun thousandActiveBooksSurviveBulkDismissalAndClearWithoutLosingQueueOrder() = runTest {
+        val books = List(1000) { book(it.toString()) }
+        books.forEach { shelf.move(it, 2, shelf.tick()) }
+        shelf.add(1, ShelfStore.LATER, books.reversed())
+        assertEquals(1000, shelf.read(1).visible.size)
+        shelf.dismiss(1, books.drop(10).map { it.arcid }.toSet())
+        val reopened = ShelfStore(db)
+        assertEquals(books.take(10).map { it.arcid }.toSet(), reopened.read(1).visible.map { it.book }.toSet())
+        reopened.clear(1)
+        val cleared = reopened.read(1)
+        assertTrue(cleared.visible.isEmpty())
+        assertEquals(books.reversed().map { it.arcid }, cleared.order(ShelfStore.LATER))
+        assertTrue(cleared.books.values.all { it.page == 2 })
+        reopened.move(books.last(), 3, reopened.tick())
+        assertEquals(books.last().arcid, reopened.read(1).visible.single().book)
+    }
+
+    @Test
     fun thousandItemsStayStableAcrossMovesCopiesReorderingAndReopen() = runTest {
         val items = (0 until 1000).map { book(it.toString()) }
         val later = ShelfStore.LATER
