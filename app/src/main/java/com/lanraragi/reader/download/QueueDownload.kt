@@ -15,7 +15,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /** A queue is a snapshot. Dispatch each physical archive once, retaining complete tank memberships. */
-internal class QueueDownload(private val io: CoroutineDispatcher) {
+internal class QueueDownload(
+    private val io: CoroutineDispatcher,
+    private val manager: DownloadManager = ServiceRegistry.dataModule.downloadManager,
+    private val active: () -> Long = ServerSession::getActiveProfileId,
+    private val tankMembers: (suspend (ShelfBook) -> List<Archive>)? = null,
+) {
+    private val blocked = hashSetOf<String>()
     private val seen = hashSetOf<String>()
     private var queued = 0
     private var reused = 0
@@ -24,7 +30,7 @@ internal class QueueDownload(private val io: CoroutineDispatcher) {
 
     suspend fun enqueue(context: Context, owner: Long, books: List<ShelfBook>): String {
         for (book in books) {
-            if (ServerSession.getActiveProfileId() != owner) break
+            if (active() != owner) break
             suspendRunCatching { dispatch(context, owner, book) }.onFailure {
                 if (it is LRRHttpException && it.code in 400..499) unavailable++ else failed++
             }
@@ -34,19 +40,21 @@ internal class QueueDownload(private val io: CoroutineDispatcher) {
 
     private suspend fun dispatch(context: Context, owner: Long, book: ShelfBook) {
         require(owner > 0 && book.profile == owner)
-        val manager = ServiceRegistry.dataModule.downloadManager
         val tank = isTankoubonId(book.book)
-        val members = if (tank) fetch(book) else listOf(book.archive)
-        val unique = members.filterNot { it.arcid in seen }.distinctBy { it.arcid }
-        val plan = TankFillDispatcher.planFor(unique, owner, manager)
-        if (ServerSession.getActiveProfileId() != owner) return
+        val members = if (tank) tankMembers?.invoke(book) ?: fetch(book) else listOf(book.archive)
+        val reusedEarlier = members.count { it.arcid in seen }
+        val unique = members.filterNot { it.arcid in seen || it.arcid in blocked }.distinctBy { it.arcid }
+        val accepted = hashSetOf<String>()
+        val plan = TankFillDispatcher.planFor(unique, owner, manager, accepted)
+        if (active() != owner) return
         if (tank) {
-            val group = TankFillDispatcher.Plan(plan.toAdd, plan.toRestart, plan.alreadyLocal + members.size - unique.size)
+            val group = TankFillDispatcher.Plan(plan.toAdd, plan.toRestart, plan.alreadyLocal + reusedEarlier)
             TankFillDispatcher.dispatch(context, manager, group, book.book, book.archive.title, owner, members.map { it.arcid })
         } else if (plan.queued > 0) {
             DownloadRequests.enqueueBatch(context, manager, unique)
         }
-        seen.addAll(unique.map { it.arcid })
+        seen.addAll(accepted)
+        unique.mapNotNullTo(blocked) { it.arcid.takeUnless(accepted::contains) }
         queued += plan.queued
         reused += plan.alreadyLocal
         unavailable += plan.blocked

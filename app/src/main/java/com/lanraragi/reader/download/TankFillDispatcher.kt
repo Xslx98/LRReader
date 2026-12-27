@@ -39,7 +39,9 @@ object TankFillDispatcher {
         val queued: Int get() = toAdd.size + toRestart.size
     }
 
-    internal suspend fun planFor(members: List<Archive>, profile: Long, manager: DownloadManager): Plan {
+    internal suspend fun planFor(
+        members: List<Archive>, profile: Long, manager: DownloadManager, accepted: MutableSet<String>? = null,
+    ): Plan {
         val verified = mutableMapOf<String, DownloadInfo>()
         for (archive in members) {
             val row = manager.getDownloadInfo(archive.arcid) ?: continue
@@ -52,6 +54,7 @@ object TankFillDispatcher {
             row == null || row.serverProfileId == profile ||
                 (verified[archive.arcid] === row && row.state == DownloadState.FINISH)
         }
+        if (accepted != null) allowed.mapTo(accepted) { it.arcid }
         val split = plan(allowed, manager::getDownloadState)
         return Plan(split.toAdd, split.toRestart, split.alreadyLocal, members.size - allowed.size)
     }
