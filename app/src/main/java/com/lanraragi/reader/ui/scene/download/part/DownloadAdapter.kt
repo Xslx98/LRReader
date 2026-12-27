@@ -80,7 +80,7 @@ class DownloadAdapter(
     private val mListThumbWidth: Int
     private val mListThumbHeight: Int
 
-    private var movedItem: View? = null
+    private val dragLayer = DownloadDragLayer()
 
 
     interface DownloadAdapterCallback {
@@ -508,6 +508,7 @@ class DownloadAdapter(
     }
 
     override fun onViewRecycled(holder: DownloadHolder) {
+        dragLayer.restore(holder.itemView)
         holder.boundArcid = null
         cancelProgressGlide(holder)
         super.onViewRecycled(holder)
@@ -521,9 +522,8 @@ class DownloadAdapter(
         // Tank cards are synthetic rows without a DOWNLOAD_TIME of their
         // own — reordering them through moveDownloadOrder would corrupt
         // member times. Not draggable.
-        val list = mCallback.list
-        val pos = mCallback.positionInList(position)
-        if (list != null && pos in list.indices && isTankoubonId(list[pos].arcid)) {
+        val row = mCallback.list?.boundRow(mCallback.positionInList(position), holder.boundArcid) ?: return false
+        if (isTankoubonId(row.arcid)) {
             return false
         }
         return ViewUtils.isViewUnder(holder.thumb, x, y, 0)
@@ -575,33 +575,26 @@ class DownloadAdapter(
     }
 
     override fun onItemDragStarted(position: Int) {
-        try {
-            val recyclerView = mCallback.recyclerView
-            if (recyclerView != null) {
-                movedItem = recyclerView.getChildAt(position)
-                movedItem?.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-                Log.d("DownloadAdapter", "onItemDragStarted: $position")
-            }
-        } catch (e: Exception) {
-            Log.e("DownloadAdapter", "Error in onItemDragStarted: ${e.message}")
+        val index = mCallback.positionInList(position)
+        dragLayer.start(mCallback.recyclerView, position) { holder ->
+            val id = (holder as? DownloadHolder)?.boundArcid
+            val row = mCallback.list?.boundRow(index, id)
+            row != null && !isTankoubonId(row.arcid)
         }
     }
 
     override fun onItemDragFinished(fromPosition: Int, toPosition: Int, result: Boolean) {
-        try {
-            val recyclerView = mCallback.recyclerView
-            if (recyclerView != null) {
-                if (movedItem != null) {
-                    movedItem!!.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                    Log.d("DownloadAdapter", "movedItem: $movedItem")
-                } else {
-                    recyclerView.getChildAt(toPosition).setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                    Log.d("DownloadAdapter", "onItemDragFinished: $toPosition")
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("DownloadAdapter", "Error in onItemDragFinished: ${e.message}")
-        }
+        dragLayer.restore()
+    }
+
+    override fun onViewDetachedFromWindow(holder: DownloadHolder) {
+        dragLayer.restore(holder.itemView)
+        super.onViewDetachedFromWindow(holder)
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        dragLayer.restore()
+        super.onDetachedFromRecyclerView(recyclerView)
     }
 
     inner class DownloadHolder(itemView: View) :
