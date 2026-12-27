@@ -678,7 +678,9 @@
     <string name="settings_download_clean_redundancy">Borrar imágenes sobrantes</string>
     <string name="settings_download_clean_redundancy_summary">Elimina las imágenes almacenadas en la ruta de descarga que no se encuentran en la lista de descarga</string>
     <string name="settings_download_clean_redundancy_no_redundancy">Sin redundancia</string>
-    <string name="settings_download_clean_redundancy_done">Limpieza de redundancia completada, se limpiaron %d elementos en total</string>
+    <string name="cleanup_unknown">Sin verificar</string>
+    <string name="cleanup_unreadable">Ilegible</string>
+    <string name="settings_download_clean_redundancy_done">Eliminados %1$d · Omitidos %2$d · Errores %3$d</string>
 
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_advanced_save_crash_log">Guardar registro de fallos cuando la aplicación falla</string>

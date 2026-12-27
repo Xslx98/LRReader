@@ -55,7 +55,10 @@ class BackupImporter(
     class CommittedRestoreException(val result: Result, cause: Throwable) :
         Exception("Restore failed after its database commit", cause)
 
-    suspend fun restore(backup: LrrBackup): Result {
+    suspend fun restore(backup: LrrBackup): Result =
+        com.lanraragi.reader.download.DownloadDirs.withStableOwnership { restoreLocked(backup) }
+
+    private suspend fun restoreLocked(backup: LrrBackup): Result {
         // Disk scan first, outside the transaction.
         val roots = listOfNotNull(currentRootUri()) + backup.archives.mapNotNull { it.downloadRootUri }
         val onDisk = relinker.index(roots)

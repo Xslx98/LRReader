@@ -472,6 +472,11 @@ class DownloadDbRepository(
     suspend fun getAllDownloadDirnamePointers(): Map<String, String> =
         downloadDao.loadAllDirnames().mapNotNull { row -> row.dirname?.let { row.arcid to it } }.toMap()
 
+    /** One cross-profile snapshot, without loading archive JSON or decoding tags. */
+    internal suspend fun downloadOwnership() = database.withTransaction {
+        archiveLocalStateDao.downloadIds().toHashSet() to getAllDownloadDirnamePointers()
+    }
+
     /** Every stored dirname, for allocating a name no other arcid claims. */
     suspend fun getAllDownloadDirnames(): List<String> = downloadDao.loadAllDirnameValues()
 

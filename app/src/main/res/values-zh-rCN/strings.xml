@@ -635,7 +635,9 @@
     <string name="settings_download_clean_redundancy">清理下载冗余</string>
     <string name="settings_download_clean_redundancy_summary">清理下载目录中不在下载列表里的图片文件</string>
     <string name="settings_download_clean_redundancy_no_redundancy">未发现冗余</string>
-    <string name="settings_download_clean_redundancy_done">完成冗余清理，共清理 %d 项</string>
+    <string name="cleanup_unknown">归属未知</string>
+    <string name="cleanup_unreadable">无法读取</string>
+    <string name="settings_download_clean_redundancy_done">已删除 %1$d · 已跳过 %2$d · 失败 %3$d</string>
     <string name="settings_download_clean_invalid_download_summary">移除无效的下载项</string>
     <string name="settings_download_clean_invalid_download">清理无效下载</string>
 

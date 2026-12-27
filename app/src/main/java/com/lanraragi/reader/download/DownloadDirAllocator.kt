@@ -35,7 +35,7 @@ class DownloadDirAllocator(
      */
     private val repo: DownloadDbRepository get() = repoProvider()
 
-    private val mutex = Mutex()
+    internal val mutex = Mutex()
 
     /**
      * The directory [arcid]'s pointer names under its recorded root, or

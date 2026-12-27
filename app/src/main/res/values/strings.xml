@@ -738,7 +738,9 @@
     <string name="settings_download_clean_redundancy">Clear download redundancy</string>
     <string name="settings_download_clean_redundancy_summary">Remove gallery images which are not in download list but in download location</string>
     <string name="settings_download_clean_redundancy_no_redundancy">No redundancy</string>
-    <string name="settings_download_clean_redundancy_done">Redundancy cleaning completed, clean-up %d items totally</string>
+    <string name="cleanup_unknown">Unverified</string>
+    <string name="cleanup_unreadable">Unreadable</string>
+    <string name="settings_download_clean_redundancy_done">Deleted %1$d · Skipped %2$d · Failed %3$d</string>
     <string name="settings_download_clean_invalid_download_summary">Remove download items which are invalid</string>
     <string name="settings_download_clean_invalid_download">Clean invaild download</string>
 

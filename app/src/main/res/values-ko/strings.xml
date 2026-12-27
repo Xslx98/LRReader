@@ -640,7 +640,9 @@
     <string name="settings_download_clean_redundancy">잉여 파일 삭제</string>
     <string name="settings_download_clean_redundancy_summary">다운로드 위치에 존재하지만 다운로드 목록에는 없는 갤러리 이미지 제거</string>
     <string name="settings_download_clean_redundancy_no_redundancy">잉여 파일이 없습니다.</string>
-    <string name="settings_download_clean_redundancy_done">잉여 파일을 청소했습니다. 모두 %d개 항목을 지웠습니다.</string>
+    <string name="cleanup_unknown">미확인</string>
+    <string name="cleanup_unreadable">읽기 불가</string>
+    <string name="settings_download_clean_redundancy_done">삭제 %1$d · 건너뜀 %2$d · 실패 %3$d</string>
 
     <string name="settings_advanced">고급</string>
     <string name="settings_advanced_save_crash_log">앱 충돌 시 로그 저장</string>

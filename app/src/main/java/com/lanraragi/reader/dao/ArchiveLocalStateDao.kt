@@ -174,6 +174,9 @@ interface ArchiveLocalStateDao {
     )
     suspend fun getAllDownloads(): List<ArchiveLocalState>
 
+    @Query("SELECT ARCID FROM ARCHIVE_LOCAL_STATE WHERE DOWNLOAD_STATE IS NOT NULL")
+    suspend fun downloadIds(): List<String>
+
     /**
      * Reset transient WAIT (1) / DOWNLOAD (2) states to NONE (0). Run once at process
      * start: an in-flight download cannot survive process death, so any such persisted

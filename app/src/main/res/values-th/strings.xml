@@ -635,7 +635,9 @@
     <string name="settings_download_clean_redundancy">ลบการดาวน์โหลดที่ไม่จำเป็น</string>
     <string name="settings_download_clean_redundancy_summary">ลบรูปภาพแกลเลอรี่ที่ไม่ได้อยู่ในรายการดาวน์โหลด แต่อยู่ในแหล่งดาวน์โหลด</string>
     <string name="settings_download_clean_redundancy_no_redundancy">ไม่มีสิ่งที่ไม่จำเป็น</string>
-    <string name="settings_download_clean_redundancy_done">การลบสิ่งที่ไม่จำเป็นเสร็จสิ้น ลบไปแล้วทั้งหมด %d ชิ้น</string>
+    <string name="cleanup_unknown">ยังไม่ยืนยัน</string>
+    <string name="cleanup_unreadable">อ่านไม่ได้</string>
+    <string name="settings_download_clean_redundancy_done">ลบ %1$d · ข้าม %2$d · ล้มเหลว %3$d</string>
 
     <string name="settings_advanced">ขั้นสูง</string>
     <string name="settings_advanced_save_crash_log">บันทึกข้อผิดพลาดเมื่อเกิด crash</string>

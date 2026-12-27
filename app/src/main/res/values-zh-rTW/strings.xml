@@ -638,7 +638,9 @@
     <string name="settings_download_clean_redundancy">清除冗餘的檔案</string>
     <string name="settings_download_clean_redundancy_summary">清除已下載但不在下載列表中的圖檔</string>
     <string name="settings_download_clean_redundancy_no_redundancy">未發現冗餘檔案</string>
-    <string name="settings_download_clean_redundancy_done">完成冗餘檔案清理，共清理了 %d 個檔案</string>
+    <string name="cleanup_unknown">歸屬不明</string>
+    <string name="cleanup_unreadable">無法讀取</string>
+    <string name="settings_download_clean_redundancy_done">已刪除 %1$d · 已略過 %2$d · 失敗 %3$d</string>
 
     <string name="settings_advanced">進階</string>
     <string name="settings_advanced_save_crash_log">應用崩潰時儲存錯誤日誌</string>

@@ -668,7 +668,9 @@
     <string name="settings_download_clean_redundancy">Effacer fichiers inutiles de téléchargement</string>
     <string name="settings_download_clean_redundancy_summary">Effacer les fichiers des galeries qui ne sont pas dans la liste de téléchargement mais se trouvent dans la destination de téléchargement</string>
     <string name="settings_download_clean_redundancy_no_redundancy">Rien à effacer</string>
-    <string name="settings_download_clean_redundancy_done">Nettoyage complété avec succès, %d objets effacés</string>
+    <string name="cleanup_unknown">Non vérifié</string>
+    <string name="cleanup_unreadable">Illisible</string>
+    <string name="settings_download_clean_redundancy_done">Supprimés %1$d · Ignorés %2$d · Échecs %3$d</string>
 
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_save_crash_log">Enrégistrer le rapport crash</string>

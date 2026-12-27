@@ -591,7 +591,9 @@
     <string name="settings_download_clean_redundancy">ダウンロードフォルダの不要なファイルを整理</string>
     <string name="settings_download_clean_redundancy_summary">ダウンロードディレクトリからダウンロードタスクにない画像ファイルを削除します</string>
     <string name="settings_download_clean_redundancy_no_redundancy">不要なファイルが見つかりませんでした</string>
-    <string name="settings_download_clean_redundancy_done">%d 件のファイルを削除しました</string>
+    <string name="cleanup_unknown">未確認</string>
+    <string name="cleanup_unreadable">読み取り不可</string>
+    <string name="settings_download_clean_redundancy_done">削除 %1$d · スキップ %2$d · 失敗 %3$d</string>
     <string name="settings_advanced">その他の設定</string>
     <string name="settings_advanced_save_crash_log">クラッシュレポートを保存する</string>
     <string name="settings_advanced_save_crash_log_summary">この端末にのみ保存され、アップロードされません。診断情報を共有すると含まれます。</string>

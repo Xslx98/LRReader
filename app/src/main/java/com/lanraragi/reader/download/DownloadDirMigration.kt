@@ -44,7 +44,10 @@ class DownloadDirMigration(
         return Outcome(counts)
     }
 
-    suspend fun migrateRow(info: DownloadInfo): RowResult {
+    suspend fun migrateRow(info: DownloadInfo): RowResult =
+        DownloadDirs.withStableOwnership { migrateLocked(info) }
+
+    private suspend fun migrateLocked(info: DownloadInfo): RowResult {
         val arcid = info.arcid
         val dirname = repo.getDownloadDirname(arcid) ?: return RowResult.NO_POINTER
         if (!DownloadDirNaming.isLegacyName(arcid, dirname)) return recoverInterruptedRename(info, dirname)
@@ -53,6 +56,11 @@ class DownloadDirMigration(
         // its pages. Leave the row for the next boot.
         val state = repo.getDownloadState(arcid)
         if (state == DownloadState.WAIT || state == DownloadState.DOWNLOAD) return RowResult.SKIPPED_ACTIVE
+        return renameLegacy(info, dirname)
+    }
+
+    private suspend fun renameLegacy(info: DownloadInfo, dirname: String): RowResult {
+        val arcid = info.arcid
         val root = resolveRoot(info.downloadRootUri) ?: return RowResult.FAILED
         val dir = root.findFile(dirname)
         if (dir == null || !dir.isDirectory) {

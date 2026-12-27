@@ -89,4 +89,89 @@ class RedundantDownloadScannerTest {
         File(root, "Vol 1").renameTo(File(root, "VOL 1"))
         assertEquals(emptyList<String>(), scanNames())
     }
+
+    @Test
+    fun completePreviewSeparatesUnknownDamagedAndStaleMarkers() = runTest {
+        repeat(10) { File(root, "Unknown$it").mkdirs() }
+        val stale = StorageFile(File(root, "Stale").apply { mkdirs() })
+        check(DownloadDirMarker.write(stale, DownloadDirMarker(arcid = "a".repeat(40), serverProfileId = 3)))
+        for (data in listOf("{", "x".repeat(300_000))) {
+            val dir = File(root, "Unreadable${data.length}").apply { mkdirs() }
+            File(dir, DownloadDirMarker.FILE_NAME).writeText(data)
+        }
+        val scanner = RedundantDownloadScanner(repo)
+        val items = scanner.scan(StorageFile(root))
+        assertEquals(13, items.size)
+        assertEquals("Stale", items.single { it.suggested }.name)
+        assertEquals(2, items.count { it.unreadable })
+        for (item in items.filter { it.unreadable }) {
+            assertEquals(null, scanner.deleteIfUnclaimed(item, { StorageFile(root) }) { false })
+        }
+        assertEquals(true, scanner.deleteIfUnclaimed(items.single { it.suggested }, { StorageFile(root) }) { false })
+        assertEquals(12, root.listFiles()!!.size)
+    }
+
+    @Test
+    fun skipsNewPointerNewMarkerDifferentRootAndActiveDownload() = runTest {
+        val dir = File(root, "Mine").apply { mkdirs() }
+        val page = File(dir, "page.jpg").apply { writeText("keep") }
+        val scanner = RedundantDownloadScanner(repo)
+        val original = scanner.scan(StorageFile(root)).single()
+        assertEquals(null, scanner.deleteIfUnclaimed(original, { StorageFile(tmp.root) }) { false })
+        repo.putDownloadDirname("new", dir.name)
+        assertEquals(null, scanner.deleteIfUnclaimed(original, { StorageFile(root) }) { false })
+        val next = scanner.scan(StorageFile(root)).single()
+        assertEquals(null, scanner.deleteIfUnclaimed(next, { StorageFile(root) }) { it == "new" })
+        check(DownloadDirMarker.write(StorageFile(dir), DownloadDirMarker(arcid = "other", serverProfileId = 2)))
+        assertEquals(null, scanner.deleteIfUnclaimed(next, { StorageFile(root) }) { false })
+        val marked = scanner.scan(StorageFile(root)).single()
+        download("other", "Renamed")
+        assertEquals(null, scanner.deleteIfUnclaimed(marked, { StorageFile(root) }) { false })
+        assertEquals("keep", page.readText())
+        assertEquals(emptyList<String>(), scanNames())
+    }
+
+    @Test
+    fun failedPageRemovalKeepsTheMarkerAndReportsFailure() = runTest {
+        val folder = File(root, "Partial").apply { mkdirs() }
+        val marker = DownloadDirMarker(arcid = "b".repeat(40), serverProfileId = 1)
+        check(DownloadDirMarker.write(StorageFile(folder), marker))
+        val page = object : File(folder, "locked.jpg") {
+            override fun delete() = false
+        }
+        page.writeText("locked")
+        val child = object : File(folder.path) {
+            override fun listFiles(): Array<File> = arrayOf(page, File(this, DownloadDirMarker.FILE_NAME))
+        }
+        val location = StorageFile(object : File(root.path) {
+            override fun listFiles(): Array<File> = arrayOf(child)
+        })
+        val scanner = RedundantDownloadScanner(repo)
+        val item = scanner.scan(location).single()
+        assertEquals(false, scanner.deleteIfUnclaimed(item, { location }) { false })
+        assertEquals(marker, DownloadDirMarker.read(StorageFile(folder)))
+    }
+
+    @Test
+    fun invalidIdAndRenamedDirectoryAreProtected() = runTest {
+        val dir = StorageFile(File(root, "Invalid").apply { mkdirs() })
+        check(DownloadDirMarker.write(dir, DownloadDirMarker(arcid = "broken", serverProfileId = 1)))
+        val before = File(root, "Before").apply { mkdirs() }
+        val scanner = RedundantDownloadScanner(repo)
+        val items = scanner.scan(StorageFile(root))
+        assertEquals(true, items.single { it.name == "Invalid" }.unreadable)
+        val after = File(root, "After")
+        check(before.renameTo(after))
+        assertEquals(null, scanner.deleteIfUnclaimed(items.single { it.name == "Before" }, { StorageFile(root) }) { false })
+        assertEquals(true, after.isDirectory)
+    }
+
+    @Test
+    fun neverDescendsIntoUnrecognizedTrees() = runTest {
+        val nested = File(root, "Unexpected/subdir").apply { mkdirs() }
+        val scanner = RedundantDownloadScanner(repo)
+        val item = scanner.scan(StorageFile(root)).single()
+        assertEquals(null, scanner.deleteIfUnclaimed(item, { StorageFile(root) }) { false })
+        assertEquals(true, nested.exists())
+    }
 }
