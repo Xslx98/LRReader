@@ -76,7 +76,24 @@ class BatchTagViewModelTest {
         model.preview(change)
         model.save()
         assertEquals(listOf("a", "b"), written)
+        assertEquals(TagOutcome.CHANGED, model.results["a"])
+        assertEquals("− foo   + bar", model.diff("a"))
         assertEquals(Step.REPORT, model.step.value)
+    }
+
+    @Test
+    fun retriesOnlyTheChosenFailureGroup() {
+        data["a"] = "foo"
+        model.start(1, archives, false)
+        data["a"] = "other"
+        model.preview(change)
+        assertEquals(TagOutcome.CONFLICT, model.results["a"])
+        assertEquals(TagOutcome.FAILED, model.results["b"])
+        model.retry(TagOutcome.FAILED)
+        assertEquals(setOf("b"), model.snapshot.rows.keys)
+        assertEquals(TagOutcome.CONFLICT, model.results["a"])
+        model.retry(TagOutcome.CONFLICT)
+        assertEquals(setOf("a"), model.snapshot.rows.keys)
     }
 
     @Test

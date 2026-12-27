@@ -300,6 +300,10 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
 
     override fun onResume() {
         super.onResume()
+        if (viewModel.returningFromMembers) {
+            viewModel.returningFromMembers = false
+            reload()
+        }
         // The reader may have changed the cover (stamp bumped) or the
         // downloads list may have changed member states while we were away.
         // The reader may also have moved the reading position since the load.
@@ -596,6 +600,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         args.putString(TankMembersScene.KEY_TANK_ID, s.tankId)
         args.putString(TankMembersScene.KEY_TANK_NAME, s.name)
         args.putLong(TankMembersScene.KEY_PROFILE_ID, s.profileId)
+        viewModel.returningFromMembers = true
         startScene(Announcer(TankMembersScene::class.java).setArgs(args))
     }
 

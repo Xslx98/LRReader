@@ -33,6 +33,8 @@ class BatchTagViewModel(
     var from = ""
     var to = ""
     var refresh = false
+    private val completed = mutableMapOf<String, String>()
+    private var previous = emptyMap<String, TagOutcome>()
     private var active = 0L
     private lateinit var batch: BatchTags
     private lateinit var change: TagChange
@@ -41,6 +43,8 @@ class BatchTagViewModel(
 
     fun start(profile: Long, archives: List<Archive>, tank: Boolean) {
         if (profile <= 0 || archives.isEmpty() || step.value != Step.CLOSED) return
+        completed.clear()
+        previous = emptyMap()
         active = current()
         titles = archives.associate { it.arcid to it.title }
         batch = engine(tank)
@@ -49,7 +53,14 @@ class BatchTagViewModel(
         load(profile, titles.keys.toList())
     }
 
-    fun retry() = load(snapshot.profile, results.filterValues { it != TagOutcome.CHANGED && it != TagOutcome.UNCHANGED }.keys.toList())
+    val retryable get() = results.values.distinct().filter { it != TagOutcome.CHANGED && it != TagOutcome.UNCHANGED }
+
+    fun retry(retry: TagOutcome = retryable.single()) {
+        require(retry in retryable)
+        val retained = results.filterValues { it != retry }
+        previous = if (step.value == Step.PREVIEW) previous + retained else retained
+        load(snapshot.profile, results.filterValues { it == retry }.keys.toList())
+    }
 
     private fun load(profile: Long, ids: List<String>) {
         step.value = Step.LOADING
@@ -59,7 +70,7 @@ class BatchTagViewModel(
                 switched() -> Step.CLOSED
                 snapshot.readable > 0 -> Step.EDIT
                 else -> {
-                    results = snapshot.rows.mapValues { TagOutcome.FAILED }
+                    results = previous + snapshot.rows.mapValues { TagOutcome.FAILED }
                     Step.REPORT
                 }
             }
@@ -87,7 +98,8 @@ class BatchTagViewModel(
                     invalidate()
                 }
             }
-            results = results + saved
+            for ((id, status) in saved) if (status == TagOutcome.CHANGED) completed[id] = diff(id)
+            results = previous + results + saved
             step.value = if (switched()) Step.CLOSED else Step.REPORT
         }
     }
@@ -95,10 +107,16 @@ class BatchTagViewModel(
     fun switched() = active != current()
 
     fun diff(id: String): String {
+        completed[id]?.let { return it }
         val original = snapshot.rows[id].orEmpty()
         val edited = change.apply(original)
-        val removed = (original - edited.toSet()).distinct().map { "− $it" }
-        return (removed + (edited - original.toSet()).map { "+ $it" }).joinToString("   ")
+        return buildString {
+            if (change.remove in original && change.remove !in edited) append("− ").append(change.remove)
+            if (change.add in edited && change.add !in original) {
+                if (isNotEmpty()) append("   ")
+                append("+ ").append(change.add)
+            }
+        }
     }
 
     fun cancel() {

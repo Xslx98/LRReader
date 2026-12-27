@@ -41,13 +41,23 @@ class BatchTags(
     private val writer: TagWriter,
     private val connect: suspend (Long) -> ServerConnection = { ServerConnections.forProfile(it) },
 ) {
+    // One instance per dialog, including all retries. A profile can be edited in place.
+    private var boundUrl: String? = null
+
+    private suspend fun source(profile: Long): ServerConnection {
+        val current = connect(profile)
+        if (boundUrl == null) boundUrl = current.baseUrl
+        check(current.profileId == profile && current.baseUrl == boundUrl)
+        return current
+    }
+
     suspend fun read(profile: Long, ids: List<String>): TagSnapshot {
         require(profile > 0)
         return TagSnapshot(profile, ids.distinct().associateWith { fetch(profile, it) })
     }
 
     private suspend fun fetch(profile: Long, id: String) = suspendRunCatching {
-        val server = connect(profile)
+        val server = source(profile)
         writer.readStrict(server.client, server.baseUrl, id)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
     }.getOrNull()
 
@@ -84,7 +94,8 @@ class BatchTags(
         val next = change.apply(fresh)
         if (cancelled()) return TagOutcome.UNSTARTED
         val sent = suspendRunCatching {
-            val server = connect(profile)
+            val server = source(profile)
+            if (cancelled()) return TagOutcome.UNSTARTED
             val client = server.client.newBuilder().retryOnConnectionFailure(false).build()
             writer.write(client, server.baseUrl, id, next.joinToString(", "))
         }

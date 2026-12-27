@@ -25,6 +25,17 @@ class BatchTagsTest {
     private val change = TagChange("foo", "bar")
 
     @Test
+    fun editedProfileUrlNeverReceivesAnEarlierPreview() = runBlocking {
+        var resolved = server
+        val edits = BatchTags(writer) { resolved }
+        val opened = edits.read(7, listOf("a"))
+        resolved = server.copy(baseUrl = "https://another.test")
+        assertEquals(TagOutcome.FAILED, edits.preview(opened, change)["a"])
+        assertEquals(TagOutcome.FAILED, edits.apply(opened, change)["a"])
+        assertTrue(written.isEmpty())
+    }
+
+    @Test
     fun previewRequiresFreshReadAndFreezesTargetConflicts() = runBlocking {
         val opened = batch.read(7, listOf("a", "b", "c"))
         raw["a"] = "bar"

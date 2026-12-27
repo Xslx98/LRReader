@@ -1,7 +1,7 @@
 package com.lanraragi.reader.ui.scene
 
 import android.widget.ArrayAdapter
-import android.widget.AutoCompleteTextView
+import androidx.appcompat.widget.AppCompatAutoCompleteTextView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -74,7 +74,9 @@ internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLi
         body.addView(add)
         val snapshot = model.snapshot
         val failed = snapshot.rows.size - snapshot.readable
-        if (failed > 0) body.addView(TextView(context).apply { text = context.getString(R.string.download_state_failed) + " $failed" })
+        if (failed > 0) body.addView(TextView(context).apply {
+            text = context.getString(R.string.download_failure_with_reason, context.getString(R.string.download_state_failed), failed)
+        })
         val counts = snapshot.counts.entries.sortedByDescending { it.value }.map { (tag, count) ->
             "$count/${snapshot.readable}   " + TagTranslationUtil.withOriginal(tag, translations)
         }
@@ -95,7 +97,7 @@ internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLi
         return dialog
     }
 
-    private fun field(label: Int, initial: String, update: (String) -> Unit) = object : AutoCompleteTextView(context) {
+    private fun field(label: Int, initial: String, update: (String) -> Unit) = object : AppCompatAutoCompleteTextView(context) {
         // The server index and exact wire tags below already filter the suggestions.
         // A second prefix filter over the translated labels would change their indices.
         override fun performFiltering(text: CharSequence?, keyCode: Int) = Unit
@@ -147,9 +149,22 @@ internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLi
         if (preview) {
             builder.setTitle(R.string.tags_preview)
             builder.setNeutralButton(R.string.gallery_gl_fallback_action_close) { _, _ -> model.step.value = Step.EDIT }
-            if (TagOutcome.CHANGED in counts) builder.setPositiveButton(R.string.tank_picker_apply) { _, _ -> model.save() }
-        } else if (counts.keys.any { it != TagOutcome.CHANGED && it != TagOutcome.UNCHANGED }) {
-            builder.setPositiveButton(R.string.lrr_retry) { _, _ -> model.retry() }
+            if (TagOutcome.CHANGED in counts) {
+                builder.setPositiveButton(R.string.tank_picker_apply) { _, _ -> model.save() }
+                return
+            }
         }
+        val groups = model.retryable
+        if (groups.isEmpty()) return
+        builder.setPositiveButton(R.string.lrr_retry) { _, _ ->
+            if (groups.size == 1) model.retry(groups.single()) else chooseRetry(groups, labels)
+        }
+    }
+
+    private fun chooseRetry(groups: List<TagOutcome>, labels: Map<TagOutcome, Int>) {
+        current = AlertDialog.Builder(context).setTitle(R.string.lrr_retry)
+            .setItems(groups.map { context.getString(labels.getValue(it)) }.toTypedArray()) { _, i -> model.retry(groups[i]) }
+            .setOnCancelListener { model.cancel() }
+            .show()
     }
 }
