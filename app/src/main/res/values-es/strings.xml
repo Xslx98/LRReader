@@ -1138,4 +1138,5 @@ Esta acción no se puede deshacer.</string>
     <string name="dynamic_changed">Servidor cambiado. Vuelve a abrir la búsqueda.</string>
     <string name="dynamic_omitted">Solo se guarda la expresión. Se omiten categoría, orden, NUEVO, solo sin etiquetas, agrupación y ocultar terminados.</string>
     <string name="dynamic_required">Introduce una expresión de búsqueda</string>
+    <string name="tags_remove">Quitar etiqueta</string>
 </resources>

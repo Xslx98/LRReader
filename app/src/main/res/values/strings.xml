@@ -1170,4 +1170,5 @@
     <string name="dynamic_changed">Server changed. Reopen the search.</string>
     <string name="dynamic_omitted">Only the search expression is saved. Category, sort order, NEW, untagged only, grouping and hiding finished books are omitted.</string>
     <string name="dynamic_required">Enter a search expression</string>
+    <string name="tags_remove">Remove tag</string>
 </resources>

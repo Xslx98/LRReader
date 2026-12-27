@@ -16,7 +16,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** A preview is valid only for its original selection. A retry starts from a new server snapshot. */
-class BatchTagViewModel : ViewModel() {
+class BatchTagViewModel(
+    private val engine: (Boolean) -> BatchTags = { BatchTags(if (it) TankTagWriter else ArchiveTagWriter) },
+    private val current: () -> Long = { ServerSession.getActiveProfileId() },
+    private val invalidate: () -> Unit = {
+        ServiceRegistry.dataModule.clearArchiveDetailCache()
+        ServiceRegistry.clientModule.tagCache.clear()
+    },
+) : ViewModel() {
     enum class Step { CLOSED, LOADING, EDIT, PREVIEW, SAVING, REPORT }
 
     val step = MutableStateFlow(Step.CLOSED)
@@ -34,9 +41,9 @@ class BatchTagViewModel : ViewModel() {
 
     fun start(profile: Long, archives: List<Archive>, tank: Boolean) {
         if (profile <= 0 || archives.isEmpty() || step.value != Step.CLOSED) return
-        active = ServerSession.getActiveProfileId()
+        active = current()
         titles = archives.associate { it.arcid to it.title }
-        batch = BatchTags(if (tank) TankTagWriter else ArchiveTagWriter)
+        batch = engine(tank)
         from = ""
         to = ""
         load(profile, titles.keys.toList())
@@ -48,7 +55,14 @@ class BatchTagViewModel : ViewModel() {
         step.value = Step.LOADING
         job = viewModelScope.launch {
             snapshot = batch.read(profile, ids)
-            step.value = if (switched()) Step.CLOSED else Step.EDIT
+            step.value = when {
+                switched() -> Step.CLOSED
+                snapshot.readable > 0 -> Step.EDIT
+                else -> {
+                    results = snapshot.rows.mapValues { TagOutcome.FAILED }
+                    Step.REPORT
+                }
+            }
         }
     }
 
@@ -70,8 +84,7 @@ class BatchTagViewModel : ViewModel() {
             val saved = batch.apply(TagSnapshot(snapshot.profile, selected), change, { stopping || switched() }) { _, outcome ->
                 if (outcome == TagOutcome.CHANGED) {
                     refresh = true
-                    ServiceRegistry.dataModule.clearArchiveDetailCache()
-                    ServiceRegistry.clientModule.tagCache.clear()
+                    invalidate()
                 }
             }
             results = results + saved
@@ -79,7 +92,14 @@ class BatchTagViewModel : ViewModel() {
         }
     }
 
-    fun switched() = active != ServerSession.getActiveProfileId()
+    fun switched() = active != current()
+
+    fun diff(id: String): String {
+        val original = snapshot.rows[id].orEmpty()
+        val edited = change.apply(original)
+        val removed = (original - edited.toSet()).distinct().map { "− $it" }
+        return (removed + (edited - original.toSet()).map { "+ $it" }).joinToString("   ")
+    }
 
     fun cancel() {
         if (step.value == Step.SAVING) {

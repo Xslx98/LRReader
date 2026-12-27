@@ -10,6 +10,8 @@ class TagChange(val remove: String?, val add: String?) {
         require(remove != null || add != null)
         for (tag in listOfNotNull(remove, add)) {
             require(tag.isNotBlank() && tag == tag.trim() && ',' !in tag && tag.none { it.isISOControl() })
+            require(tag.substringBefore(':') == tag.substringBefore(':').trimEnd())
+            require(tag.substringAfter(':') == tag.substringAfter(':').trimStart())
             val namespace = tag.substringBefore(':').trim().lowercase()
             require(namespace.isNotBlank() && tag.substringAfter(':').isNotBlank())
             require(namespace !in setOf("rating", "source", "date_added", "timestamp"))
@@ -31,6 +33,7 @@ class TagChange(val remove: String?, val add: String?) {
 enum class TagOutcome { CHANGED, UNCHANGED, CONFLICT, FAILED, UNSTARTED }
 
 class TagSnapshot(val profile: Long, val rows: Map<String, List<String>?>) {
+    val readable = rows.values.count { it != null }
     val counts = rows.values.filterNotNull().flatMap { it.distinct() }.groupingBy { it }.eachCount()
 }
 

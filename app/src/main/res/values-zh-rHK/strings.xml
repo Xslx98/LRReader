@@ -1095,4 +1095,5 @@
     <string name="dynamic_changed">伺服器已切換，請重新開啟搜尋。</string>
     <string name="dynamic_omitted">只儲存搜尋式，不包括分類、排序、僅新書、僅無標籤、分組及隱藏已讀完。</string>
     <string name="dynamic_required">請輸入搜尋式</string>
+    <string name="tags_remove">移除標籤</string>
 </resources>

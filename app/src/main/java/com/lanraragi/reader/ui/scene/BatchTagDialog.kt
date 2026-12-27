@@ -25,6 +25,7 @@ import com.lanraragi.reader.ui.scene.BatchTagViewModel.Step
 internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLifecycleObserver {
     private val model = ViewModelProvider(scene)[BatchTagViewModel::class.java]
     private val context = scene.requireContext()
+    private val translations = if (AppearanceSettings.getShowTagTranslations()) TagTranslationDatabase.getInstance(context) else null
     private var current: AlertDialog? = null
 
     init {
@@ -67,14 +68,15 @@ internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLi
             setPadding(margin, margin / 2, margin, 0)
             addView(TextView(context).apply { setText(R.string.tags_help) })
         }
-        val remove = field(R.string.batch_remove_history, model.from) { model.from = it }
+        val remove = field(R.string.tags_remove, model.from) { model.from = it }
         val add = field(R.string.lrr_add_tag, model.to) { model.to = it }
         body.addView(remove)
         body.addView(add)
         val snapshot = model.snapshot
-        val translations = if (AppearanceSettings.getShowTagTranslations()) TagTranslationDatabase.getInstance(context) else null
+        val failed = snapshot.rows.size - snapshot.readable
+        if (failed > 0) body.addView(TextView(context).apply { text = context.getString(R.string.download_state_failed) + " $failed" })
         val counts = snapshot.counts.entries.sortedByDescending { it.value }.map { (tag, count) ->
-            "$count/${snapshot.rows.size}   " + TagTranslationUtil.withOriginal(tag, translations)
+            "$count/${snapshot.readable}   " + TagTranslationUtil.withOriginal(tag, translations)
         }
         body.addView(TextView(context).apply {
             text = counts.joinToString("\n")
@@ -93,21 +95,35 @@ internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLi
         return dialog
     }
 
-    private fun field(label: Int, initial: String, update: (String) -> Unit) = AutoCompleteTextView(context).apply {
+    private fun field(label: Int, initial: String, update: (String) -> Unit) = object : AutoCompleteTextView(context) {
+        // The server index and exact wire tags below already filter the suggestions.
+        // A second prefix filter over the translated labels would change their indices.
+        override fun performFiltering(text: CharSequence?, keyCode: Int) = Unit
+    }.apply {
         setHint(label)
         setText(initial)
         isSingleLine = true
         threshold = 1
+        var options = emptyList<String>()
+        setOnItemClickListener { _, _, index, _ ->
+            val raw = options.getOrNull(index) ?: return@setOnItemClickListener
+            setText(raw, false)
+            setSelection(raw.length)
+            dismissDropDown()
+        }
         doAfterTextChanged { input ->
             val query = input.toString()
             update(query)
-            if (query.isNotBlank() && isFocused) {
+            if (!isPerformingCompletion && query.isNotBlank() && isFocused) {
                 val candidates = model.snapshot.counts.keys.filter { it.contains(query, true) }.take(20)
-                val matches = ServiceRegistry.clientModule.tagCache.suggest(query).map {
+                val matches = if (model.snapshot.profile != com.lanraragi.reader.server.ServerSession.getActiveProfileId()) {
+                    emptyList()
+                } else ServiceRegistry.clientModule.tagCache.suggest(query).map {
                     if (it.namespace.isNullOrBlank()) it.text else "${it.namespace}:${it.text}"
                 }
-                val options = (candidates + matches).distinct()
-                setAdapter(ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, options))
+                options = (candidates + matches).distinct()
+                val labels = options.map { TagTranslationUtil.withOriginal(it, translations) }
+                setAdapter(ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, labels))
                 if (options.isNotEmpty()) showDropDown()
             }
         }
@@ -120,13 +136,11 @@ internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLi
             TagOutcome.UNSTARTED to R.string.tags_pending,
         )
         val counts = model.results.values.groupingBy { it }.eachCount()
-        val diff = listOf("− " to model.from, "+ " to model.to).filter { it.second.isNotBlank() }
-            .joinToString("   ") { it.first + it.second }
         val text = buildString {
             appendLine(counts.entries.joinToString(" · ") { (result, n) -> context.getString(labels.getValue(result)) + " $n" })
             model.results.forEach { (id, result) ->
                 append("\n").appendLine(model.titles[id])
-                appendLine(if (result == TagOutcome.CHANGED) diff else context.getString(labels.getValue(result)))
+                appendLine(if (result == TagOutcome.CHANGED) model.diff(id) else context.getString(labels.getValue(result)))
             }
         }
         builder.setMessage(text)

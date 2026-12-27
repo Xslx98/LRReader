@@ -1015,4 +1015,5 @@
     <string name="dynamic_changed">サーバーが変更されました。検索を開き直してください。</string>
     <string name="dynamic_omitted">検索式のみ保存します。カテゴリ、並び順、新着、タグなしのみ、グループ化、読了の非表示は含みません。</string>
     <string name="dynamic_required">検索式を入力してください</string>
+    <string name="tags_remove">タグを削除</string>
 </resources>

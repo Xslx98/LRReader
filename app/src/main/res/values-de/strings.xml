@@ -1044,4 +1044,5 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="dynamic_changed">Server gewechselt. Suche erneut öffnen.</string>
     <string name="dynamic_omitted">Nur der Suchausdruck wird gespeichert. Kategorie, Sortierung, NEU, nur ohne Tags, Gruppierung und Ausblenden gelesener Bücher entfallen.</string>
     <string name="dynamic_required">Suchausdruck eingeben</string>
+    <string name="tags_remove">Tag entfernen</string>
 </resources>

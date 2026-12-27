@@ -1142,4 +1142,5 @@ Cette action est irréversible.</string>
     <string name="dynamic_changed">Serveur modifié. Rouvrez la recherche.</string>
     <string name="dynamic_omitted">Seule la requête est enregistrée. Catégorie, tri, NOUVEAU, sans tags, regroupement et masquage des livres lus sont ignorés.</string>
     <string name="dynamic_required">Saisissez une requête</string>
+    <string name="tags_remove">Retirer un tag</string>
 </resources>

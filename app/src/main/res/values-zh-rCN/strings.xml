@@ -1102,4 +1102,5 @@
     <string name="dynamic_changed">服务器已切换，请重新打开搜索。</string>
     <string name="dynamic_omitted">仅保存搜索表达式，不含分类、排序、仅新书、仅无标签、分组和隐藏已读完。</string>
     <string name="dynamic_required">请输入搜索表达式</string>
+    <string name="tags_remove">移除标签</string>
 </resources>

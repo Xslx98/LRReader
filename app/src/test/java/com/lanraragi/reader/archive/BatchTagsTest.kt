@@ -49,7 +49,7 @@ class BatchTagsTest {
 
     @Test
     fun invalidOrProtectedOperandsFailClosed() {
-        for (tag in listOf("Rating:4", "source:url", " date_added :42", "timestamp:1", "x,y", "artist:", "   ")) {
+        for (tag in listOf("Rating:4", "source:url", " date_added :42", "timestamp:1", "x,y", "artist:", "artist : foo", "artist: foo", "   ")) {
             assertThrows(IllegalArgumentException::class.java) { TagChange(tag, "good") }
             assertThrows(IllegalArgumentException::class.java) { TagChange("good", tag) }
         }

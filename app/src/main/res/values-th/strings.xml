@@ -1079,4 +1079,5 @@
     <string name="dynamic_changed">เซิร์ฟเวอร์เปลี่ยนแล้ว โปรดเปิดการค้นหาใหม่</string>
     <string name="dynamic_omitted">บันทึกเฉพาะคำค้น ไม่รวมหมวดหมู่ การเรียง ใหม่ ไม่มีแท็ก การจัดกลุ่ม และการซ่อนเล่มที่อ่านจบ</string>
     <string name="dynamic_required">ป้อนคำค้น</string>
+    <string name="tags_remove">ลบแท็ก</string>
 </resources>
