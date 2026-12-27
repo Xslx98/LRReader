@@ -52,6 +52,17 @@ class TankDownloadGroupRepositoryTest {
     }
 
     @Test
+    fun refreshPreservesCreationAndDoesNotAdoptAnUnscopedGroup() = runTest {
+        val groups = db.tankDownloadGroupDao()
+        groups.upsert(TankDownloadGroup(TANK, 1, "Old", "[]", 123))
+        groups.upsert(TankDownloadGroup(TANK, 0, "Legacy", "[]", 122))
+        repo.putTankGroup(TANK, 1, "New", listOf(ARC_A))
+        assertEquals(123L, groups.getById(TANK, 1)?.createdTime)
+        repo.dissolveTankGroup(TANK, 0)
+        assertEquals("Legacy", groups.getById(TANK, 0)?.name)
+    }
+
+    @Test
     fun putTankGroup_tagsMembers_andObserverCarriesTankId() = runTest {
         repo.putDownloadInfo(downloadInfo(ARC_A, "A"))
         repo.putDownloadInfo(downloadInfo(ARC_B, "B"))
@@ -73,7 +84,7 @@ class TankDownloadGroupRepositoryTest {
         repo.putDownloadInfo(downloadInfo(ARC_A, "A"))
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A, ARC_B))
 
-        val members = repo.getTankMemberArchives(TANK)
+        val members = repo.getTankMemberArchives(TANK, 1L)
         assertEquals(listOf(ARC_A, ARC_B), members.map { it.arcid })
         assertEquals(listOf("A", "B"), members.map { it.title })
     }
@@ -83,13 +94,13 @@ class TankDownloadGroupRepositoryTest {
         repo.putDownloadInfo(downloadInfo(ARC_A, "A"))
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A))
 
-        repo.dissolveTankGroup(TANK)
+        repo.dissolveTankGroup(TANK, 1L)
 
         val downloads = repo.observeDownloads().first()
         assertEquals(1, downloads.size)
         assertNull("member must reappear standalone", downloads.single().tankId)
-        assertNull(repo.getTankGroup(TANK))
-        assertTrue(repo.getTankMemberArchives(TANK).isEmpty())
+        assertNull(repo.getTankGroup(TANK, 1L))
+        assertTrue(repo.getTankMemberArchives(TANK, 1L).isEmpty())
     }
 
     @Test
@@ -98,14 +109,14 @@ class TankDownloadGroupRepositoryTest {
         repo.putDownloadInfo(downloadInfo(ARC_B, "B"))
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A, ARC_B))
 
-        repo.removeTankGroupMember(TANK, ARC_A)
+        repo.removeTankGroupMember(TANK, ARC_A, 1L)
 
         val byArcid = repo.observeDownloads().first().associateBy { it.arcid }
         assertNull(byArcid.getValue(ARC_A).tankId)
         assertEquals(TANK, byArcid.getValue(ARC_B).tankId)
         // Membership truth is the group list — the removed member drops out.
-        assertEquals(listOf(ARC_B), repo.getTankGroupMemberIds(TANK))
-        assertEquals(listOf(ARC_B), repo.getTankMemberArchives(TANK).map { it.arcid })
+        assertEquals(listOf(ARC_B), repo.getTankGroupMemberIds(TANK, 1L))
+        assertEquals(listOf(ARC_B), repo.getTankMemberArchives(TANK, 1L).map { it.arcid })
     }
 
     @Test
@@ -113,9 +124,9 @@ class TankDownloadGroupRepositoryTest {
         repo.putDownloadInfo(downloadInfo(ARC_A, "A"))
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A))
 
-        repo.removeTankGroupMember(TANK, ARC_A)
+        repo.removeTankGroupMember(TANK, ARC_A, 1L)
 
-        assertNull(repo.getTankGroup(TANK))
+        assertNull(repo.getTankGroup(TANK, 1L))
     }
 
     @Test
@@ -125,7 +136,7 @@ class TankDownloadGroupRepositoryTest {
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A))
         repo.putDownloadInfo(downloadInfo(ARC_A, "A"))
 
-        assertEquals(listOf(ARC_A), repo.getTankMemberArchives(TANK).map { it.arcid })
+        assertEquals(listOf(ARC_A), repo.getTankMemberArchives(TANK, 1L).map { it.arcid })
     }
 
     /**
@@ -150,7 +161,7 @@ class TankDownloadGroupRepositoryTest {
         val order = ids.reversed()
         limitedRepo.putTankGroup(TANK, 1L, "BigTank", order)
 
-        assertEquals(order, limitedRepo.getTankMemberArchives(TANK).map { it.arcid })
+        assertEquals(order, limitedRepo.getTankMemberArchives(TANK, 1L).map { it.arcid })
     }
 
     @Test
@@ -175,7 +186,7 @@ class TankDownloadGroupRepositoryTest {
         val result = repo.reconcileTankGroup(TANK, "MyTank", listOf(ARC_A, ARC_B), activeProfileId = 1L)
 
         assertEquals(listOf(ARC_B), result!!.added)
-        assertEquals(listOf(ARC_A, ARC_B), repo.getTankGroupMemberIds(TANK))
+        assertEquals(listOf(ARC_A, ARC_B), repo.getTankGroupMemberIds(TANK, 1L))
         val tags = repo.observeDownloads().first().associate { it.arcid to it.tankId }
         assertEquals(TANK, tags[ARC_A])
         assertEquals(TANK, tags[ARC_B])
@@ -190,7 +201,7 @@ class TankDownloadGroupRepositoryTest {
         val result = repo.reconcileTankGroup(TANK, "MyTank", listOf(ARC_A), activeProfileId = 1L)
 
         assertEquals(listOf(ARC_B), result!!.removed)
-        assertEquals(listOf(ARC_A), repo.getTankGroupMemberIds(TANK))
+        assertEquals(listOf(ARC_A), repo.getTankGroupMemberIds(TANK, 1L))
         val rows = repo.observeDownloads().first()
         assertEquals(2, rows.size)
         assertNull(rows.single { it.arcid == ARC_B }.tankId)
@@ -200,14 +211,14 @@ class TankDownloadGroupRepositoryTest {
     @Test
     fun reconcileTankGroup_reorderAndRename_keepCreatedTime() = runTest {
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A, ARC_B))
-        val created = repo.getTankGroup(TANK)!!.createdTime
+        val created = repo.getTankGroup(TANK, 1L)!!.createdTime
 
         repo.reconcileTankGroup(TANK, "Renamed", listOf(ARC_B, ARC_A), activeProfileId = 1L)
 
-        val group = repo.getTankGroup(TANK)!!
+        val group = repo.getTankGroup(TANK, 1L)!!
         assertEquals("Renamed", group.name)
         assertEquals(created, group.createdTime)
-        assertEquals(listOf(ARC_B, ARC_A), repo.getTankGroupMemberIds(TANK))
+        assertEquals(listOf(ARC_B, ARC_A), repo.getTankGroupMemberIds(TANK, 1L))
     }
 
     @Test
@@ -222,7 +233,7 @@ class TankDownloadGroupRepositoryTest {
 
         repo.putTankGroup(TANK, 2L, "MyTank", listOf(ARC_A))
         assertNull(repo.reconcileTankGroup(TANK, "Other", listOf(ARC_B), activeProfileId = 1L))
-        assertEquals(listOf(ARC_A), repo.getTankGroupMemberIds(TANK))
+        assertEquals(listOf(ARC_A), repo.getTankGroupMemberIds(TANK, 2L))
     }
 
     // ── findTankGroupClaiming (spec 2026-09-21 §6) ──────────────
@@ -258,7 +269,7 @@ class TankDownloadGroupRepositoryTest {
         assertEquals(42, repo.observeDownloads().first().single().pagecount)
 
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A))
-        assertEquals(42, repo.getTankMemberArchives(TANK).single().pagecount)
+        assertEquals(42, repo.getTankMemberArchives(TANK, 1L).single().pagecount)
     }
 
     // ── REL-24: group writes are one transaction ─────────────────
@@ -290,7 +301,7 @@ class TankDownloadGroupRepositoryTest {
 
         assertFailsWithInjected { repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A, ARC_B)) }
 
-        assertNull(repo.getTankGroup(TANK))
+        assertNull(repo.getTankGroup(TANK, 1L))
         assertEquals(listOf(null, null), repo.observeDownloads().first().map { it.tankId })
     }
 
@@ -300,10 +311,10 @@ class TankDownloadGroupRepositoryTest {
         repo.putDownloadInfo(downloadInfo(ARC_B, "B"))
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A, ARC_B))
 
-        repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A, ARC_B), listOf(TANK))
+        repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A, ARC_B), listOf("$TANK@1"))
 
         assertTrue(repo.observeDownloads().first().isEmpty())
-        assertNull(repo.getTankGroup(TANK))
+        assertNull(repo.getTankGroup(TANK, 1L))
     }
 
     @Test
@@ -317,12 +328,12 @@ class TankDownloadGroupRepositoryTest {
                 "BEGIN SELECT RAISE(ABORT, 'injected'); END"
         )
 
-        assertFailsWithInjected { repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A, ARC_B), listOf(TANK)) }
+        assertFailsWithInjected { repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A, ARC_B), listOf("$TANK@1")) }
 
         val downloads = repo.observeDownloads().first()
         assertEquals("a group row never outlives its members' rows", setOf(ARC_A, ARC_B), downloads.map { it.arcid }.toSet())
         assertEquals(setOf(TANK), downloads.map { it.tankId }.toSet())
-        assertNotNull("the group delete rolled back", repo.getTankGroup(TANK))
+        assertNotNull("the group delete rolled back", repo.getTankGroup(TANK, 1L))
     }
 
     @Test
@@ -334,9 +345,9 @@ class TankDownloadGroupRepositoryTest {
                 "BEGIN SELECT RAISE(ABORT, 'injected'); END"
         )
 
-        assertFailsWithInjected { repo.dissolveTankGroup(TANK) }
+        assertFailsWithInjected { repo.dissolveTankGroup(TANK, 1L) }
 
-        assertNotNull("a group row never loses its tags without going itself", repo.getTankGroup(TANK))
+        assertNotNull("a group row never loses its tags without going itself", repo.getTankGroup(TANK, 1L))
         assertEquals(TANK, repo.observeDownloads().first().single().tankId)
     }
 
@@ -410,14 +421,71 @@ class TankDownloadGroupRepositoryTest {
     }
 
     @Test
+    fun selectingEveryClaimIncludesTheOwningGroup() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "Shared"))
+        repo.putTankGroup(TANK, 1, "Owned", listOf(ARC_A))
+        repo.putTankGroup(TANK, 2, "Other", listOf(ARC_A))
+        assertEquals(setOf(ARC_A), repo.deletableMembers(setOf(ARC_A), setOf("$TANK@1", "$TANK@2")))
+        assertEquals(emptySet<String>(), repo.deletableMembers(setOf(ARC_A), setOf("$TANK@1")))
+    }
+
+    @Test
+    fun explicitlySelectedStandaloneSurvivesTheForeignClaimFilter() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "Solo"))
+        repo.putTankGroup(TANK, 2, "Other", listOf(ARC_A))
+        val deleted = repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A), setOf("$TANK@2"), setOf(ARC_A))
+        assertEquals(setOf(ARC_A), deleted)
+    }
+
+    @Test
+    fun foreignCardCannotRemoveAnIndependentlyOwnedDownload() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "Own"))
+        repo.putTankGroup(TANK, 2L, "Foreign", listOf(ARC_A))
+        val deleted = repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A), listOf("$TANK@2"))
+        assertTrue(deleted.isEmpty())
+        assertEquals(1L, repo.observeDownloads().first().single().serverProfileId)
+    }
+
+    @Test
+    fun deletingOneCardDoesNotRemoveFilesClaimedByAnotherProfile() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "Shared"))
+        repo.putDownloadInfo(downloadInfo(ARC_B, "Second only").apply { serverProfileId = 2L })
+        repo.putTankGroup(TANK, 1L, "First", listOf(ARC_A))
+        repo.putTankGroup(TANK, 2L, "Second", listOf(ARC_B, ARC_A))
+        repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A, ARC_B), listOf("$TANK@2"))
+        assertEquals(listOf(ARC_A), repo.observeDownloads().first().map { it.arcid })
+        assertEquals(listOf(ARC_A), repo.getTankMemberArchives(TANK, 1L).map { it.arcid })
+        assertNull(repo.getTankGroup(TANK, 2L))
+    }
+
+    @Test
+    fun sameTankIdOnTwoProfilesPreservesBothOfflineSnapshots() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "A"))
+        repo.putDownloadInfo(downloadInfo(ARC_B, "B").apply { serverProfileId = 2L })
+        repo.putTankGroup(TANK, 1L, "First", listOf(ARC_A))
+        repo.putTankGroup(TANK, 2L, "Second", listOf(ARC_B))
+
+        val groups = repo.observeTankGroups().first()
+        assertEquals(mapOf(1L to "First", 2L to "Second"), groups.associate { it.serverProfileId to it.name })
+        val cards = com.lanraragi.reader.download.TankDownloadGrouping.group(repo.observeDownloads().first(), groups)
+        assertEquals(2, cards.tankMembers.size)
+        assertEquals(setOf("First", "Second"), cards.display.map { it.title }.toSet())
+    }
+
+    @Test
     fun putTankGroup_fromASecondProfile_keepsTheOwningProfile() = runTest {
         repo.putTankGroup(TANK, 1L, "MyTank", listOf(ARC_A, ARC_B))
         // Another profile pointing at the same server downloads the same tank.
         repo.putTankGroup(TANK, 2L, "MyTank renamed", listOf(ARC_A, ARC_B))
 
-        val group = repo.getTankGroup(TANK)!!
+        val group = repo.getTankGroup(TANK, 1L)!!
         assertEquals(1L, group.serverProfileId)
-        assertEquals("MyTank renamed", group.name)
+        assertEquals("MyTank", group.name)
+        val second = repo.getTankGroup(TANK, 2L)!!
+        assertEquals("MyTank renamed", second.name)
+        assertEquals(2L, second.serverProfileId)
+        repo.dissolveTankGroup(TANK, 2L)
         assertEquals(group, repo.findTankGroupClaiming(ARC_A))
+        assertNull(repo.getTankGroup(TANK, 2L))
     }
 }

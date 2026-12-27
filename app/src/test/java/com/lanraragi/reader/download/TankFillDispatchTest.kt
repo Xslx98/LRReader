@@ -59,7 +59,7 @@ class TankFillDispatchTest {
 
     @Test
     fun dispatch_restartsTheUnfinishedRows_addsTheMissingOnes_andRecordsTheWholeTank() {
-        fixture.seedRows(downloadRow("m1", DownloadState.FINISH), downloadRow("m2", DownloadState.FAILED))
+        fixture.seedRows(downloadRow("m1", DownloadState.FINISH), downloadRow("m2", DownloadState.FAILED).apply { serverProfileId = 7L })
         val members = listOf("m1", "m2", "m3", "m4").map { downloadRow(it).toArchive() }
         val plan = TankFillDispatcher.plan(members, fixture.manager::getDownloadState)
 
@@ -74,7 +74,7 @@ class TankFillDispatchTest {
             sentToTheService(),
         )
         // The finished member is in the group too, so the card shows the whole tank.
-        val group = runBlocking { fixture.dbRepo.getTankGroup("TANK_9") }!!
+        val group = runBlocking { fixture.dbRepo.getTankGroup("TANK_9", 7L) }!!
         assertEquals("Series", group.name)
         assertEquals(7L, group.serverProfileId)
         assertEquals(listOf("m1", "m2", "m3", "m4"), TankGroupReconciler.decode(group.memberIdsJson))
@@ -89,6 +89,6 @@ class TankFillDispatchTest {
         TankFillDispatcher.dispatch(context, fixture.manager, plan, "TANK_9", "Series", 7L, listOf("m1"))
 
         assertEquals(emptyList<Pair<String?, List<String>>>(), sentToTheService())
-        assertEquals(listOf("m1"), TankGroupReconciler.decode(runBlocking { fixture.dbRepo.getTankGroup("TANK_9") }!!.memberIdsJson))
+        assertEquals(listOf("m1"), TankGroupReconciler.decode(runBlocking { fixture.dbRepo.getTankGroup("TANK_9", 7L) }!!.memberIdsJson))
     }
 }

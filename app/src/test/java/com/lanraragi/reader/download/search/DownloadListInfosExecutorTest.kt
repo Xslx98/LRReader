@@ -7,9 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
-import com.lanraragi.reader.download.DownloadSizeCache
 import com.lanraragi.reader.module.CoroutineModule
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -30,16 +28,27 @@ class DownloadListInfosExecutorTest {
     @get:Rule
     val appState = AppStateResetRule()
 
-    private val sizedArcids = ArrayList<String>()
+    private val sizes = mutableMapOf<String, Long>()
 
     @Before
     fun setUp() {
         ServiceRegistry.initializeForTest(CoroutineModule())
     }
 
-    @After
-    fun tearDown() {
-        sizedArcids.forEach(DownloadSizeCache::invalidate)
+    @Test
+    fun tankUsesDistinctPhysicalMembersAndUnknownAlwaysSortsLast() = runBlocking {
+        val rows = listOf(row("gone"), row("TANK_1"), row("normal", size = 5), row("empty"))
+        val parts = mapOf("TANK_1" to listOf(row("a", size = 2), row("a", size = 2), row("b", size = 2)))
+        sizes.remove("gone")
+        val executor = DownloadListInfosExecutor(Dispatchers.Unconfined) {
+            check(it.arcid != "TANK_1")
+            sizes[it.arcid]
+        }
+        suspend fun sorted(id: Int) = executor.executeFilterAndSort(rows, id, parts).map { it.arcid }
+        assertEquals(listOf("empty", "TANK_1", "normal", "gone"), sorted(R.id.sort_by_file_size_asc))
+        assertEquals(listOf("normal", "TANK_1", "empty", "gone"), sorted(R.id.sort_by_file_size_desc))
+        sizes.remove("b")
+        assertEquals(listOf("empty", "normal", "gone", "TANK_1"), sorted(R.id.sort_by_file_size_asc))
     }
 
     /** A finished download whose directory size is already known, as after an earlier size sort. */
@@ -58,14 +67,13 @@ class DownloadListInfosExecutorTest {
         this.state = DownloadState.FINISH
         // Free field used as the row's name in the expectations below.
         this.label = tag
-        DownloadSizeCache.put(arcid, size)
-        sizedArcids += arcid
+        sizes[arcid] = size
     }
 
     /** Runs menu item [id] over [rows] and returns the tags of the list handed to the screen. */
     private fun pass(id: Int, rows: List<DownloadInfo>): List<String?> {
         // Nothing measured yet in this pass: a size left by an earlier pass must not stand in.
-        val executor = DownloadListInfosExecutor(Dispatchers.Unconfined)
+        val executor = DownloadListInfosExecutor(Dispatchers.Unconfined) { sizes[it.arcid] }
         return runBlocking { executor.executeFilterAndSort(rows, id).map { it.label } }
     }
 

@@ -408,6 +408,8 @@ class DownloadRepository(
         arcidSet: Set<String>,
         dissolveTankIds: Collection<String> = emptyList(),
         onTankWriteFailed: () -> Unit = {},
+        onTankDeleted: (Set<String>) -> Unit = {},
+        standalone: Set<String> = emptySet(),
     ) {
         assertMainThread()
         val arcidsToRemove = mutableListOf<String>()
@@ -421,15 +423,34 @@ class DownloadRepository(
             }
         }
         allInfoList.removeAll { it.arcid in arcidSet }
-        forgetChapters(removed)
         if (dissolveTankIds.isNotEmpty()) {
             val tankIds = dissolveTankIds.toList()
-            enqueueDbWrite("Failed to delete tank downloads", onTankWriteFailed) {
-                ServiceRegistry.dataModule.downloadDbRepository
-                    .removeDownloadsAndDissolveTankGroups(arcidsToRemove, tankIds)
+            enqueueDbWrite("Failed to delete tank downloads", {
+                restoreRetained(removed)
+                onTankWriteFailed()
+            }) {
+                val deleted = ServiceRegistry.dataModule.downloadDbRepository
+                    .removeDownloadsAndDissolveTankGroups(arcidsToRemove, tankIds, standalone)
+                restoreRetained(removed.filterNot { it.arcid in deleted })
+                forgetChapters(removed.filter { it.arcid in deleted })
+                onTankDeleted(deleted)
             }
         } else if (arcidsToRemove.isNotEmpty()) {
+            forgetChapters(removed)
             removeInfoBatchFromDbByArcids(arcidsToRemove)
+        }
+    }
+
+    /** A shared member still has a download row. Do not replace a later enqueue. */
+    private fun restoreRetained(rows: List<DownloadInfo>) {
+        if (rows.isEmpty()) return
+        runOnMainThread {
+            for (row in rows) {
+                if (allInfoMap.containsKey(row.arcid)) continue
+                allInfoMap[row.arcid] = row
+                insertSorted(allInfoList, row)
+                getInfoListForLabel(row.label)?.let { insertSorted(it, row) }
+            }
         }
     }
 

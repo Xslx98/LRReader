@@ -148,7 +148,7 @@ class RoomMigrationV29V30Test {
         v29Helper.close()
 
         val room = Room.databaseBuilder(ctx, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_29_30, AppDatabase.MIGRATION_30_31, AppDatabase.MIGRATION_31_32, AppDatabase.MIGRATION_32_33)
+            .addMigrations(AppDatabase.MIGRATION_29_30, AppDatabase.MIGRATION_30_31, AppDatabase.MIGRATION_31_32, AppDatabase.MIGRATION_32_33, AppDatabase.MIGRATION_33_34, AppDatabase.MIGRATION_34_35)
             .build()
         try {
             room.openHelper.writableDatabase
@@ -167,8 +167,8 @@ class RoomMigrationV29V30Test {
                 val groups = dao.observeAll().first()
                 assertEquals(1, groups.size)
                 assertEquals("Tank", groups.single().name)
-                dao.delete("TANK_1688000000")
-                assertNull(dao.getById("TANK_1688000000"))
+                dao.delete("TANK_1688000000", 7L)
+                assertNull(dao.getById("TANK_1688000000", 7L))
             }
         } finally {
             room.close()

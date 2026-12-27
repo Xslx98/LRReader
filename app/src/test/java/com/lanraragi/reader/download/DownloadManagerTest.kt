@@ -1256,6 +1256,117 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun aForeignClaimCanReuseValidatedFilesBeforeFirstTagAndAfterCompletion() {
+        val root = tmp.newFolder("share").toURI().toString()
+        val row = finishedRow("book", 100L).apply { downloadRootUri = root }
+        fixture.seedRows(row)
+        val dir = runBlocking { DownloadDirs.allocateGalleryDownloadDir("book", "Book", root) }!!
+        dir.file.resolve("00000001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+        assertTrue(DownloadDirMarker.write(dir, DownloadDirMarker.of(row, 1)))
+        val plan = runBlocking { TankFillDispatcher.planFor(listOf(row.toArchive()), 2, manager) }
+        assertEquals(1, plan.alreadyLocal)
+        assertEquals(0, plan.queued)
+        row.state = DownloadState.NONE
+        runBlocking {
+            fixture.dbRepo.putDownloadInfo(row)
+            fixture.dbRepo.putTankGroup("TANK_2", 2, "Foreign", listOf(row.arcid))
+        }
+        awaitUntil { manager.tankGroupFor(row.arcid, 2) != null }
+        row.state = DownloadState.FINISH
+        runBlocking { fixture.dbRepo.putDownloadInfo(row) }
+        awaitUntil { manager.tankGroupFor(row.arcid, 2)?.member(row) != null }
+    }
+
+    @Test
+    fun aForeignClaimLegacyOwnerIsReadableWithoutWriteThrough() {
+        val root = tmp.newFolder("legacy-zero").toURI().toString()
+        val row = finishedRow("legacy", 100L).apply { downloadRootUri = root; serverProfileId = 0L }
+        fixture.seedRows(row)
+        val resolver = com.lanraragi.reader.reading.DownloadDirResolver
+        runBlocking {
+            val dir = DownloadDirs.allocateGalleryDownloadDir(row.arcid, "Book", root)!!
+            dir.file.resolve("00000001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+            val archive = row.toArchive()
+            assertEquals(0L, archive.serverProfileId)
+            assertEquals(dir.file, resolver.localDownloadDir(context, archive))
+            assertNull(resolver.hybridDownloadDir(archive, dir.file))
+            assertNull(resolver.pendingDownloadDir(archive))
+        }
+    }
+
+    @Test
+    fun aForeignClaimCannotCreateAnEmptyGroupOrWriteThroughLegacyProfile() {
+        val root = tmp.newFolder("legacy").toURI().toString()
+        val row = finishedRow("pending", 100L).apply { downloadRootUri = root; state = DownloadState.NONE }
+        fixture.seedRows(row)
+        val dir = runBlocking { DownloadDirs.allocateGalleryDownloadDir(row.arcid, "Book", root) }!!
+        dir.file.resolve("00000001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+        val archive = row.toArchive().copy(serverProfileId = 0L)
+        val resolver = com.lanraragi.reader.reading.DownloadDirResolver
+        runBlocking {
+            assertNull(resolver.localDownloadDir(context, archive))
+            assertNull(resolver.pendingDownloadDir(archive))
+        }
+        val plan = runBlocking { TankFillDispatcher.planFor(listOf(archive), 2, manager) }
+        val res = context.resources
+        val skipped = res.getQuantityString(com.lanraragi.reader.R.plurals.tank_fill_unreachable, 1, 1)
+        assertEquals(skipped, TankFillDispatcher.feedback(res, plan))
+        val partial = TankFillDispatcher.Plan(emptyList(), listOf("mine"), 0, 1)
+        val queued = res.getQuantityString(com.lanraragi.reader.R.plurals.batch_download_queued, 1, 1)
+        assertEquals("$queued\n$skipped", TankFillDispatcher.feedback(res, partial))
+        TankFillDispatcher.dispatch(context, manager, plan, "TANK_2", "Blocked", 2, listOf(row.arcid))
+        runBlocking {
+            manager.repo.awaitDbWrites()
+            assertNull(fixture.dbRepo.getTankGroup("TANK_2", 2))
+        }
+    }
+
+    @Test
+    fun aForeignClaimNeverRoutesAnActiveRowToTheOtherServersNotification() {
+        fixture.seedRows(finishedRow("shared", 100L).apply { label = "Comics" })
+        val repo = ServiceRegistry.dataModule.downloadDbRepository
+        runBlocking {
+            manager.repo.awaitDbWrites()
+            repo.putTankGroup("TANK_1", 1, "Owned", listOf("other"))
+            repo.putTankGroup("TANK_1", 2, "Foreign", listOf("shared", "other"))
+        }
+        awaitUntil { manager.tankGroupFor("other", 2)?.name == "Foreign" }
+        assertNull(manager.tankGroupFor("shared"))
+        val foreign = requireNotNull(manager.tankGroupFor("other", 2))
+        assertNull(foreign.member(manager.getDownloadInfo("shared")))
+        val row = requireNotNull(manager.getDownloadInfo("shared"))
+        row.state = DownloadState.NONE
+        val plan = runBlocking { TankFillDispatcher.planFor(listOf(row.toArchive()), 2, manager) }
+        assertEquals(0, plan.queued)
+        assertEquals(0, plan.alreadyLocal)
+        assertEquals(1, plan.blocked)
+        assertEquals("Owned", manager.tankGroupFor("other", 1)?.name)
+    }
+
+    @Test
+    fun deletingATankLeavesSharedActiveWorkersAlone() {
+        val shared = finishedRow("shared", 100L)
+        fixture.seedRows(shared)
+        val repo = ServiceRegistry.dataModule.downloadDbRepository
+        runBlocking {
+            manager.repo.awaitDbWrites()
+            repo.putTankGroup("TANK_1", 1, "First", listOf("shared"))
+            repo.putTankGroup("TANK_1", 2, "Other", listOf("shared"))
+        }
+        val active = manager.getDownloadInfo("shared")!!
+        active.state = DownloadState.DOWNLOAD
+        manager.scheduler.activeTasks.add(active)
+        manager.deleteRangeDownload(listOf("shared"), listOf("TANK_1@1"))
+        awaitUntil {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            runBlocking { ServiceRegistry.dataModule.downloadDbRepository.getTankGroup("TANK_1", 1L) == null }
+        }
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(DownloadState.DOWNLOAD, active.state)
+        assertTrue(active in manager.scheduler.activeTasks)
+    }
+
+    @Test
     fun deleteRangeDownload_withTankCard_dropsMemberRowsAndGroupRow() {
         fixture.seedRows(finishedRow("tank_m1", 100L), finishedRow("tank_m2", 200L))
         val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
@@ -1264,12 +1375,16 @@ class DownloadManagerTest {
             dbRepo.putTankGroup("TANK_1", 1L, "Tank", listOf("tank_m1", "tank_m2"))
         }
 
-        manager.deleteRangeDownload(listOf("tank_m1", "tank_m2"), listOf("TANK_1"))
+        manager.deleteRangeDownload(listOf("tank_m1", "tank_m2"), listOf("TANK_1@1"))
+        awaitUntil {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            runBlocking { ServiceRegistry.dataModule.downloadDbRepository.getTankGroup("TANK_1", 1L) == null }
+        }
         runBlocking { manager.repo.awaitDbWrites() }
 
         assertFalse(manager.containDownloadInfo("tank_m1"))
         runBlocking {
-            assertNull(dbRepo.getTankGroup("TANK_1"))
+            assertNull(dbRepo.getTankGroup("TANK_1", 1L))
             assertTrue(dbRepo.getAllDownloadInfo().none { it.arcid.startsWith("tank_m") })
         }
     }
@@ -1287,14 +1402,18 @@ class DownloadManagerTest {
             "CREATE TRIGGER fail_dissolve BEFORE DELETE ON TANK_DOWNLOAD_GROUP BEGIN SELECT RAISE(ABORT, 'injected'); END"
         )
 
-        manager.deleteRangeDownload(listOf("tank_m1"), listOf("TANK_1"))
+        manager.deleteRangeDownload(listOf("tank_m1"), listOf("TANK_1@1"))
+        awaitUntil {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            events.isNotEmpty()
+        }
         runBlocking { manager.repo.awaitDbWrites() }
 
         assertEquals(
             listOf(com.lanraragi.reader.event.TankSyncFailedEvent.Kind.DOWNLOAD_GROUP),
             events.map { it.kind },
         )
-        runBlocking { assertNotNull("rolled back: the card is still there to delete again", dbRepo.getTankGroup("TANK_1")) }
+        runBlocking { assertNotNull("rolled back: the card is still there to delete again", dbRepo.getTankGroup("TANK_1", 1L)) }
     }
 
     @Test
@@ -1305,7 +1424,7 @@ class DownloadManagerTest {
         )
         runBlocking { ServiceRegistry.dataModule.downloadDbRepository.putTankGroup("TANK_1", 1L, "Tank", emptyList()) }
 
-        manager.dissolveTankGroupAsync("TANK_1")
+        manager.dissolveTankGroupAsync("TANK_1", 1L)
 
         awaitUntil { events.isNotEmpty() }
         assertEquals(com.lanraragi.reader.event.TankSyncFailedEvent.Kind.DOWNLOAD_GROUP, events.single().kind)

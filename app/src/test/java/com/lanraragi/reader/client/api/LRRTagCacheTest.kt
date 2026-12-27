@@ -147,6 +147,62 @@ class LRRTagCacheTest {
     }
 
     @Test
+    fun unboundedLimitOnlyNeedsSpaceForAvailableTags() {
+        val tags = listOf(LRRTagStat("artist", "sample", 4))
+        populateCache(tags)
+        assertEquals(tags, cache.suggest("sam", Int.MAX_VALUE))
+    }
+
+    @Test
+    fun unnamespacedSuggestionsUseTheEmptyPrefix() {
+        val rows = listOf(LRRTagStat(null, "plain", 1))
+        populateCache(rows)
+        assertEquals(baseline(rows, ":plain"), cache.suggest(":plain"))
+    }
+
+    @Test
+    fun largeSnapshotsPreserveOrderedResultsAcrossHeapTies() {
+        val sizes = listOf(10_000, 50_000, 100_000)
+        val namespaces = listOf("artist", "date_added", "parody", "source", "artist", "group")
+        for (size in sizes) {
+            cache.clear()
+            val rows = List(size) { i ->
+                LRRTagStat(namespaces[i % namespaces.size], "Sample_画_${i % 9999}", i % 5)
+            }
+            populateCache(rows)
+            val terms = listOf("SAMPLE", "artist:", "画_1", "9998", "absent")
+            for (term in terms) {
+                assertEquals("size=$size term=$term", baseline(rows, term), cache.suggest(term))
+            }
+            if (System.getenv("LR_TAG_BENCH") == "1") measureQueries(size, terms)
+        }
+    }
+
+    // Frozen aa92092aa semantics. Equal-weight eviction depends on source order.
+    private fun baseline(rows: List<LRRTagStat>, term: String): List<LRRTagStat> {
+        val heap = java.util.PriorityQueue<LRRTagStat>(21, compareBy { it.weight })
+        val lower = term.lowercase()
+        for (row in rows) {
+            if (row.namespace == "date_added" || row.namespace == "source") continue
+            if ("${row.namespace ?: ""}:${row.text}".lowercase().contains(lower)) {
+                heap.add(row)
+                if (heap.size > 20) heap.remove()
+            }
+        }
+        return heap.sortedByDescending { it.weight }
+    }
+
+    private fun measureQueries(size: Int, terms: List<String>) {
+        for (term in terms) {
+            repeat(30) { cache.suggest(term) }
+            val samples = LongArray(100) {
+                kotlin.system.measureNanoTime { cache.suggest(term) }
+            }.sorted()
+            println("TAG_BENCH rows=$size term=$term p95ns=${samples[94]} medianNs=${samples[49]}")
+        }
+    }
+
+    @Test
     fun isPopulatedReturnsTrueWhenCacheHasTags() {
         populateCache(listOf(LRRTagStat("artist", "test", 1)))
         assertTrue(cache.isPopulated())
@@ -155,7 +211,7 @@ class LRRTagCacheTest {
     /** Fills the cache the way the app does: one fetch of the server's tag statistics. */
     private fun populateCache(tags: List<LRRTagStat>) {
         val body = tags.joinToString(",", "[", "]") {
-            """{"namespace":"${it.namespace}","text":"${it.text}","weight":${it.weight}}"""
+            """{"namespace":${it.namespace?.let { ns -> "\"$ns\"" }},"text":"${it.text}","weight":${it.weight}}"""
         }
         server.enqueue(MockResponse().setBody(body))
         val fetched = runBlocking { cache.getTags { server.url("/").toString() } }

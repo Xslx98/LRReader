@@ -47,6 +47,32 @@ class TagTranslationDatabaseTest {
     )
 
     @Test
+    fun suggestionsPreserveRowOrderAndUnusualKeys() {
+        val data = db("a:猫" to "猫", "n:artist" to "作者", "o:a:b" to "多个", "z:last" to "末尾")
+        assertEquals(listOf("artist:猫", "o:a:b", "z:last:last"), data.suggest("").map { it.second })
+        assertEquals("o:a:b", data.suggest("多个").single().second)
+        if (System.getenv("LR_TAG_BENCH") == "1") measureFirstSuggestion()
+    }
+
+    private fun measureFirstSuggestion() {
+        val body = buildString {
+            repeat(50_000) { append("a:sample$it\r5Lit5paH\n") }
+        }.toByteArray()
+        // The Android compile classpath omits the host JVM's management API.
+        val bean = Class.forName("java.lang.management.ManagementFactory")
+            .getMethod("getThreadMXBean").invoke(null)
+        val bytes = Class.forName("com.sun.management.ThreadMXBean").getMethod("getCurrentThreadAllocatedBytes")
+        repeat(5) {
+            val data = TagTranslationDatabase("benchmark", Buffer().writeInt(body.size).write(body))
+            val start = bytes.invoke(bean) as Long
+            val first = data.suggest("中文", 1)
+            val allocated = (bytes.invoke(bean) as Long) - start
+            assertEquals("artist:sample0", first.single().second)
+            println("TAG_ALLOC bytes=$allocated")
+        }
+    }
+
+    @Test
     fun `getTranslation still answers exact dataset keys`() {
         assertEquals("朝凪", sample.getTranslation("a:asanagi"))
         assertNull(sample.getTranslation("asanagi"))

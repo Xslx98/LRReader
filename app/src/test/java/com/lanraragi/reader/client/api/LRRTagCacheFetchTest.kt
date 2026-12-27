@@ -47,6 +47,26 @@ class LRRTagCacheFetchTest {
     }
 
     @Test
+    fun switchingWhileLoadingWithoutClearDiscardsOldIndex() = runBlocking {
+        val url = java.util.concurrent.atomic.AtomicReference(server.url("/one").toString())
+        val second = server.url("/two").toString()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (url.getAndSet(second) != second) {
+                    return MockResponse().setBody("""[{"namespace":"artist","text":"old","weight":1}]""")
+                }
+                return MockResponse().setBody("""[{"namespace":null,"text":"new","weight":1}]""")
+            }
+        }
+        assertTrue(cache.requireTags(true, url::get).isEmpty())
+        url.set(server.url("/one").toString())
+        cache.getTags(url::get)
+        assertTrue(cache.suggest("old").isEmpty())
+        cache.getTags(url::get)
+        assertEquals("new", cache.suggest(":new").single().text)
+    }
+
+    @Test
     fun fetchesStatsFromTheActiveServer() = runBlocking {
         activeUrl = server.url("/").toString()
         server.enqueue(MockResponse().setBody("""[{"namespace":"artist","text":"john","weight":3}]"""))

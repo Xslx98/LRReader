@@ -1127,4 +1127,6 @@
     <string name="restore_done_message">Archives restored: %1$d\nDownloads re-linked: %2$d\nDownloads not found on this device: %3$d\nServers added: %4$d</string>
     <string name="restore_done_keys">Enter the API key of each added server in the server list.</string>
     <string name="restore_done_restart">The app restarts now.</string>
+    <string name="download_remeasure">Recalculate storage usage</string>
+    <string name="download_size_unknown">%1$s · Unknown: %2$d</string>
 </resources>

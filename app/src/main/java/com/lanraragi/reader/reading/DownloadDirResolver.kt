@@ -6,6 +6,8 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadPageRepair
 import com.lanraragi.reader.download.DownloadDirs
+import com.lanraragi.reader.download.DownloadDirMarker
+import com.lanraragi.reader.download.LocalArchiveVerifier
 import com.lanraragi.reader.util.ImageMagic
 import com.lanraragi.reader.util.suspendRunCatching
 import java.io.File
@@ -45,6 +47,12 @@ interface DownloadDirResolver {
      */
     suspend fun pendingDownloadDir(archive: Archive): File?
 
+    /** A legacy association can supply local pages but cannot authorize new writes. */
+    suspend fun hybridDownloadDir(archive: Archive, existing: File?): File? {
+        if (archive.serverProfileId <= 0L) return null
+        return existing ?: pendingDownloadDir(archive)
+    }
+
     /**
      * A local copy is complete when it holds at least [expectedPages] page
      * images. An unknown server pagecount (<= 0) is treated as complete —
@@ -58,6 +66,25 @@ interface DownloadDirResolver {
     companion object : DownloadDirResolver {
 
         override suspend fun localDownloadDir(context: Context, archive: Archive): File? {
+            val owner = ServiceRegistry.dataModule.downloadDbRepository.downloadOwner(archive.arcid)
+            if (owner != null && owner != archive.serverProfileId) {
+                return verifiedSharedDir(archive, owner)
+            }
+
+            return ownDir(context, archive)
+        }
+
+        private suspend fun verifiedSharedDir(archive: Archive, owner: Long): File? {
+            if (ServiceRegistry.dataModule.downloadDbRepository.getDownloadState(archive.arcid) !=
+                com.lanraragi.reader.dao.DownloadState.FINISH
+            ) return null
+            val dir = DownloadDirs.findGalleryDownloadDir(archive.arcid) ?: return null
+            return dir.file.takeIf {
+                LocalArchiveVerifier.matchesCopy(it, DownloadDirMarker.read(dir), archive.arcid, owner, archive.pagecount)
+            }
+        }
+
+        private suspend fun ownDir(context: Context, archive: Archive): File? {
             // 1. Primary resolution.
             existingDir(DownloadDirs.findGalleryDownloadDir(archive.arcid))
                 ?.let { primary -> if (hasImageFiles(primary)) return primary }
@@ -74,7 +101,8 @@ interface DownloadDirResolver {
             // Room lookup, not DownloadManager.getDownloadInfo: this runs on an
             // IO coroutine and the in-memory repository asserts the main thread.
             val tracked = suspendRunCatching {
-                ServiceRegistry.dataModule.downloadDbRepository.isDownloadTracked(archive.arcid)
+                val owner = ServiceRegistry.dataModule.downloadDbRepository.downloadOwner(archive.arcid)
+                owner != null && owner > 0 && owner == archive.serverProfileId
             }.getOrDefault(false)
             if (!tracked) return null
             return suspendRunCatching {

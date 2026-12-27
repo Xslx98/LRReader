@@ -120,7 +120,7 @@ object TankProgress {
             lastRead(context, profileId, tankId),
             pendingPage0(context, profileId, tankId),
             newerServer(server, known(context, profileId, tankId)),
-            GalleryProvider2.loadReadingProgress(context, tankId, scope.profileId),
+            LocalReadingProgress.prefs(context).getInt(LocalReadingProgress.key(scope.profileId, tankId), 0),
         )
     }
 

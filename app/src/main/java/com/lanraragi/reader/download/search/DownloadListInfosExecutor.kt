@@ -12,29 +12,41 @@ import kotlinx.coroutines.withContext
 /** Processes a stable list of Room rows within the caller's job. */
 internal class DownloadListInfosExecutor(
     private val ioDispatcher: CoroutineDispatcher,
-    private val measure: suspend (DownloadStorageUsage.Target) -> Long = DownloadStorageUsage::sizeOf,
+    private val measure: suspend (DownloadStorageUsage.Target) -> Long? = DownloadStorageUsage::sizeOf,
 ) {
-    suspend fun executeFilterAndSort(rows: List<DownloadInfo>, id: Int): List<DownloadInfo> = when (id) {
+    suspend fun executeFilterAndSort(
+        rows: List<DownloadInfo>,
+        id: Int,
+        members: Map<String, List<DownloadInfo>> = emptyMap(),
+    ): List<DownloadInfo> = when (id) {
         R.id.download_done -> rows.filter { it.state == DownloadState.FINISH }
         R.id.not_started -> rows.filter { it.state == DownloadState.NONE }
         R.id.waiting -> rows.filter { it.state == DownloadState.WAIT }
         R.id.downloading -> rows.filter { it.state == DownloadState.DOWNLOAD }
         R.id.failed -> rows.filter { it.state == DownloadState.FAILED }
-        R.id.sort_by_file_size_asc, R.id.sort_by_file_size_desc -> bySize(rows, id)
+        R.id.sort_by_file_size_asc, R.id.sort_by_file_size_desc -> bySize(rows, id, members)
         else -> ORDERS[id]?.let { rows.sortedWith(it) } ?: rows
     }
 
-    private suspend fun bySize(rows: List<DownloadInfo>, id: Int): List<DownloadInfo> {
+    private suspend fun bySize(
+        rows: List<DownloadInfo>, id: Int, members: Map<String, List<DownloadInfo>>,
+    ): List<DownloadInfo> {
         val sizes = withContext(ioDispatcher) {
-            val keys = HashMap<DownloadInfo, Long>(rows.size)
+            val keys = HashMap<DownloadInfo, Long?>(rows.size)
             for (row in rows) {
                 currentCoroutineContext().ensureActive()
-                keys[row] = measure(DownloadStorageUsage.Target.of(row))
+                keys[row] = if (row.arcid.startsWith("TANK_")) {
+                    members[row.rowKey]?.takeIf { it.isNotEmpty() }?.let {
+                        val sum = DownloadStorageUsage.summary(DownloadStorageUsage.snapshot(it), measure)
+                        sum.bytes.takeIf { sum.unknown == 0 }
+                    }
+                } else measure(DownloadStorageUsage.Target.of(row))
             }
             keys
         }
         val order = compareBy<DownloadInfo> { sizes.getValue(it) }
-        return rows.sortedWith(if (id == R.id.sort_by_file_size_asc) order else order.reversed())
+        val knownFirst = compareBy<DownloadInfo> { sizes[it] == null }
+        return rows.sortedWith(knownFirst.then(if (id == R.id.sort_by_file_size_asc) order else order.reversed()))
     }
 
     companion object {

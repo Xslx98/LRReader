@@ -19,6 +19,7 @@ class TankDownloadGroupingTest {
         thumb: String? = "http://t/$arcid",
     ) = DownloadInfo().also {
         it.arcid = arcid
+        it.serverProfileId = 1L
         it.tankId = tankId
         it.state = state
         it.time = time
@@ -33,6 +34,14 @@ class TankDownloadGroupingTest {
         memberIdsJson: String = """["m1","m2"]""",
     ) =
         TankDownloadGroup(tankId, 1L, name, memberIdsJson, created)
+
+    @Test
+    fun anUnverifiedMemberCannotBeFoldedIntoAForeignCard() {
+        val row = info("m1").apply { serverProfileId = 2 }
+        val grouped = TankDownloadGrouping.group(listOf(row), listOf(group()))
+        assertEquals(listOf(row), grouped.display)
+        assertTrue(grouped.tankMembers.isEmpty())
+    }
 
     @Test
     fun `tagged members fold into one card with aggregate fields`() {
@@ -51,7 +60,7 @@ class TankDownloadGroupingTest {
         assertEquals(DownloadState.FINISH, card.state)
         assertEquals(30L, card.time)
         assertEquals(TANK, card.tankId)
-        assertEquals(listOf("m1", "m2"), result.tankMembers.getValue(TANK).map { it.arcid })
+        assertEquals(listOf("m1", "m2"), result.tankMembers.getValue("$TANK@1").map { it.arcid })
     }
 
     @Test
@@ -99,7 +108,7 @@ class TankDownloadGroupingTest {
             ),
         )
         assertEquals(listOf(TANK), result.display.map { it.arcid })
-        assertEquals(listOf("m1"), result.tankMembers.getValue(TANK).map { it.arcid })
+        assertEquals(listOf("m1"), result.tankMembers.getValue("$TANK@1").map { it.arcid })
     }
 
     @Test

@@ -21,6 +21,16 @@ class DownloadBatchSelectionTest {
     )
 
     @Test
+    fun foreignMembersNeverReceiveStartOrStopCommands() {
+        val card = info("TANK_1").apply { serverProfileId = 1 }
+        val local = info("local").apply { serverProfileId = 1 }
+        val other = info("foreign").apply { serverProfileId = 2 }
+        val selection = DownloadBatchSelection.expand(listOf(card)) { listOf(local, other) }
+        assertEquals(listOf("local"), selection.controls)
+        assertEquals(listOf("local", "foreign"), selection.arcids)
+    }
+
+    @Test
     fun `cards expand into members in selection order, rows pass through`() {
         val expanded = DownloadBatchSelection.expand(
             listOf(info("solo"), info("TANK_1"), info("TANK_2")),

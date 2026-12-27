@@ -28,6 +28,19 @@ class TankProgressTest {
     }
 
     @Test
+    fun anotherServersLegacyPageCannotSeedAnUnopenedTank() {
+        val original = LocalReadingProgress.profileId
+        try {
+            LocalReadingProgress.profileId = { 1L }
+            LocalReadingProgress.save(ctx, "TANK_same", 12, 1, 1)
+            assertEquals(0, TankProgress.start0(ctx, 2, "TANK_same", Server(0, 0)))
+            assertEquals(12, TankProgress.start0(ctx, 1, "TANK_same", Server(0, 0)))
+        } finally {
+            LocalReadingProgress.profileId = original
+        }
+    }
+
+    @Test
     fun serverProgressWinsOverAnOlderLocalPage() {
         // Read to page 57 elsewhere; this device last read page 3, before the fetch.
         assertEquals(57, TankProgress.resolveCurrent1(Local(3, 1_000), -1, Server(57, 2_000), legacyPage0 = 3))

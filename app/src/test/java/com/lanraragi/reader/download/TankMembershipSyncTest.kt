@@ -103,7 +103,7 @@ class TankMembershipSyncTest {
         val outcome = sync.sync(1L, BASE, listOf(truth(M1, M2, progress = 7)))
 
         assertEquals(TankMembershipSync.SyncOutcome(regrouped = setOf(TANK), folded = setOf(TANK)), outcome)
-        assertEquals(listOf(M1, M2), downloadDb.getTankGroupMemberIds(TANK))
+        assertEquals(listOf(M1, M2), downloadDb.getTankGroupMemberIds(TANK, 1L))
         assertNull(db.archiveLocalStateDao().loadByArcidAndProfile(M2, 1L)!!.historyTime)
         assertEquals(5_000L, db.archiveLocalStateDao().loadByArcidAndProfile(TANK, 1L)!!.historyTime)
         assertEquals("seeded under the tank's own profile", 6, progressStore["1/$TANK"])

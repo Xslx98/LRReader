@@ -247,7 +247,7 @@ class TankDetailViewModelTest {
             deleteSteps = TankRepository.DeleteSteps(
                 clearCategories = { _, _, id, name -> categoryCalls.add("dissolve $id $name deletes=${deletes.get()}"); true },
                 forgetCoverChoice = { forgotten.add(it) },
-                dissolveDownloadGroup = { dissolved.add(it) },
+                dissolveDownloadGroup = { id, _ -> dissolved.add(id) },
             ),
         )
         vm.resetCategoriesOp = { _, _, id, _, members -> categoryCalls.add("reset $id ${members.size}"); true }

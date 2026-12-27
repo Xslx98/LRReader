@@ -36,8 +36,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** A page offset can change between binding and a click, even when the index still fits. */
-internal fun List<DownloadInfo>.boundRow(index: Int, boundArcid: String?): DownloadInfo? =
-    getOrNull(index)?.takeIf { it.arcid == boundArcid }
+internal fun List<DownloadInfo>.boundRow(index: Int, boundRowKey: String?): DownloadInfo? =
+    getOrNull(index)?.takeIf { it.rowKey == boundRowKey }
 
 /**
  * Handles gallery item click + read-process update after returning from
@@ -67,13 +67,13 @@ internal class DownloadGalleryOpenHelper(private val callback: Callback) {
     /**
      * Handles a gallery item click. Returns true if the click was consumed.
      */
-    fun onItemClick(position: Int, boundArcid: String): Boolean {
+    fun onItemClick(position: Int, boundRowKey: String): Boolean {
         val activity = callback.activity2?.takeIf {
             callback.mRecyclerView != null && callback.ehContext != null && position >= 0
         } ?: return false
         val list = callback.mList ?: return false
         val index = callback.positionInList(position)
-        val downloadInfo = list.boundRow(index, boundArcid) ?: return false
+        val downloadInfo = list.boundRow(index, boundRowKey) ?: return false
         when {
             callback.selection?.toggleChecked(position) == true -> Unit
             isTankoubonId(downloadInfo.arcid) -> callback.openTankCard(downloadInfo)

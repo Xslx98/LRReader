@@ -39,7 +39,7 @@ internal object TankMemberRouting {
         if (localDir != null) {
             dirSourceOrNull(context, member, localDir, resolver, networkAvailable)?.let { return it }
         }
-        val hybridDir = localDir ?: suspendRunCatching { resolver.pendingDownloadDir(archive) }.getOrNull()
+        val hybridDir = suspendRunCatching { resolver.hybridDownloadDir(archive, localDir) }.getOrNull()
         val store = hybridDir?.let {
             HybridPageStore(
                 it, ReaderPageCache.getCacheDir(context, member.arcid),

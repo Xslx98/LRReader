@@ -11,5 +11,17 @@ class DownloadDirname(
     var arcid: String = "",
 
     @ColumnInfo(name = "DIRNAME")
-    var dirname: String? = null
+    var dirname: String? = null,
+
+    @ColumnInfo(name = "SIZE_GENERATION", defaultValue = "0")
+    var generation: Long = kotlin.random.Random.nextLong(),
+
+    @ColumnInfo(name = "SIZE_BYTES")
+    var bytes: Long? = null,
+
+    @ColumnInfo(name = "SIZE_PATH")
+    var measuredPath: String? = null,
+
+    @ColumnInfo(name = "SIZE_MTIME")
+    var modified: Long? = null,
 )

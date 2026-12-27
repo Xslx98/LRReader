@@ -16,6 +16,8 @@
 
 package com.lanraragi.reader.download
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import android.content.Context
 import android.os.Looper
 import android.util.Log
@@ -69,7 +71,7 @@ class DownloadManager(
         mSpeedReminder = DownloadSpeedTracker(object : DownloadSpeedTracker.Callback {
             override fun getActiveTasks(): List<DownloadInfo> = scheduler.activeTasks.toList()
             override fun getDownloadListener(): DownloadListener? = eventBus.getDownloadListener()
-            override fun tankIdFor(arcid: String): String? = tankIndex[arcid]?.tankId
+            override fun tankIdFor(arcid: String): String? = tankGroupFor(arcid)?.cardKey
         }, progressTracker)
         scheduler = DownloadScheduler(mContext, scope, repo, eventBus, mSpeedReminder, progressTracker, workerFactory)
         repo.startLoading {
@@ -77,8 +79,13 @@ class DownloadManager(
         }
         scope.launch {
             try {
-                ServiceRegistry.dataModule.downloadDbRepository.observeTankGroups().collect { groups ->
-                    tankIndex = TankGroupIndex.build(groups)
+                val db = ServiceRegistry.dataModule.downloadDbRepository
+                kotlinx.coroutines.flow.combine(db.observeTankGroups(), db.observeDownloadStates()) { groups, states ->
+                    val members = groups.flatMap { com.lanraragi.reader.dao.TankGroupReconciler.decode(it.memberIdsJson) }
+                    groups to members.filter { states[it] == DownloadState.FINISH }
+                }.distinctUntilChanged().collect { (groups, _) ->
+                    val shared = TankGroupIndex.verifiedSharedOwners(groups, db)
+                    tankIndex = groups.groupBy { it.serverProfileId }.mapValues { TankGroupIndex.build(it.value, shared) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -89,15 +96,17 @@ class DownloadManager(
     }
 
     /**
-     * Latest arcid → downloaded-tank lookup (group-row truth), refreshed
+     * Latest owner → arcid → downloaded-tank lookup (group-row truth), refreshed
      * from Room on every group change. Readable from any thread; the
      * download service uses it to treat a tank as ONE download unit.
      */
     @Volatile
-    private var tankIndex: Map<String, TankGroupIndex.Ref> = emptyMap()
+    private var tankIndex: Map<Long, Map<String, TankGroupIndex.Ref>> = emptyMap()
 
     /** The downloaded tank [arcid] belongs to, or null for a standalone download. */
-    fun tankGroupFor(arcid: String): TankGroupIndex.Ref? = tankIndex[arcid]
+    fun tankGroupFor(
+        arcid: String, owner: Long = getDownloadInfo(arcid)?.serverProfileId ?: 0L,
+    ): TankGroupIndex.Ref? = tankIndex[owner]?.get(arcid)
 
     /** @return the current progress snapshot for [arcid], or null if not tracked. */
     fun progressFor(arcid: String): ProgressSnapshot? = progressTracker.snapshot(arcid)
@@ -433,16 +442,16 @@ class DownloadManager(
     }
 
     /** Untag every member and drop the group row (files/rows untouched). */
-    fun dissolveTankGroupAsync(tankId: String) {
+    fun dissolveTankGroupAsync(tankId: String, profileId: Long) {
         launchTankGroupWrite("Failed to dissolve tank group $tankId") {
-            ServiceRegistry.dataModule.downloadDbRepository.dissolveTankGroup(tankId)
+            ServiceRegistry.dataModule.downloadDbRepository.dissolveTankGroup(tankId, profileId)
         }
     }
 
     /** Remove one member from its downloaded-tank group (member removed app-side). */
-    fun untagTankMemberAsync(tankId: String, arcid: String) {
+    fun untagTankMemberAsync(tankId: String, arcid: String, profileId: Long) {
         launchTankGroupWrite("Failed to untag tank member $arcid") {
-            ServiceRegistry.dataModule.downloadDbRepository.removeTankGroupMember(tankId, arcid)
+            ServiceRegistry.dataModule.downloadDbRepository.removeTankGroupMember(tankId, arcid, profileId)
         }
     }
 
@@ -565,11 +574,20 @@ class DownloadManager(
         arcidList: List<String>,
         deleteFiles: Boolean,
         dissolveTankIds: Collection<String> = emptyList(),
+        standalone: Set<String> = emptySet(),
     ) {
         repo.assertMainThread()
         val targets = infos.map { it.arcid to it.downloadRootUri }
-        deleteRangeDownload(arcidList, dissolveTankIds)
-        rememberAndDeleteDirs(deleteFiles, targets)
+        if (dissolveTankIds.isEmpty()) {
+            deleteRangeDownload(arcidList)
+            rememberAndDeleteDirs(deleteFiles, targets)
+        } else {
+            // Only the committed transaction knows which files are still shared.
+            DownloadSettings.putRemoveImageFiles(deleteFiles)
+            deleteRangeDownload(arcidList, dissolveTankIds, standalone) { deleted ->
+                if (deleteFiles) deleteDirs(targets.filter { it.first in deleted })
+            }
+        }
     }
 
     /** Seam for tests: removes one archive's download directory. */
@@ -579,7 +597,10 @@ class DownloadManager(
 
     private fun rememberAndDeleteDirs(deleteFiles: Boolean, targets: List<Pair<String, String?>>) {
         DownloadSettings.putRemoveImageFiles(deleteFiles)
-        if (!deleteFiles) return
+        if (deleteFiles) deleteDirs(targets)
+    }
+
+    private fun deleteDirs(targets: List<Pair<String, String?>>) {
         scope.launch {
             for ((arcid, rootUri) in targets) {
                 try {
@@ -632,12 +653,32 @@ class DownloadManager(
      * cards deleted with these members: their group rows go in the same
      * transaction as the member rows (audit 2026-10-04 REL-24).
      */
-    fun deleteRangeDownload(arcidList: List<String>, dissolveTankIds: Collection<String> = emptyList()) {
+    fun deleteRangeDownload(
+        arcidList: List<String>,
+        dissolveTankIds: Collection<String> = emptyList(),
+        standalone: Set<String> = emptySet(),
+        onTankDeleted: (Set<String>) -> Unit = {},
+    ) {
         repo.assertMainThread()
-        scheduler.stopRangeDownload(arcidList)
-        repo.deleteInfoRange(arcidList.toHashSet(), dissolveTankIds, ::postTankGroupWriteFailed)
-        DownloadResumeBanner.markResumed(arcidList)
-        scheduler.ensureDownload()
+        fun remove(ids: List<String>) {
+            scheduler.stopRangeDownload(ids)
+            repo.deleteInfoRange(ids.toHashSet(), dissolveTankIds, ::postTankGroupWriteFailed, onTankDeleted, standalone)
+            DownloadResumeBanner.markResumed(ids)
+            scheduler.ensureDownload()
+        }
+        if (dissolveTankIds.isEmpty()) {
+            remove(arcidList)
+        } else {
+            val cards = dissolveTankIds.toSet()
+            val rows = arcidList.associateWith { repo.getDownloadInfo(it) }
+            launchTankGroupWrite("Failed to resolve shared downloads") {
+                val ids = ServiceRegistry.dataModule.downloadDbRepository.deletableMembers(rows.keys, cards, standalone)
+                repo.runOnMainThread {
+                    if (ids.all { rows[it] === repo.getDownloadInfo(it) }) remove(ids.toList())
+                    else postTankGroupWriteFailed()
+                }
+            }
+        }
     }
 
     // ── Misc ──────────────────────────────────────────────────

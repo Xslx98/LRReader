@@ -56,8 +56,8 @@ class TankMembersViewModel(
         resolveSourceBaseUrl(id, ServiceRegistry.dataModule.profileLookupCache)
     },
     /** Downloaded-tank grouping follow-up of a member's removal (ADR-004): tank id, arcid. */
-    private val untagDownloadMember: (String, String) -> Unit =
-        { id, arcid -> ServiceRegistry.dataModule.downloadManager.untagTankMemberAsync(id, arcid) },
+    private val untagDownloadMember: (String, String, Long) -> Unit =
+        { id, arcid, profile -> ServiceRegistry.dataModule.downloadManager.untagTankMemberAsync(id, arcid, profile) },
     private val client: () -> OkHttpClient = { ServiceRegistry.networkModule.okHttpClient },
     private val appContext: () -> Context = { ServiceRegistry.appModule.getContext() },
     /**
@@ -331,7 +331,7 @@ class TankMembersViewModel(
                 tanks.removeMember(conn, tankId, arcid)
                 // Downloaded-tank grouping follows: the member's download row (if
                 // any) reappears as a standalone download.
-                untagDownloadMember(tankId, arcid)
+                untagDownloadMember(tankId, arcid, profileId)
             }
             if (before != null) categorySyncAfterRemove(client, url, before, arcids)
             val remainingIds = remaining.map { it.arcid }

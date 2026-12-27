@@ -27,7 +27,7 @@ class DownloadStorageUsageTest {
     }
 
     @Test
-    fun directorySize_sumsFilesInNestedFolders() {
+    fun directorySize_sumsFilesInNestedFolders() = runTest {
         val dir = tmp.newFolder("archive")
         File(dir, "00001.jpg").withBytes(1000)
         File(dir, "00002.png").withBytes(234)
@@ -37,10 +37,10 @@ class DownloadStorageUsageTest {
     }
 
     @Test
-    fun directorySize_isZeroForMissingDirOrPlainFile() {
-        assertEquals(0L, DownloadStorageUsage.directorySize(File(tmp.root, "gone")))
+    fun directorySize_isUnknownForMissingDirOrPlainFile() = runTest {
+        assertEquals(null, DownloadStorageUsage.directorySize(File(tmp.root, "gone")))
         val file = File(tmp.root, "file.bin").withBytes(10)
-        assertEquals(0L, DownloadStorageUsage.directorySize(file))
+        assertEquals(null, DownloadStorageUsage.directorySize(file))
     }
 
     @Test
@@ -60,38 +60,18 @@ class DownloadStorageUsageTest {
         )
     }
 
-    // sizeOf (audit 2026-12-18 L-G10). These archives have no download
-    // directory, so a real measurement is 0 and anything else came from the cache.
-
     @Test
-    fun sizeOf_aFinishedDownload_isMeasuredOnceThenServedFromTheCache() = runTest {
-        val arcid = "usage_finished"
-        try {
-            val target = DownloadStorageUsage.Target(arcid, rootUri = null, finished = true)
-
-            assertEquals(0L, DownloadStorageUsage.sizeOf(target))
-            assertEquals("the measurement was kept", 0L, DownloadSizeCache.get(arcid))
-
-            DownloadSizeCache.put(arcid, 4_096L)
-            assertEquals(4_096L, DownloadStorageUsage.sizeOf(target))
-        } finally {
-            DownloadSizeCache.invalidate(arcid)
+    fun missingDirectoryIsUnknownEvenForFinishedRows() = runTest {
+        for (finished in listOf(false, true)) {
+            assertEquals(null, DownloadStorageUsage.sizeOf(DownloadStorageUsage.Target("missing", null, finished)))
         }
     }
 
     @Test
-    fun sizeOf_anUnfinishedDownload_isMeasuredEveryTime_andNeverCached() = runTest {
-        val arcid = "usage_growing"
-        try {
-            // A size from when it was last finished: it is growing again, so that is stale.
-            DownloadSizeCache.put(arcid, 4_096L)
-            val target = DownloadStorageUsage.Target(arcid, rootUri = null, finished = false)
-
-            assertEquals(0L, DownloadStorageUsage.sizeOf(target))
-            assertEquals("measuring does not touch the cache", 4_096L, DownloadSizeCache.get(arcid))
-        } finally {
-            DownloadSizeCache.invalidate(arcid)
-        }
+    fun subtotalCountsUnknownAndDeduplicatesPhysicalMembers() = runTest {
+        val targets = listOf("a", "b", "c", "a").map { DownloadStorageUsage.Target(it, null, true) }
+        val total = DownloadStorageUsage.summary(targets) { mapOf("a" to 20L, "b" to 0L)[it.arcid] }
+        assertEquals(DownloadStorageUsage.Summary(20, 1), total)
     }
 
     @Test
@@ -102,12 +82,12 @@ class DownloadStorageUsageTest {
         )
         val sizes = mapOf("a" to 100L, "b" to 2_000L)
 
-        assertEquals(2_100L, DownloadStorageUsage.total(targets) { sizes.getValue(it.arcid) })
+        assertEquals(2_100L, DownloadStorageUsage.summary(targets) { sizes.getValue(it.arcid) }.bytes)
     }
 
     @Test
     fun total_ofEmptyListIsZero() = runTest {
-        assertEquals(0L, DownloadStorageUsage.total(emptyList()) { error("not called") })
+        assertEquals(0L, DownloadStorageUsage.summary(emptyList()) { error("not called") }.bytes)
     }
 
     @Test

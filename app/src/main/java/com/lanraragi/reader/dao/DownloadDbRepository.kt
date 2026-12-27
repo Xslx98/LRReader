@@ -160,6 +160,8 @@ class DownloadDbRepository(
     suspend fun isDownloadTracked(arcid: String): Boolean =
         archiveLocalStateDao.hasDownloadRow(arcid)
 
+    internal suspend fun downloadOwner(arcid: String) = archiveLocalStateDao.getDownloadProfileIdByArcid(arcid)
+
     /** Fresh persisted state of [arcid]'s download row, null when there is none. */
     suspend fun getDownloadState(arcid: String): DownloadState? =
         archiveLocalStateDao.getDownloadState(arcid)
@@ -171,7 +173,8 @@ class DownloadDbRepository(
      * adopt the current download location as their persistent root
      * before the user can change the setting again.
      */
-    suspend fun backfillDownloadRootUri(uri: String) {
+    suspend fun backfillDownloadRootUri(uri: String) = database.withTransaction {
+        downloadDao.invalidateUnrootedSizes()
         archiveLocalStateDao.backfillDownloadRootUri(uri)
     }
 
@@ -187,11 +190,12 @@ class DownloadDbRepository(
         }
     }
 
-    suspend fun removeDownloadInfoByArcid(arcid: String) {
+    suspend fun removeDownloadInfoByArcid(arcid: String) = database.withTransaction {
         // Resolve the download row's profile before clearing, so its
         // (arcid, profile) row can be collapsed if no subsystem remains.
-        val pid = archiveLocalStateDao.getDownloadProfileIdByArcid(arcid) ?: return
+        val pid = archiveLocalStateDao.getDownloadProfileIdByArcid(arcid) ?: return@withTransaction
         archiveLocalStateDao.clearDownloadAndPruneForProfile(arcid, pid)
+        invalidateSize(arcid)
     }
 
     suspend fun putDownloadInfoBatch(list: List<DownloadInfo>) {
@@ -202,9 +206,10 @@ class DownloadDbRepository(
         archiveLocalStateDao.upsertDownloadBatchMerged(list, ::buildDownloadUpsertRow)
     }
 
-    suspend fun removeDownloadInfoBatchByArcids(arcids: List<String>) {
-        if (arcids.isEmpty()) return
+    suspend fun removeDownloadInfoBatchByArcids(arcids: List<String>) = database.withTransaction {
+        if (arcids.isEmpty()) return@withTransaction
         archiveLocalStateDao.clearDownloadAndPruneBatch(arcids)
+        for (id in arcids) invalidateSize(id)
     }
 
     /**
@@ -225,6 +230,9 @@ class DownloadDbRepository(
         // only the display fields the DownloadInfo actually owns. [existing] is
         // supplied by the DAO's merged-upsert wrapper so the read shares the
         // write's transaction (lost-update fix).
+        if (downloadInfo.state != DownloadState.FINISH || existing?.downloadState != DownloadState.FINISH ||
+            existing.downloadRootUri != downloadInfo.downloadRootUri
+        ) invalidateSize(downloadInfo.arcid)
         val archiveJson = if (existing != null) {
             // Keep the stored value when the in-memory DownloadInfo has no
             // better one: a corrupt-json boot fallback or a legacy import
@@ -267,7 +275,10 @@ class DownloadDbRepository(
     fun observeTankGroups(): Flow<List<TankDownloadGroup>> =
         tankGroupDao.observeAll().endOnDbFailure(TAG, "tank groups")
 
-    suspend fun getTankGroup(tankId: String): TankDownloadGroup? = tankGroupDao.getById(tankId)
+    internal suspend fun downloadRowsForMembers(ids: Collection<String>) =
+        ids.chunked(SQL_IN_CHUNK).flatMap { archiveLocalStateDao.getDownloadsByArcids(it) }
+
+    suspend fun getTankGroup(tankId: String, profileId: Long): TankDownloadGroup? = tankGroupDao.getById(tankId, profileId)
 
     // ── Tank membership ───────────────────────────────────────────
     // The group row's member id list is the truth. DOWNLOAD_TANK_ID on a
@@ -285,8 +296,13 @@ class DownloadDbRepository(
      */
     private suspend fun retag(tankId: String, memberIds: List<String>?, take: Boolean = false) {
         archiveLocalStateDao.clearDownloadTankId(tankId)
-        memberIds?.forEach {
-            if (take) archiveLocalStateDao.setDownloadTankId(it, tankId) else archiveLocalStateDao.setDownloadTankIdIfFree(it, tankId)
+        // The legacy tag has no profile. Preserve claims on other profiles too.
+        val taken = if (take) memberIds.orEmpty().toHashSet() else emptySet()
+        for (group in tankGroupDao.matching(tankId)) {
+            for (id in TankGroupReconciler.decode(group.memberIdsJson)) {
+                if (id in taken) archiveLocalStateDao.setDownloadTankId(id, tankId)
+                else archiveLocalStateDao.setDownloadTankIdIfFree(id, tankId)
+            }
         }
     }
 
@@ -318,23 +334,20 @@ class DownloadDbRepository(
         name: String,
         memberIdsInOrder: List<String>,
     ) = database.withTransaction {
-        // A group keeps the profile that first downloaded it. Download rows
-        // are unique per arcid, so a second profile on the same server
-        // "downloading" the tank reuses the same member rows; taking the
-        // group over made the owner's tank card fall apart into singles.
-        val owner = tankGroupDao.getById(tankId)?.serverProfileId?.takeIf { it > 0 } ?: serverProfileId
+        val existing = tankGroupDao.getById(tankId, serverProfileId)
+        if (existing != null && serverProfileId == 0L) return@withTransaction
         tankGroupDao.upsert(
             TankDownloadGroup(
                 tankId = tankId,
-                serverProfileId = owner,
+                serverProfileId = serverProfileId,
                 name = name,
                 memberIdsJson = ArchiveLocalStateJson.encodeToString(
                     ListSerializer(String.serializer()), memberIdsInOrder
                 ),
-                createdTime = System.currentTimeMillis(),
+                createdTime = existing?.createdTime ?: System.currentTimeMillis(),
             )
         )
-        retag(tankId, memberIdsInOrder, take = true)
+        retag(tankId, memberIdsInOrder, take = existing == null)
     }
 
     /**
@@ -351,8 +364,9 @@ class DownloadDbRepository(
         serverMemberIds: List<String>,
         activeProfileId: Long,
     ): TankGroupReconciler.Result? = database.withTransaction {
+        if (activeProfileId == 0L) return@withTransaction null
         var result: TankGroupReconciler.Result? = null
-        tankGroupDao.modify(tankId) { group ->
+        tankGroupDao.modify(tankId, activeProfileId) { group ->
             val r = TankGroupReconciler.reconcile(group, serverName, serverMemberIds, activeProfileId)
             result = r
             r?.group ?: group
@@ -373,8 +387,8 @@ class DownloadDbRepository(
         }
 
     /** Ordered member ids stored on the group row (empty when the row is gone). */
-    suspend fun getTankGroupMemberIds(tankId: String): List<String> {
-        val group = tankGroupDao.getById(tankId) ?: return emptyList()
+    suspend fun getTankGroupMemberIds(tankId: String, profileId: Long): List<String> {
+        val group = tankGroupDao.getById(tankId, profileId) ?: return emptyList()
         return runCatching {
             ArchiveLocalStateJson.decodeFromString(
                 ListSerializer(String.serializer()), group.memberIdsJson
@@ -389,8 +403,8 @@ class DownloadDbRepository(
      * list, not the per-row tag: a member enqueued after the group was
      * persisted is still found the moment its download row exists.
      */
-    suspend fun getTankMemberArchives(tankId: String): List<Archive> {
-        val order = getTankGroupMemberIds(tankId)
+    suspend fun getTankMemberArchives(tankId: String, profileId: Long): List<Archive> {
+        val order = getTankGroupMemberIds(tankId, profileId)
         if (order.isEmpty()) return emptyList()
         // Chunked (audit 2026-10-06 N10): SQLite before Android 12 binds at
         // most 999 variables, and a tank can hold more members. One
@@ -398,7 +412,7 @@ class DownloadDbRepository(
         val rows = database.withTransaction {
             order.distinct().chunked(SQL_IN_CHUNK).flatMap { archiveLocalStateDao.getDownloadsByArcids(it) }
         }
-        val byId = rows.associate { it.arcid to it.toArchive() }
+        val byId = rows.associate { it.arcid to it.toArchive().copy(serverProfileId = it.serverProfileId) }
         return order.mapNotNull { byId[it] }
     }
 
@@ -407,9 +421,10 @@ class DownloadDbRepository(
      * app-side): rewrite the group's id list and clear the row tag; the
      * member reappears as a standalone download.
      */
-    suspend fun removeTankGroupMember(tankId: String, arcid: String): Unit = database.withTransaction {
+    suspend fun removeTankGroupMember(tankId: String, arcid: String, profileId: Long): Unit = database.withTransaction {
+        if (profileId == 0L) return@withTransaction
         var remaining: List<String>? = null
-        tankGroupDao.modify(tankId) { group ->
+        tankGroupDao.modify(tankId, profileId) { group ->
             val rest = TankGroupReconciler.decode(group.memberIdsJson).filterNot { it == arcid }
             if (rest.isEmpty()) {
                 null
@@ -429,29 +444,62 @@ class DownloadDbRepository(
      * Dissolve a tank group: drop the group row and untag every member —
      * the members reappear as standalone downloads (files untouched).
      */
-    suspend fun dissolveTankGroup(tankId: String) = database.withTransaction {
-        tankGroupDao.delete(tankId)
+    suspend fun dissolveTankGroup(tankId: String, profileId: Long) = database.withTransaction {
+        if (profileId == 0L) return@withTransaction
+        tankGroupDao.delete(tankId, profileId)
         retag(tankId, null)
     }
 
-    /**
-     * Delete downloaded tank cards in one transaction: clear the download
-     * columns of every member row in [arcids] and dissolve every group in
-     * [tankIds]. Two separate writes could leave a group row claiming
-     * members whose download rows are gone (audit 2026-10-04 REL-24).
-     */
-    suspend fun removeDownloadsAndDissolveTankGroups(arcids: List<String>, tankIds: Collection<String>) =
-        database.withTransaction {
-            if (arcids.isNotEmpty()) archiveLocalStateDao.clearDownloadAndPruneBatch(arcids)
-            for (tankId in tankIds) {
-                tankGroupDao.delete(tankId)
-                retag(tankId, null)
+    /** Shared members stay in the scheduler and on disk. Recheck inside the delete transaction. */
+    internal suspend fun deletableMembers(
+        arcids: Set<String>, selected: Set<String>, standalone: Set<String> = emptySet(),
+    ): Set<String> {
+        val groups = tankGroupDao.getAll()
+        check(groups.count { it.cardKey in selected && it.serverProfileId > 0 } == selected.size)
+        val protected = mutableSetOf<String>()
+        val owned = mutableSetOf<String>()
+        val owners = arcids.chunked(SQL_IN_CHUNK).flatMap { archiveLocalStateDao.getDownloadsByArcids(it) }
+            .associate { it.arcid to it.serverProfileId }
+        for (group in groups) {
+            for (id in TankGroupReconciler.decode(group.memberIdsJson)) {
+                if (group.cardKey !in selected) protected.add(id)
+                else if (owners[id] == group.serverProfileId) owned.add(id)
             }
+        }
+        return arcids.filterTo(mutableSetOf()) { it in standalone || (it in owned && it !in protected) }
+    }
+
+    suspend fun removeDownloadsAndDissolveTankGroups(
+        arcids: List<String>, tankIds: Collection<String>, standalone: Set<String> = emptySet(),
+    ) =
+        database.withTransaction {
+            val selected = tankIds.toHashSet()
+            val deletable = deletableMembers(arcids.toSet(), selected, standalone)
+            val removed = tankGroupDao.getAll().filter { it.cardKey in selected }
+            removeDownloadInfoBatchByArcids(deletable.toList())
+            for (group in removed) {
+                tankGroupDao.delete(group.tankId, group.serverProfileId)
+                retag(group.tankId, null)
+            }
+            deletable.toSet()
         }
 
     // ═══════════════════════════════════════════════════════════
     // DOWNLOAD DIRNAME (separate table, not touched by L1)
     // ═══════════════════════════════════════════════════════════
+
+    internal suspend fun sizePointer(id: String, owner: Long, root: String?, finished: Boolean) =
+        downloadDao.sizePointer(id, owner, root, finished)
+
+    internal suspend fun sizePointer(id: String): DownloadDirname? = downloadDao.loadDirname(id)
+
+    internal suspend fun invalidateSize(id: String) = downloadDao.invalidateSize(id)
+
+    internal suspend fun publishSize(pointer: DownloadDirname, owner: Long, root: String?): Boolean =
+        downloadDao.publishSize(
+            pointer.arcid, owner, root, pointer.generation,
+            requireNotNull(pointer.measuredPath), requireNotNull(pointer.modified), requireNotNull(pointer.bytes),
+        ) == 1
 
     suspend fun getDownloadDirname(arcid: String): String? {
         return downloadDao.loadDirname(arcid)?.dirname
@@ -461,6 +509,8 @@ class DownloadDbRepository(
         val raw = downloadDao.loadDirname(arcid)
         if (raw != null) {
             raw.dirname = dirname
+            raw.bytes = null
+            raw.generation = kotlin.random.Random.nextLong()
             downloadDao.updateDirname(raw)
         } else {
             val newRaw = DownloadDirname(arcid = arcid, dirname = dirname)

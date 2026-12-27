@@ -1,5 +1,9 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import com.lanraragi.reader.util.suspendRunCatching
+
 import android.os.Bundle
 import android.text.InputType
 import android.view.LayoutInflater
@@ -538,7 +542,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
      */
     private fun bindMembers(s: TankDetailState) {
         val dm = ServiceRegistry.dataModule.downloadManager
-        val tankDownloaded = s.members.any { dm.tankGroupFor(it.arcid)?.tankId == s.tankId }
+        val tankDownloaded = s.members.any { dm.tankGroupFor(it.arcid, viewModel.profileId)?.tankId == s.tankId }
         val greyed = s.members
             .filter { TankMemberStrip.isGreyed(tankDownloaded, dm.getDownloadState(it.arcid)) }
             .mapTo(HashSet()) { it.arcid }
@@ -756,10 +760,17 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         }
         requestNotificationPermissionForDownloads()
         val dm = ServiceRegistry.dataModule.downloadManager
-        val plan = TankFillDispatcher.plan(s.members) { dm.getDownloadState(it) }
-        TankFillDispatcher.dispatch(ctx, dm, plan, s.tankId, s.name, s.profileId, s.memberIds)
-        Toast.makeText(ctx, TankFillDispatcher.feedback(resources, plan), Toast.LENGTH_SHORT).show()
-        updateDownloadText()
+        viewLifecycleOwner.lifecycleScope.launch {
+            suspendRunCatching {
+                val plan = TankFillDispatcher.planFor(s.members, s.profileId, dm)
+                TankFillDispatcher.dispatch(ctx, dm, plan, s.tankId, s.name, s.profileId, s.memberIds)
+                Toast.makeText(ctx, TankFillDispatcher.feedback(resources, plan), Toast.LENGTH_SHORT).show()
+                updateDownloadText()
+            }.onFailure {
+                android.util.Log.e("TankFill", "Cannot start tank download", it)
+                Toast.makeText(ctx, R.string.tank_download_group_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     // -------------------------------------------------------------------------

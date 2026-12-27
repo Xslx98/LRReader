@@ -279,7 +279,7 @@ class GalleryListViewModelBatchTest {
                     deleteSteps = TankRepository.DeleteSteps(
                         clearCategories = { _, _, _, _ -> true },
                         forgetCoverChoice = {},
-                        dissolveDownloadGroup = { dissolved += it },
+                        dissolveDownloadGroup = { id, _ -> dissolved += id },
                     ),
                 )
             }

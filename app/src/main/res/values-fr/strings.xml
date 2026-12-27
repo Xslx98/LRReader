@@ -1099,4 +1099,6 @@ Cette action est irréversible.</string>
     <string name="restore_done_message">%1$d archives restaurées, %2$d téléchargements reliés (%3$d introuvables sur cet appareil), %4$d serveurs ajoutés.</string>
     <string name="restore_done_keys">Saisissez la clé API de chaque serveur ajouté dans la liste des serveurs.</string>
     <string name="restore_done_restart">L\'application redémarre maintenant.</string>
+    <string name="download_remeasure">Recalculer l’espace utilisé</string>
+    <string name="download_size_unknown">%1$s · Non mesurés : %2$d</string>
 </resources>

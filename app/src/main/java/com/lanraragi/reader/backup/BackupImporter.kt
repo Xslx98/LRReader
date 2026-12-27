@@ -62,12 +62,14 @@ class BackupImporter(
         // Disk scan first, outside the transaction.
         val roots = listOfNotNull(currentRootUri()) + backup.archives.mapNotNull { it.downloadRootUri }
         val onDisk = relinker.index(roots)
+        val reusable = verifiedCopies(backup, onDisk)
+        val relinkedIds = mutableMapOf<String, Long>()
         val (result, ids, addedIds) = db.withTransaction {
             val (profileIds, addedIds) = restoreProfiles(backup.profiles)
             val ids = withLegacyRows(profileIds, backup.profiles)
-            val archives = restoreArchives(backup.archives, ids, onDisk)
+            val archives = restoreArchives(backup.archives, ids, onDisk, relinkedIds)
             restoreLabels(backup.downloadLabels)
-            restoreTankGroups(backup.tankGroups, ids)
+            restoreTankGroups(backup.tankGroups, ids, reusable.localOwners(ids))
             restoreQuickSearches(backup.quickSearches)
             restoreSearchHistory(backup.searchHistory, ids)
             restoreAggregates(backup.dailyAggregates, ids)
@@ -82,12 +84,24 @@ class BackupImporter(
         // Entries from backups made before progress was kept per server belong to its active one.
         val legacyOwner = backup.profiles.firstOrNull { it.isActive }?.id?.let { ids[it] }
         return try {
+            remapMarkers(backup, ids, onDisk, relinkedIds)
             mergeReadingProgress(backup.readingProgress, ids, legacyOwner)
             result.copy(settingsApplied = BackupSettings.apply(settings, backup.settings))
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-            // Neither call suspends, so this is never a cancellation. An
+            // All post-commit work is synchronous. An
             // Error counts too: the rows are committed whatever went wrong.
             throw CommittedRestoreException(result, e)
+        }
+    }
+
+    private fun remapMarkers(
+        backup: LrrBackup, ids: Map<Long, Long>, onDisk: Map<String, Relink>, relinked: Map<String, Long>,
+    ) {
+        for (row in backup.archives) {
+            val owner = ids[row.profileId] ?: continue
+            if (owner != row.profileId && relinked[row.arcid] == owner &&
+                row.downloadState == com.lanraragi.reader.dao.DownloadState.FINISH.code
+            ) relinker.remapVerified(onDisk.getValue(row.arcid), row.arcid, row.profileId, owner)
         }
     }
 
@@ -138,6 +152,7 @@ class BackupImporter(
         rows: List<BackupArchive>,
         ids: Map<Long, Long>,
         onDisk: Map<String, Relink>,
+        relinkedIds: MutableMap<String, Long>,
     ): Result {
         val archives = db.archiveLocalStateDao()
         var restored = 0
@@ -155,6 +170,7 @@ class BackupImporter(
             }
             if (!localDownload && row.downloadState != null) {
                 if (merged?.downloadState != null && relink != null) {
+                    relinkedIds[row.arcid] = row.profileId
                     relinked++
                     db.downloadDao().insertDirname(DownloadDirname().apply { arcid = row.arcid; dirname = relink.dirname })
                 } else {
@@ -172,15 +188,58 @@ class BackupImporter(
         }
     }
 
+    /** Verify existing copies before entering the restore transaction. */
+    private class VerifiedCopies(
+        val existing: Map<String, Long>, val imported: Map<String, Long>,
+    ) {
+        fun localOwners(ids: Map<Long, Long>) = existing + imported.mapNotNull { (id, source) ->
+            ids[source]?.let { id to it }
+        }
+    }
+
+    private suspend fun verifiedCopies(
+        backup: LrrBackup, onDisk: Map<String, BackupMerge.Relink>,
+    ): VerifiedCopies {
+        val ids = backup.tankGroups.flatMap { com.lanraragi.reader.dao.TankGroupReconciler.decode(it.memberIdsJson) }
+            .distinct().filter { it in onDisk }
+        val result = HashMap<String, Long>()
+        val pending = ids.toMutableSet()
+        for (chunk in ids.chunked(500)) {
+            for (row in db.archiveLocalStateDao().getDownloadsByArcids(chunk)) {
+                pending.remove(row.arcid)
+                if (row.downloadState != com.lanraragi.reader.dao.DownloadState.FINISH) continue
+                val found = onDisk.getValue(row.arcid)
+                if (row.downloadRootUri == found.rootUri &&
+                    db.downloadDao().loadDirname(row.arcid)?.dirname == found.dirname &&
+                    relinker.verified(found, row.arcid, row.serverProfileId)
+                ) result[row.arcid] = row.serverProfileId
+            }
+        }
+        val imported = HashMap<String, Long>()
+        for (row in backup.archives) {
+            if (row.arcid in pending && row.downloadState == com.lanraragi.reader.dao.DownloadState.FINISH.code &&
+                relinker.verified(onDisk.getValue(row.arcid), row.arcid, row.profileId)
+            ) imported[row.arcid] = row.profileId
+        }
+        return VerifiedCopies(result, imported)
+    }
+
     /** A tank group comes back when one of its members is a download on this device. */
-    private suspend fun restoreTankGroups(groups: List<BackupTankGroup>, ids: Map<Long, Long>) {
+    private suspend fun restoreTankGroups(
+        groups: List<BackupTankGroup>, ids: Map<Long, Long>, reusable: Map<String, Long>,
+    ) {
         val dao = db.tankDownloadGroupDao()
         val archives = db.archiveLocalStateDao()
         for (g in groups) {
             val profileId = ids[g.profileId]
-            val wanted = profileId != null && dao.getById(g.tankId) == null &&
-                archives.getDownloadsByTank(g.tankId).isNotEmpty()
-            if (wanted && profileId != null) {
+            val wanted = profileId != null && dao.getById(g.tankId, profileId) == null &&
+                com.lanraragi.reader.dao.TankGroupReconciler.decode(g.memberIdsJson).chunked(500).any {
+                    archives.getDownloadsByArcids(it).any { row ->
+                        row.serverProfileId == profileId || (reusable[row.arcid] == row.serverProfileId &&
+                            row.downloadState == com.lanraragi.reader.dao.DownloadState.FINISH)
+                    }
+                }
+            if (wanted) {
                 dao.upsert(TankDownloadGroup(g.tankId, profileId, g.name, g.memberIdsJson, g.createdTime))
             }
         }

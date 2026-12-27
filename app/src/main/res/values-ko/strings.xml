@@ -1043,4 +1043,6 @@
     <string name="restore_done_message">아카이브 %1$d개 복원, 다운로드 %2$d개 다시 연결(이 기기에서 찾지 못함 %3$d개), 서버 %4$d개 추가.</string>
     <string name="restore_done_keys">추가된 서버의 API 키를 서버 목록에서 입력하세요.</string>
     <string name="restore_done_restart">앱을 다시 시작합니다.</string>
+    <string name="download_remeasure">저장공간 사용량 다시 계산</string>
+    <string name="download_size_unknown">%1$s · 확인 불가 %2$d개</string>
 </resources>

@@ -76,7 +76,7 @@ class DownloadsViewModel @JvmOverloads constructor(
     private val downloadDb: DownloadDbRepository = ServiceRegistry.dataModule.downloadDbRepository,
     private val tagCache: () -> LRRTagCache = { ServiceRegistry.clientModule.tagCache },
     ioDispatcher: CoroutineDispatcher = ServiceRegistry.coroutineModule.ioDispatcher,
-    measureSize: suspend (DownloadStorageUsage.Target) -> Long = DownloadStorageUsage::sizeOf,
+    measureSize: suspend (DownloadStorageUsage.Target) -> Long? = DownloadStorageUsage::sizeOf,
 ) : ViewModel(), DownloadInfoListener {
     private val executor = DownloadListInfosExecutor(ioDispatcher, measureSize)
     private var pass = 0L
@@ -148,7 +148,7 @@ class DownloadsViewModel @JvmOverloads constructor(
                 downloadDb.observeTankGroups(),
             ) { allDownloads, groups ->
                 forgetDirsOfRemoved(allDownloads)
-                TankDownloadGrouping.group(allDownloads, groups)
+                TankDownloadGrouping.verifiedGroup(allDownloads, groups)
             }
                 // Grouping and the label filter are O(N) over every download
                 // row and used to run on Main for each emission (audit C17).
@@ -262,7 +262,7 @@ class DownloadsViewModel @JvmOverloads constructor(
      * would be wiped against the empty start value.
      */
     fun retainSelection(list: List<DownloadInfo>) {
-        if (listLoaded) selection.retainAll(list.map { it.arcid })
+        if (listLoaded) selection.retainAll(list.map { it.rowKey })
     }
 
     /** The current (possibly filtered/sorted) list of downloads for the active label. */
@@ -382,6 +382,7 @@ class DownloadsViewModel @JvmOverloads constructor(
             return
         }
         val rows = ArrayList(labelList)
+        val members = _tankMembers.value
         _filter.update { it.copy(applying = true) }
         passJob = viewModelScope.launch {
             try {
@@ -392,7 +393,7 @@ class DownloadsViewModel @JvmOverloads constructor(
                         ensureActive()
                         matcher.matches(it)
                     }
-                    filter.order?.let { executor.executeFilterAndSort(searched, it) } ?: searched
+                    filter.order?.let { executor.executeFilterAndSort(searched, it, members) } ?: searched
                 }
                 if (id == pass) _downloadList.value = result
             } catch (e: CancellationException) {
@@ -474,12 +475,12 @@ class DownloadsViewModel @JvmOverloads constructor(
      */
     fun listIndexOfArchive(arcid: String): Int {
         val rowId = tankCardIdFor(arcid) ?: arcid
-        return _downloadList.value.indexOfFirst { it.arcid == rowId }
+        return _downloadList.value.indexOfFirst { it.rowKey == rowId }
     }
 
     /** The label whose list shows [arcid]: a tank's card, and so its members, are on the default list. */
     fun labelListingArchive(arcid: String, label: String?): String? =
-        if (downloadManager.tankGroupFor(arcid) != null) null else label
+        if (tankCardIdFor(arcid) != null || downloadManager.tankGroupFor(arcid) != null) null else label
 
     /**
      * Adapter position for a full-list [index], or null when pagination is on
@@ -531,9 +532,10 @@ class DownloadsViewModel @JvmOverloads constructor(
         arcidList: List<String>,
         deleteFiles: Boolean,
         tankCardIds: Collection<String> = emptyList(),
+        standalone: Set<String> = emptySet(),
     ) {
         // Checked tank cards: their group rows go with the member rows.
-        downloadManager.deleteRangeDownloadAndFiles(downloadInfoList, arcidList, deleteFiles, tankCardIds)
+        downloadManager.deleteRangeDownloadAndFiles(downloadInfoList, arcidList, deleteFiles, tankCardIds, standalone)
     }
 
     /**

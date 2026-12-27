@@ -109,6 +109,102 @@ class BackupRoundTripTest {
     )
 
     @Test
+    fun firstRestoreKeepsTwoGroupsSharingOneVerifiedDownload() = assertSharedRestore(false)
+
+    @Test
+    fun firstRestoreRemapsVerifiedSharedCopyWithItsProfile() = assertSharedRestore(true)
+
+    @Test
+    fun firstRestoreRemapsStandaloneDownload() = assertSharedRestore(true, false)
+
+    private fun assertSharedRestore(remap: Boolean, grouped: Boolean = true) {
+        if (remap) runBlocking {
+            target.miscDao().insertServerProfile(ServerProfile(name = "Extra", url = "https://extra.test"))
+        }
+        val home = seedSource()
+        val root = java.io.File(ctx.cacheDir, "shared-restore-$remap-$grouped")
+        val dir = root.resolve("Title").apply { mkdirs() }
+        dir.resolve(".lrr.json").writeText("""{"arcid":"ondisk","serverProfileId":$home,"pagecount":1}""")
+        dir.resolve("0001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+        runBlocking {
+            val other = source.miscDao().insertServerProfile(ServerProfile(name = "Other", url = "https://other.test"))
+            if (grouped) for (owner in listOf(home, other)) {
+                source.tankDownloadGroupDao().upsert(TankDownloadGroup("TANK_same", owner, "Book", """["ondisk"]""", 1))
+            }
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking {
+            BackupImporter(target, dstSettings, dstProgress, DownloadRelinker.onDisk(),
+                { android.net.Uri.fromFile(root).toString() }).restore(backup)
+            assertEquals(if (grouped) 2 else 0, target.tankDownloadGroupDao().getAll().size)
+            val local = target.miscDao().getAllServerProfiles().single { it.name == "Home" }.id
+            assertEquals(remap, local != home)
+            val located = BackupMerge.Relink(android.net.Uri.fromFile(root).toString(), "Title")
+            assertEquals(true, DownloadRelinker.onDisk().verified(located, "ondisk", local))
+        }
+    }
+
+    @Test
+    fun backupCannotClaimAnUnverifiedLocalDownloadFromAnotherProfile() {
+        val home = seedSource()
+        runBlocking {
+            source.tankDownloadGroupDao().upsert(TankDownloadGroup("TANK_other", home, "Other", """["gone"]""", 1))
+            val local = target.miscDao().insertServerProfile(ServerProfile(name = "Local", url = "https://local.test"))
+            target.archiveLocalStateDao().insertNew(
+                ArchiveLocalState("gone", serverProfileId = local, archiveJson = "{}", downloadState = DownloadState.FINISH,
+                    downloadRootUri = "file:///new")
+            )
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking {
+            importer().restore(backup)
+            assertEquals(0, target.tankDownloadGroupDao().getAll().size)
+            target.downloadDao().insertDirname(com.lanraragi.reader.dao.DownloadDirname("gone", "Wrong"))
+            BackupImporter(target, dstSettings, dstProgress, DownloadRelinker { listOf("Wrong" to "gone") },
+                { "file:///new" }).restore(backup)
+            assertEquals(0, target.tankDownloadGroupDao().getAll().size)
+        }
+    }
+
+    @Test
+    fun sameTankIdSurvivesProfileRemapRepeatedImportAndLegacyInput() {
+        val home = seedSource()
+        runBlocking {
+            val other = source.miscDao().insertServerProfile(ServerProfile(name = "Other", url = "https://other.test"))
+            target.miscDao().insertServerProfile(ServerProfile(name = "Unrelated", url = "https://unrelated.test"))
+            val groups = source.tankDownloadGroupDao()
+            groups.upsert(TankDownloadGroup("TANK_same", home, "Home", """["ondisk"]""", 10))
+            groups.upsert(TankDownloadGroup("TANK_same", other, "Other", """["two"]""", 11))
+            source.archiveLocalStateDao().insertNew(
+                ArchiveLocalState(
+                    arcid = "two", serverProfileId = other, archiveJson = "{}",
+                    downloadState = DownloadState.FINISH, downloadRootUri = "file:///old",
+                )
+            )
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        assertEquals(2, backup.version)
+        val legacy = ByteArrayOutputStream().also {
+            BackupCodec.write(backup.copy(version = 1, tankGroups = backup.tankGroups.filter { it.profileId == home }), it)
+        }
+        val importer = BackupImporter(
+            target, dstSettings, dstProgress,
+            relinker = DownloadRelinker { listOf("One" to "ondisk", "Two" to "two") },
+            currentRootUri = { "file:///new" },
+        )
+        runBlocking {
+            importer.restore(BackupCodec.read(ByteArrayInputStream(legacy.toByteArray())))
+            assertEquals("Home", target.tankDownloadGroupDao().getAll().single().name)
+            repeat(2) { importer.restore(backup) }
+            val names = target.miscDao().getAllServerProfiles().associate { it.id to it.name }
+            val groups = target.tankDownloadGroupDao().getAll()
+            assertEquals(2, groups.size)
+            assertEquals(setOf("Home", "Other"), groups.map { names[it.serverProfileId] }.toSet())
+            for (group in groups) assertEquals(names[group.serverProfileId], group.name)
+        }
+    }
+
+    @Test
     fun a_backup_restores_into_an_empty_device() {
         seedSource()
         val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))

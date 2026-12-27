@@ -6,7 +6,7 @@ import com.lanraragi.reader.dao.DownloadInfo
 /**
  * DiffUtil callback for DownloadInfo lists.
  *
- * Identity: [DownloadInfo.arcid]. Content comparison covers only persistent
+ * Identity: [DownloadInfo.rowKey]. Content comparison covers only persistent
  * / structural fields — transient progress (speed / downloaded / total /
  * finished / remaining) is intentionally excluded because it flows through
  * [DownloadListDispatcher.dispatchProgressChanges] with the `PAYLOAD_PROGRESS`
@@ -24,7 +24,7 @@ internal class DownloadInfoDiffCallback(
     override fun getNewListSize(): Int = newList.size
 
     override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-        return oldList[oldItemPosition].arcid == newList[newItemPosition].arcid
+        return oldList[oldItemPosition].rowKey == newList[newItemPosition].rowKey
     }
 
     override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
