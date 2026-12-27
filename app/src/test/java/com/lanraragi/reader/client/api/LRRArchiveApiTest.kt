@@ -45,6 +45,21 @@ class LRRArchiveApiTest {
     }
 
     @Test
+    fun pageListsAndPreviewsCannotReuseStaleHttpCacheEntries() = runTest {
+        val id = "a".repeat(40)
+        val cached = client.newBuilder().cache(okhttp3.Cache(tempFolder.newFolder(), 1048576)).build()
+        for (n in 1..2) {
+            server.enqueue(MockResponse().setHeader("Cache-Control", "max-age=600").setBody("""{"pages":["$n.jpg"]}"""))
+            server.enqueue(MockResponse().setHeader("Cache-Control", "max-age=600").setBody("image$n"))
+            assertEquals("$n.jpg", LRRArchiveApi.getFileList(cached, baseUrl, id).single())
+            val image = LRRArchiveApi.fetchPageThumbnail(cached, baseUrl, id, 0)
+            assertEquals("image$n", (image as LRRArchiveApi.PageThumbnailFetchResult.Ready).bytes.decodeToString())
+        }
+        assertEquals(4, server.requestCount)
+        cached.cache?.close()
+    }
+
+    @Test
     fun getArchiveMetadata_success() = runTest {
         server.enqueue(MockResponse().setBody("""{
             "arcid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Test Archive","tags":"artist:foo","isnew":"false",
