@@ -133,9 +133,6 @@ class DownloadsScene : ToolbarScene(),
 
     private var downloadLabelDraw: DownloadLabelDraw? = null
 
-    /** The search shown, or null. */
-    val searchKey: String? get() = viewModel.filter.value.query
-
     internal val deepLink by lazy { DownloadDeepLink(this, viewModel) }
 
     /** A filter or sort pass runs; its result would replace another label's list. */
@@ -471,11 +468,19 @@ class DownloadsScene : ToolbarScene(),
 
     override fun onItemClick(parent: EasyRecyclerView, view: View, position: Int, id: Long): Boolean {
         if (activity2 == null || !::mRecyclerView.isInitialized) return false
-        return mGalleryOpenHelper?.onItemClick(position) ?: false
+        val bound = boundRowId(parent, view, position) ?: return false
+        return mGalleryOpenHelper?.onItemClick(position, bound) ?: false
     }
 
-    override fun onItemLongClick(parent: EasyRecyclerView, view: View, position: Int, id: Long): Boolean =
-        mSelectionHelper?.onItemLongClick(position) ?: false
+    override fun onItemLongClick(parent: EasyRecyclerView, view: View, position: Int, id: Long): Boolean {
+        val bound = boundRowId(parent, view, position) ?: return false
+        return bound == keyAt(position) && mSelectionHelper?.onItemLongClick(position) == true
+    }
+
+    private fun boundRowId(parent: EasyRecyclerView, view: View, position: Int): String? {
+        if (position < 0 || view.parent !== parent || parent.getChildAdapterPosition(view) != position) return null
+        return (parent.getChildViewHolder(view) as? DownloadAdapter.DownloadHolder)?.boundArcid
+    }
 
     @SuppressLint("RtlHardcoded")
     override fun onExpand(expanded: Boolean) {
@@ -516,7 +521,7 @@ class DownloadsScene : ToolbarScene(),
         get() = ::viewModel.isInitialized && viewModel.selection.isActive
 
     override val canReorder: Boolean
-        get() = ::viewModel.isInitialized && viewModel.filter.value.keepsDownloadOrder
+        get() = ::viewModel.isInitialized && !searching && viewModel.filter.value.keepsDownloadOrder
 
     override fun onRowMoved(from: Int, to: Int) = listDispatcher.onRowMoved(from, to)
 
@@ -560,11 +565,6 @@ class DownloadsScene : ToolbarScene(),
 
     override fun onApplySearch(query: String) {
         mSearchHelper?.onApplySearch(query)
-    }
-
-    /** Delegates to [DownloadSearchHelper.startSearching]. Called from [DownloadLabelDraw]. */
-    internal fun startSearching() {
-        mSearchHelper?.startSearching()
     }
 
     override fun onSearchEditTextBackPressed() {
@@ -622,13 +622,11 @@ class DownloadsScene : ToolbarScene(),
         override val ehContext: Context? get() = this@DownloadsScene.ehContext
         override val currentLabel: String? get() = this@DownloadsScene.mLabel
         override val searching: Boolean get() = this@DownloadsScene.searching
-        override val searchKey: String? get() = this@DownloadsScene.searchKey
         override val downloadManager: DownloadManager get() = this@DownloadsScene.viewModel.downloadManager
         override fun getString(resId: Int): String = this@DownloadsScene.getString(resId)
         override fun startScene(announcer: Announcer) = this@DownloadsScene.startScene(announcer)
         override fun selectLabel(label: String?) { this@DownloadsScene.mLabel = label }
         override fun updateForLabel() = this@DownloadsScene.updateForLabel()
-        override fun startSearching() = this@DownloadsScene.startSearching()
         override fun updateView() = this@DownloadsScene.updateView()
         override fun closeDrawer(gravity: Int) = this@DownloadsScene.closeDrawer(gravity)
     }
@@ -636,7 +634,6 @@ class DownloadsScene : ToolbarScene(),
     private inner class SearchHelperCallback : DownloadSearchHelper.Callback {
         override val ehContext: Context? get() = this@DownloadsScene.ehContext
         override val viewModel: DownloadsViewModel get() = this@DownloadsScene.viewModel
-        override fun updateForLabel() = this@DownloadsScene.updateForLabel()
         override fun updateView() = this@DownloadsScene.updateView()
         override val searchBarHelper: SearchBar.Helper get() = this@DownloadsScene
         override val searchBarStateListener: SearchBar.OnStateChangeListener get() = this@DownloadsScene
@@ -658,6 +655,7 @@ class DownloadsScene : ToolbarScene(),
         override fun positionInList(position: Int): Int = this@DownloadsScene.positionInList(position)
         override fun onClickPrimaryFab(view: FabLayout, fab: FloatingActionButton?) =
             this@DownloadsScene.onClickPrimaryFab(view, fab)
+        override fun openTankCard(info: DownloadInfo) = this@DownloadsScene.openTankCard(info)
         override fun launchGallery(intent: Intent) = galleryActivityLauncher.launch(intent)
         override fun getResources(): android.content.res.Resources = this@DownloadsScene.getResources()
     }

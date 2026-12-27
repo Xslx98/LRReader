@@ -543,9 +543,8 @@ class DownloadsViewModelTest {
         vm.gotoFilterAndSort(com.lanraragi.reader.R.id.all)
         assertEquals(2, vm.downloadList.value.size)
 
-        // Let the replaced pass land.
-        val io = ServiceRegistry.coroutineModule.ioScope.coroutineContext[kotlinx.coroutines.Job]!!
-        awaitUntil(message = "the replaced pass never finished") { io.children.none { it.isActive } }
+        // Drain the ViewModel's cancelled continuation as well.
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
 
         assertEquals(setOf("done", "idle"), vm.downloadList.value.map { it.arcid }.toSet())
         assertEquals(DownloadsFilter(), vm.filter.value)
@@ -575,5 +574,70 @@ class DownloadsViewModelTest {
         vm.gotoFilterAndSort(com.lanraragi.reader.R.id.all)
         assertEquals(DownloadsFilter(), vm.filter.value)
         assertEquals(4, vm.downloadList.value.size)
+    }
+
+    @Test
+    fun latestSizePassOwnsScansAndClearsLoadingOnFailureOrExit() = runBlocking {
+        val repo = ServiceRegistry.dataModule.downloadDbRepository
+        repo.putDownloadInfoBatch(List(4) { i -> DownloadInfo().apply { arcid = "row$i"; time = i.toLong() } })
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val active = java.util.concurrent.atomic.AtomicInteger()
+        val model = DownloadsViewModel(computeDispatcher = Dispatchers.Unconfined) { target ->
+            active.incrementAndGet()
+            try {
+                when (reads.incrementAndGet()) {
+                    in 1..10 -> kotlinx.coroutines.awaitCancellation()
+                    15 -> error("directory unavailable")
+                    in 11..14 -> target.arcid.last().digitToInt().toLong()
+                    else -> kotlinx.coroutines.awaitCancellation()
+                }
+            } finally {
+                active.decrementAndGet()
+            }
+        }
+        awaitUntil { model.backList.value.size == 4 }
+        repeat(10) { index ->
+            model.gotoFilterAndSort(R.id.sort_by_file_size_desc)
+            awaitUntil { reads.get() == index + 1 && active.get() == 1 }
+            assertTrue(model.filter.value.applying)
+        }
+        model.gotoFilterAndSort(R.id.sort_by_file_size_asc)
+        awaitUntil { !model.filter.value.applying }
+        assertEquals(14, reads.get())
+        assertEquals(List(4) { "row$it" }, model.downloadList.value.map { it.arcid })
+        model.gotoFilterAndSort(R.id.sort_by_file_size_desc)
+        awaitUntil { !model.filter.value.applying }
+        assertEquals(15, reads.get())
+        model.gotoFilterAndSort(R.id.sort_by_file_size_desc)
+        awaitUntil { reads.get() == 16 }
+        model.clearSearch()
+        awaitUntil { active.get() == 0 }
+        assertEquals(DownloadsFilter(), model.filter.value)
+        model.gotoFilterAndSort(R.id.sort_by_file_size_desc)
+        awaitUntil { reads.get() == 17 }
+        model.viewModelScope.cancel()
+        awaitUntil { active.get() == 0 && !model.filter.value.applying }
+    }
+
+    @Test
+    fun largeSearchIsSupersededBySearchClearAndLabelChange() = runBlocking {
+        val repo = ServiceRegistry.dataModule.downloadDbRepository
+        repo.putDownloadInfoBatch(List(250) { i ->
+            DownloadInfo().apply { arcid = "item$i"; title = "title$i"; time = i.toLong() }
+        })
+        awaitUntil { vm.backList.value.size == 250 }
+        vm.search("title123")
+        assertTrue(vm.filter.value.applying)
+        vm.search("title220")
+        awaitUntil { !vm.filter.value.applying }
+        assertEquals("item220", vm.downloadList.value.single().arcid)
+        vm.search("title124")
+        vm.clearSearch()
+        ShadowLooper.idleMainLooper()
+        assertEquals(250, vm.downloadList.value.size)
+        vm.search("title123")
+        vm.selectLabel("empty")
+        vm.updateForLabel()
+        awaitUntil { vm.downloadList.value.isEmpty() && !vm.filter.value.applying }
     }
 }

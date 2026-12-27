@@ -97,7 +97,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Tags and categories**: a tankoubon's tags are its own; members' tags are never merged into it, and they are shown separately for reference. Static categories its members belong to are added to the tankoubon along with them.
 - **Sensible defaults**: creating a tankoubon sorts its members by episode and suggests a name from their shared title text (keeping a circle or artist most members share). Existing tankoubons with similar names are pinned to the top of the picker, and new members added to a title-sorted tankoubon slot into place automatically.
 - **Member management**: multi-select reordering, a drag handle, and an undoable **Sort by title** that understands episode, volume and chapter numbers (Vol/Ch, ranges, decimals like 24.5 and 上/中/下 part markers included), with extras placed last.
-- **Whole-book downloads**: download a whole tankoubon in one tap. It shows as a single card in the download list and opens as one offline book. Members you've already downloaded are reused, never downloaded twice.
+- **Whole-book downloads**: download a whole tankoubon in one tap. It shows as a single card in the download list and opens as one offline book. Random reading in Downloads gives each card an equal chance and opens the whole book if it picks a tankoubon. Members you've already downloaded are reused, never downloaded twice.
 
 ### Downloads and offline reading
 

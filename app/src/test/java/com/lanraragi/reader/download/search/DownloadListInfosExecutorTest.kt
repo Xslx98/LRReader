@@ -3,7 +3,8 @@ package com.lanraragi.reader.download.search
 import com.lanraragi.reader.AppStateResetRule
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.awaitUntil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.download.DownloadSizeCache
@@ -64,20 +65,8 @@ class DownloadListInfosExecutorTest {
     /** Runs menu item [id] over [rows] and returns the tags of the list handed to the screen. */
     private fun pass(id: Int, rows: List<DownloadInfo>): List<String?> {
         // Nothing measured yet in this pass: a size left by an earlier pass must not stand in.
-        rows.forEach { it.fileSize = DownloadInfo().fileSize }
-        var result: List<DownloadInfo>? = null
-        val executor = DownloadListInfosExecutor(rows, null)
-        executor.setDownloadSearchingListener(object : DownloadSearchCallback {
-            override fun onDownloadSearchSuccess(mList: List<DownloadInfo>) {
-                result = mList
-            }
-
-            override fun onDownloadListHandleSuccess(mList: List<DownloadInfo>) = throw UnsupportedOperationException()
-            override fun onDownloadSearchFailed(mList: List<DownloadInfo>) = throw UnsupportedOperationException()
-        })
-        executor.executeFilterAndSort(id)
-        awaitUntil(message = "the pass never reported its list") { result != null }
-        return result!!.map { it.label }
+        val executor = DownloadListInfosExecutor(Dispatchers.Unconfined)
+        return runBlocking { executor.executeFilterAndSort(rows, id).map { it.label } }
     }
 
     private val library = listOf(

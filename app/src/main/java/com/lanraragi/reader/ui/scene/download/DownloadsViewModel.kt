@@ -8,7 +8,11 @@ import com.lanraragi.reader.client.api.LRRTagCache
 import com.lanraragi.reader.dao.DownloadDbRepository
 import com.lanraragi.reader.server.ServerConnections
 import com.lanraragi.reader.settings.DownloadSettings
-import com.lanraragi.reader.download.search.DownloadSearchCallback
+import android.util.Log
+import com.lanraragi.reader.download.DownloadStorageUsage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.yield
 import com.lanraragi.reader.dao.DownloadInfo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +75,12 @@ class DownloadsViewModel @JvmOverloads constructor(
     val downloadManager: DownloadManager = ServiceRegistry.dataModule.downloadManager,
     private val downloadDb: DownloadDbRepository = ServiceRegistry.dataModule.downloadDbRepository,
     private val tagCache: () -> LRRTagCache = { ServiceRegistry.clientModule.tagCache },
+    ioDispatcher: CoroutineDispatcher = ServiceRegistry.coroutineModule.ioDispatcher,
+    measureSize: suspend (DownloadStorageUsage.Target) -> Long = DownloadStorageUsage::sizeOf,
 ) : ViewModel(), DownloadInfoListener {
+    private val executor = DownloadListInfosExecutor(ioDispatcher, measureSize)
+    private var pass = 0L
+    private var passJob: Job? = null
 
     /** The list's multi-select, by arcid (tank cards by TANK_ id); saved with the screen. */
     val selection = SelectionModel(saved)
@@ -328,6 +337,11 @@ class DownloadsViewModel @JvmOverloads constructor(
      * Call [updateForLabel] afterwards to load the list for this label.
      */
     fun selectLabel(label: String?) {
+        if (_currentLabel.value != label) {
+            cancelPass()
+            _filter.update { it.copy(applying = false) }
+            _backList.value = emptyList()
+        }
         _currentLabel.value = label
     }
 
@@ -349,39 +363,46 @@ class DownloadsViewModel @JvmOverloads constructor(
     // Filter / sort / search operations (moved from DownloadFilterHelper)
     // -------------------------------------------------------------------------
 
-    /** The latest list shown or pass started; an older pass's result is dropped. */
-    private var pass = 0
-
-    /** A filter or sort pass finished (main thread): show its list; the list collector redraws. */
-    private fun passCallback(id: Int) = object : DownloadSearchCallback {
-        override fun onDownloadSearchSuccess(mList: List<DownloadInfo>) = publishPass(id, mList)
-        override fun onDownloadListHandleSuccess(mList: List<DownloadInfo>) = publishPass(id, mList)
-        override fun onDownloadSearchFailed(mList: List<DownloadInfo>) = publishPass(id, mList)
+    private fun cancelPass() {
+        pass++
+        passJob?.cancel()
+        passJob = null
     }
 
-    private fun publishPass(id: Int, list: List<DownloadInfo>) {
-        if (id != pass) return
-        _downloadList.value = list
-        _filter.update { it.copy(applying = false) }
-    }
-
-    /**
-     * Shows [labelList] (the current label's rows) through the search and
-     * the order. Without an order it shows at once; with one the list
-     * shown stays until the order pass lands (sizes are read on IO).
-     */
+    /** Room owns the row values. Drag can reorder the displayed list, so snapshot its
+     * structure before handing it to a worker. No worker writes back to a row. */
     private fun show(labelList: List<DownloadInfo>) {
-        val searched = applySearch(labelList)
-        val order = _filter.value.order
-        if (order == null) {
-            pass++
-            _downloadList.value = searched
+        cancelPass()
+        val id = pass
+        val filter = _filter.value
+        val matcher = filter.query?.let(::DownloadSearchMatcher)
+        if (filter.order == null && (matcher == null || labelList.size < ASYNC_SEARCH_SIZE)) {
+            _downloadList.value = if (matcher == null) labelList else labelList.filter(matcher::matches)
+            _filter.update { it.copy(applying = false) }
             return
         }
-        // Filter/sort the searched list, so a filter narrows the search rather than replacing it.
-        val executor = DownloadListInfosExecutor(searched, downloadManager)
-        executor.setDownloadSearchingListener(passCallback(++pass))
-        executor.executeFilterAndSort(order)
+        val rows = ArrayList(labelList)
+        _filter.update { it.copy(applying = true) }
+        passJob = viewModelScope.launch {
+            try {
+                // Always yield to the UI before starting a requested order, even for in-memory lists.
+                yield()
+                val result = withContext(computeDispatcher) {
+                    val searched = if (matcher == null) rows else rows.filter {
+                        ensureActive()
+                        matcher.matches(it)
+                    }
+                    filter.order?.let { executor.executeFilterAndSort(searched, it) } ?: searched
+                }
+                if (id == pass) _downloadList.value = result
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("DownloadsViewModel", "Could not apply download order", e)
+            } finally {
+                if (id == pass) _filter.update { it.copy(applying = false) }
+            }
+        }
     }
 
     /**
@@ -394,16 +415,10 @@ class DownloadsViewModel @JvmOverloads constructor(
         show(_backList.value)
     }
 
-    private fun applySearch(list: List<DownloadInfo>): List<DownloadInfo> {
-        val key = _filter.value.query ?: return list
-        return list.filter { DownloadSearchMatcher.matches(it, key) }
-    }
-
     /**
      * Searches the current label's list for [query] (not the previous result,
      * which a new query must be able to widen); a blank query shows the whole
-     * label. The search runs here, on the caller's thread; an order pass after
-     * it is tagged, so an older pass landing later is dropped.
+     * label. Large searches share the cancellable ordering pass.
      */
     fun search(query: String?) {
         _filter.update { it.copy(query = query?.takeIf { q -> q.isNotBlank() }) }
@@ -566,6 +581,7 @@ class DownloadsViewModel @JvmOverloads constructor(
     }
 
     companion object {
+        private const val ASYNC_SEARCH_SIZE = 200
         /** The row count from which pagination activates. */
         private const val PAGINATION_SIZE = 500
 

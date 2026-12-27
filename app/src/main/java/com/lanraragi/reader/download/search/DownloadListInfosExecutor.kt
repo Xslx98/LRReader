@@ -1,87 +1,40 @@
 package com.lanraragi.reader.download.search
 
-import com.lanraragi.reader.download.DownloadStorageUsage
 import com.lanraragi.reader.R
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.DownloadInfo
-import com.lanraragi.reader.download.DownloadManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.download.DownloadStorageUsage
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
-class DownloadListInfosExecutor {
-
-    @Suppress("unused")
-    private val TAG = "DownloadSearchingExecutor"
-
-    private var mDownloadSearchCallback: DownloadSearchCallback? = null
-
-    private val mList: List<DownloadInfo>?
-    private var resultList: List<DownloadInfo>? = null
-
-    @Suppress("unused")
-    private var mDownloadManager: DownloadManager? = null
-
-    constructor(mList: List<DownloadInfo>?, downloadManager: DownloadManager?) {
-        this.mList = mList
-        mDownloadManager = downloadManager
+/** Processes a stable list of Room rows within the caller's job. */
+internal class DownloadListInfosExecutor(
+    private val ioDispatcher: CoroutineDispatcher,
+    private val measure: suspend (DownloadStorageUsage.Target) -> Long = DownloadStorageUsage::sizeOf,
+) {
+    suspend fun executeFilterAndSort(rows: List<DownloadInfo>, id: Int): List<DownloadInfo> = when (id) {
+        R.id.download_done -> rows.filter { it.state == DownloadState.FINISH }
+        R.id.not_started -> rows.filter { it.state == DownloadState.NONE }
+        R.id.waiting -> rows.filter { it.state == DownloadState.WAIT }
+        R.id.downloading -> rows.filter { it.state == DownloadState.DOWNLOAD }
+        R.id.failed -> rows.filter { it.state == DownloadState.FAILED }
+        R.id.sort_by_file_size_asc, R.id.sort_by_file_size_desc -> bySize(rows, id)
+        else -> ORDERS[id]?.let { rows.sortedWith(it) } ?: rows
     }
 
-    fun setDownloadSearchingListener(downloadSearchCallback: DownloadSearchCallback?) {
-        mDownloadSearchCallback = downloadSearchCallback
-    }
-
-    fun executeFilterAndSort(id: Int) {
-        ServiceRegistry.coroutineModule.ioScope.launch {
-            resultList = when (id) {
-                R.id.download_done -> filterDownloadState(DownloadState.FINISH)
-                R.id.not_started -> filterDownloadState(DownloadState.NONE)
-                R.id.waiting -> filterDownloadState(DownloadState.WAIT)
-                R.id.downloading -> filterDownloadState(DownloadState.DOWNLOAD)
-                R.id.failed -> filterDownloadState(DownloadState.FAILED)
-                R.id.all, R.id.sort_by_default -> mList
-                // ORDERS is the one list of the sort items.
-                else -> ORDERS[id]?.let { sorted(id, it) } ?: mList
+    private suspend fun bySize(rows: List<DownloadInfo>, id: Int): List<DownloadInfo> {
+        val sizes = withContext(ioDispatcher) {
+            val keys = HashMap<DownloadInfo, Long>(rows.size)
+            for (row in rows) {
+                currentCoroutineContext().ensureActive()
+                keys[row] = measure(DownloadStorageUsage.Target.of(row))
             }
-
-            withContext(Dispatchers.Main) {
-                resultList?.let { mDownloadSearchCallback?.onDownloadSearchSuccess(it) }
-            }
+            keys
         }
-    }
-
-    /**
-     * The list in [order], the order of menu item [id]. Rows with equal keys
-     * keep their order in the list (the sort is stable), in both directions.
-     */
-    private suspend fun sorted(id: Int, order: Comparator<DownloadInfo>): List<DownloadInfo> {
-        if (mList == null) {
-            return ArrayList()
-        }
-        // One copy up front: measuring sizes suspends, and the caller's list
-        // must not be walked across that.
-        val rows = mList.toList()
-        // If sorting by file size, calculate all file sizes first
-        if (id == R.id.sort_by_file_size_asc || id == R.id.sort_by_file_size_desc) {
-            for (info in rows) {
-                info.fileSize = DownloadStorageUsage.sizeOf(DownloadStorageUsage.Target.of(info))
-            }
-        }
-        return rows.sortedWith(order)
-    }
-
-    private fun filterDownloadState(state: DownloadState): List<DownloadInfo> {
-        val list = ArrayList<DownloadInfo>()
-        if (mList == null) {
-            return list
-        }
-        for (info in mList.toList()) {
-            if (info.state == state) {
-                list.add(info)
-            }
-        }
-        return list
+        val order = compareBy<DownloadInfo> { sizes.getValue(it) }
+        return rows.sortedWith(if (id == R.id.sort_by_file_size_asc) order else order.reversed())
     }
 
     companion object {
@@ -98,8 +51,6 @@ class DownloadListInfosExecutor {
             R.id.sort_by_name_asc to untitledLast.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title.orEmpty() },
             R.id.sort_by_name_desc to
                 untitledLast.thenByDescending(String.CASE_INSENSITIVE_ORDER) { it.title.orEmpty() },
-            R.id.sort_by_file_size_asc to compareBy { it.fileSize },
-            R.id.sort_by_file_size_desc to compareByDescending { it.fileSize },
         )
     }
 }

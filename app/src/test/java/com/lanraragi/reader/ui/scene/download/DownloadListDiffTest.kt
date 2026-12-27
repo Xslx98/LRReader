@@ -67,4 +67,20 @@ class DownloadListDiffTest {
         assertEquals("one row moved to the front", 1, DownloadListDiff.editEstimate(base, listOf(base[9]) + base.dropLast(1)))
         assertEquals(9, DownloadListDiff.editEstimate(base, base.reversed()))
     }
+
+    @Test
+    fun rotatedHalvesAndInterleavedBlocksUseRangeReplacementEvenBelowPagination() {
+        for (size in listOf(400, 5000)) {
+            val old = rows(size)
+            val rotated = old.drop(size / 2) + old.take(size / 2)
+            val blocks = old.chunked(size / 4)
+            val interleaved = blocks[0] + blocks[2] + blocks[1] + blocks[3]
+            assertEquals(size / 2, DownloadListDiff.editEstimate(old, rotated))
+            assertEquals(size / 4, DownloadListDiff.editEstimate(old, interleaved))
+            for (new in listOf(rotated, interleaved)) {
+                assertEquals(listOf("rem 0+$size", "ins 0+$size"), dispatch(old, new))
+            }
+            assertEquals(listOf("mov ${size - 1}>0"), dispatch(old, listOf(old.last()) + old.dropLast(1)))
+        }
+    }
 }

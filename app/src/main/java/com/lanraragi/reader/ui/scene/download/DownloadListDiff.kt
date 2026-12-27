@@ -40,28 +40,36 @@ internal object DownloadListDiff {
     }
 
     /**
-     * An O(N + M) estimate of how many edits turn [old] into [new]: rows in
-     * only one of the lists, plus the places where rows in both stop
-     * following their old relative order (each needs at least one move).
+     * Trim unchanged ends (including the common state-only update). Among the
+     * remaining unique archive IDs, a longest increasing subsequence of their
+     * old positions can stay in order. Each other shared ID costs one move.
      */
     fun editEstimate(old: List<DownloadInfo>, new: List<DownloadInfo>): Int {
-        val oldIndex = HashMap<String?, Int>(old.size * 2)
-        old.forEachIndexed { i, info -> oldIndex[info.arcid] = i }
-        var onlyInOne = 0
-        var shared = 0
-        var orderBreaks = 0
-        var lastOldIndex = -1
-        for (info in new) {
-            val i = oldIndex[info.arcid]
-            if (i == null) {
-                onlyInOne++
-                continue
-            }
-            shared++
-            if (i < lastOldIndex) orderBreaks++
-            lastOldIndex = i
+        var first = 0
+        var before = old.size
+        var after = new.size
+        while (first < minOf(before, after) && old[first].arcid == new[first].arcid) first++
+        while (first < minOf(before, after) && old[before - 1].arcid == new[after - 1].arcid) {
+            before--
+            after--
         }
-        onlyInOne += old.size - shared
-        return onlyInOne + orderBreaks
+        val total = before - first + after - first
+        if (first == before || first == after) return total
+
+        val positions = HashMap<String, Int>(before - first)
+        for (i in first until before) positions[old[i].arcid] = i
+        val tails = IntArray(minOf(before, after) - first)
+        var shared = 0
+        var length = 0
+        for (i in first until after) {
+            val position = positions[new[i].arcid] ?: continue
+            shared++
+            val found = tails.binarySearch(position, 0, length)
+            val slot = if (found < 0) found.inv() else found
+            tails[slot] = position
+            if (slot == length) length++
+        }
+        // Insertions + removals + moves = (total - 2*shared) + (shared - length).
+        return total - shared - length
     }
 }
