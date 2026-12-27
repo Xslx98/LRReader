@@ -78,6 +78,26 @@ class DirGalleryProviderPageFitTest {
     }
 
     @Test
+    fun providerUsesSessionFitEvenWhenDefaultDiffers() {
+        Image.pageFitSource = { PageFit.FIT }
+        val provider = DirGalleryProvider(StorageFile(tmp.root), ctx, "book-override")
+        provider.configureSampling(com.lanraragi.framework.lib.image.ReaderSampling(PageFit.FIT_WIDTH, false))
+        val listener = RecordingListener()
+        provider.setListener(listener)
+        provider.setGLRoot(immediateGlRoot())
+        provider.start()
+        try {
+            assertTrue(listener.dataChanged.await(10, TimeUnit.SECONDS))
+            provider.request(0)
+            assertTrue(listener.pageShown.await(10, TimeUnit.SECONDS))
+            assertEquals(0 to 300, synchronized(listener.shown) { listener.shown.first() })
+            assertEquals(PageFit.FIT, Image.pageFitSource())
+        } finally {
+            provider.stop()
+        }
+    }
+
+    @Test
     fun `page decoded for the old fit is decoded again for the new one`() {
         // The first reader decode reads FIT; the user switches to fit-width
         // before it publishes.

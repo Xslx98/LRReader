@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
+import com.lanraragi.framework.lib.image.ReaderSampling
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,7 +73,7 @@ class GalleryProviderPageFitTest {
     }
 
     /** A reader decode of a 270x2700 strip under the current [readerFit]. */
-    private fun readerPage(): Image {
+    private fun readerPage(sampling: ReaderSampling? = null): Image {
         val file = File(tmp.root, "strip.png")
         if (!file.exists()) {
             val bitmap = Bitmap.createBitmap(270, 2700, Bitmap.Config.ARGB_8888)
@@ -82,9 +83,30 @@ class GalleryProviderPageFitTest {
                 bitmap.recycle()
             }
         }
-        val image = FileInputStream(file).use { Image.decode(it, false) }
+        val image = FileInputStream(file).use { Image.decode(it, false, sampling = sampling) }
         assertNotNull(image)
         return image!!
+    }
+
+    @Test
+    fun twoProvidersUseIndependentSamplingAndRejectStaleWarmPages() {
+        val other = StubGalleryProvider(10)
+        val local = ReaderSampling(PageFit.FIT_WIDTH, true)
+        provider.configureSampling(local)
+        val warm = readerPage()
+        assertFalse(provider.notifyPageSucceed(1, warm))
+        assertTrue(other.notifyPageSucceed(1, warm))
+        val fresh = readerPage(provider.sampling)
+        assertEquals(PageFit.FIT_WIDTH, fresh.readerFit)
+        assertTrue(fresh.readerSplitWide)
+        assertTrue(provider.notifyPageSucceed(1, fresh))
+        provider.configureSampling(local)
+        assertTrue(provider.hasCache(1))
+        provider.configureSampling(local.copy(splitWide = false))
+        assertFalse(provider.hasCache(1))
+        assertTrue(other.hasCache(1))
+        assertEquals(PageFit.FIT, Image.pageFitSource())
+        assertFalse(Image.splitWideSource())
     }
 
     @Test

@@ -677,7 +677,7 @@ class LRRGalleryProvider(
             // simultaneous BitmapFactory work.
             decode = { file ->
                 withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-                    FileInputStream(file).use { fis -> Image.decodeResult(fis, false, sidewaysPredicate(index)) }
+                    FileInputStream(file).use { fis -> Image.decodeResult(fis, false, sampling, sidewaysPredicate(index)) }
                 }
             },
             ownedByDownload = { file -> file.parentFile != cacheDir },

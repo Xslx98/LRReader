@@ -751,7 +751,7 @@ class DirGalleryProvider : GalleryProvider2 {
     private suspend fun decodePage(index: Int, file: StorageFile): Image? {
         val ctx = context ?: return null
         return withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-            DirImageFiles.decode(ctx, file, sidewaysPredicate(index))
+            DirImageFiles.decode(ctx, file, sidewaysPredicate(index), sampling)
         }
     }
 

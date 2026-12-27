@@ -36,6 +36,7 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.settings.GuideSettings
+import com.lanraragi.reader.reading.ReaderLayout
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.domain.Archive
@@ -303,6 +304,9 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             if (canFinish) finish()
             return
         }
+        val layout = ReaderLayout.defaults()
+        galleryProvider.configureSampling(layout.sampling)
+        galleryProvider.setStraightenSideways(layout.straighten)
         galleryProvider.start()
 
         // Get start page
@@ -320,7 +324,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
         setContentView(R.layout.activity_gallery)
         mPageHost.pairingKey = mLaunch.pairingKey()
-        val galleryView = mPageHost.attach(galleryProvider, this, startPage, mInputRouter::onGenericMotion) {
+        val galleryView = mPageHost.attach(galleryProvider, this, startPage, layout, mInputRouter::onGenericMotion) {
             mGalleryProvider?.let { postNotify(NOTIFY_KEY_SIZE, it.size()) }
         }
 
@@ -715,12 +719,13 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         if (mGalleryView == null) return
 
         mChrome.applySettings(screenRotation, keepScreenOn, showClock, showProgress, showBattery)
-        mPageHost.applySettings(mGalleryProvider, layoutMode, scaleMode, startPosition, showPageInterval)
+        val layout = ReaderLayout.defaults().copy(direction = layoutMode, scale = scaleMode, start = startPosition)
+        mPageHost.applySettings(mGalleryProvider, layout, showPageInterval)
 
         mChrome.setScreenLightness(customScreenLightness, screenLightness)
 
-        mSliderController.layoutMode = layoutMode
-        mInputHandler.layoutMode = layoutMode
+        mSliderController.layoutMode = layout.direction
+        mInputHandler.layoutMode = layout.direction
 
         refreshStampsVisibility()
     }

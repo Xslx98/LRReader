@@ -38,3 +38,6 @@ enum class PageFit {
         }
     }
 }
+
+/** Immutable decode inputs for a single reader, independent of the current application defaults. */
+data class ReaderSampling(val fit: PageFit, val splitWide: Boolean)

@@ -225,7 +225,7 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
 
     override fun start() {
         // Before the first decode: a recognised sideways spread is sampled turned.
-        setStraightenSideways(ReadingSettings.getStraightenSideways())
+        if (sampling == null) setStraightenSideways(ReadingSettings.getStraightenSideways())
         super.start()
         lifecycleRef.updateAndGet { it.started() }
         updateRestore { it.started() }
