@@ -1,13 +1,14 @@
 package com.lanraragi.reader.cover
 
 import com.lanraragi.reader.archive.ArchivePageList
-import com.lanraragi.reader.client.api.LRREmptyBodyException
+import com.lanraragi.reader.client.api.previewBytes
 import com.lanraragi.reader.client.api.LRRTankoubonApi
-import com.lanraragi.reader.client.api.await
+import com.lanraragi.reader.client.api.awaitBody
 import com.lanraragi.reader.client.api.resolvePageUrl
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import java.io.IOException
+import kotlinx.coroutines.sync.Semaphore
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -76,7 +77,11 @@ class CoverCropPages(
     private val pageClient: () -> OkHttpClient,
     private val crops: CoverCropStore = CoverCropStore.default,
     private val choices: TankCoverChoiceStore = TankCoverChoiceStore.default,
+    private val maxPageBytes: Long = Runtime.getRuntime().maxMemory() / 32,
 ) {
+    // Shared by all covers from one loader. Include the original page in
+    // the budget, not just the region decoder's much smaller output.
+    internal val cropSlot = Semaphore(1)
 
     /**
      * [target]'s source when it is known without the network: always for an
@@ -97,10 +102,10 @@ class CoverCropPages(
     /** Downloads [source]'s page; throws on a failed call. */
     suspend fun download(source: CropSource): ByteArray {
         val request = Request.Builder().url(resolvePageUrl(source.baseUrl, pagePath(source))).get().build()
-        return pageClient().newCall(request).await().use { response ->
+        return pageClient().newCall(request).awaitBody { response ->
             // An image, so not ensureSuccess (which wants a JSON body).
             if (!response.isSuccessful) throw IOException("page HTTP ${response.code}")
-            (response.body ?: throw LRREmptyBodyException()).bytes()
+            response.previewBytes(maxPageBytes)
         }
     }
 

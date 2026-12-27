@@ -1,11 +1,28 @@
 package com.lanraragi.reader.client.api
 
 import java.io.IOException
+import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
+
+/** Extend call cancellation beyond headers until the blocking body read ends. */
+internal suspend fun <T> Call.awaitBody(read: (Response) -> T): T = await().use { response ->
+    suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { cancel() }
+        // A cancelled socket can throw IOException here. Resume the continuation
+        // so an already cancelled caller observes its CancellationException.
+        val value = try {
+            read(response)
+        } catch (e: Exception) {
+            continuation.resumeWithException(e)
+            return@suspendCancellableCoroutine
+        }
+        continuation.resume(value)
+    }
+}
 
 /**
  * Suspends until the call completes, propagating coroutine cancellation to

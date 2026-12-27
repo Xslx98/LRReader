@@ -117,6 +117,36 @@ class PageThumbnailRepositoryFetchTest {
     }
 
     @Test(timeout = 30_000)
+    fun htmlAndTruncatedJpegDoNotPoisonTheCacheOrRetry() = onVirtualTime {
+        answers += MockResponse().setHeader("Content-Type", "text/html").setBody(Buffer().write(thumbnail))
+        answers += MockResponse().setChunkedBody(Buffer().write(byteArrayOf(-1, -40, -1, -32, 0, 16)), 2)
+        val id = "e".repeat(40)
+        assertTrue(load(id).isFailure)
+        assertTrue(load(id).isFailure)
+        assertEquals(null, PageThumbnailCache.get(id, 0))
+        assertEquals(2, requests.get())
+        assertEquals(0L, currentTime)
+    }
+
+    @Test(timeout = 30_000)
+    fun oversizedDeclaredInputIsNotRetried() = onVirtualTime {
+        answers += MockResponse().setHeader("Content-Length", Long.MAX_VALUE)
+        val result = load("f".repeat(40))
+        assertTrue(result.exceptionOrNull() is com.lanraragi.reader.client.api.LRRBodyTooLargeException)
+        assertEquals(1, requests.get())
+    }
+
+    @Test(timeout = 30_000)
+    fun chunkedLongStripIsSampledBeforeItEntersTheCache() = onVirtualTime {
+        val png = ByteArrayOutputStream()
+        Bitmap.createBitmap(48, 12_000, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, png)
+        answers += MockResponse().setChunkedBody(Buffer().write(png.toByteArray()), 100)
+        val bitmap = load("c".repeat(40)).getOrThrow()
+        assertEquals(3000, bitmap.height)
+        assertEquals(12, bitmap.width)
+    }
+
+    @Test(timeout = 30_000)
     fun `a server error is retried after the backoff`() = onVirtualTime {
         answers += MockResponse().setResponseCode(500)
 

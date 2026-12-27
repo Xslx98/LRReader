@@ -25,6 +25,17 @@ import org.junit.Test
 class PageThumbnailDecodeTest {
 
     @Test
+    fun oneLongAxisAndExtremeAreasAreBounded() {
+        fun sample(w: Int, h: Int) = PageThumbnailRepository.computeInSampleSize(w, h, 480, 720)
+        assertEquals(16, sample(480, 60_000))
+        assertEquals(16, sample(60_000, 480))
+        assertEquals(2, sample(4096, 479))
+        assertEquals(1 shl 19, sample(1, Int.MAX_VALUE))
+        assertEquals(1 shl 21, sample(Int.MAX_VALUE, Int.MAX_VALUE))
+        assertEquals(2, sample(4097, 1))
+    }
+
+    @Test
     fun inSampleSize_noDownsampleWhenSourceFitsTarget() {
         // A ~500px server thumbnail into a ~480px tile target stays 1:1.
         assertEquals(1, PageThumbnailRepository.computeInSampleSize(500, 700, 480, 720))

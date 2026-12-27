@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import java.io.IOException
 import javax.net.ssl.SSLException
 import com.lanraragi.reader.util.CappedInputStream
@@ -159,6 +160,20 @@ class LRRHttpException(
 
 /** Thrown when the server returns a 2xx response but an empty body. */
 class LRREmptyBodyException : IOException()
+
+internal class InvalidPreviewException(message: String) : IOException(message)
+
+/** Include chunked and transparently inflated bodies in the actual byte budget. */
+internal fun ResponseBody.bounded(limit: Long): ResponseBody {
+    if (contentLength() > limit || source().request(limit + 1)) throw LRRBodyTooLargeException(limit)
+    return this
+}
+
+internal fun Response.previewBytes(limit: Long): ByteArray {
+    val content = body ?: throw LRREmptyBodyException()
+    if (content.contentType()?.subtype == "html") throw InvalidPreviewException("HTML instead of an image")
+    return content.bounded(limit).bytes()
+}
 
 /** Thrown when a required field is missing from the server's JSON response. */
 class LRRMissingFieldException(field: String) : IOException("Missing field: $field")
