@@ -25,6 +25,7 @@ import androidx.preference.Preference
 import com.lanraragi.reader.LRReaderApplication
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.backup.BackupController
 import com.lanraragi.reader.diagnostics.DiagnosticsCollector
 import kotlinx.coroutines.launch
@@ -45,10 +46,23 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
 
         shareDiagnostics?.onPreferenceClickListener = this
         clearMemoryCache?.onPreferenceClickListener = this
+        findPreference<Preference>("clear_previews")?.setOnPreferenceClickListener {
+            updatePreviews(null)
+            true
+        }
+        findPreference<Preference>(ReadingSettings.KEY_PREVIEW_CACHE_SIZE)?.setOnPreferenceChangeListener { _, value ->
+            updatePreviews(value.toString().toInt())
+            true
+        }
     }
 
-    override fun onResume() {
-        super.onResume()
+    private fun updatePreviews(size: Int?) {
+        val library = ServiceRegistry.previews ?: return
+        val update = library.update(size)
+        if (size == null) viewLifecycleOwner.lifecycleScope.launch(ServiceRegistry.coroutineModule.exceptionHandler) {
+            update.join()
+            if (!update.isCancelled) Toast.makeText(requireContext(), R.string.preview_cleared, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onPreferenceClick(preference: Preference): Boolean {
@@ -63,6 +77,7 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
 
     private fun clearMemoryCache(): Boolean {
         (requireActivity().application as LRReaderApplication).clearMemoryCache()
+        updatePreviews(null)
         Runtime.getRuntime().gc()
         return false
     }

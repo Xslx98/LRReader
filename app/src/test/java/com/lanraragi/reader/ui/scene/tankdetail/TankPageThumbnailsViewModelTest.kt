@@ -104,7 +104,7 @@ class TankPageThumbnailsViewModelTest {
 
         vm.requestPage(12)
 
-        awaitUntil { PageThumbnailCache.get(LAST, 2) != null && vm.pageStates.value.isEmpty() }
+        awaitUntil { vm.cached(12) != null && vm.pageStates.value.isEmpty() }
         assertEquals(listOf("/api/archives/$LAST/thumbnail?page=3&no_fallback=true"), requests.toList())
         // Cached, and nothing past the last page or before the first exists.
         vm.requestPage(12)
@@ -127,7 +127,7 @@ class TankPageThumbnailsViewModelTest {
 
         thumbnailStatus = 200
         vm.retryPage(9)
-        awaitUntil { vm.pageStates.value.isEmpty() && PageThumbnailCache.get(FIRST, 9) != null }
+        awaitUntil { vm.pageStates.value.isEmpty() && vm.cached(9) != null }
         assertEquals(2, requests.size)
     }
 
@@ -173,7 +173,7 @@ class TankPageThumbnailsViewModelTest {
         thumbnailStatus = 200
         vm.requestPage(9)
         awaitUntil(message = "global page 9 is no longer the second member's first page") {
-            PageThumbnailCache.get(LAST, 0) != null
+            vm.cached(9) != null
         }
     }
 

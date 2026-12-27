@@ -41,6 +41,17 @@ object CacheBudget {
 
     fun thumbs(context: Context, tierBytes: Long): Long = scale(tierBytes, THUMBS_FLOOR, quota(context))
 
+    fun previews(context: Context, requestedMiB: Int, tier: Long): Long =
+        previewAllowance(requestedMiB * MB, quota(context), tier)
+
+    /** Existing tiers retain priority. Only unused headroom is assigned to sampled page previews. */
+    internal fun previewAllowance(request: Long, quota: Long, tier: Long = THUMBS_MAX): Long {
+        if (quota <= 0) return request
+        val reserved = scale(READER_PAGES_DEFAULT, READER_PAGES_FLOOR, quota) +
+            scale(HTTP_DEFAULT, HTTP_FLOOR, quota) + scale(tier, THUMBS_FLOOR, quota)
+        return request.coerceAtMost((quota * QUOTA_SHARE).toLong() - reserved).coerceAtLeast(0)
+    }
+
     /** [defaultBytes] scaled to fit the quota; unknown quota (<= 0) keeps the default. */
     internal fun scale(defaultBytes: Long, floorBytes: Long, quotaBytes: Long): Long {
         if (quotaBytes <= 0) return defaultBytes

@@ -1,5 +1,7 @@
 package com.lanraragi.reader.reading
 
+import com.lanraragi.reader.download.VerifiedReplacement
+
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
@@ -207,6 +209,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         onCallCreated: ((Call) -> Unit)? = null,
         durable: DurablePageWrite? = null,
     ) {
+        val before = if (durable == null) null else VerifiedReplacement.stamp(cacheFile)
         if (LocalPage.probe(cacheFile)) return
 
         val cacheDir = cacheFile.parentFile ?: throw IOException("No parent directory")
@@ -214,7 +217,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
             // Never recreate a directory here. A profile purge may have removed it.
             if (durable == null && !cacheDir.isDirectory) throw IOException("Page directory no longer exists")
             // Delete any corrupt/tiny cached file before re-downloading
-            if (cacheFile.exists()) cacheFile.delete()
+            if (durable == null && cacheFile.exists()) cacheFile.delete()
 
             durable?.checkRoom(cacheDir)
             val tmpFile = File(cacheDir, "${cacheFile.name}.${Thread.currentThread().id}.tmp")
@@ -226,7 +229,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                 val call = client.newCall(request)
                 onCallCreated?.invoke(call)
                 val (contentLength, totalRead) = fetchToTemp(call, tmpFile, pageIndex, progressCallback, durable)
-                commitTemp(tmpFile, cacheFile, contentLength, totalRead)
+                commitTemp(tmpFile, cacheFile, contentLength, totalRead, before)
             } finally {
                 if (tmpFile.exists()) tmpFile.delete()
             }
@@ -298,10 +301,12 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
 
     /** Atomic rename; a concurrent writer that already landed the page counts as success. */
     @Throws(IOException::class)
-    private fun commitTemp(tmpFile: File, cacheFile: File, contentLength: Long, totalRead: Long) {
+    private fun commitTemp(
+        tmpFile: File, cacheFile: File, contentLength: Long, totalRead: Long, before: VerifiedReplacement.Stamp?,
+    ) {
         val problem = pageProblem(tmpFile, contentLength, totalRead)
         if (problem != null) throw IOException(problem)
-        if (!tmpFile.renameTo(cacheFile)) {
+        if (!VerifiedReplacement.publish(tmpFile, cacheFile, before)) {
             tmpFile.delete()
             if (!LocalPage.probe(cacheFile)) {
                 throw IOException("Failed to rename temp file")

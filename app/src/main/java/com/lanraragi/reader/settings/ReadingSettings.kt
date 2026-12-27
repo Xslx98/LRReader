@@ -373,6 +373,9 @@ object ReadingSettings {
     }
 
     // --- Read Cache Size (not hot-path, checked once) ---
+    const val KEY_PREVIEW_CACHE_SIZE = "preview_cache_size"
+    fun previewCacheSize(): Int = Settings.getIntFromStr(KEY_PREVIEW_CACHE_SIZE, 128)
+
     const val KEY_READ_CACHE_SIZE = "read_cache_size"
     const val DEFAULT_READ_CACHE_SIZE = 160
 

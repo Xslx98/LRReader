@@ -138,7 +138,7 @@ class PageThumbnailsViewModelTest {
         gate.countDown()
 
         awaitUntil { vm.pageStates.value.isEmpty() }
-        assertNotNull(PageThumbnailCache.get(ARCID, 1))
+        assertNotNull(vm.cached(1))
         // LANraragi numbers page thumbnails from 1, and without the flag it answers with the cover.
         assertEquals(listOf("/api/archives/$ARCID/thumbnail?page=2&no_fallback=true"), sourceLrr.thumbnailRequests())
         // A cached page is never fetched again.
@@ -164,7 +164,7 @@ class PageThumbnailsViewModelTest {
 
         sourceLrr.thumbnailStatus = 200
         vm.retryPage(0)
-        awaitUntil { vm.pageStates.value.isEmpty() && PageThumbnailCache.get(ARCID, 0) != null }
+        awaitUntil { vm.pageStates.value.isEmpty() && vm.cached(0) != null }
         assertEquals(2, sourceLrr.thumbnailRequests().size)
     }
 
@@ -222,6 +222,20 @@ class PageThumbnailsViewModelTest {
     }
 
     @Test
+    fun identicalArchiveIdsOnTwoProfilesNeverShareImages() {
+        val vm = loaded()
+        vm.requestPage(0)
+        awaitUntil { vm.cached(0) != null }
+        vm.start(ARCID, ACTIVE)
+        assertEquals(null, vm.cached(0))
+        awaitUntil { vm.state.value is PageThumbnailsViewModel.State.Loaded }
+        vm.requestPage(0)
+        awaitUntil { vm.cached(0) != null }
+        assertEquals(1, activeLrr.thumbnailRequests().size)
+        assertEquals(1, sourceLrr.thumbnailRequests().size)
+    }
+
+    @Test
     fun openingAnotherArchive_startsOver_whileTheSameArchiveKeepsItsTiles() {
         val vm = loaded()
         sourceLrr.thumbnailStatus = 404
@@ -238,7 +252,7 @@ class PageThumbnailsViewModelTest {
         awaitUntil { vm.state.value == State.Loaded(3) }
         sourceLrr.thumbnailStatus = 200
         vm.requestPage(0)
-        awaitUntil { PageThumbnailCache.get(OTHER, 0) != null }
+        awaitUntil { vm.cached(0) != null }
         assertEquals("/api/archives/$OTHER/thumbnail?page=1&no_fallback=true", sourceLrr.thumbnailRequests().last())
     }
 

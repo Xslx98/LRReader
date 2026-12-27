@@ -75,6 +75,7 @@ class DetailPageThumbs(
         this.spanCount = spanCount
 
         val adapter = PageThumbnailAdapter(
+            cachedPage = pageThumbsViewModel::cached,
             onPageClick = { page0 -> openReaderAtPage(page0) },
             onPageRetry = { page0 -> pageThumbsViewModel.retryPage(page0) },
         )
@@ -108,7 +109,7 @@ class DetailPageThumbs(
             ServiceRegistry.coroutineModule.exceptionHandler
         ) {
             val arc = viewModel.archive.filterNotNull().first()
-            adapter?.submitArcid(arc.arcid)
+            adapter?.submitSource(arc.serverProfileId, arc.arcid)
             pageThumbsViewModel.start(arc.arcid, arc.serverProfileId)
         }
         // State machine drives top-level visibility: spinner vs empty

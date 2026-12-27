@@ -50,7 +50,7 @@ internal class DownloadSizeCache(
         }
     }
 
-    private companion object {
+    internal companion object {
         val measurement = Mutex()
     }
 }

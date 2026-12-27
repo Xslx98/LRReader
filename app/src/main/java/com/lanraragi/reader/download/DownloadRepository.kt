@@ -433,6 +433,7 @@ class DownloadRepository(
                     .removeDownloadsAndDissolveTankGroups(arcidsToRemove, tankIds, standalone)
                 restoreRetained(removed.filterNot { it.arcid in deleted })
                 forgetChapters(removed.filter { it.arcid in deleted })
+                ServiceRegistry.inspections?.forget(deleted)
                 onTankDeleted(deleted)
             }
         } else if (arcidsToRemove.isNotEmpty()) {
@@ -543,6 +544,7 @@ class DownloadRepository(
     fun removeInfoFromDbByArcid(arcid: String) {
         enqueueDbWrite("Failed to remove download info from DB") {
             ServiceRegistry.dataModule.downloadDbRepository.removeDownloadInfoByArcid(arcid)
+            ServiceRegistry.inspections?.forget(listOf(arcid))
         }
     }
 
@@ -551,6 +553,7 @@ class DownloadRepository(
         val snapshot = arcids.toList()
         enqueueDbWrite("Failed to batch-remove download infos from DB") {
             ServiceRegistry.dataModule.downloadDbRepository.removeDownloadInfoBatchByArcids(snapshot)
+            ServiceRegistry.inspections?.forget(snapshot)
         }
     }
 

@@ -55,6 +55,7 @@ import java.util.Locale
  */
 internal class PageThumbnailAdapter(
     private val onPageClick: (page: Int) -> Unit,
+    private val cachedPage: (Int) -> android.graphics.Bitmap?,
     private val onPageRetry: (page: Int) -> Unit,
 ) : RecyclerView.Adapter<PageThumbnailAdapter.VH>() {
 
@@ -67,7 +68,8 @@ internal class PageThumbnailAdapter(
      * cell so the new archive's bitmaps appear (or placeholders for
      * cells that have not been fetched yet).
      */
-    fun submitArcid(newArcid: String?) {
+    fun submitSource(profileId: Long, id: String) {
+        val newArcid = "$profileId:$id"
         if (arcid == newArcid) return
         arcid = newArcid
         if (pageCount > 0) {
@@ -164,7 +166,7 @@ internal class PageThumbnailAdapter(
             holder.imageBindState = ImageBindState.EMPTY
             return
         }
-        val cachedBitmap = PageThumbnailCache.get(currentArcid, position)
+        val cachedBitmap = cachedPage(position)
         when {
             cachedBitmap != null -> {
                 if (holder.imageBindState == ImageBindState.BITMAP) {

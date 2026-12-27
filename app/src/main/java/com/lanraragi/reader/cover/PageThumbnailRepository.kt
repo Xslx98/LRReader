@@ -27,6 +27,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.File
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 
 /**
  * Per-page thumbnail loader for the detail-page preview grid.
@@ -98,20 +101,29 @@ object PageThumbnailRepository {
      *   (resolve via [resolveSourceBaseUrl] in the caller — the
      *   active profile may not own this archive).
      */
-    suspend fun loadThumbnail(arcid: String, page: Int, baseUrl: String): Result<Bitmap> {
-        PageThumbnailCache.get(arcid, page)?.let { return Result.success(it) }
+    suspend fun loadThumbnail(arcid: String, page: Int, baseUrl: String): Result<Bitmap> =
+        load(PreviewKey(0, baseUrl, arcid, page, ""), null, null, 0)
 
-        val key = "$arcid|$page"
+    internal suspend fun load(
+        id: PreviewKey, file: File?, disk: PreviewDiskStore?, limit: Long, offline: Boolean = false,
+    ): Result<Bitmap> {
+        val generation = PageThumbnailCache.epoch
+        val epoch = disk?.epoch ?: 0
+        PageThumbnailCache.get(id.memoryKey, id.page)?.let { return Result.success(it) }
+        val key = "$offline:$generation:$epoch:${id.memoryKey}:${id.page}"
         val entry = synchronized(inFlight) {
             val e = inFlight[key] ?: InFlight().also { created ->
                 created.deferred = ServiceRegistry.coroutineModule.ioScope.async(start = CoroutineStart.LAZY) {
                     try {
-                        // Re-check cache after acquiring slot — another
-                        // caller may have completed while we waited.
-                        PageThumbnailCache.get(arcid, page)?.let {
-                            return@async Result.success(it)
+                        val result = try {
+                            resolve(id, file, disk, limit, epoch, offline)
+                        } catch (e: OutOfMemoryError) {
+                            Result.failure(e)
                         }
-                        fetchWithBackoff(arcid, page, baseUrl)
+                        currentCoroutineContext().ensureActive()
+                        result.onSuccess {
+                            if (!PageThumbnailCache.publish(id, it, generation)) return@async Result.failure(IOException("Preview expired"))
+                        }
                     } finally {
                         synchronized(inFlight) { inFlight.remove(key, created) }
                     }
@@ -137,6 +149,60 @@ object PageThumbnailRepository {
         }
     }
 
+    private suspend fun resolve(
+        id: PreviewKey, file: File?, disk: PreviewDiskStore?, limit: Long, epoch: Long, offline: Boolean,
+    ): Result<Bitmap> {
+        val hit = semaphore.withPermit {
+            PageThumbnailCache.get(id.memoryKey, id.page) ?: if (limit > 0L && disk != null) {
+                diskRead(disk, id)
+            } else null
+        }
+        if (hit != null) return Result.success(hit)
+        val local = file?.let { semaphore.withPermit { sample(it) } }
+        val result = when {
+            local != null -> Result.success(local)
+            offline || id.source.isEmpty() -> Result.failure(IOException("No local preview available"))
+            else -> fetchWithBackoff(id.arcid, id.page, id.source)
+        }
+        if (result.isSuccess && limit > 0 && disk != null) {
+            semaphore.withPermit { save(disk, id, result.getOrThrow(), epoch, limit) }
+        }
+        return result
+    }
+
+    private suspend fun diskRead(disk: PreviewDiskStore, key: PreviewKey): Bitmap? = try {
+        disk.read(key)?.let { bytes ->
+            decodeBitmap(bytes).also { if (it == null) disk.discard(key) }
+        }
+    } catch (e: IOException) {
+        Log.w(TAG, "Preview cache miss", e)
+        null
+    }
+
+    private suspend fun save(disk: PreviewDiskStore, key: PreviewKey, bitmap: Bitmap, epoch: Long, limit: Long) {
+        try {
+            val bytes = java.io.ByteArrayOutputStream()
+            if (bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)) {
+                currentCoroutineContext().ensureActive()
+                disk.write(key, bytes.toByteArray(), epoch, limit)
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "Cannot persist preview", e)
+        }
+    }
+
+    private fun sample(file: File): Bitmap? {
+        if (!file.isFile || java.nio.file.Files.isSymbolicLink(file.toPath())) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, TARGET_DECODE_WIDTH_PX, TARGET_DECODE_HEIGHT_PX)
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeFile(file.path, options)
+    }
+
     /**
      * Network fetch loop. Releases the semaphore between attempts so
      * a sleeping retry does not block other thumbnails from making
@@ -158,7 +224,6 @@ object PageThumbnailRepository {
                     if (result is LRRArchiveApi.PageThumbnailFetchResult.Ready) {
                         val bitmap = decodeBitmap(result.bytes)
                             ?: throw InvalidPreviewException("Bitmap decode returned null")
-                        PageThumbnailCache.put(arcid, page, bitmap)
                         return Result.success(bitmap)
                     }
                 }

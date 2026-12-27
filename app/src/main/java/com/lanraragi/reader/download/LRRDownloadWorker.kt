@@ -377,7 +377,11 @@ class LRRDownloadWorker(
         DownloadTempSweeper.sweep(downloadDir)
         // Self-describing directory (audit C05): names the arcid on disk, since
         // the title-based directory name alone cannot be traced back to it.
-        if (!DownloadDirMarker.write(StorageFile(downloadDir), DownloadDirMarker.of(info, total))) {
+        val storage = StorageFile(downloadDir)
+        val marker = PageOrder.forDownload(
+            downloadDir, DownloadDirMarker.read(storage), DownloadDirMarker.of(info, total), resolvedPagePaths,
+        )
+        if (!DownloadDirMarker.write(storage, marker)) {
             Log.w(TAG, "Failed to write the download dir marker")
         }
 
@@ -441,7 +445,7 @@ class LRRDownloadWorker(
 
     /** On disk with a valid header and size, and not marked for a re-download. */
     private fun isOnDiskAndValid(pageFile: File): Boolean =
-        pageFile.exists() && pageFile.length() > ImageMagic.MIN_IMAGE_SIZE && ImageMagic.isImage(pageFile) &&
+        pageFile.exists() && pageFile.length() >= ImageMagic.MIN_IMAGE_SIZE && ImageMagic.isImage(pageFile) &&
             !DownloadPageRepair.isMarked(pageFile)
 
     /**
@@ -652,6 +656,14 @@ class LRRDownloadWorker(
         return resumed
     }
 
+    /** Same streaming, HTTP and size rules as a download. Only a private staging file may be written. */
+    internal fun stageRepair(baseUrl: String, path: String, staged: File) {
+        require(staged.name.startsWith("lrr-repair-") && staged.extension == "tmp")
+        DurablePageWrite.Production.checkRoom(requireNotNull(staged.parentFile))
+        serverUrl = baseUrl
+        downloadPage(env.pageClient, path, staged, 0, 1)
+    }
+
     @Throws(IOException::class)
     private fun downloadPage(
         client: OkHttpClient,
@@ -769,7 +781,7 @@ class LRRDownloadWorker(
             }
 
             // Atomic rename
-            if (!tmpFile.renameTo(outFile)) {
+            if (!VerifiedReplacement.publish(tmpFile, outFile)) {
                 tmpFile.delete()
                 if (!outFile.exists() || outFile.length() < ImageMagic.MIN_IMAGE_SIZE) {
                     throw IOException("Failed to rename temp file")

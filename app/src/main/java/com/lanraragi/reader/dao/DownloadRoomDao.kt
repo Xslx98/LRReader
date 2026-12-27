@@ -31,6 +31,9 @@ interface DownloadRoomDao {
     @Query("UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES = NULL, SIZE_GENERATION = random() WHERE ARCID = :id")
     suspend fun invalidateSize(id: String)
 
+    @Query("UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES = NULL WHERE ARCID = :id AND SIZE_GENERATION = :generation")
+    suspend fun prepareRepair(id: String, generation: Long): Int
+
     @Query(
         """UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES = :bytes, SIZE_PATH = :path, SIZE_MTIME = :modified
         WHERE ARCID = :id AND SIZE_GENERATION = :generation

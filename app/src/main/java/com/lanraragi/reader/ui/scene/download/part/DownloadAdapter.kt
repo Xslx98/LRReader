@@ -50,6 +50,7 @@ import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.ui.scene.TransitionNameFactory
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
 import com.lanraragi.reader.ui.scene.download.boundRow
+import com.lanraragi.reader.ui.scene.tankdetail.TankDetailScene
 import com.lanraragi.reader.ui.scene.gallery.detail.GalleryDetailScene
 import com.lanraragi.reader.ui.scene.gallery.list.EnterGalleryDetailTransaction
 import com.lanraragi.reader.ui.scene.gallery.list.bindRatingSlot
@@ -636,13 +637,20 @@ class DownloadAdapter(
             if (index < 0) return
             val info = mCallback.list?.boundRow(mCallback.positionInList(index), boundRowKey) ?: return
 
-            // Tank cards: the thumb opens the whole-tank session, start
+            // Tank cards: the thumb opens details, the row opens the reader, start
             // fills / restarts the tank, stop halts its members — all via
             // the scene, which expands the card into member rows. A TANK_
             // id must never reach the download service or scheduler.
             if (isTankoubonId(info.arcid)) {
                 when (v) {
-                    thumb -> mScene.openTankCard(info)
+                    thumb -> {
+                        val args = Bundle().apply {
+                            putString(TankDetailScene.KEY_TANK_ID, info.arcid)
+                            putString(TankDetailScene.KEY_TANK_NAME, info.title)
+                            putLong(TankDetailScene.KEY_PROFILE_ID, info.serverProfileId)
+                        }
+                        mScene.startScene(Announcer(TankDetailScene::class.java).setArgs(args))
+                    }
                     start -> mScene.onTankCardStart(info)
                     stop -> mScene.onTankCardStop(info)
                 }

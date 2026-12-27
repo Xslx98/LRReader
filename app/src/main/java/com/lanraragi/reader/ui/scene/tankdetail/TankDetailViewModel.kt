@@ -483,8 +483,17 @@ class TankDetailViewModel(
             val data = ServiceRegistry.dataModule
             val group = data.downloadDbRepository.getTankGroup(tankId, profileId)
             if (group == null || group.serverProfileId != profileId) return null
-            val members = TankGroupReconciler.decode(group.memberIdsJson)
-                .mapNotNull { arcid -> data.historyRepository.getArchiveSnapshot(arcid, profileId) }
+            val downloads = data.downloadDbRepository.getTankMemberArchives(tankId, profileId).associateBy { it.arcid }
+            val members = TankGroupReconciler.decode(group.memberIdsJson).mapNotNull { id ->
+                data.historyRepository.getArchiveSnapshot(id, profileId) ?: downloads[id]?.let {
+                    when {
+                        it.serverProfileId == profileId -> it
+                        com.lanraragi.reader.download.LocalArchiveVerifier.canShare(id, it.serverProfileId, it.pagecount) ->
+                            it.copy(serverProfileId = profileId, progress = 0, lastreadtime = 0L)
+                        else -> null
+                    }
+                }
+            }
             return OfflineTank(group.name, members)
         }
     }

@@ -615,6 +615,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         mPageGridSpanCount = spanCount
 
         val adapter = TankPageGridAdapter(
+            cachedPage = pageThumbsViewModel::cached,
             onPageClick = { global0 -> openTankSession(startGlobalPage = global0) },
             onPageRetry = { global0 -> pageThumbsViewModel.retryPage(global0) },
         )
@@ -660,16 +661,11 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         collectFlow(viewLifecycleOwner, pageThumbsViewModel.pageStates) { adapter.submitStates(it) }
     }
 
-    /** Thumbnails need the source server: hidden offline, otherwise (re)started on the loaded members. */
+    /** The grid can render from disk even when no source server is reachable. */
     private fun bindPreviews(s: TankDetailState) {
         val previews = mPreviews ?: return
-        val base = s.baseUrl
-        if (s.offline || base == null) {
-            previews.visibility = View.GONE
-            return
-        }
         previews.visibility = View.VISIBLE
-        pageThumbsViewModel.start(s.members, base)
+        pageThumbsViewModel.start(s.members, s.baseUrl.orEmpty(), s.offline)
     }
 
     private fun triggerInitialPagePrefetch(itemCount: Int) {

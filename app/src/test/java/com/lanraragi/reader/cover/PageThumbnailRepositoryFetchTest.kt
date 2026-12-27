@@ -99,6 +99,61 @@ class PageThumbnailRepositoryFetchTest {
         server.shutdown()
     }
 
+    @Test
+    fun profileAndSourceIsolateWarmHitsAndDiskSurvivesMemoryEviction() = onVirtualTime {
+        val root = java.nio.file.Files.createTempDirectory("preview-test").toFile()
+        val cache = PreviewDiskStore(root)
+        val key = PreviewKey(1, baseUrl, "1".repeat(40), 0, "r")
+        suspend fun read(k: PreviewKey) = PageThumbnailRepository.load(k, null, cache, 65536L).getOrThrow()
+        val first = read(key)
+        assertSame(first, read(key))
+        PageThumbnailCache.clearCache()
+        read(key)
+        assertEquals(1, requests.get())
+        val other = key.copy(profile = 2)
+        read(other)
+        PageThumbnailCache.invalidate(key)
+        assertEquals(null, PageThumbnailCache.get(key.memoryKey, 0))
+        org.junit.Assert.assertNotNull(PageThumbnailCache.get(other.memoryKey, 0))
+        read(key.copy(revision = "r2"))
+        assertEquals(3, requests.get())
+        cache.clear()
+        PageThumbnailCache.clearCache()
+        read(key)
+        assertEquals(4, requests.get())
+    }
+
+    @Test
+    fun localWorkerAndLegacyNamesUseTheSameZeroBasedPageWithoutServer() = onVirtualTime {
+        val root = java.nio.file.Files.createTempDirectory("offline-book").toFile()
+        com.lanraragi.reader.download.DownloadPageNaming.pageFile(root, 0, "one.PNG").writeBytes(thumbnail)
+        root.resolve("00000002.jpg").writeBytes(thumbnail)
+        val book = PreviewBook(1, "", "book", 2, com.lanraragi.reader.storage.StorageFile(root))
+        for (page in 0..1) {
+            assertEquals(12, book.fetch(page).getOrThrow().height)
+            assertEquals(8, book.cached(page)?.width)
+        }
+        val reopened = PreviewBook(1, "", "book", 2, com.lanraragi.reader.storage.StorageFile(root))
+        assertSame(book.cached(0), reopened.cached(0))
+        root.resolve("0001.PNG").writeBytes(byteArrayOf(0))
+        assertEquals(null, reopened.fetch(0).getOrNull())
+        assertEquals(0, requests.get())
+    }
+
+    @Test
+    fun localRenditionWorksOfflineEvenAfterDiskCorruption() = onVirtualTime {
+        val root = java.nio.file.Files.createTempDirectory("local-preview").toFile()
+        val file = root.resolve("00000001.png").apply { writeBytes(thumbnail) }
+        val cache = PreviewDiskStore(root.resolve("cache"))
+        val key = PreviewKey(1, "", "offline", 0, "r")
+        cache.write(key, byteArrayOf(1, 2, 3), cache.epoch, 65536L)
+        val first = PageThumbnailRepository.load(key, file, cache, 65536L).getOrThrow()
+        assertEquals(8, first.width)
+        PageThumbnailCache.clearCache()
+        assertEquals(12, PageThumbnailRepository.load(key, null, cache, 65536L).getOrThrow().height)
+        assertEquals(0, requests.get())
+    }
+
     private suspend fun load(arcid: String): Result<Bitmap> =
         PageThumbnailRepository.loadThumbnail(arcid, 0, baseUrl)
 
@@ -113,7 +168,7 @@ class PageThumbnailRepositoryFetchTest {
         assertEquals(8, bitmap.width)
         assertEquals(2, requests.get())
         assertEquals("one backoff of 1 s lies between the two requests", 1_000L, currentTime)
-        assertSame("the loaded thumbnail is cached", bitmap, PageThumbnailCache.get(arcid, 0))
+        assertSame("the loaded thumbnail is cached", bitmap, PageThumbnailCache.get(PreviewKey(0, baseUrl, arcid, 0, "").memoryKey, 0))
     }
 
     @Test(timeout = 30_000)
@@ -123,7 +178,7 @@ class PageThumbnailRepositoryFetchTest {
         val id = "e".repeat(40)
         assertTrue(load(id).isFailure)
         assertTrue(load(id).isFailure)
-        assertEquals(null, PageThumbnailCache.get(id, 0))
+        assertEquals(null, PageThumbnailCache.get(PreviewKey(0, baseUrl, id, 0, "").memoryKey, 0))
         assertEquals(2, requests.get())
         assertEquals(0L, currentTime)
     }

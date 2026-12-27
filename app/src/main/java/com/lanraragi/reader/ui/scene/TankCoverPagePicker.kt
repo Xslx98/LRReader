@@ -58,13 +58,14 @@ class TankCoverPagePicker(
 
         val spanCount = spanCount()
         val adapter = PageThumbnailAdapter(
+            cachedPage = viewModel::cached,
             onPageClick = { page0 ->
                 sheet.dismiss()
                 onPick(page0)
             },
             onPageRetry = { page0 -> viewModel.retryPage(page0) },
         )
-        adapter.submitArcid(member.arcid)
+        adapter.submitSource(member.serverProfileId, member.arcid)
         grid.layoutManager = GridLayoutManager(context, spanCount)
         grid.itemAnimator = null
         grid.adapter = adapter

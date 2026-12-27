@@ -1,5 +1,7 @@
 package com.lanraragi.reader.reading
 
+import com.lanraragi.reader.download.VerifiedReplacement
+
 import android.util.Log
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.download.DownloadPageNaming
@@ -120,8 +122,9 @@ internal class HybridPageStore(
      * fetches, which reports the condition).
      */
     fun adoptWarmCachedPage(index: Int, target: File): Boolean {
+        val before = VerifiedReplacement.stamp(target)
         val warm = File(warmDir, "page_$index")
-        if (target.parentFile != downloadDir || !LocalPage.probe(warm)) return false
+        if (target.parentFile != downloadDir || LocalPage.probe(target) || !LocalPage.probe(warm)) return false
         if (!ImageMagic.isImage(warm)) return false
         val parent = target.parentFile ?: return false
         val policy = durableWriteFor(target)
@@ -134,7 +137,7 @@ internal class HybridPageStore(
                     policy?.sync(output)
                 }
             }
-            if (tmp.renameTo(target)) {
+            if (VerifiedReplacement.publish(tmp, target, before)) {
                 warm.delete()
                 if (BuildConfig.DEBUG) Log.d(TAG, "Adopted warm-cached page $index into download dir")
                 true

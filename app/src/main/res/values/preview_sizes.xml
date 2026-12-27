@@ -1,0 +1,18 @@
+<resources>
+    <string-array name="preview_size_entries" translatable="false">
+        <item>@string/settings_read_two_page_off</item>
+        <item>32 MiB</item>
+        <item>64 MiB</item>
+        <item>128 MiB</item>
+        <item>256 MiB</item>
+        <item>512 MiB</item>
+    </string-array>
+    <string-array name="preview_size_values" translatable="false">
+        <item>0</item>
+        <item>32</item>
+        <item>64</item>
+        <item>128</item>
+        <item>256</item>
+        <item>512</item>
+    </string-array>
+</resources>

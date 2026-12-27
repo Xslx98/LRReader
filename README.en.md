@@ -70,7 +70,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Search**: keywords, category filters, several sort orders and a random pick. Search history is kept per server, and you can delete entries one by one or, while the search field is empty, clear them all with the button on its right.
 - **Hide finished**: filter archives you've finished out of the library (LANraragi 0.9.8+).
 - **Long-strip covers**: when the server's thumbnail is a thin strip, the app downloads the original page and crops a card-shaped cover from it (from the top by default). Long-press in the reader and choose **Set as cover** to keep the part that was on screen. Works for archives and tankoubons. Oversized originals fall back to the server thumbnail.
-- **Page previews**: tap a thumbnail in the adjustable detail grid to jump to that page. Very long previews are downsampled. Thumbnails over the memory budget are skipped. Reader resolution is unchanged.
+- **Page previews**: tap a thumbnail in the adjustable detail grid to jump to that page. Very long previews are downsampled. Thumbnails over the memory budget are skipped. Reader resolution is unchanged. Tap a cover in Downloads to open details, including offline previews of downloaded pages. Tap the row to read. Advanced settings control the private preview cache (128 MiB by default, subject to available quota). Switching servers keeps isolated previews. Clearing previews or deleting the profile removes them.
 - **Ratings**: tag-based emoji star ratings.
 - **Tag translation**: tags are translated automatically when the app runs in Chinese (data from EhTagDatabase). Search can also suggest E-Hentai tags from the dataset; turn that off in **Display** settings to keep only server tags and your history.
 
@@ -100,6 +100,8 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Whole-book downloads**: download a whole tankoubon in one tap. It shows as a single card in the download list and opens as one offline book. Random reading in Downloads gives each card an equal chance and opens the whole book if it picks a tankoubon. Members you've already downloaded are reused, never downloaded twice.
 
 ### Downloads and offline reading
+
+- **Check downloads** scans all or selected books, including individual members of a tankoubon. Quick checks page numbers and file headers. Deep also tries decoding. Resume interrupted checks from the Downloads menu. Open the latest results to confirm repairs of missing or damaged pages. Older downloads without a record of the original page order can be checked, but cannot be safely repaired in place.
 
 - **Download cleanup** lets you review individual folders in Download settings. Unverified folders start unchecked. Folders with unreadable markers are skipped. Ownership is checked again before deletion.
 

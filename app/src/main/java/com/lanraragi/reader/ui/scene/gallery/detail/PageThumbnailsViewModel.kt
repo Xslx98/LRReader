@@ -17,7 +17,7 @@ import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.server.OrphanProfileException
 import com.lanraragi.reader.server.ServerConnections
 import com.lanraragi.reader.cover.PageThumbnailCache
-import com.lanraragi.reader.cover.PageThumbnailRepository
+import com.lanraragi.reader.cover.PreviewBook
 import com.lanraragi.reader.server.probeSourceHealthy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -100,7 +100,11 @@ class PageThumbnailsViewModel(
     val pageStates: StateFlow<Map<Int, PageState>> = _pageStates.asStateFlow()
 
     private var currentArcid: String? = null
-    private var currentBaseUrl: String? = null
+    private var profile = 0L
+    @Volatile private var generation = 0L
+    @Volatile private var book: PreviewBook? = null
+
+    fun cached(page: Int) = book?.cached(page)
     private var initJob: Job? = null
     private val pageJobs = PageFetchJobs()
 
@@ -116,34 +120,33 @@ class PageThumbnailsViewModel(
      * 404. Mirrors [GalleryDetailViewModel.resolveSourceServerUrl].
      */
     fun start(arcid: String, sourceProfileId: Long) {
-        if (currentArcid == arcid && _state.value is State.Loaded) return
-        if (currentArcid == arcid && _state.value is State.Loading) return
+        if (currentArcid == arcid && profile == sourceProfileId && _state.value is State.Loaded) return
+        if (currentArcid == arcid && profile == sourceProfileId && _state.value is State.Loading) return
 
         resetForNewEntry()
         currentArcid = arcid
-
-        initJob = viewModelScope.launch(
-            Dispatchers.IO + exceptionHandler
-        ) {
-            _state.value = State.Loading
+        profile = sourceProfileId
+        val token = ++generation
+        _state.value = State.Loading
+        initJob = viewModelScope.launch(Dispatchers.IO + exceptionHandler) {
+            var url: String? = null
             try {
-                val conn = ServerConnections.forProfile(sourceProfileId)
-                currentBaseUrl = conn.baseUrl
-
-                val pages = ArchivePageList.load(conn, arcid)
-
-                // Race-guard: if start() was re-pointed at another arcid
-                // (which resets the state) while the fetch was in flight,
-                // do not stomp the new entry's state.
-                if (currentArcid == arcid) {
-                    _state.value = State.Loaded(pages.size)
+                val connection = com.lanraragi.reader.util.suspendRunCatching { ServerConnections.forProfile(sourceProfileId) }
+                url = connection.getOrNull()?.baseUrl
+                val loaded = PreviewBook.local(sourceProfileId, url.orEmpty(), arcid) ?: run {
+                    val conn = connection.getOrThrow()
+                    val pages = ArchivePageList.load(conn, arcid)
+                    PreviewBook(sourceProfileId, conn.baseUrl, arcid, pages.size, pages = pages)
+                }
+                if (generation == token) {
+                    book = loaded
+                    _state.value = State.Loaded(loaded.count)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (currentArcid == arcid) {
-                    _state.value = classifyError(e, currentBaseUrl)
-                }
+                val error = classifyError(e, url)
+                if (generation == token) _state.value = error
             }
         }
     }
@@ -163,8 +166,7 @@ class PageThumbnailsViewModel(
      * [PrefetchScrollListener]).
      */
     fun requestPage(page: Int) {
-        val arcid = currentArcid ?: return
-        val baseUrl = currentBaseUrl ?: return
+        val target = book ?: return
         val loaded = _state.value as? State.Loaded ?: return
         if (page < 0 || page >= loaded.pageCount) return
 
@@ -172,16 +174,16 @@ class PageThumbnailsViewModel(
         // Cache-hit (Ready) is implicit via the absence-from-map convention.
         val cur = _pageStates.value[page]
         if (cur is PageState.Loading || cur is PageState.Failed) return
-        if (PageThumbnailCache.get(arcid, page) != null) return
+        if (cached(page) != null) return
 
         _pageStates.update { it + (page to PageState.Loading) }
         val job = viewModelScope.launch(
             Dispatchers.IO + exceptionHandler,
             start = CoroutineStart.LAZY,
         ) {
-            val result = PageThumbnailRepository.loadThumbnail(arcid, page, baseUrl)
+            val result = target.fetch(page)
             // Race-guard: drop the result if a navigation reset the VM.
-            if (currentArcid != arcid) return@launch
+            if (target !== book) return@launch
             _pageStates.update { current ->
                 if (result.isSuccess) {
                     current - page  // success ⇒ remove from map; cache holds the bitmap
@@ -229,7 +231,7 @@ class PageThumbnailsViewModel(
         initJob = null
         pageJobs.cancelAll()
         currentArcid = null
-        currentBaseUrl = null
+        book = null
         _state.value = State.Idle
         _pageStates.value = emptyMap()
     }

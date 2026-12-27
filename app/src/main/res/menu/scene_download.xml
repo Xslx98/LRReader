@@ -124,6 +124,11 @@
         app:showAsAction="ifRoom"/>
 
     <item
+        android:id="@+id/action_inspect_downloads"
+        android:title="@string/inspect_books"
+        app:showAsAction="never"/>
+
+    <item
       android:id="@+id/action_reset_reading_progress"
       android:title="@string/download_reset_reading_progress"
       app:showAsAction="never"/>
