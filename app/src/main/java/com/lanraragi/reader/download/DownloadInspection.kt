@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 
+@kotlinx.serialization.Serializable
 internal enum class Damage(val repairable: Boolean = false) {
     IDENTITY, STORAGE, AMBIGUOUS, UNSUPPORTED, BUDGET, BUSY,
     MISSING(true), EMPTY(true), INVALID(true), MARKED(true), DECODE(true)

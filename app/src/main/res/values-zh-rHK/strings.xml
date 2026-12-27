@@ -1057,4 +1057,20 @@
     <string name="preview_disk_size">頁面預覽磁碟快取</string>
     <string name="preview_clear">清除頁面預覽快取</string>
     <string name="preview_cleared">已清除頁面預覽快取</string>
+    <string name="inspect_books">檢查下載完整性</string>
+    <string name="inspect_quick">快速檢查</string>
+    <string name="inspect_deep">深入檢查（解碼圖片）</string>
+    <string name="inspect_pause">暫停</string>
+    <string name="inspect_paused">已暫停</string>
+    <string name="inspect_reports">最近檢查結果</string>
+    <string name="inspect_unverified">無法確認</string>
+    <string name="inspect_missing">缺頁</string>
+    <string name="inspect_marked">待修復</string>
+    <string name="inspect_identity">請核對來源或頁面順序</string>
+    <string name="inspect_storage">儲存空間無法使用</string>
+    <string name="inspect_busy">下載中或檔案已變更</string>
+    <string name="inspect_budget">圖片過大，無法檢查</string>
+    <string name="inspect_ambiguous">頁碼重複</string>
+    <string name="inspect_good">未發現問題</string>
+    <string name="inspect_denied">檢查已暫停，請從下載頁繼續。</string>
 </resources>

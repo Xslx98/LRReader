@@ -29,6 +29,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 object ServiceRegistry {
 
     private var _networkModule: INetworkModule? = null
+    internal var inspections: com.lanraragi.reader.download.InspectionController? = null
+        private set
+
     internal var previews: com.lanraragi.reader.cover.PreviewLibrary? = null
         private set
 
@@ -84,6 +87,7 @@ object ServiceRegistry {
         _networkModule = network
         registerCacheable(network)
         // ClientModule.init registers its tag cache as a Cacheable
+        inspections = com.lanraragi.reader.download.InspectionController(context.applicationContext)
         previews = com.lanraragi.reader.cover.PreviewLibrary(context.applicationContext)
         _clientModule = ClientModule(context, network)
         val data = DataModule(context)
@@ -116,6 +120,7 @@ object ServiceRegistry {
         profilePurgeListeners.clear()
         _coroutineModule = coroutine
         _networkModule = network
+        inspections = null
         previews = null
         _clientModule = client
         _dataModule = data

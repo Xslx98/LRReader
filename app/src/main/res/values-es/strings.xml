@@ -1100,4 +1100,20 @@ Esta acción no se puede deshacer.</string>
     <string name="preview_disk_size">Caché en disco de vistas previas</string>
     <string name="preview_clear">Borrar vistas previas de páginas</string>
     <string name="preview_cleared">Vistas previas borradas</string>
+    <string name="inspect_books">Verificar descargas</string>
+    <string name="inspect_quick">Verificación rápida</string>
+    <string name="inspect_deep">Verificación completa (decodificar imágenes)</string>
+    <string name="inspect_pause">Pausar</string>
+    <string name="inspect_paused">En pausa</string>
+    <string name="inspect_reports">Últimos resultados</string>
+    <string name="inspect_unverified">Sin verificar</string>
+    <string name="inspect_missing">Páginas faltantes</string>
+    <string name="inspect_marked">Requiere reparación</string>
+    <string name="inspect_identity">Verifica el origen o el orden</string>
+    <string name="inspect_storage">Almacenamiento no disponible</string>
+    <string name="inspect_busy">Descarga activa o modificada</string>
+    <string name="inspect_budget">Imagen demasiado grande para verificar</string>
+    <string name="inspect_ambiguous">Páginas duplicadas</string>
+    <string name="inspect_good">Sin problemas</string>
+    <string name="inspect_denied">Verificación en pausa. Reanuda en Descargas.</string>
 </resources>

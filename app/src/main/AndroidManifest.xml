@@ -182,6 +182,11 @@
 
 
         <service
+            android:name="com.lanraragi.reader.download.InspectionService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name="com.lanraragi.reader.download.DownloadService"
             android:label="@string/download_service_label"
             android:foregroundServiceType="dataSync" />

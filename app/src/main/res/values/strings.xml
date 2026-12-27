@@ -1132,4 +1132,20 @@
     <string name="preview_disk_size">Page preview disk cache</string>
     <string name="preview_clear">Clear page previews</string>
     <string name="preview_cleared">Page previews cleared</string>
+    <string name="inspect_books">Check downloads</string>
+    <string name="inspect_quick">Quick check</string>
+    <string name="inspect_deep">Deep check (decode images)</string>
+    <string name="inspect_pause">Pause</string>
+    <string name="inspect_paused">Paused</string>
+    <string name="inspect_reports">Latest results</string>
+    <string name="inspect_unverified">Unverified</string>
+    <string name="inspect_missing">Missing pages</string>
+    <string name="inspect_marked">Needs repair</string>
+    <string name="inspect_identity">Check source or page order</string>
+    <string name="inspect_storage">Storage unavailable</string>
+    <string name="inspect_busy">Download active or changed</string>
+    <string name="inspect_budget">Image too large to verify</string>
+    <string name="inspect_ambiguous">Duplicate page numbers</string>
+    <string name="inspect_good">No problems found</string>
+    <string name="inspect_denied">Check paused. Resume from Downloads.</string>
 </resources>

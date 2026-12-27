@@ -1104,4 +1104,20 @@ Cette action est irréversible.</string>
     <string name="preview_disk_size">Cache disque des aperçus de pages</string>
     <string name="preview_clear">Effacer les aperçus de pages</string>
     <string name="preview_cleared">Aperçus de pages effacés</string>
+    <string name="inspect_books">Vérifier les téléchargements</string>
+    <string name="inspect_quick">Vérification rapide</string>
+    <string name="inspect_deep">Vérification approfondie (décoder les images)</string>
+    <string name="inspect_pause">Suspendre</string>
+    <string name="inspect_paused">En pause</string>
+    <string name="inspect_reports">Derniers résultats</string>
+    <string name="inspect_unverified">Non vérifié</string>
+    <string name="inspect_missing">Pages manquantes</string>
+    <string name="inspect_marked">À réparer</string>
+    <string name="inspect_identity">Vérifiez la source ou l’ordre</string>
+    <string name="inspect_storage">Stockage indisponible</string>
+    <string name="inspect_busy">Téléchargement en cours ou modifié</string>
+    <string name="inspect_budget">Image trop grande pour la vérification</string>
+    <string name="inspect_ambiguous">Numéros de page en double</string>
+    <string name="inspect_good">Aucun problème détecté</string>
+    <string name="inspect_denied">Vérification suspendue. Reprenez dans Téléchargements.</string>
 </resources>

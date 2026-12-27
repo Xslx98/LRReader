@@ -1048,4 +1048,20 @@
     <string name="preview_disk_size">페이지 미리보기 디스크 캐시</string>
     <string name="preview_clear">페이지 미리보기 지우기</string>
     <string name="preview_cleared">페이지 미리보기를 지웠습니다</string>
+    <string name="inspect_books">다운로드 검사</string>
+    <string name="inspect_quick">빠른 검사</string>
+    <string name="inspect_deep">정밀 검사(이미지 디코딩)</string>
+    <string name="inspect_pause">일시정지</string>
+    <string name="inspect_paused">일시정지됨</string>
+    <string name="inspect_reports">최근 결과</string>
+    <string name="inspect_unverified">미확인</string>
+    <string name="inspect_missing">누락된 페이지</string>
+    <string name="inspect_marked">복구 필요</string>
+    <string name="inspect_identity">출처 또는 페이지 순서 확인</string>
+    <string name="inspect_storage">저장소 사용 불가</string>
+    <string name="inspect_busy">다운로드 중이거나 변경됨</string>
+    <string name="inspect_budget">이미지가 너무 커서 검사 불가</string>
+    <string name="inspect_ambiguous">중복 페이지 번호</string>
+    <string name="inspect_good">문제없음</string>
+    <string name="inspect_denied">검사가 일시정지되었습니다. 다운로드에서 재개하세요.</string>
 </resources>

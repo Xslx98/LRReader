@@ -374,7 +374,16 @@ class DownloadsScene : ToolbarScene(),
     @SuppressLint("NonConstantResourceId")
     override fun onMenuItemClick(item: MenuItem): Boolean {
         val activity = activity2
-        if (activity == null || !::mRecyclerView.isInitialized || isSelecting) return false
+        if (activity == null || !::mRecyclerView.isInitialized) return false
+        if (item.itemId == R.id.action_inspect_downloads) {
+            val rows = if (isSelecting) {
+                val checked = mSelectionHelper?.checkedKeys.orEmpty()
+                DownloadBatchSelection.expand(mList.orEmpty().filter { it.rowKey in checked }, viewModel::tankMembersOf).infos
+            } else viewModel.downloadManager.downloadInfoList
+            InspectionDialog(activity, viewLifecycleOwner, rows, ::requestNotificationPermissionForDownloads).show()
+            return true
+        }
+        if (isSelecting) return false
         return handleMenuAction(item.itemId, activity)
     }
 
