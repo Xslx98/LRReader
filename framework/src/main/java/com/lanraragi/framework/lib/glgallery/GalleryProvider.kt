@@ -136,13 +136,15 @@ abstract class GalleryProvider protected constructor(
         // Empty the pool; release() refuses tasks from now on.
         while (notifyTaskPool.acquire() != null) Unit
         MemoryTrim.unregister(this)
-        imageCache.evictAll()
+        // Serialize with the final stopped check and insert of a late decode.
+        synchronized(aspectsLock) { imageCache.clearPages() }
         ImageTexture.trimFreeTiles()
     }
 
     /**
      * Audit 2026-10-04 C12: give decoded pages back under memory pressure. TRIM
-     * keeps the most recently used quarter (the pages around the current one);
+     * keeps at most a quarter of the device budget, aiming to free half the
+     * resident bytes while retaining a spread when it fits.
      * CLEAR drops all of them. Pages on screen hold their own reference.
      * Pooled free GL tiles are pure reuse cache and go on either action
      * (audit 2026-10-13 PERF-02).
@@ -151,8 +153,8 @@ abstract class GalleryProvider protected constructor(
     override fun onTrimMemory(action: MemoryTrim.Action) {
         ImageTexture.trimFreeTiles()
         when (action) {
-            MemoryTrim.Action.CLEAR -> imageCache.evictAll()
-            MemoryTrim.Action.TRIM -> imageCache.trimToSize(imageCache.maxSize() / 4)
+            MemoryTrim.Action.CLEAR -> imageCache.clearPages()
+            MemoryTrim.Action.TRIM -> imageCache.trimForPressure()
             MemoryTrim.Action.NONE -> Unit
         }
     }
@@ -168,7 +170,7 @@ abstract class GalleryProvider protected constructor(
     fun onPageFitChanged() {
         OSUtils.checkMainLoop()
         synchronized(aspectsLock) {
-            imageCache.evictAll()
+            imageCache.clearPages()
         }
     }
 
@@ -179,7 +181,7 @@ abstract class GalleryProvider protected constructor(
         if (straightenSideways == on) return
         synchronized(aspectsLock) {
             straightenSideways = on
-            imageCache.evictAll()
+            imageCache.clearPages()
         }
     }
 
@@ -221,13 +223,16 @@ abstract class GalleryProvider protected constructor(
     abstract fun size(): Int
 
     fun request(index: Int) {
-        val imageWrapper = imageCache.get(index)
+        val imageWrapper = imageCache.getForDelivery(index)
         if (imageWrapper != null && !isUnderSampled(index, imageWrapper.image)) {
-            notifyPageSucceed(index, imageWrapper)
+            notify(NotifyTask.TYPE_SUCCEED, index, 0.0f, imageWrapper, null)
         } else {
             // A page sampled before it was found to be shown turned is too
             // small for its turned halves: decode it again.
-            if (imageWrapper != null) imageCache.remove(index)
+            if (imageWrapper != null) {
+                removeCache(index)
+                imageCache.finishDelivery()
+            }
             onRequest(index)
         }
     }
@@ -237,7 +242,7 @@ abstract class GalleryProvider protected constructor(
     }
 
     fun removeCache(index: Int) {
-        imageCache.remove(index)
+        imageCache.removePage(index)
     }
 
     /**
@@ -648,6 +653,7 @@ abstract class GalleryProvider protected constructor(
     }
 
     fun notifyPageSucceed(index: Int, image: ImageWrapper) {
+        imageCache.beginDelivery()
         notify(NotifyTask.TYPE_SUCCEED, index, 0.0f, image, null)
     }
 
@@ -673,15 +679,14 @@ abstract class GalleryProvider protected constructor(
             // native image. Release it to free the underlying Image. The same
             // holds for a page bigger than the cache budget. Cached pages are
             // owned by the cache and must NOT be released.
-            if (type == NotifyTask.TYPE_SUCCEED && image != null &&
-                image.isUncached
-            ) {
-                image.release()
+            if (image != null) {
+                if (image.isUncached) image.release()
+                imageCache.finishDelivery()
             }
             return
         }
 
-        val task = notifyTaskPool.acquire() ?: NotifyTask(listener, notifyTaskPool)
+        val task = notifyTaskPool.acquire() ?: NotifyTask(listener, notifyTaskPool, imageCache)
         task.setData(type, index, percent, image, error)
         // A separate size task can take the uploader's last idle slot before a
         // pending frame. Recheck split slots in the same callback as the image.
@@ -696,6 +701,7 @@ abstract class GalleryProvider protected constructor(
     private class NotifyTask(
         private val listener: Listener,
         private val pool: Pools.Pool<NotifyTask>,
+        private val cache: ImageCache,
     ) : GLRoot.OnGLIdleListener {
 
         @IntDef(TYPE_DATA_CHANGED, TYPE_WAIT, TYPE_PERCENT, TYPE_SUCCEED, TYPE_FAILED)
@@ -719,6 +725,18 @@ abstract class GalleryProvider protected constructor(
         }
 
         override fun onGLIdle(canvas: GLCanvas?, renderRequested: Boolean): Boolean {
+            try {
+                deliver()
+            } finally {
+                if (image != null) cache.finishDelivery()
+                image = null
+                error = null
+                pool.release(this)
+            }
+            return false
+        }
+
+        private fun deliver() {
             pendingSizes?.let {
                 pendingSizes = null
                 it.set(false)
@@ -736,14 +754,6 @@ abstract class GalleryProvider protected constructor(
                 TYPE_SUCCEED -> image?.let { listener.onPageSucceed(index, it) }
                 TYPE_FAILED -> listener.onPageFailed(index, error)
             }
-
-            // Clean data
-            image = null
-            error = null
-            // Push back
-            pool.release(this)
-
-            return false
         }
 
         companion object {
@@ -759,8 +769,50 @@ abstract class GalleryProvider protected constructor(
     // low-RAM devices). A FIT page decodes near screen size (Image
     // readerSampleSize), about 10-15 MB as ARGB_8888.
     private class ImageCache(maxBytes: Int) : LruCache<Int, ImageWrapper>(maxBytes) {
+        // All mutations share this monitor, including replacement callbacks.
+        private var entries = 0
+        private var pending = 0
 
+        @Synchronized
+        fun beginDelivery() {
+            pending++
+        }
+
+        @Synchronized
+        fun getForDelivery(index: Int): ImageWrapper? = get(index)?.also { pending++ }
+
+        // Delay only the soft limit until queued GL callbacks have had a
+        // chance to take a view reference. A scroll window can bind more
+        // than three spreads at once. The hard ceiling and trim always win.
+        @Synchronized
+        fun finishDelivery() {
+            pending--
+            if (pending == 0) trimExcess(PAGER_PAGES, SOFT_CACHE_BYTES)
+        }
+
+        @Synchronized
+        fun trimForPressure() {
+            val target = size() / 2
+            trimToSize(maxSize() / 4)
+            trimExcess(2, target)
+        }
+
+        private fun trimExcess(keep: Int, target: Int) {
+            // Evict one oldest entry at a time without copying the LRU map.
+            while (entries > keep && size() > target) trimToSize(size() - 1)
+        }
+
+        @Synchronized
+        fun clearPages() = evictAll()
+
+        @Synchronized
+        fun removePage(index: Int) {
+            remove(index)
+        }
+
+        @Synchronized
         fun add(key: Int, value: ImageWrapper) {
+            pending++
             if (value.animated) {
                 return
             }
@@ -774,23 +826,16 @@ abstract class GalleryProvider protected constructor(
                 return
             }
             if (value.obtain()) {
+                entries++
                 put(key, value)
             }
         }
 
-        override fun sizeOf(key: Int, value: ImageWrapper): Int {
-            // Charge small pages against a soft byte budget. A pager can bind
-            // three two-page spreads, so cap the surcharge at one sixth of
-            // the device budget. Tiny strip pages can still share a slot.
-            // Never discount resident bytes (including the ARGB upload copy)
-            // or change the oversized-page bypass.
-            val bytes = value.byteCount
-            val scaled = bytes.toLong() * maxSize() / SOFT_CACHE_BYTES
-            val slot = maxSize() / PAGER_PAGES
-            return maxOf(bytes, minOf(scaled, slot.toLong()).toInt())
-        }
+        // Includes the ARGB upload copy of high bit depth sources.
+        override fun sizeOf(key: Int, value: ImageWrapper): Int = value.byteCount
 
         override fun entryRemoved(evicted: Boolean, key: Int, oldValue: ImageWrapper?, newValue: ImageWrapper?) {
+            entries--
             oldValue?.release()
         }
     }

@@ -48,8 +48,10 @@ class GalleryProviderCacheTest {
     private lateinit var provider: StubGalleryProvider
 
     /** A cache with room for [pages] pages. */
-    private fun open(pages: Int) {
-        provider = StubGalleryProvider(SIZE, cacheMaxBytes = pages * PAGE_BYTES)
+    private fun open(pages: Int) = openBytes(pages * PAGE_BYTES)
+
+    private fun openBytes(bytes: Int) {
+        provider = StubGalleryProvider(SIZE, cacheMaxBytes = bytes)
         provider.setListener(screen)
         // The render thread's idle listeners run at once on the test thread.
         provider.setGLRoot(immediateGlRoot())
@@ -61,9 +63,9 @@ class GalleryProviderCacheTest {
         provider.stop()
     }
 
-    private fun decoded(index: Int) {
-        val image = pageImage(SIDE, SIDE)
-        assertEquals(PAGE_BYTES, image.byteCount)
+    private fun decoded(index: Int, width: Int = SIDE, height: Int = SIDE) {
+        val image = pageImage(width, height)
+        assertEquals(width * height * 4, image.byteCount)
         images[index] = image
         assertTrue(provider.notifyPageSucceed(index, image))
     }
@@ -81,11 +83,7 @@ class GalleryProviderCacheTest {
     fun `a long read retains three spreads in recency order without recycling a live view`() {
         open(pages = 4096)
         screen.onScreen += 1
-        for (index in 0..5) {
-            val image = pageImage(800, 1200)
-            images[index] = image
-            assertTrue(provider.notifyPageSucceed(index, image))
-        }
+        for (index in 0..5) decoded(index, 800, 1200)
         assertTrue(servedFromCache(0))
         assertTrue(provider.notifyPageSucceed(6, pageImage(800, 1200)))
         assertFalse(provider.hasCache(1))
@@ -98,14 +96,56 @@ class GalleryProviderCacheTest {
     @Test
     fun `small pages in a continuous strip can outnumber the pager slots up to the soft budget`() {
         open(pages = 4096)
-        for (index in 0 until 8) {
-            val image = pageImage(512, 1024)
-            images[index] = image
-            assertTrue(provider.notifyPageSucceed(index, image))
-        }
+        for (index in 0 until 8) decoded(index, 512, 1024)
         assertTrue(recycled().isEmpty())
         assertTrue(provider.notifyPageSucceed(8, pageImage(512, 1024)))
         assertEquals(setOf(0), recycled())
+    }
+
+    @Test
+    fun `a large page and five ordinary pages fit together under the device ceiling`() {
+        openBytes(MemoryTrim.MIN_READER_CACHE)
+        decoded(0, 1024, 3072)
+        for (index in 1..5) decoded(index, 800, 1200)
+        assertTrue(recycled().isEmpty())
+    }
+
+    @Test
+    fun `a trim releases older pages but retains the latest spread when it fits`() {
+        openBytes(MemoryTrim.MAX_READER_CACHE)
+        for (index in 0..3) decoded(index)
+        for (index in 4..5) decoded(index, 800, 1200)
+        provider.onTrimMemory(MemoryTrim.Action.TRIM)
+        assertEquals((0..3).toSet(), recycled())
+        assertTrue(servedFromCache(4))
+        assertTrue(servedFromCache(5))
+    }
+
+    @Test
+    fun `a decode burst reaches the scroll views before soft eviction`() {
+        openBytes(MemoryTrim.MIN_READER_CACHE)
+        val gl = QueuedGlRoot()
+        provider.setGLRoot(gl.root)
+        screen.onScreen += 0..7
+        for (index in 0..7) decoded(index, 1080, 700)
+        gl.runIdle()
+        assertEquals(screen.onScreen, screen.shown.keys)
+        assertFalse(provider.hasCache(0))
+        for (index in 0..7) screen.leave(index)
+        assertEquals(setOf(0, 1), recycled())
+    }
+
+    @Test
+    fun `queued delivery does not override the hard budget or retain pages after stop`() {
+        open(pages = 2)
+        val gl = QueuedGlRoot()
+        provider.setGLRoot(gl.root)
+        for (index in 0..2) decoded(index)
+        assertEquals(setOf(0), recycled())
+        provider.stop()
+        assertEquals(setOf(0, 1, 2), recycled())
+        gl.runIdle()
+        assertFalse(provider.hasCache(2))
     }
 
     @Test
