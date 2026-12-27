@@ -232,7 +232,7 @@
     <!-- History -->
     <string name="no_history">閲覧履歴はここに表示されます</string>
     <string name="clear_all">すべて削除</string>
-    <string name="clear_all_history">このサーバーの閲覧履歴を削除しますか？</string>
+    <string name="clear_all_history">このサーバーの閲覧履歴を削除しますか？「続きを読む」も消去します。キューは残ります。</string>
     <!-- Set Security -->
     <string name="set_pattern_protection">パターン保護を設定</string>
     <string name="set_pattern_protection_tip">パターンを描いてパターン保護を設定します。\n空白のまま続行してパターン保護をクリアします。\n\nロックはアプリのみを保護します。ダウンロードしたファイルはパソコンやファイル管理アプリから読み取れます。</string>

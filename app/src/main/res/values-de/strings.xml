@@ -225,7 +225,7 @@
     <string name="delete_label_message">%s löschen?</string>
     <string name="no_history">Deiner Lesungsverlauf wird hier angezeigt.</string>
     <string name="clear_all">Verlaufdaten löschen</string>
-    <string name="clear_all_history">Leseverlauf dieses Servers löschen?</string>
+    <string name="clear_all_history">Leseverlauf dieses Servers löschen? Auch Weiterlesen wird geleert. Listen bleiben erhalten.</string>
     <string name="set_pattern_protection">Sperrmuster festlegen</string>
     <string name="set_pattern_protection_tip">Zeichne ein Muster, um es als Sperrmuster festzulegen.\nLasse frei, um das Sperrmuster zu entfernen.\n\nDie Sperre schützt nur die App: Heruntergeladene Dateien bleiben über einen Computer oder Dateimanager lesbar.</string>
     <string name="set_pattern_too_short">Mindestens 4 Punkte verbinden</string>

@@ -277,7 +277,7 @@
     <!-- History -->
     <string name="no_history">閲讀紀錄會顯示在此</string>
     <string name="clear_all">全部清除</string>
-    <string name="clear_all_history">清除此伺服器的閲讀紀錄？</string>
+    <string name="clear_all_history">清除此伺服器的閲讀紀錄？這亦會清空「繼續閱讀」，閱讀佇列會保留。</string>
 
 
     <!-- Set Security -->

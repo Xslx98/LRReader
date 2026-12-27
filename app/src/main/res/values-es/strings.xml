@@ -280,7 +280,7 @@
     <!-- History -->
     <string name="no_history">Las galerías visualizadas se muestran aquí</string>
     <string name="clear_all">Limpiar todo</string>
-    <string name="clear_all_history">¿Borrar el historial de lectura de este servidor?</string>
+    <string name="clear_all_history">¿Borrar el historial de lectura de este servidor? También se vaciará Continuar leyendo. Se conservarán las colas.</string>
 
 
     <!-- Set Security -->

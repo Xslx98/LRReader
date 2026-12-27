@@ -334,7 +334,7 @@
     <!-- History -->
     <string name="no_history">Viewed galleries will be shown here</string>
     <string name="clear_all">Clear all</string>
-    <string name="clear_all_history">Clear this server\'s reading history?</string>
+    <string name="clear_all_history">Clear this server\'s reading history? This also clears Continue Reading. Queues are kept.</string>
 
     <!-- Set Security -->
     <string name="set_pattern_protection">Set pattern protection</string>

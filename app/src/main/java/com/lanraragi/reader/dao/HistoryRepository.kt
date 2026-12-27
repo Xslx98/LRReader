@@ -1,5 +1,6 @@
 package com.lanraragi.reader.dao
 
+import androidx.room.withTransaction
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.server.ServerSession
 import com.lanraragi.reader.domain.Archive
@@ -27,6 +28,8 @@ class HistoryRepository(
     private val dao: ArchiveLocalStateDao,
     private val database: AppDatabase,
 ) {
+
+    internal val shelf by lazy { ShelfStore(database) }
 
     suspend fun getHistoryLazyList(): List<HistoryInfo> {
         val profileId = ServerSession.getActiveProfileId()
@@ -97,7 +100,10 @@ class HistoryRepository(
      * Idempotent: a missing row is a no-op.
      */
     suspend fun deleteHistory(arcid: String, profileId: Long) {
-        dao.clearHistoryAndPruneForProfile(arcid, profileId)
+        database.withTransaction {
+            dao.clearHistoryAndPruneForProfile(arcid, profileId)
+            shelf.dismiss(profileId, setOf(arcid))
+        }
     }
 
     /**
@@ -105,12 +111,15 @@ class HistoryRepository(
      * (other servers' history is not on screen and must survive), or every
      * profile's when none is active — mirroring [getHistoryLazyList].
      */
-    suspend fun clearHistory() {
-        val profileId = ServerSession.getActiveProfileId()
+    suspend fun clearHistory() = clearHistoryFor(ServerSession.getActiveProfileId())
+
+    internal suspend fun clearHistoryFor(profileId: Long) = database.withTransaction {
         if (profileId > 0) {
             dao.clearHistoryForProfileAndPruneEmptyRows(profileId)
+            shelf.clear(profileId)
         } else {
             dao.clearAllHistoryAndPruneEmptyRows()
+            for (owner in database.miscDao().getAllServerProfiles()) shelf.clear(owner.id)
         }
     }
 
