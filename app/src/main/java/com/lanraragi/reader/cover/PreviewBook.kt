@@ -2,7 +2,7 @@ package com.lanraragi.reader.cover
 
 import android.content.Context
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.Settings
+import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.client.api.LrrFileListCache
 import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.download.DownloadDirMarker
@@ -109,7 +109,7 @@ internal class PreviewLibrary(private val app: Context) {
         )
     }
 
-    fun limit(request: Int = Settings.getIntFromStr("preview_cache_size", 128)) =
+    fun limit(request: Int = ReadingSettings.previewCacheSize()) =
         CacheBudget.previews(app, request.coerceIn(0, 512), tier)
 
     suspend fun local(profile: Long, source: String, id: String): PreviewBook? {
