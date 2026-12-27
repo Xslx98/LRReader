@@ -123,6 +123,7 @@ class QuickSearchScene : ToolbarScene() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        bindCategoryEditor()
         setTitle(R.string.quick_search)
         setNavigationIcon(R.drawable.v_arrow_left_dark_x24)
 
@@ -181,6 +182,11 @@ class QuickSearchScene : ToolbarScene() {
 
         init {
             delete.setOnClickListener(this)
+            label.setOnLongClickListener {
+                val quick = renderedList.getOrNull(bindingAdapterPosition) ?: return@setOnLongClickListener false
+                categoryEditor().offer(quick.name.orEmpty(), quick.keyword)
+                true
+            }
         }
 
         override fun onClick(v: View) {

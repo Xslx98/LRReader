@@ -1098,4 +1098,8 @@
     <string name="tags_conflict">冲突</string>
     <string name="tags_pending">未开始</string>
     <string name="tags_invalid">请输入有效且可编辑的标签</string>
+    <string name="dynamic_save">保存为动态分类</string>
+    <string name="dynamic_changed">服务器已切换，请重新打开搜索。</string>
+    <string name="dynamic_omitted">仅保存搜索表达式，不含分类、排序、仅新书、仅无标签、分组和隐藏已读完。</string>
+    <string name="dynamic_required">请输入搜索表达式</string>
 </resources>

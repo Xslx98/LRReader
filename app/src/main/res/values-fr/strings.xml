@@ -1138,4 +1138,8 @@ Cette action est irréversible.</string>
     <string name="tags_conflict">Conflit</string>
     <string name="tags_pending">Non démarré</string>
     <string name="tags_invalid">Saisissez un tag modifiable</string>
+    <string name="dynamic_save">Enregistrer comme catégorie dynamique</string>
+    <string name="dynamic_changed">Serveur modifié. Rouvrez la recherche.</string>
+    <string name="dynamic_omitted">Seule la requête est enregistrée. Catégorie, tri, NOUVEAU, sans tags, regroupement et masquage des livres lus sont ignorés.</string>
+    <string name="dynamic_required">Saisissez une requête</string>
 </resources>

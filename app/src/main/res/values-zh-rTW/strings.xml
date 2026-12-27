@@ -1082,4 +1082,8 @@
     <string name="tags_conflict">衝突</string>
     <string name="tags_pending">未開始</string>
     <string name="tags_invalid">請輸入有效且可編輯的標籤</string>
+    <string name="dynamic_save">儲存為動態分類</string>
+    <string name="dynamic_changed">伺服器已切換，請重新開啟搜尋。</string>
+    <string name="dynamic_omitted">只儲存搜尋式，不含分類、排序、僅新書、僅無標籤、分組及隱藏已讀完。</string>
+    <string name="dynamic_required">請輸入搜尋式</string>
 </resources>

@@ -102,6 +102,46 @@ class LRRCategoriesViewModel(
     fun createCategory(name: String, search: String?, pinned: Boolean) =
         writeThenReload(R.string.lrr_category_created) { library.create(name, search, pinned) }
 
+    class Draft(
+        val target: com.lanraragi.reader.server.ServerConnection, val server: String,
+        var name: String, var filter: String, var pinned: Boolean = false,
+    )
+
+    val editing = MutableStateFlow<Draft?>(null)
+    private var submitting = false
+
+    fun offer(name: String, filter: String?) {
+        val server = com.lanraragi.reader.server.ServerSession.activeServer() ?: return
+        val target = com.lanraragi.reader.server.ServerConnections.active() ?: return
+        if (!submitting && target.profileId == server.id && target.baseUrl == server.url) {
+            editing.value = Draft(target, server.name, name, filter.orEmpty().trim())
+        }
+    }
+
+    fun submit(draft: Draft) {
+        if (submitting || editing.value !== draft) return
+        editing.value = null
+        submitting = true
+        viewModelScope.launch {
+            try {
+                if (!library.createDynamic(draft.target, draft.name.trim(), draft.filter.trim(), draft.pinned)) {
+                    _uiEvent.trySend(CategoriesUiEvent.ShowError(appContext().getString(R.string.dynamic_changed)))
+                } else if (draft.target.profileId == com.lanraragi.reader.server.ServerSession.getActiveProfileId()) {
+                    _uiEvent.trySend(CategoriesUiEvent.ShowSuccess(R.string.lrr_category_created))
+                    reload()
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (draft.target.profileId == com.lanraragi.reader.server.ServerSession.getActiveProfileId()) {
+                    editing.value = draft
+                    emitError(e)
+                }
+            } finally {
+                submitting = false
+            }
+        }
+    }
+
     /**
      * Updates an existing category on the server, then reloads the list.
      */

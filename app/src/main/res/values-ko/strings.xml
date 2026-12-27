@@ -1082,4 +1082,8 @@
     <string name="tags_conflict">충돌</string>
     <string name="tags_pending">시작 전</string>
     <string name="tags_invalid">편집 가능한 태그를 입력하세요</string>
+    <string name="dynamic_save">동적 카테고리로 저장</string>
+    <string name="dynamic_changed">서버가 변경되었습니다. 검색을 다시 여세요.</string>
+    <string name="dynamic_omitted">검색식만 저장됩니다. 카테고리, 정렬, 신규, 태그 없음, 그룹화, 완독 숨김은 제외됩니다.</string>
+    <string name="dynamic_required">검색식을 입력하세요</string>
 </resources>

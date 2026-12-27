@@ -1075,4 +1075,8 @@
     <string name="tags_conflict">ขัดแย้ง</string>
     <string name="tags_pending">ยังไม่เริ่ม</string>
     <string name="tags_invalid">ป้อนแท็กที่แก้ไขได้</string>
+    <string name="dynamic_save">บันทึกเป็นหมวดหมู่แบบไดนามิก</string>
+    <string name="dynamic_changed">เซิร์ฟเวอร์เปลี่ยนแล้ว โปรดเปิดการค้นหาใหม่</string>
+    <string name="dynamic_omitted">บันทึกเฉพาะคำค้น ไม่รวมหมวดหมู่ การเรียง ใหม่ ไม่มีแท็ก การจัดกลุ่ม และการซ่อนเล่มที่อ่านจบ</string>
+    <string name="dynamic_required">ป้อนคำค้น</string>
 </resources>

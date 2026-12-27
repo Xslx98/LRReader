@@ -1040,4 +1040,8 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="tags_conflict">Konflikt</string>
     <string name="tags_pending">Nicht gestartet</string>
     <string name="tags_invalid">Bearbeitbares Tag eingeben</string>
+    <string name="dynamic_save">Als dynamische Kategorie speichern</string>
+    <string name="dynamic_changed">Server gewechselt. Suche erneut öffnen.</string>
+    <string name="dynamic_omitted">Nur der Suchausdruck wird gespeichert. Kategorie, Sortierung, NEU, nur ohne Tags, Gruppierung und Ausblenden gelesener Bücher entfallen.</string>
+    <string name="dynamic_required">Suchausdruck eingeben</string>
 </resources>

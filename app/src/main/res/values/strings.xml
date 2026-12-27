@@ -1166,4 +1166,8 @@
     <string name="tags_conflict">Conflict</string>
     <string name="tags_pending">Not started</string>
     <string name="tags_invalid">Enter a valid, editable tag</string>
+    <string name="dynamic_save">Save as dynamic category</string>
+    <string name="dynamic_changed">Server changed. Reopen the search.</string>
+    <string name="dynamic_omitted">Only the search expression is saved. Category, sort order, NEW, untagged only, grouping and hiding finished books are omitted.</string>
+    <string name="dynamic_required">Enter a search expression</string>
 </resources>
