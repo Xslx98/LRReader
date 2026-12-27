@@ -39,7 +39,14 @@ internal class DownloadSizeCache(
         pointer.bytes = bytes
         pointer.modified = stamp
         pointer.measuredPath = dir.path
-        bytes.takeIf { repo.publishSize(pointer, target.owner, target.rootUri) }
+        try {
+            bytes.takeIf { repo.publishSize(pointer, target.owner, target.rootUri) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("DownloadSizeCache", "Failed to store directory measurement", e)
+            null
+        }
     }
 
     private companion object {
