@@ -14,6 +14,36 @@ import org.robolectric.annotation.Config
 @Config(sdk = [30], application = android.app.Application::class)
 class RoomMigrationV33V34Test {
     @Test
+    fun migrationFrom35KeepsProfilesAndScopesResetsToTheirOwner() {
+        val config = SupportSQLiteOpenHelper.Configuration.builder(ApplicationProvider.getApplicationContext())
+            .name(null)
+            .callback(object : SupportSQLiteOpenHelper.Callback(35) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE SERVER_PROFILES (ID INTEGER NOT NULL PRIMARY KEY, NAME TEXT)")
+                    db.execSQL("INSERT INTO SERVER_PROFILES VALUES (1,'Home'),(2,'Other')")
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build()
+        FrameworkSQLiteOpenHelperFactory().create(config).use { helper ->
+            val db = helper.writableDatabase
+            db.setForeignKeyConstraintsEnabled(true)
+            AppDatabase.MIGRATION_35_36.migrate(db)
+            db.execSQL("INSERT INTO BOOK_PREFERENCE VALUES (1,0,'b','f',1,1),(2,0,'b','f',1,2),(1,1,'b','f',0,3)")
+            db.execSQL("INSERT OR REPLACE INTO BOOK_PREFERENCE VALUES (2,0,'b','f',NULL,4)")
+            db.query("SELECT * FROM BOOK_PREFERENCE").use { assertEquals(3, it.count) }
+            db.execSQL("DELETE FROM SERVER_PROFILES WHERE ID=1")
+            db.query("SELECT NAME, value, edited FROM BOOK_PREFERENCE JOIN SERVER_PROFILES ON ID=profile").use {
+                assertEquals(1, it.count)
+                it.moveToFirst()
+                assertEquals("Other", it.getString(0))
+                assertEquals(true, it.isNull(1))
+                assertEquals(4L, it.getLong(2))
+            }
+        }
+    }
+
+    @Test
     fun migrationTo35PreservesPointersAndStartsWithUnknownSize() {
         val config = SupportSQLiteOpenHelper.Configuration.builder(ApplicationProvider.getApplicationContext())
             .name(null)
