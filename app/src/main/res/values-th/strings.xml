@@ -1102,8 +1102,8 @@
     <string name="queue_all">ดาวน์โหลดทั้งหมด</string>
     <string name="shelf_grid">ตาราง</string>
     <string name="shelf_local">ออฟไลน์เท่านั้น</string>
-    <string name="queue_drag">ลากเพื่อจัดลำดับ</string>
     <string name="queue_owner">เลือกหนังสือจากเซิร์ฟเวอร์ที่บันทึกไว้เพียงแห่งเดียว</string>
     <string name="queue_summary">ทั้งหมด %1$d · อ่านจบ %2$d · ออฟไลน์ %3$d</string>
     <string name="queue_result">เข้าคิว %1$d · ใช้ซ้ำ %2$d · ไม่พร้อม %3$d · ล้มเหลว %4$d</string>
+    <string name="queue_copy">คัดลอก</string>
 </resources>

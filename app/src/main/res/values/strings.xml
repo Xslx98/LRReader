@@ -1193,8 +1193,8 @@
     <string name="queue_all">Download all</string>
     <string name="shelf_grid">Grid</string>
     <string name="shelf_local">Offline only</string>
-    <string name="queue_drag">Drag to reorder</string>
     <string name="queue_owner">Choose books from one saved server</string>
     <string name="queue_summary">Books %1$d · Finished %2$d · Offline %3$d</string>
     <string name="queue_result">Queued %1$d · Reused %2$d · Unavailable %3$d · Failed %4$d</string>
+    <string name="queue_copy">Copy</string>
 </resources>

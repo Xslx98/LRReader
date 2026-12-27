@@ -1109,8 +1109,8 @@
     <string name="queue_all">모두 다운로드</string>
     <string name="shelf_grid">격자</string>
     <string name="shelf_local">오프라인만</string>
-    <string name="queue_drag">끌어서 순서 변경</string>
     <string name="queue_owner">저장된 서버 한 곳의 책을 선택하세요</string>
     <string name="queue_summary">전체 %1$d · 완독 %2$d · 오프라인 %3$d</string>
     <string name="queue_result">추가 %1$d · 재사용 %2$d · 사용 불가 %3$d · 실패 %4$d</string>
+    <string name="queue_copy">복사</string>
 </resources>

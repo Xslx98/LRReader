@@ -1165,8 +1165,8 @@ Cette action est irréversible.</string>
     <string name="queue_all">Tout télécharger</string>
     <string name="shelf_grid">Grille</string>
     <string name="shelf_local">Hors ligne uniquement</string>
-    <string name="queue_drag">Glisser pour trier</string>
     <string name="queue_owner">Choisissez un seul serveur enregistré</string>
     <string name="queue_summary">Livres %1$d · Lus %2$d · Hors ligne %3$d</string>
     <string name="queue_result">En file %1$d · Réutilisés %2$d · Indisponibles %3$d · Échecs %4$d</string>
+    <string name="queue_copy">Copier</string>
 </resources>

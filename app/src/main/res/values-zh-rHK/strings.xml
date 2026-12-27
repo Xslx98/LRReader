@@ -1118,8 +1118,8 @@
     <string name="queue_all">全部下載</string>
     <string name="shelf_grid">網格</string>
     <string name="shelf_local">僅離線可讀</string>
-    <string name="queue_drag">拖動排序</string>
     <string name="queue_owner">請選擇同一已儲存伺服器的書</string>
     <string name="queue_summary">共 %1$d 本 · 已讀完 %2$d · 離線 %3$d</string>
     <string name="queue_result">已加入 %1$d · 已重用 %2$d · 不可用 %3$d · 失敗 %4$d</string>
+    <string name="queue_copy">複製</string>
 </resources>

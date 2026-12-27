@@ -1067,8 +1067,8 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="queue_all">Alle herunterladen</string>
     <string name="shelf_grid">Raster</string>
     <string name="shelf_local">Nur offline</string>
-    <string name="queue_drag">Zum Sortieren ziehen</string>
     <string name="queue_owner">Bücher eines gespeicherten Servers wählen</string>
     <string name="queue_summary">Bücher %1$d · Gelesen %2$d · Offline %3$d</string>
     <string name="queue_result">Eingereiht %1$d · Lokal %2$d · Nicht verfügbar %3$d · Fehler %4$d</string>
+    <string name="queue_copy">Kopieren</string>
 </resources>

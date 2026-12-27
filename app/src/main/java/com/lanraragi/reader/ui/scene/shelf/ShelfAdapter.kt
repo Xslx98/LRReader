@@ -72,7 +72,7 @@ internal class ShelfAdapter(private val model: ShelfViewModel) : RecyclerView.Ad
         val title: TextView = view.findViewById(R.id.title)
         val info: TextView = view.findViewById(R.id.posted)
         val progress: ProgressBar = view.findViewById(R.id.shelf_progress)
-        val handle: TextView = view.findViewById(R.id.queue_drag)
+        val handle: View = view.findViewById(R.id.queue_drag)
     }
 
     override fun getItemCount() = rows.items.size
@@ -86,9 +86,13 @@ internal class ShelfAdapter(private val model: ShelfViewModel) : RecyclerView.Ad
             holder.cover.layoutParams.apply { width = ViewGroup.LayoutParams.MATCH_PARENT; height *= 2 }
             view.getChildAt(1).layoutParams.width = ViewGroup.LayoutParams.MATCH_PARENT
         }
-        holder.handle.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_DOWN && !model.selection.isActive) drag.startDrag(holder)
-            false
+        holder.handle.setOnTouchListener { handle, event ->
+            if (model.selection.isActive) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> drag.startDrag(holder)
+                MotionEvent.ACTION_UP -> handle.performClick()
+            }
+            true
         }
         holder.handle.setOnClickListener { move(holder) }
         return holder
@@ -101,7 +105,7 @@ internal class ShelfAdapter(private val model: ShelfViewModel) : RecyclerView.Ad
         val ctx = holder.itemView.context
         val input = android.widget.EditText(ctx).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText((pos + 1).toString())
+            setText(String.format(java.util.Locale.getDefault(), "%d", pos + 1))
             selectAll()
         }
         androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.lrr_sort_order_label).setView(input)

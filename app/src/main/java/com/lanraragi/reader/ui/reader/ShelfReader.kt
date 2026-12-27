@@ -25,7 +25,7 @@ internal class ShelfReader(
     private val owner: LifecycleOwner,
     private val fromReader: Boolean = false,
     private val io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
-    private val missing: (String) -> Unit = {},
+    private val availability: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     private val store get() = ServiceRegistry.dataModule.historyRepository.shelf
     private var busy = false
@@ -83,9 +83,10 @@ internal class ShelfReader(
         val intent = result.getOrNull()
         if (intent == null) {
             val gone = result.exceptionOrNull() is ShelfRoute.Missing
-            if (gone) missing(row.book)
+            availability(row.book, gone)
             unavailable(row, cursor, previous, skip, gone)
         } else {
+            availability(row.book, false)
             if (fromReader) activity.finish()
             activity.startActivity(intent)
         }

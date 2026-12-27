@@ -59,7 +59,7 @@ class ShelfScene : ToolbarScene() {
         val list = view.findViewById<EasyRecyclerView>(R.id.recycler_view)
         val adapter = ShelfAdapter(model)
         shelf = adapter
-        reader = ShelfReader(requireActivity(), viewLifecycleOwner) { model.missing.add(it) }
+        reader = ShelfReader(requireActivity(), viewLifecycleOwner, availability = model::availability)
         list.layoutManager = GridLayoutManager(view.context, 1)
         list.adapter = adapter
         list.selector = Ripples.rippleDrawable(!view.context.isLightTheme(), Color.TRANSPARENT.toDrawable())
@@ -154,7 +154,16 @@ class ShelfScene : ToolbarScene() {
     private fun filter(root: View) {
         val current = page ?: return
         val adapter = shelf ?: return
+        val list = root.findViewById<EasyRecyclerView>(R.id.recycler_view)
+        val manager = list.layoutManager as GridLayoutManager
+        val first = manager.findFirstVisibleItemPosition()
+        val anchor = adapter.rows.items.getOrNull(first)?.book
+        val top = manager.findViewByPosition(first)?.top ?: 0
         adapter.show(current)
+        if (anchor != null && first > 0) {
+            val pos = adapter.rows.items.indexOfFirst { it.book == anchor }
+            if (pos >= 0) manager.scrollToPositionWithOffset(pos, top)
+        }
         root.findViewById<View>(R.id.shelf_empty).isVisible = adapter.itemCount == 0
         val rows = current.rows
         root.findViewById<TextView>(R.id.shelf_summary).apply {
@@ -175,7 +184,7 @@ class ShelfScene : ToolbarScene() {
                 if (active) BatchBarAnimator.show(bar) else BatchBarAnimator.hide(bar)
                 bar.findViewById<View>(R.id.batch_download).isVisible = page?.queue != null
                 bar.findViewById<TextView>(R.id.batch_category).setText(
-                    if (page?.queue == null) R.string.queue_add else R.string.copy_tag,
+                    if (page?.queue == null) R.string.queue_add else R.string.queue_copy,
                 )
             },
             { n -> bar.findViewById<TextView>(R.id.batch_count).text = resources.getQuantityString(R.plurals.batch_selected_count, n, n) },
@@ -215,10 +224,7 @@ class ShelfScene : ToolbarScene() {
         val ids = current.state.queueIds() - queue
         val labels = ids.map { current.state.label(ctx, it) } + getString(R.string.queue_new)
         fun send(id: String?, name: String?) {
-            model.edit {
-                val target = id ?: create(it, requireNotNull(name))
-                transfer(it, queue, target, checked, move)
-            }
+            model.transfer(queue, id, name, checked, move)
         }
         AlertDialog.Builder(ctx).setTitle(R.string.queue_title).setItems(labels.toTypedArray()) { _, i ->
             if (i < ids.size) send(ids[i], null) else queueName(ctx, "") { send(null, it) }

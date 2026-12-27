@@ -30,14 +30,19 @@ import kotlinx.coroutines.withContext
 
 internal class ShelfViewModel @JvmOverloads constructor(
     saved: SavedStateHandle,
+    private val data: com.lanraragi.reader.module.IDataModule = ServiceRegistry.dataModule,
+    private val context: android.content.Context = ServiceRegistry.appModule.getContext(),
+    private val writes: com.lanraragi.reader.reading.ReadingHistoryService =
+        com.lanraragi.reader.reading.ReadingHistoryService.default,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val data get() = ServiceRegistry.dataModule
-    private val context get() = ServiceRegistry.appModule.getContext()
     private val store get() = data.historyRepository.shelf
-    val owner = ServerSession.getActiveProfileId()
+    val owner = data.profileLookupCache.activeServer.value?.id ?: 0L
     val selection = SelectionModel(saved, "shelf.$owner")
     val missing = mutableSetOf<String>()
+    fun availability(id: String, gone: Boolean) {
+        if (gone) missing.add(id) else missing.remove(id)
+    }
     class Page(val state: ShelfState, val queue: String?, val rows: ShelfRows)
     val page = MutableStateFlow<Page?>(null)
     val failed = MutableStateFlow(false)
@@ -54,7 +59,8 @@ internal class ShelfViewModel @JvmOverloads constructor(
         if (owner <= 0) return
         loading?.cancel()
         loading = viewModelScope.launch {
-            val updated = suspendRunCatching { withContext(io) { load() } }.getOrNull()
+            val updated = suspendRunCatching { withContext(io) { load() } }
+                .onFailure { android.util.Log.e("Shelf", "Failed to load shelf", it) }.getOrNull()
             if (owner != ServerSession.getActiveProfileId()) return@launch
             failed.value = updated == null
             if (updated != null) {
@@ -79,27 +85,34 @@ internal class ShelfViewModel @JvmOverloads constructor(
         val state = store.read(owner)
         val queue = selected?.takeIf(state::available) ?: selected?.let { ShelfStore.LATER }
         if (queue != null) lastQueue = queue
+        check(data.profileLookupCache.findById(owner) != null)
         prefs.edit().putString(owner.toString(), queue).putBoolean("grid.$owner", grid)
             .putString("queue.$owner", lastQueue).apply()
-        val rows = state.rows(queue, offline())
+        val rows = state.rows(queue, offline(state))
         rows.books.forEach { it.archive }
         return Page(state, queue, rows)
     }
 
-    private suspend fun offline(): Set<String> {
+    private suspend fun offline(state: ShelfState): Set<String> {
         val repo = data.downloadDbRepository
-        val ids = repo.getAllDownloadInfo().filter { it.serverProfileId == owner && it.state == DownloadState.FINISH }
-            .mapTo(hashSetOf()) { it.arcid }
-        for (group in repo.observeTankGroups().first()) {
-            if (group.serverProfileId != owner) continue
-            val members = TankGroupReconciler.decode(group.memberIdsJson)
-            if (members.isNotEmpty() && ids.containsAll(members)) ids.add(group.tankId)
+        val groups = repo.observeTankGroups().first().filter { it.serverProfileId == owner && it.tankId in state.books }
+            .associate { it.tankId to TankGroupReconciler.decode(it.memberIdsJson) }
+        val wanted = state.books.keys + groups.values.flatten()
+        val ids = hashSetOf<String>()
+        for (row in repo.downloadRowsForMembers(wanted)) {
+            if (row.downloadState != DownloadState.FINISH) continue
+            val expected = state.books[row.arcid]?.archive?.pagecount ?: 0
+            if (row.serverProfileId == owner ||
+                com.lanraragi.reader.download.LocalArchiveVerifier.canShare(row.arcid, row.serverProfileId, expected)
+            ) ids.add(row.arcid)
         }
+        for ((id, members) in groups) if (members.isNotEmpty() && ids.containsAll(members)) ids.add(id)
         return ids
     }
 
     fun select(queue: String?) {
         selection.exit()
+        missing.clear()
         selected = queue
         refresh()
     }
@@ -110,7 +123,7 @@ internal class ShelfViewModel @JvmOverloads constructor(
             failed.value = false
             suspendRunCatching {
                 check(profile > 0 && profile == ServerSession.getActiveProfileId())
-                store.action(profile)
+                writes.shelfWrite { action(profile) }
             }.onSuccess {
                 selection.exit()
                 refresh()
@@ -121,17 +134,35 @@ internal class ShelfViewModel @JvmOverloads constructor(
         }
     }
 
+    fun transfer(queue: String, id: String?, name: String?, checked: Set<String>, move: Boolean) {
+        edit { into(it, id, name, queue, checked, move, emptyList()) }
+    }
+
     fun createQueue(name: String) = edit { profile -> selected = create(profile, name) }
+
+    private fun removeMissing(queue: String, rows: ShelfRows) {
+        val flagged = rows.books.filter { it.book in missing }
+        viewModelScope.launch {
+            val confirmed = withContext(io) {
+                flagged.filter { row ->
+                    val check = suspendRunCatching { com.lanraragi.reader.reading.ShelfRoute.open(context, row, false) }
+                    check.exceptionOrNull() is com.lanraragi.reader.reading.ShelfRoute.Missing
+                }.mapTo(hashSetOf()) { it.book }
+            }
+            if (selected != queue) return@launch
+            missing.retainAll(confirmed)
+            if (confirmed.isNotEmpty()) edit { remove(it, queue, confirmed) } else refresh()
+        }
+    }
 
     fun clear(current: Page, action: Int) {
         val queue = current.queue ?: return
         when (action) {
             R.string.batch_delete -> edit { removeQueue(it, queue) }
             R.string.clear_all -> edit { clearQueue(it, queue) }
+            R.string.queue_missing -> removeMissing(queue, current.rows)
             else -> {
-                val ids = current.rows.books.filter {
-                    if (action == R.string.queue_clear_done) it.finished else it.book in missing
-                }.mapTo(hashSetOf()) { it.book }
+                val ids = current.rows.books.filter { it.finished }.mapTo(hashSetOf()) { it.book }
                 edit { remove(it, queue, ids) }
             }
         }

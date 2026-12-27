@@ -1038,8 +1038,8 @@
     <string name="queue_all">すべてダウンロード</string>
     <string name="shelf_grid">グリッド</string>
     <string name="shelf_local">オフラインのみ</string>
-    <string name="queue_drag">ドラッグして並べ替え</string>
     <string name="queue_owner">同じ登録済みサーバーの本を選んでください</string>
     <string name="queue_summary">合計 %1$d · 読了 %2$d · オフライン %3$d</string>
     <string name="queue_result">追加 %1$d · 再利用 %2$d · 利用不可 %3$d · 失敗 %4$d</string>
+    <string name="queue_copy">コピー</string>
 </resources>
