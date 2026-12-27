@@ -151,11 +151,20 @@ class ShelfStoreTest {
 
     @Test
     fun thousandActiveBooksSurviveBulkDismissalAndClearWithoutLosingQueueOrder() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val name = "shelf-stress.db"
+        context.deleteDatabase(name)
+        db.close()
+        db = AppDatabase.build(context, name)
+        db.miscDao().insertServerProfile(a)
+        shelf = ShelfStore(db)
         val books = List(1000) { book(it.toString()) }
         books.forEach { shelf.move(it, 2, shelf.tick()) }
         shelf.add(1, ShelfStore.LATER, books.reversed())
         assertEquals(1000, shelf.read(1).visible.size)
         shelf.dismiss(1, books.drop(10).map { it.arcid }.toSet())
+        db.close()
+        db = AppDatabase.build(context, name)
         val reopened = ShelfStore(db)
         assertEquals(books.take(10).map { it.arcid }.toSet(), reopened.read(1).visible.map { it.book }.toSet())
         reopened.clear(1)
