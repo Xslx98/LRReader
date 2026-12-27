@@ -2,7 +2,6 @@ package com.lanraragi.framework.lib.glgallery
 
 import android.graphics.Bitmap
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
-import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.framework.lib.image.PageFit
 import org.junit.After
@@ -21,7 +20,6 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.lang.reflect.Proxy
 
 /**
  * Two-page spreads stored sideways (plan-straighten-sideways-spreads-2026-12):
@@ -70,21 +68,6 @@ class GalleryProviderSidewaysTest {
         override fun onDataChanged(index: Int) = Unit
         override fun onPageSizesChanged() {
             sizesChanged++
-        }
-    }
-
-    /** GLRoot that keeps idle listeners until [runIdle], like a render thread that has not run yet. */
-    private class QueuedGlRoot {
-        val queued = mutableListOf<GLRoot.OnGLIdleListener>()
-        val root: GLRoot = Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
-            if (method.name == "addOnGLIdleListener") queued += args!![0] as GLRoot.OnGLIdleListener
-            null
-        } as GLRoot
-
-        fun runIdle() {
-            val now = queued.toList()
-            queued.clear()
-            now.forEach { it.onGLIdle(null, false) }
         }
     }
 

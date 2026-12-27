@@ -224,3 +224,18 @@ internal fun pageImage(width: Int, height: Int): Image {
     return Image.decode(BitmapDrawable(Resources.getSystem(), bitmap), hardware = false)
         ?: throw AssertionError("no image decoded")
 }
+
+/** GLRoot that keeps idle listeners until [runIdle], like a render thread that has not run yet. */
+internal class QueuedGlRoot {
+    val queued = mutableListOf<GLRoot.OnGLIdleListener>()
+    val root: GLRoot = Proxy.newProxyInstance(GLRoot::class.java.classLoader, arrayOf(GLRoot::class.java)) { _, method, args ->
+        if (method.name == "addOnGLIdleListener") queued += args!![0] as GLRoot.OnGLIdleListener
+        null
+    } as GLRoot
+
+    fun runIdle() {
+        val now = queued.toList()
+        queued.clear()
+        now.forEach { it.onGLIdle(null, false) }
+    }
+}
