@@ -104,7 +104,8 @@ internal class DetailActionHandler(
         popup.menuInflater.inflate(R.menu.scene_gallery_detail, popup.menu)
         popup.menu.add(R.string.queue_add).setOnMenuItemClickListener {
             viewModel.getEffectiveArchive()?.let {
-                com.lanraragi.reader.ui.scene.shelf.QueuePicker(context, lifecycleOwner).add(listOf(it))
+                val source = it.copy(serverProfileId = viewModel.getSourceProfileId())
+                com.lanraragi.reader.ui.scene.shelf.QueuePicker(context, lifecycleOwner).add(listOf(source))
             }
             true
         }

@@ -252,6 +252,22 @@ class BackupRoundTripTest {
     }
 
     @Test
+    fun deletedQueueCannotSmuggleOrphanedMembers() {
+        val home = seedSource()
+        runBlocking {
+            val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            val bad = BackupQueue(null, 50, 50, listOf("x"), mapOf("x" to 2L), emptyMap())
+            val invalid = BackupShelf(queues = mapOf(java.util.UUID.randomUUID().toString() to bad))
+            try {
+                importer().restore(backup.copy(shelves = mapOf(home to invalid)))
+                org.junit.Assert.fail()
+            } catch (_: IllegalArgumentException) {
+                assertTrue(target.miscDao().getAllServerProfiles().isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun malformedQueueRollsBackNewProfile() {
         val home = seedSource()
         runBlocking {

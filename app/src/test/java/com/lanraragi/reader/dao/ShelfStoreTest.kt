@@ -102,6 +102,36 @@ class ShelfStoreTest {
     }
 
     @Test
+    fun resettingADownloadKeepsMembershipButDropsBothResumeAnchors() = runTest {
+        val item = book("a")
+        shelf.add(1, ShelfStore.LATER, listOf(item))
+        val late = shelf.tick()
+        shelf.move(item, 8, late, 0.6f)
+        HistoryRepository(db.archiveLocalStateDao(), db).resetReadingProgress("a", 1)
+        shelf.move(item, 9, late)
+        val result = shelf.read(1)
+        assertTrue(result.visible.isEmpty())
+        assertEquals(-1, result.books.getValue("a").page)
+        assertNull(result.books.getValue("a").fraction)
+        assertEquals(listOf("a"), result.order(ShelfStore.LATER))
+        shelf.move(item, 1, shelf.tick())
+        assertEquals(1, shelf.read(1).visible.single().page)
+    }
+
+    @Test
+    fun creationAndTransferRollbackTogether() = runTest {
+        val item = book("a")
+        val trip = shelf.create(1, "Trip")
+        shelf.add(1, trip, listOf(item))
+        shelf.removeQueue(1, trip)
+        val result = runCatching {
+            shelf.into(1, null, "Work", trip, setOf(item.arcid), true, emptyList())
+        }
+        assertTrue(result.isFailure)
+        assertTrue(shelf.read(1).queues.values.none { it.name == "Work" })
+    }
+
+    @Test
     fun explicitHistoryRemovalDismissesOnlyTheMatchingShelfEntry() = runTest {
         val repo = HistoryRepository(db.archiveLocalStateDao(), db)
         val item = book("a")

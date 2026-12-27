@@ -78,8 +78,7 @@ internal suspend fun restoreShelf(db: AppDatabase, source: Long, profile: Long, 
     })
     val names = retainedNames(local, incoming)
     for ((id, remote) in incoming.queues.toSortedMap()) {
-        require(id == ShelfStore.LATER || java.util.UUID.fromString(id).toString() == id)
-        require(if (id == ShelfStore.LATER) remote.name == "" else remote.name == null || remote.name.isNotBlank())
+        remote.validate(id)
         val old = local.queues[id]
         val name = mergedName(old, remote, names)
         val queue = ReadingQueue(
@@ -90,6 +89,12 @@ internal suspend fun restoreShelf(db: AppDatabase, source: Long, profile: Long, 
         if (name == null) dao.dropItems(profile, id)
         else dao.putItems(mergeMembers(queue, local, remote, known))
     }
+}
+
+private fun BackupQueue.validate(id: String) {
+    require(id == ShelfStore.LATER || java.util.UUID.fromString(id).toString() == id)
+    require(if (id == ShelfStore.LATER) name == "" else name == null || name.isNotBlank())
+    if (name == null) require(order.isEmpty() && added.isEmpty() && removed.isEmpty())
 }
 
 private fun retainedNames(local: ShelfState, incoming: BackupShelf) =

@@ -39,7 +39,8 @@ internal class QueuePicker(private val context: Context, private val owner: Life
         val profile = items.firstOrNull()?.serverProfileId ?: return
         if (profile <= 0 || items.any { it.serverProfileId != profile }) return message(R.string.queue_owner)
         owner.lifecycleScope.launch {
-            val state = suspendRunCatching { store.read(profile) }.getOrNull()
+            val state = suspendRunCatching { store.read(profile) }
+                .onFailure { android.util.Log.e("QueuePicker", "Failed to read queues", it) }.getOrNull()
             val source = data.profileLookupCache.findById(profile)
             if (state == null || source == null) return@launch message(R.string.queue_owner)
             if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
@@ -56,8 +57,10 @@ internal class QueuePicker(private val context: Context, private val owner: Life
     private fun save(profile: Long, items: List<Archive>, queue: String?, name: String?, done: () -> Unit) {
         owner.lifecycleScope.launch {
             val ok = suspendRunCatching {
-                val id = queue ?: store.create(profile, requireNotNull(name))
-                store.add(profile, id, items)
+                com.lanraragi.reader.reading.ReadingHistoryService.default.shelfWrite {
+                    into(profile, queue, name, null, emptySet(), false, items)
+                }
+                true
             }.getOrDefault(false)
             message(if (ok) R.string.tank_op_done else R.string.download_state_failed)
             if (ok) done()

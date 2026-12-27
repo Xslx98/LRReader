@@ -65,6 +65,17 @@ internal class ShelfStore(private val db: AppDatabase) {
         }
     }
 
+    suspend fun reset(profile: Long, id: String) {
+        val at = tick()
+        db.withTransaction {
+            val old = dao.book(profile, id) ?: return@withTransaction
+            if (old.activity >= at) return@withTransaction
+            val item = old.archive.copy(progress = 0, lastreadtime = 0L)
+            dao.putBooks(listOf(ShelfBook(profile, id, item.toArchiveJson(), -1, null, at)))
+            if ((dao.hidden(profile, id) ?: 0) < at) dao.putHides(listOf(ShelfHide(profile, id, at)))
+        }
+    }
+
     suspend fun clear(profile: Long) = dismiss(profile, setOf(""))
 
     suspend fun dismiss(profile: Long, ids: Set<String>) {
@@ -147,6 +158,15 @@ internal class ShelfStore(private val db: AppDatabase) {
             dao.putQueues(listOf(ReadingQueue(profile, id, queue.name, queue.edited, at)))
             dao.putItems(updates)
         }
+    }
+
+    /** A new destination and its first members always commit together. */
+    suspend fun into(
+        profile: Long, target: String?, name: String?, from: String?, ids: Set<String>, move: Boolean, items: List<Archive>,
+    ) = db.withTransaction {
+        val to = target ?: create(profile, requireNotNull(name))
+        if (from != null) transfer(profile, from, to, ids, move)
+        else check(items.isNotEmpty() && add(profile, to, items))
     }
 
     suspend fun add(profile: Long, id: String, items: List<Archive>): Boolean = db.withTransaction {

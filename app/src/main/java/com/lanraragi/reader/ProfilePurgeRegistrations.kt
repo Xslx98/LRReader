@@ -34,6 +34,10 @@ object ProfilePurgeRegistrations {
             // Pending writes and per-server records keyed by base URL.
             ProfilePurgeListener { ArchiveProgressOutbox.dropServer(it.baseUrl) },
             // Local reading state keyed by profile id (audit 2026-10-06 C37).
+            ProfilePurgeListener {
+                app.getSharedPreferences("shelf", 0).edit().remove(it.id.toString())
+                    .remove("queue.${it.id}").remove("grid.${it.id}").apply()
+            },
             ProfilePurgeListener { TankProgress.removeProfile(app, it.id) },
             ProfilePurgeListener { LocalReadingProgress.removeProfile(app, it.id) },
             ProfilePurgeListener { ChapterStore.of(app).removeProfile(it.id) },

@@ -76,6 +76,9 @@ class ReadingHistoryService(
         ContinueReadingWidget.refreshSafely()
     }
 
+    internal suspend fun shelfWrite(action: suspend com.lanraragi.reader.dao.ShelfStore.() -> Unit) =
+        edit("Failed to update shelf") { it.shelf.action() }
+
     private suspend fun <T> edit(failure: String, block: suspend (HistoryRepository) -> T): T =
         (scope ?: ServiceRegistry.coroutineModule.ioScope).async {
             try {

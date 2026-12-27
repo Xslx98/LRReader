@@ -165,6 +165,7 @@ class HistoryRepository(
      * are skipped.
      */
     suspend fun resetReadingProgress(arcid: String, profileId: Long) {
+        shelf.reset(profileId, arcid)
         dao.patchArchiveJsonForProfile(arcid, profileId) { json ->
             decodeOrNull(json)?.copy(progress = 0, lastreadtime = 0L)?.toArchiveJson()
         }
