@@ -94,7 +94,20 @@ class ReaderPageCacheWarmDirSkipTest {
             ReaderPageCache.warmDir(context, arcid, dir, 0, owner).join()
             val replacement = requireNotNull(ReaderPageCache.consumeDecodedPage(arcid, 0))
             org.junit.Assert.assertEquals(com.lanraragi.framework.lib.image.PageFit.FIT_HEIGHT, replacement.readerFit)
-            replacement.recycle()
+            ReaderPageCache.storeDecodedSlotForTest(arcid, 0, replacement)
+            preferences.edit(com.lanraragi.reader.dao.BookKey(owner, false, arcid), mapOf("page_scaling" to width))
+            val release = CompletableDeferred<Unit>()
+            val previous = launch { release.await() }
+            ReaderPageCache.registerActiveWarmupForTest(arcid, previous)
+            val rewarm = ReaderPageCache.warmDir(context, arcid, dir, 0, owner)
+            launch { release.complete(Unit) }
+            val fit = com.lanraragi.framework.lib.image.PageFit.FIT_WIDTH
+            val sampling = com.lanraragi.framework.lib.image.ReaderSampling(fit, false)
+            val consumed = ReaderPageCache.consumeDecodedPage(arcid, 0, 5_000, sampling)
+            rewarm.join()
+            org.junit.Assert.assertEquals(fit, consumed?.readerFit)
+            consumed?.recycle()
+            Unit
         } finally {
             db.close()
         }

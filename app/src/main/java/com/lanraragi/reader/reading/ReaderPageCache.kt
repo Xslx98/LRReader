@@ -405,9 +405,10 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         arcid: String,
         pageIndex: Int,
         awaitInflightWarmMs: Long = 0L,
+        sampling: com.lanraragi.framework.lib.image.ReaderSampling? = null,
     ): Image? {
         // A slot already holding this page needs no wait for an in-flight warm.
-        if (awaitInflightWarmMs > 0L && !hasWarmSlot(arcid, pageIndex)) {
+        if (awaitInflightWarmMs > 0L && !hasWarmSlot(arcid, pageIndex, sampling)) {
             val warmJob = activeWarmups[arcid]
             if (warmJob != null && warmJob.isActive) {
                 Log.i(TAG, "[WARM] consume awaiting in-flight warm arcid=$arcid timeoutMs=$awaitInflightWarmMs")
