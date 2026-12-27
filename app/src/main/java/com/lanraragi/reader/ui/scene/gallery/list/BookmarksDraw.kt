@@ -62,7 +62,7 @@ class BookmarksDraw(
             listView.adapter = adapter
             listView.setOnItemLongClickListener { _, _, position, _ ->
                 val quick = list.getOrNull(position) ?: return@setOnItemLongClickListener false
-                scene.categoryEditor().offer(quick.name.orEmpty(), quick.keyword)
+                scene.categoryEditor().offer(quick.displayName, quick.keyword)
                 true
             }
             // Quick search click tag event listener
@@ -85,10 +85,6 @@ class BookmarksDraw(
 
             toolbar.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    R.id.action_dynamic -> {
-                        val filter = GalleryListLoader.searchInputsFor(scene.mUrlBuilder).filter
-                        scene.categoryEditor().offer("", filter)
-                    }
                     R.id.action_add -> {
                         if (GuideSettings.getQuickSearchTip()) {
                             scene.showQuickSearchTipDialog(list, adapter, listView, tip)

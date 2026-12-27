@@ -22,6 +22,16 @@ class LastReadSearchTest {
     @After
     fun tearDown() = ServerCapabilityCache.clear()
 
+    @Test
+    fun dynamicCategoryKeepsOnlySupportedLastReadQualifierWithNonEmptySearch() {
+        val url = "https://lastread.test"
+        assertEquals("foo", LastReadSearch.expression(url, "foo", "lastread"))
+        ServerCapabilityCache.setHasLastReadFilter(url)
+        assertEquals("lastread:>0,foo", LastReadSearch.expression(url, "foo", "lastread"))
+        assertEquals("foo", LastReadSearch.expression(url, "foo", "title"))
+        assertEquals(null, LastReadSearch.expression(url, null, "lastread"))
+    }
+
     private fun row(id: String, lastread: Long) = LRRArchive().apply {
         arcid = id
         lastreadtime = lastread

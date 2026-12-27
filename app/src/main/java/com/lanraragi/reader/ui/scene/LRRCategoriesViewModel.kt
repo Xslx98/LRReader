@@ -110,11 +110,12 @@ class LRRCategoriesViewModel(
     val editing = MutableStateFlow<Draft?>(null)
     private var submitting = false
 
-    fun offer(name: String, filter: String?) {
+    fun offer(name: String, filter: String?, sortBy: String? = null) {
         val server = com.lanraragi.reader.server.ServerSession.activeServer() ?: return
         val target = com.lanraragi.reader.server.ServerConnections.active() ?: return
         if (!submitting && target.profileId == server.id && target.baseUrl == server.url) {
-            editing.value = Draft(target, server.name, name, filter.orEmpty().trim())
+            val expression = com.lanraragi.reader.archive.LastReadSearch.expression(target.baseUrl, filter, sortBy)
+            editing.value = Draft(target, server.name, name, expression.orEmpty().trim())
         }
     }
 

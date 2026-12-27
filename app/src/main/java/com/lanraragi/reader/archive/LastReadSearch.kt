@@ -52,6 +52,11 @@ object LastReadSearch {
         return if (read.isEmpty() && unread.any { !isTankoubonId(it.arcid) }) filtered else plain
     }
 
+    internal fun expression(baseUrl: String, filter: String?, sortby: String?): String? =
+        if (!filter.isNullOrBlank() && sortby == SORT_LAST_READ && ServerCapabilityCache.hasLastReadFilter(baseUrl)) {
+            readOnly(filter)
+        } else filter
+
     /** First, so an unclosed quote in the user's text cannot swallow it. */
     private fun readOnly(filter: String?): String =
         if (filter.isNullOrBlank()) READ_ONLY else "$READ_ONLY,$filter"

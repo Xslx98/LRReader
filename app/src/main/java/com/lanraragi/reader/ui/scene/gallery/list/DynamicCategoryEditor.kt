@@ -88,7 +88,7 @@ internal fun GalleryListScene.renderSearchOverflow(chrome: SearchChrome) {
     overflow.setOnClickListener { anchor ->
         val menu = androidx.appcompat.widget.PopupMenu(anchor.context, anchor)
         menu.menu.add(R.string.dynamic_save).setOnMenuItemClickListener {
-            categoryEditor().offer("", filter)
+            categoryEditor().offer("", filter, searchLayout.sortBy)
             true
         }
         menu.show()

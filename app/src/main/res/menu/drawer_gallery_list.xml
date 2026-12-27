@@ -31,8 +31,4 @@
         android:title="@string/settings"
         app:showAsAction="ifRoom"/>
 
-    <item
-        android:id="@+id/action_dynamic"
-        android:title="@string/dynamic_save"
-        app:showAsAction="never"/>
 </menu>

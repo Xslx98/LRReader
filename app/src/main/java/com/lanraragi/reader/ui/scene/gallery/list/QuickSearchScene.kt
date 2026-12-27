@@ -184,7 +184,7 @@ class QuickSearchScene : ToolbarScene() {
             delete.setOnClickListener(this)
             label.setOnLongClickListener {
                 val quick = renderedList.getOrNull(bindingAdapterPosition) ?: return@setOnLongClickListener false
-                categoryEditor().offer(quick.name.orEmpty(), quick.keyword)
+                categoryEditor().offer(quick.displayName, quick.keyword)
                 true
             }
         }
