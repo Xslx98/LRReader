@@ -75,7 +75,9 @@ internal class BatchTagDialog(scene: BaseScene, refresh: () -> Unit) : DefaultLi
         val snapshot = model.snapshot
         val failed = snapshot.rows.size - snapshot.readable
         if (failed > 0) body.addView(TextView(context).apply {
-            text = context.getString(R.string.download_failure_with_reason, context.getString(R.string.download_state_failed), failed)
+            text = context.getString(
+                R.string.download_failure_with_reason, context.getString(R.string.download_state_failed), failed.toString(),
+            )
         })
         val counts = snapshot.counts.entries.sortedByDescending { it.value }.map { (tag, count) ->
             "$count/${snapshot.readable}   " + TagTranslationUtil.withOriginal(tag, translations)
