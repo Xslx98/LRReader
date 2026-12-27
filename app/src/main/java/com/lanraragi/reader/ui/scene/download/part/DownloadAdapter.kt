@@ -49,6 +49,7 @@ import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.ui.scene.TransitionNameFactory
 import com.lanraragi.reader.ui.scene.download.DownloadsScene
+import com.lanraragi.reader.ui.scene.download.boundRow
 import com.lanraragi.reader.ui.scene.gallery.detail.GalleryDetailScene
 import com.lanraragi.reader.ui.scene.gallery.list.EnterGalleryDetailTransaction
 import com.lanraragi.reader.ui.scene.gallery.list.bindRatingSlot
@@ -180,8 +181,7 @@ class DownloadAdapter(
         if (source || DownloadsScene.PAYLOAD_PROGRESS in payloads) {
             val list = mCallback.list ?: return
             val pos = mCallback.positionInList(position)
-            if (pos !in list.indices) return
-            val info = list[pos]
+            val info = list.boundRow(pos, holder.boundArcid) ?: return
             if (source) bindSourceBadge(holder, info)
             if (DownloadsScene.PAYLOAD_PROGRESS in payloads && (info.state == DownloadState.DOWNLOAD ||
                 info.state == DownloadState.WAIT)
@@ -200,11 +200,12 @@ class DownloadAdapter(
     }
 
     override fun onBindViewHolder(holder: DownloadHolder, position: Int) {
+        holder.boundArcid = null
         val list = mCallback.list ?: return
 
         try {
             val pos = mCallback.positionInList(position)
-            val info = list[pos]
+            val info = list.getOrNull(pos) ?: return
             val archive = info.toArchive()
 
             holder.thumb.load(
@@ -221,6 +222,7 @@ class DownloadAdapter(
             bindForState(holder, info)
 
             ViewCompat.setTransitionName(holder.thumb, TransitionNameFactory.getThumbTransitionName(info.arcid))
+            holder.boundArcid = info.arcid
         } catch (e: Exception) {
             Analytics.recordException(e)
         }
@@ -506,6 +508,7 @@ class DownloadAdapter(
     }
 
     override fun onViewRecycled(holder: DownloadHolder) {
+        holder.boundArcid = null
         cancelProgressGlide(holder)
         super.onViewRecycled(holder)
     }
@@ -621,6 +624,7 @@ class DownloadAdapter(
 
         /** Active glide toward the latest true bar value; cancelled on rebind/recycle. */
         var progressGlide: ObjectAnimator? = null
+        internal var boundArcid: String? = null
 
         init {
             // KNOWN-ISSUE (P2): click listeners remain active during multi-select mode
@@ -639,23 +643,19 @@ class DownloadAdapter(
             if (recyclerView == null || mCallback.isSelecting) {
                 return
             }
-            val list = mCallback.list ?: return
-            val size = list.size
             val index = recyclerView.getChildAdapterPosition(itemView)
-            if (index < 0 || index >= size) {
-                return
-            }
+            if (index < 0) return
+            val info = mCallback.list?.boundRow(mCallback.positionInList(index), boundArcid) ?: return
 
             // Tank cards: the thumb opens the whole-tank session, start
             // fills / restarts the tank, stop halts its members — all via
             // the scene, which expands the card into member rows. A TANK_
             // id must never reach the download service or scheduler.
-            if (isTankoubonId(list[mCallback.positionInList(index)].arcid)) {
-                val card = list[mCallback.positionInList(index)]
+            if (isTankoubonId(info.arcid)) {
                 when (v) {
-                    thumb -> mScene.openTankCard(card)
-                    start -> mScene.onTankCardStart(card)
-                    stop -> mScene.onTankCardStop(card)
+                    thumb -> mScene.openTankCard(info)
+                    start -> mScene.onTankCardStart(info)
+                    stop -> mScene.onTankCardStop(info)
                 }
                 return
             }
@@ -667,7 +667,7 @@ class DownloadAdapter(
                         args.putString(GalleryDetailScene.KEY_ACTION, GalleryDetailScene.ACTION_ARCHIVE)
                         args.putParcelable(
                             GalleryDetailScene.KEY_ARCHIVE,
-                            list[mCallback.positionInList(index)].toArchive(),
+                            info.toArchive(),
                         )
                         val announcer = Announcer(GalleryDetailScene::class.java).setArgs(args)
                         announcer.setTranHelper(EnterGalleryDetailTransaction(thumb))
@@ -676,7 +676,6 @@ class DownloadAdapter(
                 }
                 start -> {
                     mScene.requestNotificationPermissionForDownloads()
-                    val info = list[mCallback.positionInList(index)]
                     val intent = Intent(context, DownloadService::class.java)
                     intent.action = DownloadService.ACTION_START
                     intent.putExtra(DownloadService.KEY_ARCHIVE, info.toArchive())
@@ -684,7 +683,7 @@ class DownloadAdapter(
                 }
                 stop -> {
                     val downloadManager = mCallback.downloadManager
-                    downloadManager?.stopDownload(list[mCallback.positionInList(index)].arcid)
+                    downloadManager?.stopDownload(info.arcid)
                 }
             }
         }

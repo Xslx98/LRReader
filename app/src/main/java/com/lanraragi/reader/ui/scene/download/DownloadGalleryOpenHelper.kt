@@ -35,6 +35,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** A page offset can change between binding and a click, even when the index still fits. */
+internal fun List<DownloadInfo>.boundRow(index: Int, boundArcid: String?): DownloadInfo? =
+    getOrNull(index)?.takeIf { it.arcid == boundArcid }
+
 /**
  * Handles gallery item click + read-process update after returning from
  * [GalleryActivity]. Extracted from [DownloadsScene] (W16-1).
@@ -63,26 +67,22 @@ internal class DownloadGalleryOpenHelper(private val callback: Callback) {
     /**
      * Handles a gallery item click. Returns true if the click was consumed.
      */
-    fun onItemClick(position: Int): Boolean {
-        val activity = callback.activity2 ?: return false
-        if (callback.mRecyclerView == null) return false
-        val context = callback.ehContext ?: return false
-
-        if (callback.selection?.toggleChecked(position) == true) return true
-
+    fun onItemClick(position: Int, boundArcid: String): Boolean {
+        val activity = callback.activity2?.takeIf {
+            callback.mRecyclerView != null && callback.ehContext != null && position >= 0
+        } ?: return false
         val list = callback.mList ?: return false
-        if (position < 0 || position >= list.size) {
-            return false
+        val index = callback.positionInList(position)
+        val downloadInfo = list.boundRow(index, boundArcid) ?: return false
+        when {
+            callback.selection?.toggleChecked(position) == true -> Unit
+            isTankoubonId(downloadInfo.arcid) -> callback.openTankCard(downloadInfo)
+            else -> openArchive(activity, list, index, downloadInfo)
         }
+        return true
+    }
 
-        val downloadInfo = list[callback.positionInList(position)]
-
-        // Tank cards open the whole-tank composite session (offline-capable).
-        if (isTankoubonId(downloadInfo.arcid)) {
-            callback.openTankCard(downloadInfo)
-            return true
-        }
-
+    private fun openArchive(activity: android.app.Activity, list: List<DownloadInfo>, index: Int, downloadInfo: DownloadInfo) {
         // Use GalleryOpenHelper to prefer local files over server
         // buildReadIntent is suspend (resolves download dir from DB).
         // toArchive() zeroes pagecount, so pass the download's own state as
@@ -90,7 +90,7 @@ internal class DownloadGalleryOpenHelper(private val callback: Callback) {
         // complete local copy — a paused/failed/in-progress one streams.
         val archive = downloadInfo.toArchive()
         val knownComplete = downloadInfo.state == DownloadState.FINISH
-        publishDownloadsContext(list, callback.positionInList(position), archive)
+        publishDownloadsContext(list, index, archive)
         callback.viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val readIntent = withContext(Dispatchers.IO) {
@@ -99,11 +99,12 @@ internal class DownloadGalleryOpenHelper(private val callback: Callback) {
                     )
                 }
                 callback.launchGallery(readIntent)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to build read intent", e)
             }
         }
-        return true
     }
 
     /**

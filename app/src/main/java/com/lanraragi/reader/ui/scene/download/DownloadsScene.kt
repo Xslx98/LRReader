@@ -471,11 +471,19 @@ class DownloadsScene : ToolbarScene(),
 
     override fun onItemClick(parent: EasyRecyclerView, view: View, position: Int, id: Long): Boolean {
         if (activity2 == null || !::mRecyclerView.isInitialized) return false
-        return mGalleryOpenHelper?.onItemClick(position) ?: false
+        val bound = boundRowId(parent, view, position) ?: return false
+        return mGalleryOpenHelper?.onItemClick(position, bound) ?: false
     }
 
-    override fun onItemLongClick(parent: EasyRecyclerView, view: View, position: Int, id: Long): Boolean =
-        mSelectionHelper?.onItemLongClick(position) ?: false
+    override fun onItemLongClick(parent: EasyRecyclerView, view: View, position: Int, id: Long): Boolean {
+        val bound = boundRowId(parent, view, position) ?: return false
+        return bound == keyAt(position) && mSelectionHelper?.onItemLongClick(position) == true
+    }
+
+    private fun boundRowId(parent: EasyRecyclerView, view: View, position: Int): String? {
+        if (position < 0 || view.parent !== parent || parent.getChildAdapterPosition(view) != position) return null
+        return (parent.getChildViewHolder(view) as? DownloadAdapter.DownloadHolder)?.boundArcid
+    }
 
     @SuppressLint("RtlHardcoded")
     override fun onExpand(expanded: Boolean) {
