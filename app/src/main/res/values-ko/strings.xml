@@ -1064,4 +1064,8 @@
     <string name="inspect_ambiguous">중복 페이지 번호</string>
     <string name="inspect_good">문제없음</string>
     <string name="inspect_denied">검사가 일시정지되었습니다. 다운로드에서 재개하세요.</string>
+    <string name="inspect_repair">페이지 복구</string>
+    <string name="inspect_confirm">누락되거나 손상된 페이지만 다시 받을까요? 원래 순서를 모르면 교체하지 않습니다.</string>
+    <string name="inspect_repaired">복구 완료</string>
+    <string name="inspect_repair_failed">복구 미완료. 출처와 저장 공간을 확인하세요.</string>
 </resources>

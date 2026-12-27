@@ -656,6 +656,14 @@ class LRRDownloadWorker(
         return resumed
     }
 
+    /** Same streaming, HTTP and size rules as a download. Only a private staging file may be written. */
+    internal fun stageRepair(baseUrl: String, path: String, staged: File) {
+        require(staged.name.startsWith("lrr-repair-") && staged.extension == "tmp")
+        DurablePageWrite.Production.checkRoom(requireNotNull(staged.parentFile))
+        serverUrl = baseUrl
+        downloadPage(env.pageClient, path, staged, 0, 1)
+    }
+
     @Throws(IOException::class)
     private fun downloadPage(
         client: OkHttpClient,
@@ -773,7 +781,7 @@ class LRRDownloadWorker(
             }
 
             // Atomic rename
-            if (!tmpFile.renameTo(outFile)) {
+            if (!VerifiedReplacement.publish(tmpFile, outFile)) {
                 tmpFile.delete()
                 if (!outFile.exists() || outFile.length() < ImageMagic.MIN_IMAGE_SIZE) {
                     throw IOException("Failed to rename temp file")

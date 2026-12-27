@@ -301,7 +301,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     private fun commitTemp(tmpFile: File, cacheFile: File, contentLength: Long, totalRead: Long) {
         val problem = pageProblem(tmpFile, contentLength, totalRead)
         if (problem != null) throw IOException(problem)
-        if (!tmpFile.renameTo(cacheFile)) {
+        if (!com.lanraragi.reader.download.VerifiedReplacement.publish(tmpFile, cacheFile)) {
             tmpFile.delete()
             if (!LocalPage.probe(cacheFile)) {
                 throw IOException("Failed to rename temp file")

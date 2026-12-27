@@ -101,6 +101,8 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 ### Downloads and offline reading
 
+- **Check downloads** scans all or selected books, including individual members of a tankoubon. Quick checks page numbers and file headers. Deep also tries decoding. Resume interrupted checks from the Downloads menu. Open the latest results to confirm repairs of missing or damaged pages. Older downloads without a record of the original page order can be checked, but cannot be safely repaired in place.
+
 - **Download cleanup** lets you review individual folders in Download settings. Unverified folders start unchecked. Folders with unreadable markers are skipped. Ownership is checked again before deletion.
 
 - **Offline downloads**: whole archives download in the background and resume where they left off. After a network drop the app waits for the connection to come back and carries on, without holding a wake lock while it waits. Failure reasons show on the card and in the notification; the whole queue pauses when storage runs out; and downloads step aside while you're reading.

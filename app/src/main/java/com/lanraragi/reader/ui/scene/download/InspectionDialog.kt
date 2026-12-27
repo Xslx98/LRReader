@@ -83,6 +83,11 @@ internal class InspectionDialog(
         val text = buildString {
             appendLine(DateFormat.getDateTimeInstance().format(Date(report.time)))
             appendLine(context.getString(if (report.deep) R.string.inspect_deep else R.string.inspect_quick))
+            when (report.repair) {
+                "done" -> appendLine(context.getString(R.string.inspect_repaired))
+                "identity" -> appendLine(context.getString(R.string.inspect_identity))
+                "failed" -> appendLine(context.getString(R.string.inspect_repair_failed))
+            }
             if (report.issues.isEmpty()) appendLine(context.getString(R.string.inspect_good))
             for ((damage, entries) in report.issues.entries.groupBy { it.value }) {
                 if (!damage.repairable) append(context.getString(R.string.inspect_unverified)).append(" · ")
@@ -91,8 +96,20 @@ internal class InspectionDialog(
                 appendLine()
             }
         }
-        AlertDialog.Builder(context).setTitle(title).setMessage(text)
-            .setPositiveButton(android.R.string.ok, null).show()
+        val dialog = AlertDialog.Builder(context).setTitle(title).setMessage(text)
+        if (report.issues.values.any { it.repairable }) {
+            dialog.setNeutralButton(R.string.inspect_repair) { _, _ ->
+                AlertDialog.Builder(context).setTitle(title).setMessage(R.string.inspect_confirm)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.inspect_repair) { _, _ ->
+                        launch {
+                            permission()
+                            if (!service.repair(report)) denied()
+                        }
+                    }.show()
+            }
+        }
+        dialog.setPositiveButton(android.R.string.ok, null).show()
     }
 
     private fun reason(issue: Damage) = when (issue) {

@@ -45,6 +45,18 @@ internal class InspectionController(private val app: Context) {
         return resume()
     }
 
+    suspend fun repair(report: InspectionReport): Boolean {
+        val ready = withContext(io) {
+            val pointer = db.sizePointer(report.target.id) ?: return@withContext false
+            if (pointer.generation.toString() != report.target.generation) return@withContext false
+            if (journal.plan() != null || journal.report(report.target) != report) return@withContext false
+            journal.begin(listOf(report.target), report.deep, repair = true)
+            true
+        }
+        kotlin.coroutines.coroutineContext.ensureActive()
+        return ready && resume()
+    }
+
     fun resume(): Boolean = try {
         app.startForegroundService(Intent(app, InspectionService::class.java)) != null
     } catch (e: RuntimeException) {
@@ -67,13 +79,36 @@ internal class InspectionController(private val app: Context) {
                 journal.runRemaining { plan ->
                     progress.value = plan
                     notify(plan)
-                    inspect(requireNotNull(plan.current), plan.deep)
+                    val target = requireNotNull(plan.current)
+                    if (plan.repair) repairBook(target, plan.deep) else inspect(target, plan.deep)
                 }
             }
         } finally {
             job = null
             progress.value = null
         }
+    }
+
+    private suspend fun repairBook(target: InspectionTarget, deep: Boolean): InspectionReport {
+        val current = inspect(target, deep)
+        val prior = journal.report(target) ?: return current.copy(repair = "identity")
+        val result = try {
+            InspectionRepair(prior).run(current.issues)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Inspection", "Repair interrupted", e)
+            "failed"
+        }
+        val checked = inspect(target, deep)
+        if (result != "done") return checked.copy(repair = result)
+        val updated = DownloadDirs.withStableOwnership {
+            val pointer = db.sizePointer(target.id)
+            if (pointer?.generation?.toString() != target.generation) return@withStableOwnership null
+            db.invalidateSize(target.id)
+            db.sizePointer(target.id)?.generation?.toString()
+        }
+        return checked.copy(repair = if (updated == null) "identity" else result, updated = updated)
     }
 
     private suspend fun inspect(target: InspectionTarget, deep: Boolean): InspectionReport {

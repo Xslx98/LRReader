@@ -1080,4 +1080,8 @@
     <string name="inspect_ambiguous">页码重复</string>
     <string name="inspect_good">未发现问题</string>
     <string name="inspect_denied">检查已暂停，请从下载页继续。</string>
+    <string name="inspect_repair">修复页面</string>
+    <string name="inspect_confirm">仅重新下载并替换已确认缺失或损坏的页面？无法核实原始顺序时不会替换。</string>
+    <string name="inspect_repaired">修复完成</string>
+    <string name="inspect_repair_failed">修复未完成，请检查来源和可用空间。</string>
 </resources>

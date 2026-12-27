@@ -1057,4 +1057,8 @@
     <string name="inspect_ambiguous">เลขหน้าซ้ำ</string>
     <string name="inspect_good">ไม่พบปัญหา</string>
     <string name="inspect_denied">หยุดตรวจสอบชั่วคราว ดำเนินการต่อจากหน้าดาวน์โหลด</string>
+    <string name="inspect_repair">ซ่อมแซมหน้า</string>
+    <string name="inspect_confirm">ดาวน์โหลดและแทนที่เฉพาะหน้าที่สูญหายหรือเสียหายหรือไม่ หากไม่ทราบลำดับเดิมจะไม่แทนที่</string>
+    <string name="inspect_repaired">ซ่อมแซมเสร็จแล้ว</string>
+    <string name="inspect_repair_failed">ซ่อมแซมไม่เสร็จ โปรดตรวจสอบแหล่งที่มาและพื้นที่ว่าง</string>
 </resources>

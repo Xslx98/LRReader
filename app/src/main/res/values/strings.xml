@@ -1148,4 +1148,8 @@
     <string name="inspect_ambiguous">Duplicate page numbers</string>
     <string name="inspect_good">No problems found</string>
     <string name="inspect_denied">Check paused. Resume from Downloads.</string>
+    <string name="inspect_repair">Repair pages</string>
+    <string name="inspect_confirm">Download and replace only confirmed missing or damaged pages? If the original order is unknown, no pages will be replaced.</string>
+    <string name="inspect_repaired">Repair finished</string>
+    <string name="inspect_repair_failed">Repair incomplete. Check the source and free space.</string>
 </resources>

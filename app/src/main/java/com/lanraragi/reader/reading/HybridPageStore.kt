@@ -134,7 +134,7 @@ internal class HybridPageStore(
                     policy?.sync(output)
                 }
             }
-            if (tmp.renameTo(target)) {
+            if (com.lanraragi.reader.download.VerifiedReplacement.publish(tmp, target)) {
                 warm.delete()
                 if (BuildConfig.DEBUG) Log.d(TAG, "Adopted warm-cached page $index into download dir")
                 true

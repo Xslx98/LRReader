@@ -993,4 +993,8 @@
     <string name="inspect_ambiguous">ページ番号の重複</string>
     <string name="inspect_good">問題なし</string>
     <string name="inspect_denied">検査を一時停止しました。ダウンロードから再開してください。</string>
+    <string name="inspect_repair">ページを修復</string>
+    <string name="inspect_confirm">欠落または破損を確認したページだけを再取得しますか？元の順序が不明な場合は置き換えません。</string>
+    <string name="inspect_repaired">修復完了</string>
+    <string name="inspect_repair_failed">修復未完了。配信元と空き容量を確認してください。</string>
 </resources>
