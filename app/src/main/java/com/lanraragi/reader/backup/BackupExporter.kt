@@ -145,6 +145,9 @@ class BackupExporter(
             downloadLabels = db.downloadDao().getAllDownloadLabels().mapNotNull { l ->
                 l.label?.let { BackupLabel(it, l.time) }
             },
+            bookFields = db.miscDao().allBookFields().map {
+                BackupBookField(it.profile, it.tank, it.book, it.field, it.value, it.edited)
+            },
             tankGroups = db.tankDownloadGroupDao().getAll().map {
                 BackupTankGroup(it.tankId, it.serverProfileId, it.name, it.memberIdsJson, it.createdTime)
             },

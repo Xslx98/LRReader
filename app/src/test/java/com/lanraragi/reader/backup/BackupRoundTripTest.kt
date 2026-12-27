@@ -109,6 +109,62 @@ class BackupRoundTripTest {
     )
 
     @Test
+    fun independentLayoutEditsAndResetsSurviveRemapAndRepeatRestore() {
+        val home = seedSource()
+        val key = com.lanraragi.reader.dao.BookKey(home, false, "same")
+        val src = com.lanraragi.reader.dao.BookPreferences(source.miscDao())
+        val dst = com.lanraragi.reader.dao.BookPreferences(target.miscDao())
+        val field = "reading_direction"
+        val scale = "page_scaling"
+        runBlocking {
+            target.miscDao().insertServerProfile(ServerProfile(name = "Other", url = "https://other.test"))
+            assertTrue(src.edit(key, mapOf(field to 0, scale to 2), 10))
+            assertTrue(src.edit(key.copy(tank = true), mapOf(field to 1), 10))
+            assertEquals(mapOf(field to 0, scale to 2), src.read(key))
+        }
+        val initial = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking {
+            importer().restore(initial)
+            val profile = target.miscDao().getAllServerProfiles().single { it.name == "Home" }
+            val local = key.copy(profile = profile.id)
+            assertTrue(dst.read(key).isEmpty())
+            assertEquals(mapOf(field to 1), dst.read(local.copy(tank = true)))
+            assertEquals(src.read(key), dst.read(local))
+            assertTrue(dst.edit(local, mapOf(scale to 0, field to 2), 11))
+            assertTrue(src.edit(key, mapOf(field to null), 10))
+            val reset = BackupExporter(source, srcSettings, srcProgress).collect()
+            repeat(2) {
+                importer().restore(reset)
+                importer().restore(initial)
+                importer().restore(initial.copy(version = 1))
+                assertEquals(mapOf(scale to 0), dst.read(local))
+            }
+            assertTrue(dst.edit(local, mapOf(field to 1), 10))
+            importer().restore(reset)
+            assertEquals(mapOf(field to 1, scale to 0), dst.read(local))
+            target.miscDao().deleteServerProfile(profile)
+            assertTrue(dst.read(local).isEmpty())
+            assertFalse(dst.edit(local, mapOf(field to 1), 13))
+            assertTrue(target.miscDao().allBookFields().isEmpty())
+        }
+    }
+
+    @Test
+    fun invalidBookValuesRejectTheWholeRestoreBeforeProfileCreation() {
+        val home = seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking {
+            val invalid = BackupBookField(home, false, "same", "reading_direction", 999, 100)
+            try {
+                importer().restore(backup.copy(bookFields = listOf(invalid)))
+                org.junit.Assert.fail()
+            } catch (_: IllegalArgumentException) {
+                assertTrue(target.miscDao().getAllServerProfiles().isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun firstRestoreKeepsTwoGroupsSharingOneVerifiedDownload() = assertSharedRestore(false)
 
     @Test

@@ -171,7 +171,7 @@ The debug APK lands in `app/build/outputs/apk/appRelease/debug/`. A signed relea
 | **Language** | Kotlin (all app code, including the reader's GL rendering framework) |
 | **Network** | OkHttp 4.12 + Kotlin coroutines |
 | **Serialization** | kotlinx-serialization (all JSON) |
-| **Database** | Room 2.8 + KSP (schema v35, composite keys for per-server state) |
+| **Database** | Room 2.8 + KSP (schema v36, composite keys for per-server state) |
 | **Image loading** | Coil 3 for covers and thumbnails; reader pages use the platform ImageDecoder with target-size sampling, plus a tiny JNI helper |
 | **Security** | Android Keystore + AES-GCM (API keys, pattern lock) |
 | **Build** | Gradle + R8 |
@@ -186,7 +186,7 @@ LRReader/
 │   ├── java/com/lanraragi/reader/      # App code (Kotlin)
 │   │   ├── client/api/                 # LANraragi REST client (LRRArchiveApi, LRRTankoubonApi, …)
 │   │   ├── server/                     # Server profiles, connection choice, auth and cleartext interceptors
-│   │   ├── dao/                        # Room database (AppDatabase.kt, schema v35)
+│   │   ├── dao/                        # Room database (AppDatabase.kt, schema v36)
 │   │   ├── domain/                     # Domain models (Archive, …)
 │   │   ├── download/                   # Download subsystem (DownloadManager facade, worker)
 │   │   ├── reading/                    # Reader page sources (streaming / local folder / hybrid / tankoubon)

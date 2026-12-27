@@ -9,6 +9,26 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface MiscRoomDao {
 
+    @Query("SELECT * FROM BOOK_PREFERENCE WHERE profile=:profile AND tank=:tank AND book=:book")
+    suspend fun bookFields(profile: Long, tank: Boolean, book: String): List<BookField>
+
+    @Query("SELECT * FROM BOOK_PREFERENCE")
+    suspend fun allBookFields(): List<BookField>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putBookFields(rows: List<BookField>)
+
+    @Transaction
+    suspend fun editBook(key: BookKey, changes: Map<String, Int?>, now: Long): Boolean {
+        if (findProfileById(key.profile) == null) return false
+        val prior = bookFields(key.profile, key.tank, key.book).associateBy { it.field }
+        putBookFields(changes.map { (name, value) ->
+            val edited = maxOf(now, (prior[name]?.edited ?: -1L) + 1)
+            BookField(key.profile, key.tank, key.book, name, value, edited).also { it.validate() }
+        })
+        return true
+    }
+
     // --- SERVER_PROFILES ---
 
     @Query("SELECT * FROM SERVER_PROFILES ORDER BY NAME ASC")

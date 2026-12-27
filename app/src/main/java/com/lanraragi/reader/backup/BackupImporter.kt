@@ -58,6 +58,21 @@ class BackupImporter(
     suspend fun restore(backup: LrrBackup): Result =
         com.lanraragi.reader.download.DownloadDirs.withStableOwnership { restoreLocked(backup) }
 
+    private suspend fun restoreBookFields(fields: List<BackupBookField>, profiles: Map<Long, Long>) {
+        val dao = db.miscDao()
+        val local = dao.allBookFields().associateBy {
+            com.lanraragi.reader.dao.BookKey(it.profile, it.tank, it.book) to it.field
+        }.toMutableMap()
+        val changes = fields.mapNotNull { row ->
+            val profile = requireNotNull(profiles[row.profile])
+            val incoming = com.lanraragi.reader.dao.BookField(profile, row.tank, row.book, row.field, row.value, row.edited)
+            incoming.validate()
+            val key = com.lanraragi.reader.dao.BookKey(profile, row.tank, row.book) to row.field
+            if (incoming.supersedes(local[key])) incoming.also { local[key] = it } else null
+        }
+        dao.putBookFields(changes)
+    }
+
     private suspend fun restoreLocked(backup: LrrBackup): Result {
         // Disk scan first, outside the transaction.
         val roots = listOfNotNull(currentRootUri()) + backup.archives.mapNotNull { it.downloadRootUri }
@@ -68,6 +83,7 @@ class BackupImporter(
             val (profileIds, addedIds) = restoreProfiles(backup.profiles)
             val ids = withLegacyRows(profileIds, backup.profiles)
             val archives = restoreArchives(backup.archives, ids, onDisk, relinkedIds)
+            if (backup.version >= 2 && backup.bookFields.isNotEmpty()) restoreBookFields(backup.bookFields, profileIds)
             restoreLabels(backup.downloadLabels)
             restoreTankGroups(backup.tankGroups, ids, reusable.localOwners(ids))
             restoreQuickSearches(backup.quickSearches)

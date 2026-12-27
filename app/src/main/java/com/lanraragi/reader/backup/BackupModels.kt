@@ -17,6 +17,7 @@ data class LrrBackup(
     val profiles: List<BackupProfile> = emptyList(),
     val archives: List<BackupArchive> = emptyList(),
     val downloadLabels: List<BackupLabel> = emptyList(),
+    val bookFields: List<BackupBookField> = emptyList(),
     val tankGroups: List<BackupTankGroup> = emptyList(),
     val quickSearches: List<BackupQuickSearch> = emptyList(),
     val searchHistory: List<BackupSearchHistory> = emptyList(),
@@ -103,3 +104,9 @@ data class BackupReadingProgress(val arcid: String, val page: Int, val savedAt: 
 /** A whitelisted default-prefs value; [type] is one of [BackupSettings.TYPES]. */
 @Serializable
 data class BackupSetting(val key: String, val type: String, val value: String)
+
+@Serializable
+data class BackupBookField(
+    val profile: Long, val tank: Boolean, val book: String, val field: String,
+    val value: Int?, val edited: Long,
+)
