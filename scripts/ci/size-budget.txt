@@ -103,12 +103,17 @@
 # (3917344 -> 3925536). main had 220 B of dex headroom left; the local arm64
 # release with the four batches measures 3976564 vs the 3976104 limit. Only
 # dex moves.
+# 2026-12-27 (2.11 R2, owner-approved measured increments). Local arm64
+# vs R1: scoped previews, local inspection and verified repair increase dex
+# 3960028 -> 4019404 and refs 26627 -> 26899 after trimming the checkpoint
+# serializer (-1284 B, -7 refs). Raise only exhausted metrics by 36 KiB and
+# 56 refs. APK 5496029, download 2642538, res 1352015 and lib 6296 fit.
 tolerance.percent 1.5
 apk.file        5443304
 apk.download    2605152
-dex             3925536
+dex             3962400
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   26456
+dex.method_refs   26512
