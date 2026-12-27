@@ -63,10 +63,11 @@ class BackupImporter(
         val roots = listOfNotNull(currentRootUri()) + backup.archives.mapNotNull { it.downloadRootUri }
         val onDisk = relinker.index(roots)
         val reusable = verifiedCopies(backup, onDisk)
+        val relinkedIds = mutableMapOf<String, Long>()
         val (result, ids, addedIds) = db.withTransaction {
             val (profileIds, addedIds) = restoreProfiles(backup.profiles)
             val ids = withLegacyRows(profileIds, backup.profiles)
-            val archives = restoreArchives(backup.archives, ids, onDisk)
+            val archives = restoreArchives(backup.archives, ids, onDisk, relinkedIds)
             restoreLabels(backup.downloadLabels)
             restoreTankGroups(backup.tankGroups, ids, reusable.localOwners(ids))
             restoreQuickSearches(backup.quickSearches)
@@ -83,18 +84,24 @@ class BackupImporter(
         // Entries from backups made before progress was kept per server belong to its active one.
         val legacyOwner = backup.profiles.firstOrNull { it.isActive }?.id?.let { ids[it] }
         return try {
-            for ((id, source) in reusable.imported) {
-                val owner = ids[source] ?: continue
-                if (owner != source && db.archiveLocalStateDao().getDownloadProfileIdByArcid(id) == owner) {
-                    relinker.remapVerified(onDisk.getValue(id), id, source, owner)
-                }
-            }
+            remapMarkers(backup, ids, onDisk, relinkedIds)
             mergeReadingProgress(backup.readingProgress, ids, legacyOwner)
             result.copy(settingsApplied = BackupSettings.apply(settings, backup.settings))
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-            // Neither call suspends, so this is never a cancellation. An
+            // All post-commit work is synchronous. An
             // Error counts too: the rows are committed whatever went wrong.
             throw CommittedRestoreException(result, e)
+        }
+    }
+
+    private fun remapMarkers(
+        backup: LrrBackup, ids: Map<Long, Long>, onDisk: Map<String, Relink>, relinked: Map<String, Long>,
+    ) {
+        for (row in backup.archives) {
+            val owner = ids[row.profileId] ?: continue
+            if (owner != row.profileId && relinked[row.arcid] == owner &&
+                row.downloadState == com.lanraragi.reader.dao.DownloadState.FINISH.code
+            ) relinker.remapVerified(onDisk.getValue(row.arcid), row.arcid, row.profileId, owner)
         }
     }
 
@@ -145,6 +152,7 @@ class BackupImporter(
         rows: List<BackupArchive>,
         ids: Map<Long, Long>,
         onDisk: Map<String, Relink>,
+        relinkedIds: MutableMap<String, Long>,
     ): Result {
         val archives = db.archiveLocalStateDao()
         var restored = 0
@@ -162,6 +170,7 @@ class BackupImporter(
             }
             if (!localDownload && row.downloadState != null) {
                 if (merged?.downloadState != null && relink != null) {
+                    relinkedIds[row.arcid] = row.profileId
                     relinked++
                     db.downloadDao().insertDirname(DownloadDirname().apply { arcid = row.arcid; dirname = relink.dirname })
                 } else {

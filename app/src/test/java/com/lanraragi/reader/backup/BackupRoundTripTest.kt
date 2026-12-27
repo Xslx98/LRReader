@@ -114,18 +114,21 @@ class BackupRoundTripTest {
     @Test
     fun firstRestoreRemapsVerifiedSharedCopyWithItsProfile() = assertSharedRestore(true)
 
-    private fun assertSharedRestore(remap: Boolean) {
+    @Test
+    fun firstRestoreRemapsStandaloneDownload() = assertSharedRestore(true, false)
+
+    private fun assertSharedRestore(remap: Boolean, grouped: Boolean = true) {
         if (remap) runBlocking {
             target.miscDao().insertServerProfile(ServerProfile(name = "Extra", url = "https://extra.test"))
         }
         val home = seedSource()
-        val root = java.io.File(ctx.cacheDir, "shared-restore")
+        val root = java.io.File(ctx.cacheDir, "shared-restore-$remap-$grouped")
         val dir = root.resolve("Title").apply { mkdirs() }
         dir.resolve(".lrr.json").writeText("""{"arcid":"ondisk","serverProfileId":$home,"pagecount":1}""")
         dir.resolve("0001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
         runBlocking {
             val other = source.miscDao().insertServerProfile(ServerProfile(name = "Other", url = "https://other.test"))
-            for (owner in listOf(home, other)) {
+            if (grouped) for (owner in listOf(home, other)) {
                 source.tankDownloadGroupDao().upsert(TankDownloadGroup("TANK_same", owner, "Book", """["ondisk"]""", 1))
             }
         }
@@ -133,8 +136,9 @@ class BackupRoundTripTest {
         runBlocking {
             BackupImporter(target, dstSettings, dstProgress, DownloadRelinker.onDisk(),
                 { android.net.Uri.fromFile(root).toString() }).restore(backup)
-            assertEquals(2, target.tankDownloadGroupDao().getAll().size)
+            assertEquals(if (grouped) 2 else 0, target.tankDownloadGroupDao().getAll().size)
             val local = target.miscDao().getAllServerProfiles().single { it.name == "Home" }.id
+            assertEquals(remap, local != home)
             val located = BackupMerge.Relink(android.net.Uri.fromFile(root).toString(), "Title")
             assertEquals(true, DownloadRelinker.onDisk().verified(located, "ondisk", local))
         }
