@@ -16,6 +16,8 @@ import kotlinx.coroutines.yield
 import com.lanraragi.reader.dao.DownloadInfo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import com.lanraragi.reader.download.InspectionReport
 import com.lanraragi.reader.dao.DownloadLabel
 import com.lanraragi.reader.download.DownloadInfoListener
 import com.lanraragi.reader.download.DownloadManager
@@ -78,6 +80,21 @@ class DownloadsViewModel @JvmOverloads constructor(
     ioDispatcher: CoroutineDispatcher = ServiceRegistry.coroutineModule.ioDispatcher,
     measureSize: suspend (DownloadStorageUsage.Target) -> Long? = DownloadStorageUsage::sizeOf,
 ) : ViewModel(), DownloadInfoListener {
+    internal fun inspection(rows: List<DownloadInfo>) =
+        Inspection(rows.distinctBy { it.arcid }.map { it.snapshot() })
+
+    internal inner class Inspection(val rows: List<DownloadInfo>) {
+        private val service get() = requireNotNull(ServiceRegistry.inspections)
+        val progress get() = service.progress
+        fun pending() = viewModelScope.async(ServiceRegistry.coroutineModule.ioDispatcher) { service.pending() }
+        fun reports() = viewModelScope.async { service.reports(rows) }
+        fun start(deep: Boolean) = viewModelScope.async { service.start(rows, deep) }
+        fun repair(report: InspectionReport) = viewModelScope.async { service.repair(report) }
+        fun pause() = service.pause()
+        fun resume() = service.resume()
+        fun cancel() = viewModelScope.launch(ServiceRegistry.coroutineModule.exceptionHandler) { service.cancel() }
+    }
+
     private val executor = DownloadListInfosExecutor(ioDispatcher, measureSize)
     private var pass = 0L
     private var passJob: Job? = null

@@ -7,7 +7,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.lanraragi.reader.R
 import com.lanraragi.reader.ServiceRegistry
-import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.download.Damage
 import com.lanraragi.reader.download.InspectionReport
 import kotlinx.coroutines.launch
@@ -17,14 +16,13 @@ import java.util.Date
 internal class InspectionDialog(
     private val context: Context,
     private val owner: LifecycleOwner,
-    rows: List<DownloadInfo>,
+    private val inspection: DownloadsViewModel.Inspection,
     private val permission: () -> Unit,
 ) {
-    private val rows = rows.distinctBy { it.arcid }
-    private val service = requireNotNull(ServiceRegistry.inspections)
+    private val rows = inspection.rows
 
     fun show() = launch {
-        val pending = kotlinx.coroutines.withContext(ServiceRegistry.coroutineModule.ioDispatcher) { service.pending() }
+        val pending = inspection.pending().await()
         val builder = AlertDialog.Builder(context)
         if (pending == null) {
             val choices = intArrayOf(R.string.inspect_quick, R.string.inspect_deep, R.string.inspect_reports)
@@ -33,21 +31,21 @@ internal class InspectionDialog(
                     if (which == 2) reports() else start(which == 1)
                 }.setNegativeButton(android.R.string.cancel, null).show()
         } else {
-            val paused = service.progress.value == null
+            val paused = inspection.progress.value == null
             val title = if (paused) R.string.inspect_paused else R.string.inspect_books
             val action = if (paused) R.string.download_resume_resume_action else R.string.inspect_pause
             val dialog = builder.setTitle(title).setMessage("${pending.position} / ${pending.targets.size}")
                 .setPositiveButton(action) { _, _ ->
                     if (paused) {
                         permission()
-                        if (!service.resume()) denied()
-                    } else service.pause()
+                        if (!inspection.resume()) denied()
+                    } else inspection.pause()
                 }
                 .setNeutralButton(R.string.inspect_reports) { _, _ -> reports() }
-                .setNegativeButton(android.R.string.cancel) { _, _ -> launch { service.cancel() } }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> inspection.cancel() }
                 .show()
             val watch = launch {
-                service.progress.collect { progress ->
+                inspection.progress.collect { progress ->
                     if (progress != null) dialog.setMessage("${progress.position} / ${progress.targets.size}")
                     else if (!paused) dialog.dismiss()
                 }
@@ -58,13 +56,13 @@ internal class InspectionDialog(
 
     private fun start(deep: Boolean) = launch {
         permission()
-        if (!service.start(rows, deep)) denied()
+        if (!inspection.start(deep).await()) denied()
     }
 
     private fun denied() = Toast.makeText(context, R.string.inspect_denied, Toast.LENGTH_LONG).show()
 
     private fun reports() = launch {
-        val results = service.reports(rows)
+        val results = inspection.reports().await()
         val titles = rows.associate { it.arcid to it.title }
         val labels = results.map {
             val state = if (it.issues.isEmpty()) R.string.inspect_good else reason(it.issues.values.first())
@@ -107,7 +105,7 @@ internal class InspectionDialog(
                     .setPositiveButton(R.string.inspect_repair) { _, _ ->
                         launch {
                             permission()
-                            if (!service.repair(report)) denied()
+                            if (!inspection.repair(report).await()) denied()
                         }
                     }.show()
             }

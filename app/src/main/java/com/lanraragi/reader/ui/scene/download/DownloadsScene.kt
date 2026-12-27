@@ -380,7 +380,9 @@ class DownloadsScene : ToolbarScene(),
                 val checked = mSelectionHelper?.checkedKeys.orEmpty()
                 DownloadBatchSelection.expand(mList.orEmpty().filter { it.rowKey in checked }, viewModel::tankMembersOf).infos
             } else viewModel.downloadManager.downloadInfoList
-            InspectionDialog(activity, viewLifecycleOwner, rows, ::requestNotificationPermissionForDownloads).show()
+            InspectionDialog(
+                activity, viewLifecycleOwner, viewModel.inspection(rows), ::requestNotificationPermissionForDownloads,
+            ).show()
             return true
         }
         if (isSelecting) return false

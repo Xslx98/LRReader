@@ -67,6 +67,14 @@ class DownloadsViewModelTest {
     private lateinit var testScope: CoroutineScope
     private lateinit var vm: DownloadsViewModel
 
+    @Test
+    fun inspectionFreezesSourceBeforeDispatchingToIo() {
+        val live = com.lanraragi.reader.dao.DownloadInfo().apply { arcid = "a"; serverProfileId = 11 }
+        val selection = vm.inspection(listOf(live, live))
+        live.serverProfileId = 12
+        assertEquals(11L, selection.rows.single().serverProfileId)
+    }
+
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
