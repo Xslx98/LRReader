@@ -25,13 +25,15 @@ import java.io.IOException
  */
 class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
 
-    private data class CacheSnapshot(
-        val tags: List<LRRTagStat>,
-        val searchKeys: List<String>
-    )
+    private class CacheSnapshot(val tags: List<LRRTagStat>) {
+        // Statistics need all namespaces. Build the smaller suggestion index
+        // once, in server order: tied heap entries depend on insertion order.
+        val searchable = tags.filter { it.namespace !in EXCLUDED_NAMESPACES }
+        val keys = searchable.map { "${it.namespace ?: ""}:${it.text}".lowercase() }
+    }
 
     @Volatile
-    private var snapshot: CacheSnapshot = CacheSnapshot(emptyList(), emptyList())
+    private var snapshot = CacheSnapshot(emptyList())
 
     /** Base URL of the server this cache is about: see [startOverFor]. */
     @Volatile
@@ -124,11 +126,18 @@ class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
         try {
             val baseUrl = activeBaseUrl() ?: throw IOException("No server configured")
             val fetched = LRRDatabaseApi.getTagStats(client(), baseUrl)
-            val keys = fetched.map { "${it.namespace ?: ""}:${it.text}".lowercase() }
-            if (generation.get() == startedIn) {
-                snapshot = CacheSnapshot(fetched, keys)
-                serverUrl = baseUrl
-                lastFetchTime = System.currentTimeMillis()
+            val next = CacheSnapshot(fetched)
+            val stillActive = activeBaseUrl() == baseUrl
+            synchronized(this) {
+                if (generation.get() == startedIn) {
+                    if (stillActive) {
+                        snapshot = next
+                        serverUrl = baseUrl
+                        lastFetchTime = System.currentTimeMillis()
+                    } else {
+                        clear()
+                    }
+                }
             }
             return fetched
         } catch (e: CancellationException) {
@@ -160,7 +169,7 @@ class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
     /**
      * Synchronous, in-memory filter of cached tags.
      * No network I/O — safe to call from the UI thread.
-     * Uses precomputed [searchKeys] for efficient matching.
+     * Uses precomputed lowercase keys for efficient matching.
      *
      * @param keyword the user's search input
      * @param limit maximum number of results to return
@@ -170,18 +179,17 @@ class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
         if (keyword.isBlank()) return emptyList()
         val lower = keyword.lowercase()
         val snap = snapshot
-        val currentTags = snap.tags
-        val currentKeys = snap.searchKeys
+        val currentTags = snap.searchable
+        val currentKeys = snap.keys
         // Bounded top-k (min-heap of `limit`) instead of collecting and
         // sorting every match: tens of thousands of tags per keystroke.
-        if (limit <= 0) return emptyList()
-        val top = PriorityQueue<LRRTagStat>(limit + 1, compareBy { it.weight })
+        if (limit <= 0 || currentTags.isEmpty()) return emptyList()
+        val top = PriorityQueue<LRRTagStat>(minOf(limit, currentTags.size) + 1) { a, b ->
+            a.weight.compareTo(b.weight)
+        }
         for (i in currentTags.indices) {
-            val tag = currentTags[i]
-            val ns = tag.namespace
-            if (ns != null && ns in EXCLUDED_NAMESPACES) continue
-            if (i < currentKeys.size && currentKeys[i].contains(lower)) {
-                top.add(tag)
+            if (currentKeys[i].contains(lower)) {
+                top.add(currentTags[i])
                 if (top.size > limit) top.poll()
             }
         }
@@ -192,10 +200,11 @@ class LRRTagCache(private val client: () -> OkHttpClient) : Cacheable {
      * Clear the cache. Called when switching server profiles so that
      * tags from the previous server do not appear as suggestions.
      */
+    @Synchronized
     fun clear() {
         generation.incrementAndGet()
         lastAttemptTime = 0
-        snapshot = CacheSnapshot(emptyList(), emptyList())
+        snapshot = CacheSnapshot(emptyList())
         serverUrl = null
         lastFetchTime = 0
     }
