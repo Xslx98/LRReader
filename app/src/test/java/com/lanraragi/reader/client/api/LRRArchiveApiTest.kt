@@ -74,6 +74,43 @@ class LRRArchiveApiTest {
     }
 
     @Test
+    fun fileListPreservesUnicodeOrderAndProxyEncodings() = runTest {
+        val data = """{"unused":[1,2],"pages":["./本/2.png","./本/1.png","./本/2.png"]}"""
+        val expected = arrayOf("./本/2.png", "./本/1.png", "./本/2.png")
+        server.enqueue(MockResponse().setChunkedBody(data, 5))
+        server.enqueue(MockResponse().setBody("\uFEFF$data"))
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "application/json; charset=utf-16le")
+                .setBody(okio.Buffer().write(data.toByteArray(Charsets.UTF_16LE)))
+        )
+        repeat(3) {
+            assertArrayEquals(expected, LRRArchiveApi.getFileList(client, baseUrl, "a".repeat(40)))
+        }
+    }
+
+    @Test
+    fun declaredOversizedFileListAndOversizedChunkedPendingBodyFailPermanently() = runTest {
+        val id = "b".repeat(40)
+        server.enqueue(MockResponse().setBody("{}").setHeader("Content-Length", MAX_JSON_BODY_BYTES + 1))
+        try {
+            LRRArchiveApi.getFileList(client, baseUrl, id)
+            fail("Expected file list cap")
+        } catch (e: LRRBodyTooLargeException) {
+            assertEquals(MAX_JSON_BODY_BYTES, e.limit)
+        }
+        server.enqueue(MockResponse().setResponseCode(202).setChunkedBody(" ".repeat(MAX_ERROR_BODY_BYTES.toInt() + 1), 511))
+        try {
+            LRRArchiveApi.fetchPageThumbnail(client, baseUrl, id, 0)
+            fail("Expected pending envelope cap")
+        } catch (e: LRRBodyTooLargeException) {
+            assertEquals(MAX_ERROR_BODY_BYTES, e.limit)
+        }
+        server.enqueue(MockResponse().setResponseCode(202).setBody("broken"))
+        assertEquals(LRRArchiveApi.PageThumbnailFetchResult.Pending(null), LRRArchiveApi.fetchPageThumbnail(client, baseUrl, id, 0))
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
     fun getFileList_missingPages() = runTest {
         server.enqueue(MockResponse().setBody("""{"job": 1}"""))
         try {

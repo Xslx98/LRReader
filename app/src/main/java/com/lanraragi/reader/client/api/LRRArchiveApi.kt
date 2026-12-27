@@ -4,7 +4,8 @@ import com.lanraragi.reader.client.api.data.LRRArchive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.Serializable
+import okhttp3.Response
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -38,6 +39,16 @@ import java.security.MessageDigest
  * - PUT    /api/archives/upload                — Upload archive file
  */
 object LRRArchiveApi {
+
+    @Serializable
+    private class FileList(val pages: Array<String>? = null)
+
+    /** Preserve OkHttp charset and BOM handling for small text envelopes. */
+    private fun Response.archiveText(limit: Long = MAX_JSON_BODY_BYTES): String {
+        val content = body ?: throw LRREmptyBodyException()
+        if (content.contentLength() > limit || content.source().request(limit + 1)) throw LRRBodyTooLargeException(limit)
+        return content.string()
+    }
 
     /**
      * Result of a per-page thumbnail fetch. LANraragi answers
@@ -81,9 +92,7 @@ object LRRArchiveApi {
                 .build()
             client.newCall(request).await().use { response ->
                 ensureSuccess(response)
-                val body = response.body?.string()
-                    ?: throw LRREmptyBodyException()
-                lrrJson.decodeFromString<LRRArchive>(body)
+                lrrJson.decodeFromString<LRRArchive>(response.archiveText())
             }
         }
     }
@@ -157,12 +166,18 @@ object LRRArchiveApi {
             .build()
         client.newCall(request).await().use { response ->
             ensureSuccess(response)
-            val body = response.body?.string()
-                ?: throw LRREmptyBodyException()
-            val jsonObj = Json.parseToJsonElement(body).jsonObject
-            val pages = jsonObj["pages"]?.jsonArray
-                ?: throw LRRMissingFieldException("pages")
-            Array(pages.size) { i -> pages[i].jsonPrimitive.content }
+            val body = response.body ?: throw LRREmptyBodyException()
+            // Stream ordinary UTF-8 page lists directly into the ordered array.
+            // Keep OkHttp decoding for a proxy's explicit charset or BOM.
+            if (body.contentLength() > MAX_JSON_BODY_BYTES) throw LRRBodyTooLargeException(MAX_JSON_BODY_BYTES)
+            val hasBom = body.source().request(1) && body.source().buffer[0] < 0
+            val charset = body.contentType()?.charset() ?: Charsets.UTF_8
+            val list = if (charset != Charsets.UTF_8 || hasBom) {
+                lrrJson.decodeFromString<FileList>(response.archiveText())
+            } else {
+                decodeJsonBody<FileList>(response)
+            }
+            list.pages ?: throw LRRMissingFieldException("pages")
         }
     }
 
@@ -188,9 +203,7 @@ object LRRArchiveApi {
             .build()
         client.newCall(request).await().use { response ->
             ensureSuccess(response)
-            val body = response.body?.string()
-                ?: throw LRREmptyBodyException()
-            val jsonObj = Json.parseToJsonElement(body).jsonObject
+            val jsonObj = Json.parseToJsonElement(response.archiveText()).jsonObject
             val success = jsonObj["success"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
             if (success != 1) {
                 val error = jsonObj["error"]?.jsonPrimitive?.content ?: "Unknown error"
@@ -251,9 +264,7 @@ object LRRArchiveApi {
             .build()
         client.newCall(request).await().use { response ->
             ensureSuccess(response)
-            val body = response.body?.string()
-                ?: throw LRREmptyBodyException()
-            val jsonObj = Json.parseToJsonElement(body).jsonObject
+            val jsonObj = Json.parseToJsonElement(response.archiveText()).jsonObject
             val success = jsonObj["success"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
             if (success != 1) {
                 val error = jsonObj["error"]?.jsonPrimitive?.content ?: "Upload failed"
@@ -398,7 +409,7 @@ object LRRArchiveApi {
             when (response.code) {
                 HTTP_OK -> PageThumbnailFetchResult.Ready(call.previewBytes(response, Runtime.getRuntime().maxMemory() / 128))
                 HTTP_ACCEPTED -> {
-                    val body = response.body?.string().orEmpty()
+                    val body = response.archiveText(MAX_ERROR_BODY_BYTES)
                     val jobId = runCatching {
                         lrrJson.parseToJsonElement(body)
                             .jsonObject["job"]
