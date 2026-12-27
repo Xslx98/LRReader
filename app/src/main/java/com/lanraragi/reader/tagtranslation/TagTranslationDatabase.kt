@@ -64,7 +64,7 @@ class TagTranslationDatabase(private val name: String, source: okio.BufferedSour
      * see SearchBar) instead of at load: translation lookups only need the
      * byte array, and many sessions never type a search (audit C36).
      */
-    private val tagList: List<TagEntry> by lazy { initTagList(String(tags, StandardCharsets.UTF_8)) }
+    private val tagList: List<TagEntry> by lazy { initTagList() }
 
     init {
         // The length prefix comes from a third-party file (audit C26 /
@@ -115,29 +115,35 @@ class TagTranslationDatabase(private val name: String, source: okio.BufferedSour
         return getTranslation("n:$canonical")
     }
 
-    private fun initTagList(sourceString: String): List<TagEntry> {
-        // `n:` rows name namespaces, not tags; suggesting them would offer
-        // search terms like "rows:artist" that match nothing.
-        return sourceString.split("\n")
-            .filter { it.isNotEmpty() && !it.startsWith(NAMESPACE_ROW_PREFIX) }
-            .map { parseTag(it) }
+    private fun initTagList(): List<TagEntry> = buildList {
+        // isWellFormed guarantees one CR and a terminating LF in each row.
+        // Decode values in place without materializing the entire dataset as text.
+        var start = 0
+        while (start < tags.size) {
+            var separator = start
+            while (tags[separator] != CR) separator++
+            var end = separator + 1
+            while (tags[end] != LF) end++
+            val key = String(tags, start, separator - start, StandardCharsets.UTF_8)
+            if (!key.startsWith(NAMESPACE_ROW_PREFIX)) {
+                val chinese = decodeValue(tags, separator + 1, end - separator - 1)
+                add(
+                    if (chinese == null) {
+                        TagEntry(String(tags, start, end - start, StandardCharsets.UTF_8), "null")
+                    } else {
+                        TagEntry(suggestionKey(key), chinese)
+                    }
+                )
+            }
+            start = end + 1
+        }
     }
 
-    private fun parseTag(source: String): TagEntry {
-        val cArray = source.split("\r")
-        val chinese = if (cArray.size == 2) decodeOrNull(cArray[1]) else null
-        if (chinese != null) {
-            val eArray = cArray[0].split(":")
-            val english = if (eArray.size == 2) {
-                val key = eArray[0] + ":"
-                val namespace = PREFIX_TO_NAMESPACE[key] ?: cArray[0]
-                "$namespace:${eArray[1]}"
-            } else {
-                cArray[0]
-            }
-            return TagEntry(english, chinese)
-        }
-        return TagEntry(source, "null")
+    private fun suggestionKey(key: String): String {
+        val colon = key.indexOf(':')
+        if (colon < 0 || colon != key.lastIndexOf(':')) return key
+        val namespace = PREFIX_TO_NAMESPACE[key.substring(0, colon + 1)] ?: key
+        return namespace + key.substring(colon)
     }
 
     @JvmOverloads
@@ -375,15 +381,6 @@ class TagTranslationDatabase(private val name: String, source: okio.BufferedSour
                 if (diff != 0) return diff
             }
             return tag.size - keyLength
-        }
-
-        private fun decodeOrNull(value: String): String? {
-            return try {
-                String(Base64.decode(value, Base64.DEFAULT), StandardCharsets.UTF_8)
-            } catch (e: IllegalArgumentException) {
-                Log.e(TAG, "Bad base64 in tag dataset row", e)
-                null
-            }
         }
 
         private fun decodeValue(tags: ByteArray, offset: Int, length: Int): String? {
