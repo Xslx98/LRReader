@@ -17,6 +17,16 @@ class VerifiedReplacementTest {
     }
 
     @Test
+    fun lateReaderWriteCannotOverwriteRepairedPage() = runBlocking {
+        val target = dir.root.resolve("0002.png")
+        val before = VerifiedReplacement.stamp(target)
+        val tmp = dir.newFile("reader.tmp").apply { writeText("old") }
+        assertTrue(VerifiedReplacement.replace(target, { it.writeText("new") }, { true }, { true }))
+        assertFalse(VerifiedReplacement.publish(tmp, target, before))
+        assertArrayEquals("new".toByteArray(), target.readBytes())
+    }
+
+    @Test
     fun onlyRootMayBeAliased() = runBlocking {
         val root = dir.newFolder("downloads")
         val book = java.io.File(root, "book").apply { mkdir() }

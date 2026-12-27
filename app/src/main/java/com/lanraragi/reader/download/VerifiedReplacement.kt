@@ -8,12 +8,13 @@ import kotlinx.coroutines.sync.withLock
 
 /** Short publication lock shared with reader and download writers. No network or decode while held. */
 internal object VerifiedReplacement {
-    private data class Stamp(val length: Long, val modified: Long, val marked: Boolean, val exists: Boolean)
-    private fun stamp(target: File) =
+    data class Stamp(val length: Long, val modified: Long, val marked: Boolean, val exists: Boolean)
+    fun stamp(target: File) =
         Stamp(target.length(), target.lastModified(), DownloadPageRepair.isMarked(target), target.exists())
 
     @Synchronized
-    fun publish(temp: File, target: File): Boolean = temp.renameTo(target)
+    fun publish(temp: File, target: File, before: Stamp? = null): Boolean =
+        (before == null || before == stamp(target)) && temp.renameTo(target)
 
     suspend fun replace(
         target: File,
