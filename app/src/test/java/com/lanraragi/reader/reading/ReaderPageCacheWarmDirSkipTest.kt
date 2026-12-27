@@ -68,6 +68,38 @@ class ReaderPageCacheWarmDirSkipTest {
         runBlocking { ReaderPageCache.consumeDecodedPage(arcid, 0)?.recycle() }
     }
 
+    @Test(timeout = 15_000)
+    fun warmUsesSourceArchiveSampling() = runBlocking {
+        com.lanraragi.reader.Settings.initialize(context)
+        val db = com.lanraragi.reader.inMemoryAppDatabase(context, inlineExecutors = false)
+        try {
+            val owner = db.miscDao().insertServerProfile(
+                com.lanraragi.reader.dao.ServerProfile(name = "Source", url = "https://source.test")
+            )
+            val preferences = com.lanraragi.reader.dao.BookPreferences(db.miscDao())
+            ServiceRegistry.overrideForTest(data = object : com.lanraragi.reader.module.IDataModule by
+                com.lanraragi.reader.module.DataModule(context) {
+                override val bookPreferences = preferences
+            })
+            val width = com.lanraragi.framework.lib.glgallery.GalleryView.SCALE_FIT_WIDTH
+            preferences.edit(com.lanraragi.reader.dao.BookKey(owner, false, arcid), mapOf("page_scaling" to width))
+            ReaderPageCache.warmDir(context, arcid, dir, 0, owner).join()
+            val image = requireNotNull(ReaderPageCache.consumeDecodedPage(arcid, 0)) {
+                org.robolectric.shadows.ShadowLog.getLogs().takeLast(8).joinToString()
+            }
+            org.junit.Assert.assertEquals(com.lanraragi.framework.lib.image.PageFit.FIT_WIDTH, image.readerFit)
+            val height = com.lanraragi.framework.lib.glgallery.GalleryView.SCALE_FIT_HEIGHT
+            ReaderPageCache.storeDecodedSlotForTest(arcid, 0, image)
+            preferences.edit(com.lanraragi.reader.dao.BookKey(owner, false, arcid), mapOf("page_scaling" to height))
+            ReaderPageCache.warmDir(context, arcid, dir, 0, owner).join()
+            val replacement = requireNotNull(ReaderPageCache.consumeDecodedPage(arcid, 0))
+            org.junit.Assert.assertEquals(com.lanraragi.framework.lib.image.PageFit.FIT_HEIGHT, replacement.readerFit)
+            replacement.recycle()
+        } finally {
+            db.close()
+        }
+    }
+
     private fun slotImage(): Image = Image.create(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))!!
 
     @Test(timeout = 15_000)

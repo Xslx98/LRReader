@@ -452,9 +452,12 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     }
 
     /** True when the slot holds an unexpired decode of [arcid]:[pageIndex]. */
-    fun hasWarmSlot(arcid: String, pageIndex: Int): Boolean = synchronized(slotLock) {
+    fun hasWarmSlot(
+        arcid: String, pageIndex: Int, sampling: com.lanraragi.framework.lib.image.ReaderSampling? = null,
+    ): Boolean = synchronized(slotLock) {
         val slot = decodedSlot
         slot != null && slot.arcid == arcid && slot.pageIndex == pageIndex &&
+            (sampling == null || slot.image.readerFit == sampling.fit && slot.image.readerSplitWide == sampling.splitWide) &&
             System.currentTimeMillis() <= slot.expiresAt
     }
 
@@ -512,6 +515,15 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     /** Audit C12: the decoded warm-up slot (10-30 MB) is the first thing to go. */
     override fun onTrimMemory(action: com.lanraragi.framework.util.MemoryTrim.Action) = clearCache()
 
+    // Resolve on the warm job, before taking a decoder permit. The provider still
+    // validates the eventual slot against edits and rotations made during launch.
+    private suspend fun warmSampling(profile: Long?, arcid: String): com.lanraragi.framework.lib.image.ReaderSampling? {
+        val owner = profile?.let { LocalReadingProgress.sourceProfile(it) } ?: return null
+        val preferences = ServiceRegistry.dataModule.bookPreferences ?: return null
+        val fields = preferences.read(com.lanraragi.reader.dao.BookKey(owner, false, arcid))
+        return ReaderLayout.defaults().resolve(fields).sampling
+    }
+
     // ---- Directory-source warmup ----
 
     /**
@@ -541,6 +553,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         arcId: String,
         dir: StorageFile,
         startPageOverride: Int = -1,
+        profile: Long? = null,
     ): Job {
         val previous = activeWarmups[arcId]?.takeIf { it.isActive }
         // CoroutineStart.LAZY so we can publish the Job into
@@ -579,14 +592,15 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     return@launch
                 }
                 val (publishPage, filePos) = target
-                if (hasWarmSlot(arcId, publishPage)) {
+                val sampling = warmSampling(profile, arcId)
+                if (hasWarmSlot(arcId, publishPage, sampling)) {
                     Log.i(TAG, "[WARM] warmDir slot already warm arcid=$arcId page=$publishPage")
                     return@launch
                 }
                 val image = withContext(
                     ServiceRegistry.coroutineModule.decoderDispatcher
                 ) {
-                    DirImageFiles.decode(context.applicationContext, files[filePos])
+                    DirImageFiles.decode(context.applicationContext, files[filePos], sampling = sampling)
                 }
                 if (image != null) {
                     storeDecodedSlot(arcId, publishPage, image)
@@ -627,7 +641,8 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         context: Context,
         arcId: String,
         serverUrl: String,
-        centerPage: Int
+        centerPage: Int,
+        profile: Long? = null,
     ): Job {
         val previous = activeWarmups[arcId]?.takeIf { it.isActive }
         // CoroutineStart.LAZY so the Job is registered in
@@ -657,21 +672,23 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     // Left the detail page: stop between pages too (audit C18).
                     ensureActive()
                     val cacheFile = getCacheFile(appContext, arcId, pageIndex)
-                    if (!fetchDetailPage(pageClient, serverUrl, pages[pageIndex], cacheFile, pageIndex)) continue
+                    val fetched = fetchDetailPage(pageClient, serverUrl, pages[pageIndex], cacheFile, pageIndex)
 
                     // Decode-warm the *center* page only: it's the one the
                     // reader will display first, and decoding its neighbours
                     // would bloat memory before they're actually visible.
-                    if (pageIndex == centerPage && hasWarmSlot(arcId, centerPage)) {
+                    if (!fetched || pageIndex != centerPage) continue
+                    val sampling = warmSampling(profile, arcId)
+                    if (hasWarmSlot(arcId, centerPage, sampling)) {
                         Log.i(TAG, "[WARM] preloadForDetail slot already warm arcid=$arcId page=$centerPage")
-                    } else if (pageIndex == centerPage) {
+                    } else {
                         val decodeStart = System.currentTimeMillis()
                         try {
                             val decoded = withContext(
                                 ServiceRegistry.coroutineModule.decoderDispatcher
                             ) {
                                 FileInputStream(cacheFile).use { fis ->
-                                    Image.decode(fis, false)
+                                    Image.decode(fis, false, sampling)
                                 }
                             }
                             if (decoded != null) {
