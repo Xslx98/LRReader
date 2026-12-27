@@ -19,7 +19,7 @@ data class BookKey(val profile: Long, val tank: Boolean, val book: String)
         onDelete = ForeignKey.CASCADE,
     )],
 )
-data class BookField(
+class BookField(
     val profile: Long, val tank: Boolean, val book: String, val field: String,
     val value: Int?, val edited: Long,
 ) {
