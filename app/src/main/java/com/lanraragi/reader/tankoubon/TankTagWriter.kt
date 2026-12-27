@@ -10,6 +10,9 @@ import okhttp3.OkHttpClient
  * rewrite membership).
  */
 object TankTagWriter : TagWriter {
+    override suspend fun readStrict(client: OkHttpClient, baseUrl: String, id: String) =
+        com.lanraragi.reader.client.api.LRRArchiveApi.readBatchTags(client, baseUrl, id, tank = true)
+
     override suspend fun write(client: OkHttpClient, baseUrl: String, id: String, tags: String) {
         LRRTankoubonApi.updateTankoubon(client, baseUrl, id, tags = tags)
     }
