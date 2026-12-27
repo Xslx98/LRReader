@@ -44,6 +44,7 @@ internal class DownloadSizeCache(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
+            com.lanraragi.reader.diagnostics.DiagLog.e("DownloadSize", "Cannot persist measurement", e)
             android.util.Log.e("DownloadSizeCache", "Failed to store directory measurement", e)
             null
         }

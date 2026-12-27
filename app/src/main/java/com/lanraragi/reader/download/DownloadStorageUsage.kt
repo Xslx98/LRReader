@@ -72,7 +72,8 @@ object DownloadStorageUsage {
         DownloadSizeCache(ServiceRegistry.dataModule.downloadDbRepository).read(target, refresh)
     } catch (e: CancellationException) {
         throw e
-    } catch (ignored: Exception) {
+    } catch (e: Exception) {
+        com.lanraragi.reader.diagnostics.DiagLog.e("DownloadSize", "Cannot measure folder", e)
         null
     }
 
