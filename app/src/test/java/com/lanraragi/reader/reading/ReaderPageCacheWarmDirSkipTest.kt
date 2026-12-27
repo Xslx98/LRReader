@@ -69,6 +69,31 @@ class ReaderPageCacheWarmDirSkipTest {
     }
 
     @Test(timeout = 15_000)
+    fun recreatedReaderWaitsForEditsAndDeletionFencesLateChanges() = runBlocking {
+        val db = com.lanraragi.reader.inMemoryAppDatabase(context, inlineExecutors = false)
+        try {
+            val dao = db.miscDao()
+            val owner = dao.insertServerProfile(
+                com.lanraragi.reader.dao.ServerProfile(name = "Source", url = "https://source.test")
+            )
+            val key = com.lanraragi.reader.dao.BookKey(owner, true, arcid)
+            val prefs = com.lanraragi.reader.dao.BookPreferences(dao)
+            val split = com.lanraragi.reader.settings.ReadingSettings.KEY_SPLIT_WIDE_PAGES
+            val first = prefs.enqueue(key, mapOf(split to 1))
+            val last = prefs.enqueue(key, mapOf(split to 0))
+            org.junit.Assert.assertEquals(mapOf(split to 0), prefs.read(key))
+            org.junit.Assert.assertTrue(first.await() && last.await())
+            assertFalse(prefs.enqueue(key, mapOf(split to 1, "invalid" to 1)).await())
+            org.junit.Assert.assertEquals(mapOf(split to 0), prefs.read(key))
+            dao.deleteServerProfile(requireNotNull(dao.findProfileById(owner)))
+            assertFalse(prefs.enqueue(key, mapOf(split to 1)).await())
+            org.junit.Assert.assertTrue(prefs.read(key).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test(timeout = 15_000)
     fun warmUsesSourceArchiveSampling() = runBlocking {
         com.lanraragi.reader.Settings.initialize(context)
         val db = com.lanraragi.reader.inMemoryAppDatabase(context, inlineExecutors = false)
