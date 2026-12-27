@@ -522,10 +522,7 @@ class DownloadAdapter(
         // Tank cards are synthetic rows without a DOWNLOAD_TIME of their
         // own — reordering them through moveDownloadOrder would corrupt
         // member times. Not draggable.
-        val row = mCallback.list?.boundRow(mCallback.positionInList(position), holder.boundArcid) ?: return false
-        if (isTankoubonId(row.arcid)) {
-            return false
-        }
+        if (!mCallback.list.canDragRow(mCallback.positionInList(position), holder.boundArcid)) return false
         return ViewUtils.isViewUnder(holder.thumb, x, y, 0)
     }
 
@@ -578,8 +575,7 @@ class DownloadAdapter(
         val index = mCallback.positionInList(position)
         dragLayer.start(mCallback.recyclerView, position) { holder ->
             val id = (holder as? DownloadHolder)?.boundArcid
-            val row = mCallback.list?.boundRow(index, id)
-            row != null && !isTankoubonId(row.arcid)
+            mCallback.list.canDragRow(index, id)
         }
     }
 

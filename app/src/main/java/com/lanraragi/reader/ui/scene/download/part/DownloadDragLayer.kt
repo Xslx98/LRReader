@@ -2,6 +2,14 @@ package com.lanraragi.reader.ui.scene.download.part
 
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
+import com.lanraragi.reader.client.api.isTankoubonId
+import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.ui.scene.download.boundRow
+
+internal fun List<DownloadInfo>?.canDragRow(index: Int, boundId: String?): Boolean {
+    val row = this?.boundRow(index, boundId) ?: return false
+    return !isTankoubonId(row.arcid)
+}
 
 /** The drag manager is the only wrapper, so its positions are absolute adapter positions. */
 internal class DownloadDragLayer {

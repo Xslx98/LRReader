@@ -59,5 +59,8 @@ class DownloadSearchMatcherTest {
         assertTrue(query.matches(DownloadInfo().apply { title = "prefix artist : a:b , , :foo!" }))
         assertFalse(DownloadSearchMatcher(", ,").matches(info))
         assertTrue(DownloadSearchMatcher("  ").matches(DownloadInfo()))
+        assertTrue(DownloadSearchMatcher("\u3000foo").matches(DownloadInfo().apply {
+            simpleTags = arrayOf("\u3000artist :\u3000foo\u3000")
+        }))
     }
 }

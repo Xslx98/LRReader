@@ -75,9 +75,10 @@ class DownloadsViewModel @JvmOverloads constructor(
     val downloadManager: DownloadManager = ServiceRegistry.dataModule.downloadManager,
     private val downloadDb: DownloadDbRepository = ServiceRegistry.dataModule.downloadDbRepository,
     private val tagCache: () -> LRRTagCache = { ServiceRegistry.clientModule.tagCache },
+    ioDispatcher: CoroutineDispatcher = ServiceRegistry.coroutineModule.ioDispatcher,
     measureSize: suspend (DownloadStorageUsage.Target) -> Long = DownloadStorageUsage::sizeOf,
 ) : ViewModel(), DownloadInfoListener {
-    private val executor = DownloadListInfosExecutor(ServiceRegistry.coroutineModule.ioDispatcher, measureSize)
+    private val executor = DownloadListInfosExecutor(ioDispatcher, measureSize)
     private var pass = 0L
     private var passJob: Job? = null
 
@@ -580,8 +581,8 @@ class DownloadsViewModel @JvmOverloads constructor(
     }
 
     companion object {
-        /** The row count from which pagination activates. */
         private const val ASYNC_SEARCH_SIZE = 200
+        /** The row count from which pagination activates. */
         private const val PAGINATION_SIZE = 500
 
         /** Available per-page count choices for the pagination indicator. */

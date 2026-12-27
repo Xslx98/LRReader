@@ -133,9 +133,6 @@ class DownloadsScene : ToolbarScene(),
 
     private var downloadLabelDraw: DownloadLabelDraw? = null
 
-    /** The search shown, or null. */
-    val searchKey: String? get() = viewModel.filter.value.query
-
     internal val deepLink by lazy { DownloadDeepLink(this, viewModel) }
 
     /** A filter or sort pass runs; its result would replace another label's list. */
