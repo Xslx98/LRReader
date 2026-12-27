@@ -26,6 +26,15 @@ internal class InspectionController(private val app: Context) {
     @androidx.annotation.WorkerThread
     fun pending(): InspectionPlan? = journal.plan()
 
+    @androidx.annotation.WorkerThread
+    fun forget(ids: Collection<String>) {
+        try {
+            journal.forget(ids.toSet())
+        } catch (e: java.io.IOException) {
+            Log.e("Inspection", "Could not remove inspection records", e)
+        }
+    }
+
     suspend fun reports(rows: List<DownloadInfo>) = withContext(io) {
         targets(rows).mapNotNull { journal.report(it) }
     }

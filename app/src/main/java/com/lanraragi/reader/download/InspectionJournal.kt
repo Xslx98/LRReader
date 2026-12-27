@@ -67,8 +67,16 @@ internal class InspectionJournal(private val root: File) {
     }
 
     @Synchronized
-    fun forget(id: String) {
-        Files.deleteIfExists(reportFile(id).toPath())
+    fun forget(ids: Set<String>) {
+        val plan = plan()
+        if (plan != null) {
+            val remaining = plan.targets.drop(plan.position).filterNot { it.id in ids }
+            if (remaining.isEmpty()) cancel()
+            else if (remaining.size < plan.targets.size - plan.position) {
+                write(pending, plan.copy(targets = remaining, position = 0))
+            }
+        }
+        for (id in ids) Files.deleteIfExists(reportFile(id).toPath())
     }
 
     private inline fun <reified T> read(file: File): T? =

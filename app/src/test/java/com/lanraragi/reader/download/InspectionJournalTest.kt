@@ -13,6 +13,17 @@ class InspectionJournalTest {
     private val store get() = InspectionJournal(root.root)
 
     @Test
+    fun deletingCurrentBookDiscardsItsPendingResultWithoutSkippingNextBook() {
+        store.begin(listOf(a, b), false)
+        store.forget(setOf(a.id))
+        store.finish(InspectionReport(a, false, 10, emptyMap()))
+        assertNull(store.report(a))
+        assertEquals(b, store.plan()?.current)
+        store.forget(setOf(b.id))
+        assertNull(store.plan())
+    }
+
+    @Test
     fun pauseDuringSecondBookKeepsOnlyFirstAndResumesAtSecond() = kotlinx.coroutines.runBlocking {
         val journal = store
         journal.begin(listOf(a, b), true)
@@ -66,7 +77,7 @@ class InspectionJournalTest {
         assertEquals(b, store.plan()?.current)
         assertNull(store.report(a))
         store.finish(InspectionReport(b, true, 20, emptyMap()))
-        store.forget(b.id)
+        store.forget(setOf(b.id))
         assertNull(store.report(b))
     }
 }
