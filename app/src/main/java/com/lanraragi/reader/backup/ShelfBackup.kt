@@ -76,7 +76,7 @@ internal suspend fun restoreShelf(db: AppDatabase, source: Long, profile: Long, 
         if (id.isNotEmpty() && id != ShelfStore.SEEDED) requireValidCategoryMemberId(id)
         if (stamp(time) > (local.hides[id] ?: -1L)) ShelfHide(profile, id, time) else null
     })
-    val names = local.queues.values.mapNotNull { it.name?.lowercase() }.toMutableSet()
+    val names = retainedNames(local, incoming)
     for ((id, remote) in incoming.queues.toSortedMap()) {
         require(id == ShelfStore.LATER || java.util.UUID.fromString(id).toString() == id)
         require(if (id == ShelfStore.LATER) remote.name == "" else remote.name == null || remote.name.isNotBlank())
@@ -92,11 +92,18 @@ internal suspend fun restoreShelf(db: AppDatabase, source: Long, profile: Long, 
     }
 }
 
+private fun retainedNames(local: ShelfState, incoming: BackupShelf) =
+    local.queues.values.mapNotNull { old ->
+        val remote = incoming.queues[old.queueId]
+        if (remote != null && remote.wins(old)) null else old.name?.lowercase()
+    }.toMutableSet()
+
+private fun BackupQueue.wins(old: ReadingQueue) =
+    edited > old.edited || (edited == old.edited && name == null)
+
 private fun mergedName(old: ReadingQueue?, remote: BackupQueue, names: MutableSet<String>): String? {
-    val wins = old == null || remote.edited > old.edited || (remote.edited == old.edited && remote.name == null)
-    if (!wins) return old.name
-    old?.name?.let { names.remove(it.lowercase()) }
-    val base = remote.name ?: return null
+    if (old != null && !remote.wins(old)) return old.name
+    val base = remote.name?.trim() ?: return null
     var suffix = 2
     var name = base
     while (!names.add(name.lowercase())) name = "$base (${suffix++})"

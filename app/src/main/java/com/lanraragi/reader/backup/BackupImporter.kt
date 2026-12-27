@@ -100,6 +100,11 @@ class BackupImporter(
             markProfilesKeyless(addedIds)
             Triple(archives.copy(profilesAdded = addedIds.size), ids, addedIds)
         }
+        if (backup.version >= 2) for (shelf in backup.shelves.values) {
+            com.lanraragi.reader.dao.ShelfStore.eventTime(
+                maxOf(shelf.books.maxOfOrNull { it.activity } ?: 0L, shelf.hides.values.maxOrNull() ?: 0L),
+            )
+        }
         // Entries from backups made before progress was kept per server belong to its active one.
         val legacyOwner = backup.profiles.firstOrNull { it.isActive }?.id?.let { ids[it] }
         return try {

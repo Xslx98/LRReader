@@ -19,11 +19,24 @@ internal class ShelfStore(private val db: AppDatabase) {
     private val dao = db.shelfDao()
 
     /** Capture at the event, before dispatch. Never restamp a deferred save. */
-    fun tick(after: Long = 0L): Long {
-        while (true) {
-            val old = clock.get()
-            val next = maxOf(System.currentTimeMillis(), old + 1, after + 1)
-            if (clock.compareAndSet(old, next)) return next
+    fun tick(after: Long = 0L): Long = eventTime(after)
+
+    companion object : androidx.room.RoomDatabase.Callback() {
+        const val LATER = "later"
+        const val SEEDED = "@seed"
+        private val clock = AtomicLong()
+
+        override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.query("SELECT MAX(IFNULL(MAX(activity),0), IFNULL((SELECT MAX(edited) FROM SHELF_HIDE),0)) FROM SHELF_BOOK")
+                .use { if (it.moveToFirst()) eventTime(it.getLong(0)) }
+        }
+
+        fun eventTime(after: Long = 0L): Long {
+            while (true) {
+                val old = clock.get()
+                val next = maxOf(System.currentTimeMillis(), old + 1, after + 1)
+                if (clock.compareAndSet(old, next)) return next
+            }
         }
     }
 
@@ -166,11 +179,5 @@ internal class ShelfStore(private val db: AppDatabase) {
         val ordered = (state.order(to) + source.filter { it in ids }).distinct()
         changeOrder(profile, state, to, ordered)
         if (move) changeOrder(profile, state, from, source.filterNot { it in ids })
-    }
-
-    companion object {
-        const val LATER = "later"
-        const val SEEDED = "@seed"
-        private val clock = AtomicLong()
     }
 }

@@ -227,6 +227,31 @@ class BackupRoundTripTest {
     }
 
     @Test
+    fun restoreReusesRetiredNamesAndAdvancesTheClock() {
+        val home = seedSource()
+        runBlocking {
+            val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            val local = target.miscDao().insertServerProfile(ServerProfile(name = "A", url = "http://10.0.0.2:3000"))
+            val dst = ShelfStore(target)
+            val old = dst.create(local, "Weekend")
+            val replacement = "00000000-0000-0000-0000-000000000000"
+            val future = dst.tick() + 86400000
+            fun queue(name: String?) = BackupQueue(name, future, future, emptyList(), emptyMap(), emptyMap())
+            val book = com.lanraragi.reader.testArchive("b".repeat(40), "Book", serverProfileId = home, pagecount = 10)
+            val change = BackupShelf(
+                books = listOf(BackupShelfBook(book, 2, null, future)),
+                queues = mapOf(old to queue(null), replacement to queue(" Weekend ")),
+            )
+            repeat(2) { importer().restore(backup.copy(shelves = mapOf(home to change))) }
+            assertEquals("Weekend", dst.read(local).queues[replacement]?.name)
+            dst.clear(local)
+            assertTrue(dst.read(local).visible.isEmpty())
+            dst.move(book.copy(serverProfileId = local), 3, dst.tick())
+            assertEquals(3, dst.read(local).visible.single().page)
+        }
+    }
+
+    @Test
     fun malformedQueueRollsBackNewProfile() {
         val home = seedSource()
         runBlocking {
