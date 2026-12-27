@@ -98,21 +98,7 @@ object LRRArchiveApi {
         baseUrl: String,
         arcid: String,
         tags: String
-    ) = withContext(Dispatchers.IO) {
-        val url = parseBaseUrl(baseUrl).newBuilder()
-            .addPathSegments("api/archives")
-            .addPathSegment(requireValidArcid(arcid))
-            .addPathSegment("metadata")
-            .addQueryParameter("tags", tags)
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .put(EMPTY_REQUEST_BODY)
-            .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
-    }
+    ) = updateMetadata(client, baseUrl, arcid, tags = tags)
 
     /**
      * PUT /api/archives/:id/metadata — Update archive title, tags, and/or summary.

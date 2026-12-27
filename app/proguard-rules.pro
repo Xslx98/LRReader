@@ -68,8 +68,9 @@
 # provably dead classes into the release DEX. A class instantiated ONLY via
 # Class.forName from code (no XML reference) would need an explicit keep here.
 
-# === Settings fragments (instantiated via PreferenceActivity headers reflection) ===
--keep class com.lanraragi.reader.ui.fragment.** { <init>(); }
+# Preference headers and saved FragmentManager state resolve these screens by name.
+# XML preference views retain their AAPT-generated constructor rules above.
+-keep class com.lanraragi.reader.ui.fragment.** extends androidx.preference.PreferenceFragmentCompat { <init>(); }
 
 # Scene classes: the keep rule lives in framework/consumer-rules.pro.
 
