@@ -13,6 +13,38 @@ class InspectionJournalTest {
     private val store get() = InspectionJournal(root.root)
 
     @Test
+    fun failedRemovalKeepsLastCompleteCursorOnDisk() {
+        val journal = store
+        journal.begin(listOf(a, b, a.copy(id = "last")), true)
+        journal.finish(InspectionReport(a, true, 1, emptyMap()))
+        root.newFolder("pending.json.tmp")
+        try {
+            journal.forget(setOf(b.id))
+            org.junit.Assert.fail()
+        } catch (_: java.io.IOException) {
+            assertEquals(b, journal.plan()?.current)
+            assertEquals(b, store.plan()?.current)
+        }
+    }
+
+    @Test
+    fun modesSurviveReloadAndDamagedCursorDoesNotRestartWork() {
+        for (deep in listOf(false, true)) for (repair in listOf(false, true)) {
+            val journal = store
+            journal.begin(listOf(a, b), deep, repair)
+            assertEquals(deep, store.plan()?.deep)
+            assertEquals(repair, store.plan()?.repair)
+            journal.finish(InspectionReport(a, deep, 1, emptyMap()))
+            assertEquals(b, journal.plan()?.current)
+            root.root.resolve("cursor").writeText("?")
+            assertNull(store.plan())
+            journal.cancel()
+            assertNull(journal.plan())
+            assertEquals(false, root.root.resolve("cursor").exists())
+        }
+    }
+
+    @Test
     fun checkingOneBookDoesNotRewriteTheThousandBookList() {
         val batch = List(1000) { a.copy(id = "archive-$it") }
         store.begin(batch, deep = false)

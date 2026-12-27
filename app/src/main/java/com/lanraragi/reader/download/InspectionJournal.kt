@@ -32,23 +32,27 @@ internal class InspectionJournal(private val root: File) {
     private fun reportFile(id: String) = root.resolve(Base64.getUrlEncoder().encodeToString(id.toByteArray()) + ".report")
 
     private val cursor = root.resolve("cursor")
+    // InspectionController owns the only journal for this process. UI and service use that same controller.
     private var cached: InspectionPlan? = null
 
     @Synchronized
     fun plan(): InspectionPlan? {
         cached?.let { return it }
+        return load()?.also { cached = it }
+    }
+
+    private fun load(): InspectionPlan? {
         val data = read(pending) ?: return null
         val mode = data.firstOrNull()?.digitToIntOrNull()?.takeIf { it in 0..3 } ?: return null
         val targets = decode<List<InspectionTarget>>(data.substring(1)) ?: return null
-        val position = read(cursor)?.toIntOrNull() ?: 0
+        val position = if (cursor.exists()) read(cursor)?.toIntOrNull() ?: return null else 0
         val plan = InspectionPlan(targets, mode and 1 != 0, position, mode and 2 != 0)
-        return plan.takeIf { it.current != null }?.also { cached = it }
+        return plan.takeIf { it.current != null }
     }
 
     // Store the two flags on the first line. The immutable target array is written only on selection changes.
     private fun save(plan: InspectionPlan) {
         val mode = (if (plan.deep) 1 else 0) + (if (plan.repair) 2 else 0)
-        Files.deleteIfExists(cursor.toPath())
         write(pending, "$mode\n" + Json.encodeToString(plan.targets))
         cached = plan
     }
@@ -70,6 +74,7 @@ internal class InspectionJournal(private val root: File) {
     fun begin(targets: List<InspectionTarget>, deep: Boolean, repair: Boolean = false): Boolean {
         if (targets.isEmpty() || plan() != null) return false
         return try {
+            cancel() // Clear orphaned or invalid records before starting a new plan.
             save(InspectionPlan(targets.distinctBy { it.id }, deep, repair = repair))
             true
         } catch (_: java.io.IOException) {
@@ -104,7 +109,8 @@ internal class InspectionJournal(private val root: File) {
             val remaining = plan.targets.drop(plan.position).filterNot { it.id in ids }
             if (remaining.isEmpty()) cancel()
             else if (remaining.size < plan.targets.size - plan.position) {
-                save(plan.copy(targets = remaining, position = 0))
+                // Keep the committed prefix so the existing cursor is valid on both sides of the atomic rename.
+                save(plan.copy(targets = plan.targets.take(plan.position) + remaining))
             }
         }
         for (id in ids) Files.deleteIfExists(reportFile(id).toPath())
