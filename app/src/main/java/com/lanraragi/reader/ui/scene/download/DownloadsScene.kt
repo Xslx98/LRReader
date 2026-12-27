@@ -524,7 +524,7 @@ class DownloadsScene : ToolbarScene(),
         get() = ::viewModel.isInitialized && viewModel.selection.isActive
 
     override val canReorder: Boolean
-        get() = ::viewModel.isInitialized && viewModel.filter.value.keepsDownloadOrder
+        get() = ::viewModel.isInitialized && !searching && viewModel.filter.value.keepsDownloadOrder
 
     override fun onRowMoved(from: Int, to: Int) = listDispatcher.onRowMoved(from, to)
 
@@ -568,11 +568,6 @@ class DownloadsScene : ToolbarScene(),
 
     override fun onApplySearch(query: String) {
         mSearchHelper?.onApplySearch(query)
-    }
-
-    /** Delegates to [DownloadSearchHelper.startSearching]. Called from [DownloadLabelDraw]. */
-    internal fun startSearching() {
-        mSearchHelper?.startSearching()
     }
 
     override fun onSearchEditTextBackPressed() {
@@ -630,13 +625,11 @@ class DownloadsScene : ToolbarScene(),
         override val ehContext: Context? get() = this@DownloadsScene.ehContext
         override val currentLabel: String? get() = this@DownloadsScene.mLabel
         override val searching: Boolean get() = this@DownloadsScene.searching
-        override val searchKey: String? get() = this@DownloadsScene.searchKey
         override val downloadManager: DownloadManager get() = this@DownloadsScene.viewModel.downloadManager
         override fun getString(resId: Int): String = this@DownloadsScene.getString(resId)
         override fun startScene(announcer: Announcer) = this@DownloadsScene.startScene(announcer)
         override fun selectLabel(label: String?) { this@DownloadsScene.mLabel = label }
         override fun updateForLabel() = this@DownloadsScene.updateForLabel()
-        override fun startSearching() = this@DownloadsScene.startSearching()
         override fun updateView() = this@DownloadsScene.updateView()
         override fun closeDrawer(gravity: Int) = this@DownloadsScene.closeDrawer(gravity)
     }
@@ -644,7 +637,6 @@ class DownloadsScene : ToolbarScene(),
     private inner class SearchHelperCallback : DownloadSearchHelper.Callback {
         override val ehContext: Context? get() = this@DownloadsScene.ehContext
         override val viewModel: DownloadsViewModel get() = this@DownloadsScene.viewModel
-        override fun updateForLabel() = this@DownloadsScene.updateForLabel()
         override fun updateView() = this@DownloadsScene.updateView()
         override val searchBarHelper: SearchBar.Helper get() = this@DownloadsScene
         override val searchBarStateListener: SearchBar.OnStateChangeListener get() = this@DownloadsScene

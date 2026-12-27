@@ -34,7 +34,6 @@ internal class DownloadSearchHelper(private val callback: Callback) {
     interface Callback {
         val ehContext: Context?
         val viewModel: DownloadsViewModel
-        fun updateForLabel()
         fun updateView()
         /** The SearchBar.Helper + SearchBarMover.Helper delegate (the Scene itself). */
         val searchBarHelper: SearchBar.Helper
@@ -109,8 +108,8 @@ internal class DownloadSearchHelper(private val callback: Callback) {
         mover.returnSearchBarPosition(animation)
     }
 
-    /** Searches the current label for [query] (the dialog's, or the one kept across a label switch). */
-    fun startSearching(query: String? = searchKey) {
+    /** Searches the current label for [query] from the dialog. */
+    private fun startSearching(query: String) {
         if (searchMode) {
             searchMode = false
             searchBar?.setTitle(query)
@@ -118,8 +117,6 @@ internal class DownloadSearchHelper(private val callback: Callback) {
         }
 
         searchDialog?.dismiss()
-
-        callback.updateForLabel()
 
         callback.viewModel.search(query)
     }

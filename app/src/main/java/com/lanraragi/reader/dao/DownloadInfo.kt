@@ -111,15 +111,6 @@ class DownloadInfo {
     var simpleTags: Array<String>? = null
 
     /**
-     * Cached size of the on-disk download directory; filled lazily by
-     * [com.lanraragi.reader.download.search.DownloadListInfosExecutor] when sorting
-     * by size. Not progress data — separate from
-     * `DownloadProgressTracker` (see ADR-001).
-     */
-    @JvmField
-    var fileSize: Long = -1
-
-    /**
      * Synthetic tank card only (spec 2026-09-21 §4): number of ids on the
      * group row that have NO download row yet — the card renders
      * INCOMPLETE and its start control fills the gap. Always 0 on real

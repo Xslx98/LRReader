@@ -29,13 +29,11 @@ class DownloadLabelDraw(
         val ehContext: Context?
         val currentLabel: String?
         val searching: Boolean
-        val searchKey: String?
         val downloadManager: DownloadManager
         fun getString(resId: Int): String
         fun startScene(announcer: Announcer)
         fun selectLabel(label: String?)
         fun updateForLabel()
-        fun startSearching()
         fun updateView()
         fun closeDrawer(gravity: Int)
     }
@@ -163,11 +161,7 @@ class DownloadLabelDraw(
         if (label != callback.currentLabel) {
             callback.selectLabel(label)
             callback.updateForLabel()
-            if (!callback.searchKey.isNullOrEmpty()) {
-                callback.startSearching()
-            } else {
-                callback.updateView()
-            }
+            callback.updateView()
             callback.closeDrawer(Gravity.RIGHT)
         }
     }
