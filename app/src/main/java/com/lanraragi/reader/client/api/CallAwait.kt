@@ -1,7 +1,6 @@
 package com.lanraragi.reader.client.api
 
 import java.io.IOException
-import java.net.ProtocolException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -18,7 +17,7 @@ internal suspend fun Call.previewBytes(response: Response, limit: Long): ByteArr
     suspendCancellableCoroutine { continuation ->
         continuation.invokeOnCancellation { cancel() }
         val body = response.body ?: throw LRREmptyBodyException()
-        if (body.contentType()?.subtype == "html") throw ProtocolException("HTML instead of an image")
+        if (body.contentType()?.subtype == "html") throw InvalidPreviewException("HTML instead of an image")
         if (body.contentLength() > limit || body.source().request(limit + 1)) throw LRRBodyTooLargeException(limit)
         continuation.resume(body.bytes())
     }

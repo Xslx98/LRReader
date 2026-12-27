@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A shared page-thumbnail fetch lives as long as someone awaits it: one
@@ -45,6 +46,8 @@ class PageThumbnailRepositoryCancelTest {
     private lateinit var server: MockWebServer
     private lateinit var scope: CoroutineScope
     private lateinit var baseUrl: String
+    private val started = AtomicInteger()
+    private val cancelled = AtomicInteger()
 
     @Before
     fun setUp() {
@@ -58,7 +61,17 @@ class PageThumbnailRepositoryCancelTest {
         baseUrl = server.url("").toString().removeSuffix("/")
         ServiceRegistry.initializeForTest(
             coroutine = CoroutineModule(),
-            network = stubNetworkModule(OkHttpClient()),
+            network = stubNetworkModule(
+                OkHttpClient.Builder().eventListener(object : okhttp3.EventListener() {
+                    override fun responseBodyStart(call: okhttp3.Call) {
+                        started.incrementAndGet()
+                    }
+
+                    override fun canceled(call: okhttp3.Call) {
+                        cancelled.incrementAndGet()
+                    }
+                }).build()
+            ),
         )
         scope = containedTestScope()
     }
@@ -71,6 +84,22 @@ class PageThumbnailRepositoryCancelTest {
     }
 
     private fun load(): Job = scope.launch { PageThumbnailRepository.loadThumbnail(arcid, 0, baseUrl) }
+
+    @Test(timeout = 30_000)
+    fun cancellationInterruptsOpenBodiesAndReleasesTheQueue() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse().setBody("slow-body").throttleBody(1, 3, TimeUnit.SECONDS)
+        }
+        val jobs = (1..5).map { page ->
+            scope.launch { PageThumbnailRepository.loadThumbnail(arcid, page, baseUrl) }
+        }
+        awaitUntil { started.get() >= 4 && PageThumbnailRepository.inFlightCount() == 5 }
+        assertEquals(4, server.requestCount)
+        jobs.forEach { it.cancel() }
+        awaitUntil(message = "body reads were not cancelled") { cancelled.get() >= 4 }
+        awaitUntil { PageThumbnailRepository.inFlightCount() == 0 }
+    }
 
     @Test(timeout = 30_000)
     fun lastCallerLeaving_cancelsAndUnregistersTheFetch() {

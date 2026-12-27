@@ -70,7 +70,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Search**: keywords, category filters, several sort orders and a random pick. Search history is kept per server, and you can delete entries one by one or, while the search field is empty, clear them all with the button on its right.
 - **Hide finished**: filter archives you've finished out of the library (LANraragi 0.9.8+).
 - **Long-strip covers**: when the server's thumbnail is a thin strip, the app downloads the original page and crops a card-shaped cover from it (from the top by default). Long-press in the reader and choose **Set as cover** to keep the part that was on screen. Works for archives and tankoubons. Oversized originals fall back to the server thumbnail.
-- **Page previews**: the detail page shows every page as a thumbnail grid; tap one to jump there. The grid density is adjustable.
+- **Page previews**: tap a thumbnail in the adjustable detail grid to jump to that page. Very long previews are downsampled. Thumbnails over the memory budget are skipped. Reader resolution is unchanged.
 - **Ratings**: tag-based emoji star ratings.
 - **Tag translation**: tags are translated automatically when the app runs in Chinese (data from EhTagDatabase). Search can also suggest E-Hentai tags from the dataset; turn that off in **Display** settings to keep only server tags and your history.
 

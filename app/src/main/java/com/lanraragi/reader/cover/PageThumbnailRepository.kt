@@ -13,9 +13,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.client.api.InvalidPreviewException
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LRRHttpException
-import com.lanraragi.reader.client.api.await
+import com.lanraragi.reader.client.api.LRRBodyTooLargeException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -56,14 +57,9 @@ object PageThumbnailRepository {
 
     private const val TAG = "PageThumbRepo"
 
-    /**
-     * Max concurrent OkHttp thumbnail fetches. OkHttp's
-     * `Dispatcher.maxRequestsPerHost` defaults to 5, so 8 lets us
-     * keep the pipe full without overloading either client or
-     * server. Above 8 the LAN-side gain saturates and we just
-     * queue up at the dispatcher anyway.
-     */
-    private const val PARALLEL_FETCHES = 8
+    // Hold a slot through decode. Four encoded inputs cost at most
+    // 1/32 of the heap, plus Okio buffers and up to 1/4 for output.
+    private const val PARALLEL_FETCHES = 4
 
     /**
      * Backoff schedule (ms) between 202 retries. Sum ≈ 23s of
@@ -156,12 +152,22 @@ object PageThumbnailRepository {
         var lastFailure: Throwable? = null
 
         for (attempt in BACKOFFS_MS.indices) {
-            val result = try {
+            try {
                 semaphore.withPermit {
-                    LRRArchiveApi.fetchPageThumbnail(client, baseUrl, arcid, page)
+                    val result = LRRArchiveApi.fetchPageThumbnail(client, baseUrl, arcid, page)
+                    if (result is LRRArchiveApi.PageThumbnailFetchResult.Ready) {
+                        val bitmap = decodeBitmap(result.bytes)
+                            ?: throw InvalidPreviewException("Bitmap decode returned null")
+                        PageThumbnailCache.put(arcid, page, bitmap)
+                        return Result.success(bitmap)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LRRBodyTooLargeException) {
+                return Result.failure(e)
+            } catch (e: InvalidPreviewException) {
+                return Result.failure(e)
             } catch (e: Exception) {
                 // 4xx is permanent — fast-fail without burning the rest of the budget.
                 if (e is LRRHttpException && e.code in HTTP_CLIENT_ERR_START..HTTP_CLIENT_ERR_END) {
@@ -170,25 +176,8 @@ object PageThumbnailRepository {
                 }
                 lastFailure = e
                 Log.d(TAG, "thumbnail $arcid p=$page attempt ${attempt + 1} failed: ${e.message}")
-                if (attempt < BACKOFFS_MS.lastIndex) {
-                    delay(BACKOFFS_MS[attempt])
-                }
-                continue
             }
-
-            when (result) {
-                is LRRArchiveApi.PageThumbnailFetchResult.Ready -> {
-                    val bmp = decodeBitmap(result.bytes)
-                        ?: return Result.failure(IOException("Bitmap decode returned null"))
-                    PageThumbnailCache.put(arcid, page, bmp)
-                    return Result.success(bmp)
-                }
-                is LRRArchiveApi.PageThumbnailFetchResult.Pending -> {
-                    if (attempt < BACKOFFS_MS.lastIndex) {
-                        delay(BACKOFFS_MS[attempt])
-                    }
-                }
-            }
+            if (attempt < BACKOFFS_MS.lastIndex) delay(BACKOFFS_MS[attempt])
         }
 
         return Result.failure(
@@ -216,6 +205,7 @@ object PageThumbnailRepository {
     private suspend fun decodeBitmap(bytes: ByteArray): Bitmap? = withContext(Dispatchers.IO) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
         val opts = BitmapFactory.Options().apply {
             inSampleSize = computeInSampleSize(
                 bounds.outWidth,
@@ -229,11 +219,8 @@ object PageThumbnailRepository {
     }
 
     /**
-     * Largest power-of-two subsample that keeps a [srcWidth] × [srcHeight]
-     * source at or above the [reqWidth] × [reqHeight] target. Mirrors the
-     * canonical `BitmapFactory` recipe; returns 1 (no downsample) when
-     * the source already fits or when the bounds pass failed (negative /
-     * zero dimensions).
+     * Preserve the normal tile sample unless a long axis or excessive area
+     * requires additional downsampling. Invalid bounds are rejected by the caller.
      */
     @JvmStatic
     internal fun computeInSampleSize(
@@ -244,16 +231,25 @@ object PageThumbnailRepository {
     ): Int {
         if (srcWidth <= 0 || srcHeight <= 0) return 1
         var inSampleSize = 1
-        if (srcHeight > reqHeight || srcWidth > reqWidth) {
+        if (reqWidth > 0 && reqHeight > 0) {
             val halfHeight = srcHeight / 2
             val halfWidth = srcWidth / 2
             while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
                 inSampleSize *= 2
             }
         }
-        return inSampleSize
+        // Round both axes up. Allow up to eight bytes per pixel even
+        // though RGB_565 is preferred. Very thin strips also need a side cap.
+        val pixels = minOf(1_500_000L, Runtime.getRuntime().maxMemory() / (4 * PARALLEL_FETCHES * 8))
+        while (true) {
+            val width = (srcWidth - 1L) / inSampleSize + 1
+            val height = (srcHeight - 1L) / inSampleSize + 1
+            if (width <= MAX_SIDE && height <= MAX_SIDE && width * height <= pixels) return inSampleSize
+            inSampleSize *= 2
+        }
     }
 
+    private const val MAX_SIDE = 4096
     private const val HTTP_CLIENT_ERR_START = 400
     private const val HTTP_CLIENT_ERR_END = 499
 

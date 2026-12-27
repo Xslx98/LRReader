@@ -393,13 +393,10 @@ object LRRArchiveApi {
             .url(url)
             .get()
             .build()
-        client.newCall(request).await().use { response ->
+        val call = client.newCall(request)
+        call.await().use { response ->
             when (response.code) {
-                HTTP_OK -> {
-                    val bytes = response.body?.bytes()
-                        ?: throw LRREmptyBodyException()
-                    PageThumbnailFetchResult.Ready(bytes)
-                }
+                HTTP_OK -> PageThumbnailFetchResult.Ready(call.previewBytes(response, Runtime.getRuntime().maxMemory() / 128))
                 HTTP_ACCEPTED -> {
                     val body = response.body?.string().orEmpty()
                     val jobId = runCatching {

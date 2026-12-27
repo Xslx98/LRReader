@@ -160,6 +160,8 @@ class LRRHttpException(
 /** Thrown when the server returns a 2xx response but an empty body. */
 class LRREmptyBodyException : IOException()
 
+internal class InvalidPreviewException(message: String) : IOException(message)
+
 /** Thrown when a required field is missing from the server's JSON response. */
 class LRRMissingFieldException(field: String) : IOException("Missing field: $field")
 
