@@ -25,23 +25,30 @@ internal object TankGaps {
     private val revision = Regex("""[（(【\[]?(?:修正版?|改訂版|revised)[)）】\]]?$""", RegexOption.IGNORE_CASE)
     private val ambiguous = Regex("""[\d.]$|$RANGE\s*$""")
 
+    private fun number(raw: String) = raw.takeIf { it.length <= 8 && '.' !in it }
+        ?.let(EpisodeMarkers::numberValue)?.toPlainString()?.toIntOrNull()
+
     private fun parse(title: String): Span? {
         val clean = revision.replace(EpisodeMarkers.normalizeWidth(title).trim(), "").trim()
-        val part = EpisodeMarkers.SUB_ORDER.findAll(clean).lastOrNull { it.range.last == clean.lastIndex }
-        val text = clean.take(part?.range?.first ?: clean.length).trim()
+        val markerText = clean.trimEnd(')', '）', ']', '】')
+        val tail = EpisodeMarkers.SUB_ORDER.findAll(markerText).lastOrNull { it.range.last == markerText.lastIndex }
+        val text = clean.take(tail?.range?.first ?: clean.length).trim()
         val match = latin.find(text)
         val marker = match ?: east.find(text) ?: return null
         val series = text.take(marker.range.first).trim()
         if (series.isEmpty() || (match == null && ambiguous.containsMatchIn(series))) return null
         val fields = marker.groupValues
-        val unit = if (match != null) fields[1].lowercase().take(2).ifEmpty { "#" } else fields[3].replace('话', '話')
+        val unit = if (match == null) fields[3].replace('话', '話') else when (fields[1].lowercase()) {
+            "vol", "volume" -> "vol"
+            "ch", "chapter" -> "ch"
+            "" -> "#"
+            else -> "ep"
+        }
         val index = if (match == null) 1 else 3
-        fun number(raw: String) = raw.takeIf { it.length <= 8 && '.' !in it }
-            ?.let(EpisodeMarkers::numberValue)?.toPlainString()?.toIntOrNull()
         val first = number(fields[index]) ?: 0
         val last = number(fields[index + 1].ifEmpty { fields[index] }) ?: return null
         if (first !in 1..999 || last !in first..999) return null
-        return Span(series, unit, first..last, part?.value.orEmpty().trim())
+        return Span(series, unit, first..last, tail?.let { it.groupValues[1] + it.groupValues[2] }.orEmpty())
     }
 
     fun analyze(titles: List<String>): Report {

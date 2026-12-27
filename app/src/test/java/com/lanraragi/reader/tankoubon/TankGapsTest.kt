@@ -3,6 +3,8 @@ package com.lanraragi.reader.tankoubon
 import com.lanraragi.reader.domain.Tankoubon
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.testArchive
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -31,9 +33,11 @@ class TankGapsTest {
         val conn = ServerConnection(1L, "http://source/", OkHttpClient())
         var members = listOf("2", "1")
         val calls = mutableListOf<String>()
+        val recovered = mutableListOf<String>()
         val service = GapSearch(
             resolve = { conn },
             read = { _, id -> Tankoubon(id, archives = members) },
+            recovered = { _, _, id -> recovered += id },
             append = { _, tank, id ->
                 assertEquals(members, tank.archives)
                 calls += id
@@ -44,8 +48,32 @@ class TankGapsTest {
         val items = listOf("1", "3", "4").map { testArchive(it) }
         assertEquals(listOf("4"), service.add(conn, "tank", items).map { it.arcid })
         assertEquals(listOf("3", "4"), calls)
+        assertEquals(listOf("3"), recovered)
         assertEquals(items, service.add(conn.copy(baseUrl = "other"), "tank", items))
         assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun confirmedAdditionFinishesAfterTheScreenCloses() = runTest {
+        val conn = ServerConnection(1L, "http://source/", OkHttpClient())
+        val started = CompletableDeferred<Unit>()
+        val proceed = CompletableDeferred<Unit>()
+        val completed = CompletableDeferred<Unit>()
+        val service = GapSearch(
+            resolve = { conn },
+            read = { _, id -> Tankoubon(id) },
+            append = { _, _, _ ->
+                started.complete(Unit)
+                proceed.await()
+                completed.complete(Unit)
+            },
+        )
+        val owner = this
+        val screen = launch { service.confirm(conn, "tank", listOf(testArchive("1")), owner).await() }
+        started.await()
+        screen.cancel()
+        proceed.complete(Unit)
+        completed.await()
     }
 
     @Test
@@ -76,6 +104,7 @@ class TankGapsTest {
     fun infersOnlyHolesBetweenComparableMarkedEntries() {
         assertEquals(listOf(2), missing("Story Ch. 01", "Story Chapter 3"))
         assertEquals(listOf(6), missing("物語 第一～五話", "物語 第７话"))
+        assertEquals("vol", analyze("Story Vol.1", "Story Volume 3").gaps.single().unit)
         assertEquals(listOf(6), missing("Story Vol.1–5", "Story Volume 7"))
         assertTrue(missing("Story Ch 1", "Story Ch 1.5", "Story Ch 2").isEmpty())
         assertTrue(missing("Story Ch 5", "Story Ch 6").isEmpty())
@@ -94,6 +123,7 @@ class TankGapsTest {
 
     @Test
     fun partsComplementAndRevisionsOverlap() {
+        assertEquals(listOf(2), missing("Story Ch 1 (上)", "Story Ch 1 (下)", "Story Ch 3"))
         assertTrue(analyze("作品 第1話 上", "作品 第1話 下").duplicates.isEmpty())
         val result = analyze("作品 第1-3話", "作品 第2話 修正版", "作品 番外", "未整理")
         assertEquals(listOf(1), result.duplicates)

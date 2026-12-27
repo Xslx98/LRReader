@@ -9,6 +9,7 @@ import com.lanraragi.reader.tankoubon.GapSearch
 import com.lanraragi.reader.tankoubon.TankGaps
 import com.lanraragi.reader.tankoubon.TankRepository
 import com.lanraragi.reader.ui.scene.tankdetail.TankDetailViewModel.TankDetailState
+import com.lanraragi.reader.ui.list.SelectionModel
 import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,7 @@ internal class GapViewModel(private val dispatcher: CoroutineDispatcher = Dispat
     lateinit var report: TankGaps.Report
     lateinit var gap: TankGaps.Gap
     var choices = emptyList<Pair<Archive, String>>()
-    val selected = mutableSetOf<Archive>()
+    val selected = SelectionModel()
     var failures = emptyList<Archive>()
     private var job: Job? = null
     private lateinit var service: GapSearch
@@ -43,7 +44,7 @@ internal class GapViewModel(private val dispatcher: CoroutineDispatcher = Dispat
 
     fun search(target: TankGaps.Gap) {
         gap = target
-        selected.clear()
+        selected.exit()
         step.value = Step.LOADING
         job = viewModelScope.launch {
             val result = suspendRunCatching {
@@ -60,10 +61,12 @@ internal class GapViewModel(private val dispatcher: CoroutineDispatcher = Dispat
     }
 
     fun add() {
-        if (step.value != Step.SELECT || selected.isEmpty()) return
+        if (step.value != Step.SELECT || !selected.isActive) return
         step.value = Step.ADDING
+        val items = choices.map { it.first }.filter { selected.isSelected(it.arcid) }
+        val saving = service.confirm(source, tank.tankId, items)
         job = viewModelScope.launch {
-            failures = withContext(dispatcher) { service.add(source, tank.tankId, selected.toList()) }
+            failures = saving.await()
             step.value = Step.DONE
         }
     }

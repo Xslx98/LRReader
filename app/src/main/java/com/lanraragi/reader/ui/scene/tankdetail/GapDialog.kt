@@ -47,6 +47,9 @@ internal class GapDialog(scene: TankDetailScene, reload: () -> Unit) : DefaultLi
             .setView(ScrollView(ctx).apply { addView(body) })
             .setOnCancelListener { model.close() }
         if (step != Step.ADDING) builder.setNegativeButton(android.R.string.cancel) { _, _ -> model.close() }
+        if (step == Step.SELECT || step == Step.ERROR) {
+            builder.setNeutralButton(R.string.cd_back) { _, _ -> model.step.value = Step.REPORT }
+        }
         when (step) {
             Step.REPORT -> report(body)
             Step.SELECT -> {
@@ -54,7 +57,7 @@ internal class GapDialog(scene: TankDetailScene, reload: () -> Unit) : DefaultLi
                 if (model.choices.isNotEmpty()) builder.setPositiveButton(R.string.add) { _, _ -> model.add() }
             }
             Step.DONE -> {
-                body.label(ctx.getString(R.string.gap_present) + " · " + (model.selected.size - model.failures.size))
+                body.label(ctx.getString(R.string.gap_present) + " · " + (model.selected.count - model.failures.size))
                 if (model.failures.isNotEmpty()) {
                     body.label(ctx.getString(R.string.download_state_failed))
                     model.failures.forEach { body.label(it.title) }
@@ -65,7 +68,7 @@ internal class GapDialog(scene: TankDetailScene, reload: () -> Unit) : DefaultLi
             else -> body.addView(ProgressBar(ctx))
         }
         return builder.setCancelable(step != Step.ADDING).show().also {
-            it.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = model.selected.isNotEmpty()
+            it.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = model.selected.isActive
         }
     }
 
@@ -84,7 +87,7 @@ internal class GapDialog(scene: TankDetailScene, reload: () -> Unit) : DefaultLi
         for (gap in report.gaps) {
             if (model.tank.offline || model.tank.profileId <= 0) body.label(gap.caption())
             else body.addView(Button(ctx, null, android.R.attr.borderlessButtonStyle).apply {
-                text = ctx.getString(R.string.search) + " · " + gap.caption()
+                text = ctx.getString(R.string.download_failure_with_reason, ctx.getString(R.string.search), gap.caption())
                 isAllCaps = false
                 setOnClickListener { model.search(gap) }
             })
@@ -111,10 +114,10 @@ internal class GapDialog(scene: TankDetailScene, reload: () -> Unit) : DefaultLi
             }, inset * 2, inset * 3)
             row.addView(CheckBox(ctx).apply {
                 text = if (artist.isEmpty()) item.title else item.title + "\n✓ artist:" + artist
-                isChecked = item in model.selected
+                isChecked = model.selected.isSelected(item.arcid)
                 setOnCheckedChangeListener { _, checked ->
-                    if (checked) model.selected.add(item) else model.selected.remove(item)
-                    dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = model.selected.isNotEmpty()
+                    model.selected.setSelected(item.arcid, checked)
+                    dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = model.selected.isActive
                 }
             }, -1, -2)
             body.addView(row)

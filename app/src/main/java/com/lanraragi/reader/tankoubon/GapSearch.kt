@@ -1,5 +1,8 @@
 package com.lanraragi.reader.tankoubon
 
+import com.lanraragi.reader.ServiceRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import com.lanraragi.reader.archive.ArchiveSearchSource
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.domain.Tankoubon
@@ -10,6 +13,13 @@ import com.lanraragi.reader.util.suspendRunCatching
 internal class GapSearch(
     private val read: suspend (ServerConnection, String) -> Tankoubon,
     private val resolve: suspend (Long) -> ServerConnection = { ServerConnections.forProfile(it) },
+    private val recovered: suspend (ServerConnection, Tankoubon, String) -> Unit = { conn, tank, id ->
+        val service = TankMembershipService.default
+        if (tank.archives.isEmpty()) service.seedTankCoverBestEffort(conn, tank.id)
+        else service.placeBestEffort(conn, tank.id, listOf(id))
+        service.syncAfterAddBestEffort(conn, tank.id, tank.name, listOf(id))
+        service.afterMembershipWritten(conn, listOf(tank.id))
+    },
     private val append: suspend (ServerConnection, Tankoubon, String) -> Unit = { conn, tank, id ->
         TankMembershipService.default.apply(conn, id, listOf(tank), emptySet(), setOf(tank.id))
     },
@@ -26,13 +36,20 @@ internal class GapSearch(
         var offset = 0
         do {
             val page = search.load(source, query, offset)
-            hits += TankGaps.rank(gap, members, page.items).map { it.first }
+            hits += page.items.take(MAX_ROWS - offset)
             offset = page.nextOffset ?: break
         } while (offset < MAX_ROWS)
         verify(source)
-        val existing = read(source, tank).archives.toSet()
+        val latest = read(source, tank)
+        check(latest.id == tank)
+        val existing = latest.archives.toSet()
         return TankGaps.rank(gap, members, hits).filterNot { it.first.arcid in existing }.take(MAX_RESULTS)
     }
+
+    fun confirm(
+        source: ServerConnection, tank: String, items: List<Archive>,
+        scope: CoroutineScope = ServiceRegistry.coroutineModule.ioScope,
+    ) = scope.async { add(source, tank, items) }
 
     /** Re-fetch before each append, allowing the normal placement policy to observe live ordering. */
     suspend fun add(source: ServerConnection, tank: String, items: List<Archive>): List<Archive> {
@@ -48,6 +65,7 @@ internal class GapSearch(
                     suspendRunCatching { append(source, latest, item.arcid) }.getOrElse {
                         verify(source)
                         check(item.arcid in read(source, tank).archives)
+                        recovered(source, latest, item.arcid)
                     }
                 }
             }
