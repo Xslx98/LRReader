@@ -1256,6 +1256,29 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun deletingATankLeavesSharedActiveWorkersAlone() {
+        val shared = finishedRow("shared", 100L)
+        fixture.seedRows(shared)
+        val repo = ServiceRegistry.dataModule.downloadDbRepository
+        runBlocking {
+            manager.repo.awaitDbWrites()
+            repo.putTankGroup("TANK_1", 1, "First", listOf("shared"))
+            repo.putTankGroup("TANK_1", 2, "Other", listOf("shared"))
+        }
+        val active = manager.getDownloadInfo("shared")!!
+        active.state = DownloadState.DOWNLOAD
+        manager.scheduler.activeTasks.add(active)
+        manager.deleteRangeDownload(listOf("shared"), listOf("TANK_1@1"))
+        awaitUntil {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            runBlocking { ServiceRegistry.dataModule.downloadDbRepository.getTankGroup("TANK_1", 1L) == null }
+        }
+        runBlocking { manager.repo.awaitDbWrites() }
+        assertEquals(DownloadState.DOWNLOAD, active.state)
+        assertTrue(active in manager.scheduler.activeTasks)
+    }
+
+    @Test
     fun deleteRangeDownload_withTankCard_dropsMemberRowsAndGroupRow() {
         fixture.seedRows(finishedRow("tank_m1", 100L), finishedRow("tank_m2", 200L))
         val dbRepo = ServiceRegistry.dataModule.downloadDbRepository
@@ -1265,6 +1288,10 @@ class DownloadManagerTest {
         }
 
         manager.deleteRangeDownload(listOf("tank_m1", "tank_m2"), listOf("TANK_1@1"))
+        awaitUntil {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            runBlocking { ServiceRegistry.dataModule.downloadDbRepository.getTankGroup("TANK_1", 1L) == null }
+        }
         runBlocking { manager.repo.awaitDbWrites() }
 
         assertFalse(manager.containDownloadInfo("tank_m1"))
@@ -1288,6 +1315,10 @@ class DownloadManagerTest {
         )
 
         manager.deleteRangeDownload(listOf("tank_m1"), listOf("TANK_1@1"))
+        awaitUntil {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            events.isNotEmpty()
+        }
         runBlocking { manager.repo.awaitDbWrites() }
 
         assertEquals(

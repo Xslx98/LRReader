@@ -649,10 +649,25 @@ class DownloadManager(
         onTankDeleted: (Set<String>) -> Unit = {},
     ) {
         repo.assertMainThread()
-        scheduler.stopRangeDownload(arcidList)
-        repo.deleteInfoRange(arcidList.toHashSet(), dissolveTankIds, ::postTankGroupWriteFailed, onTankDeleted)
-        DownloadResumeBanner.markResumed(arcidList)
-        scheduler.ensureDownload()
+        fun remove(ids: List<String>) {
+            scheduler.stopRangeDownload(ids)
+            repo.deleteInfoRange(ids.toHashSet(), dissolveTankIds, ::postTankGroupWriteFailed, onTankDeleted)
+            DownloadResumeBanner.markResumed(ids)
+            scheduler.ensureDownload()
+        }
+        if (dissolveTankIds.isEmpty()) {
+            remove(arcidList)
+        } else {
+            val cards = dissolveTankIds.toSet()
+            val rows = arcidList.associateWith { repo.getDownloadInfo(it) }
+            launchTankGroupWrite("Failed to resolve shared downloads") {
+                val ids = ServiceRegistry.dataModule.downloadDbRepository.deletableMembers(rows.keys, cards)
+                repo.runOnMainThread {
+                    if (ids.all { rows[it] === repo.getDownloadInfo(it) }) remove(ids.toList())
+                    else postTankGroupWriteFailed()
+                }
+            }
+        }
     }
 
     // ── Misc ──────────────────────────────────────────────────

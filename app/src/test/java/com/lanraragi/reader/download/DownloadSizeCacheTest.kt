@@ -43,6 +43,19 @@ class DownloadSizeCacheTest {
     }
 
     @Test
+    fun deletingATankAndKeepingFilesStillInvalidatesMeasurements() = runBlocking {
+        val dir = temp.newFolder("pages")
+        database { repo ->
+            repo.putDownloadInfo(row(DownloadState.FINISH))
+            repo.putDownloadDirname("book", dir.name)
+            repo.putTankGroup("TANK_1", 7, "One", listOf("book"))
+            assertEquals(0L, DownloadSizeCache(repo, { temp.root }).read(target))
+            repo.removeDownloadsAndDissolveTankGroups(listOf("book"), listOf("TANK_1@7"))
+            assertEquals(null, repo.sizePointer("book")?.bytes)
+        }
+    }
+
+    @Test
     fun coldRestartUsesPersistedZeroAndRefreshReplacesIt() = runBlocking {
         val dir = temp.newFolder("pages")
         database { repo ->
@@ -65,6 +78,7 @@ class DownloadSizeCacheTest {
             assertEquals(1, walks)
             repo.putDownloadInfo(row(DownloadState.WAIT))
             repeat(2) { assertEquals(1024L, cache.read(target.copy(finished = false))) }
+            assertEquals(null, cache.read(target.copy(owner = 8, finished = false)))
             assertEquals(3, walks)
             assertEquals(null, repo.sizePointer("book")?.bytes)
         }

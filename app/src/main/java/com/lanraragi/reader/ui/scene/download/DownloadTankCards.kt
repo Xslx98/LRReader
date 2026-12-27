@@ -76,6 +76,10 @@ class DownloadTankCards(
         val context = scene.ehContext ?: return
         val tankId = card.arcid
         val profileId = card.serverProfileId
+        if (profileId == 0L) {
+            Toast.makeText(context, R.string.tank_download_group_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
         scene.requestNotificationPermissionForDownloads()
         scene.viewLifecycleOwner.lifecycleScope.launch {
             try {

@@ -6,6 +6,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadPageRepair
 import com.lanraragi.reader.download.DownloadDirs
+import com.lanraragi.reader.download.DownloadDirMarker
 import com.lanraragi.reader.util.ImageMagic
 import com.lanraragi.reader.util.suspendRunCatching
 import java.io.File
@@ -58,6 +59,13 @@ interface DownloadDirResolver {
     companion object : DownloadDirResolver {
 
         override suspend fun localDownloadDir(context: Context, archive: Archive): File? {
+            val owner = ServiceRegistry.dataModule.downloadDbRepository.downloadOwner(archive.arcid)
+            if (owner != null && owner != archive.serverProfileId && archive.serverProfileId > 0) {
+                val dir = DownloadDirs.findGalleryDownloadDir(archive.arcid) ?: return null
+                return dir.file.takeIf {
+                    matchesCopy(it, DownloadDirMarker.read(dir), archive.arcid, owner, archive.pagecount)
+                }
+            }
             // 1. Primary resolution.
             existingDir(DownloadDirs.findGalleryDownloadDir(archive.arcid))
                 ?.let { primary -> if (hasImageFiles(primary)) return primary }
@@ -70,11 +78,22 @@ interface DownloadDirResolver {
             return if (oldDir.isDirectory && hasImageFiles(oldDir)) oldDir else null
         }
 
+        internal fun matchesCopy(
+            dir: File, marker: DownloadDirMarker?, id: String, owner: Long, expected: Int,
+        ): Boolean {
+            if (owner <= 0 || marker?.arcid != id || marker.serverProfileId != owner) return false
+            val pages = marker.pagecount ?: return false
+            if (pages <= 0 || (expected > 0 && pages != expected)) return false
+            return countImageFiles(dir) == pages && !DownloadPageRepair.hasPending(dir) &&
+                com.lanraragi.reader.download.LocalArchiveVerifier.isComplete(dir, pages)
+        }
+
         override suspend fun pendingDownloadDir(archive: Archive): File? {
             // Room lookup, not DownloadManager.getDownloadInfo: this runs on an
             // IO coroutine and the in-memory repository asserts the main thread.
             val tracked = suspendRunCatching {
-                ServiceRegistry.dataModule.downloadDbRepository.isDownloadTracked(archive.arcid)
+                val owner = ServiceRegistry.dataModule.downloadDbRepository.downloadOwner(archive.arcid)
+                owner != null && (archive.serverProfileId == 0L || owner == archive.serverProfileId)
             }.getOrDefault(false)
             if (!tracked) return null
             return suspendRunCatching {

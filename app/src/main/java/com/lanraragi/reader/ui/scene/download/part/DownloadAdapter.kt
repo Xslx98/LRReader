@@ -181,7 +181,7 @@ class DownloadAdapter(
         if (source || DownloadsScene.PAYLOAD_PROGRESS in payloads) {
             val list = mCallback.list ?: return
             val pos = mCallback.positionInList(position)
-            val info = list.boundRow(pos, holder.boundArcid) ?: return
+            val info = list.boundRow(pos, holder.boundRowKey) ?: return
             if (source) bindSourceBadge(holder, info)
             if (DownloadsScene.PAYLOAD_PROGRESS in payloads && (info.state == DownloadState.DOWNLOAD ||
                 info.state == DownloadState.WAIT)
@@ -200,7 +200,7 @@ class DownloadAdapter(
     }
 
     override fun onBindViewHolder(holder: DownloadHolder, position: Int) {
-        holder.boundArcid = null
+        holder.boundRowKey = null
         val list = mCallback.list ?: return
 
         try {
@@ -222,7 +222,7 @@ class DownloadAdapter(
             bindForState(holder, info)
 
             ViewCompat.setTransitionName(holder.thumb, TransitionNameFactory.getThumbTransitionName(info.rowKey))
-            holder.boundArcid = info.rowKey
+            holder.boundRowKey = info.rowKey
         } catch (e: Exception) {
             Analytics.recordException(e)
         }
@@ -509,7 +509,7 @@ class DownloadAdapter(
 
     override fun onViewRecycled(holder: DownloadHolder) {
         dragLayer.restore(holder.itemView)
-        holder.boundArcid = null
+        holder.boundRowKey = null
         cancelProgressGlide(holder)
         super.onViewRecycled(holder)
     }
@@ -522,7 +522,7 @@ class DownloadAdapter(
         // Tank cards are synthetic rows without a DOWNLOAD_TIME of their
         // own — reordering them through moveDownloadOrder would corrupt
         // member times. Not draggable.
-        if (!mCallback.list.canDragRow(mCallback.positionInList(position), holder.boundArcid)) return false
+        if (!mCallback.list.canDragRow(mCallback.positionInList(position), holder.boundRowKey)) return false
         return ViewUtils.isViewUnder(holder.thumb, x, y, 0)
     }
 
@@ -574,7 +574,7 @@ class DownloadAdapter(
     override fun onItemDragStarted(position: Int) {
         val index = mCallback.positionInList(position)
         dragLayer.start(mCallback.recyclerView, position) { holder ->
-            val id = (holder as? DownloadHolder)?.boundArcid
+            val id = (holder as? DownloadHolder)?.boundRowKey
             mCallback.list.canDragRow(index, id)
         }
     }
@@ -613,7 +613,7 @@ class DownloadAdapter(
 
         /** Active glide toward the latest true bar value; cancelled on rebind/recycle. */
         var progressGlide: ObjectAnimator? = null
-        internal var boundArcid: String? = null
+        internal var boundRowKey: String? = null
 
         init {
             // KNOWN-ISSUE (P2): click listeners remain active during multi-select mode
@@ -634,7 +634,7 @@ class DownloadAdapter(
             }
             val index = recyclerView.getChildAdapterPosition(itemView)
             if (index < 0) return
-            val info = mCallback.list?.boundRow(mCallback.positionInList(index), boundArcid) ?: return
+            val info = mCallback.list?.boundRow(mCallback.positionInList(index), boundRowKey) ?: return
 
             // Tank cards: the thumb opens the whole-tank session, start
             // fills / restarts the tank, stop halts its members — all via

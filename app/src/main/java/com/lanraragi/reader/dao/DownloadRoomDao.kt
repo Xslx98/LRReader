@@ -17,9 +17,16 @@ interface DownloadRoomDao {
     @Query(
         """SELECT * FROM DOWNLOAD_DIRNAME WHERE ARCID = :id
         AND EXISTS (SELECT 1 FROM ARCHIVE_LOCAL_STATE WHERE ARCID = :id AND SERVER_PROFILE_ID = :owner
-        AND DOWNLOAD_STATE = 3 AND DOWNLOAD_ROOT_URI IS :root)"""
+        AND (DOWNLOAD_STATE = 3) = :finished AND DOWNLOAD_ROOT_URI IS :root)"""
     )
-    suspend fun finishedPointer(id: String, owner: Long, root: String?): DownloadDirname?
+    suspend fun sizePointer(id: String, owner: Long, root: String?, finished: Boolean): DownloadDirname?
+
+    @Query(
+        """UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES = NULL, SIZE_GENERATION = random()
+        WHERE ARCID IN (SELECT ARCID FROM ARCHIVE_LOCAL_STATE
+        WHERE DOWNLOAD_STATE IS NOT NULL AND DOWNLOAD_ROOT_URI IS NULL)"""
+    )
+    suspend fun invalidateUnrootedSizes()
 
     @Query("UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES = NULL, SIZE_GENERATION = random() WHERE ARCID = :id")
     suspend fun invalidateSize(id: String)

@@ -32,6 +32,24 @@ class DownloadDirResolverTest {
     }
 
     @Test
+    fun sharedPhysicalPagesNeedMatchingOwnerIdentityAndCompleteCoverage() {
+        val dir = dirWith("00000001.jpg", "00000002.jpg")
+        val image = byteArrayOf(-1, -40, -1, -32) + ByteArray(2048)
+        dir.listFiles()!!.forEach { it.writeBytes(image) }
+        val marker = com.lanraragi.reader.download.DownloadDirMarker(arcid = "book", serverProfileId = 2, pagecount = 2)
+        fun valid(id: String, owner: Long, count: Int) =
+            DownloadDirResolver.matchesCopy(dir, marker, id, owner, count)
+        assertTrue(valid("book", 2, 2))
+        File(dir, "00000002.jpg").writeBytes(ByteArray(2048))
+        assertFalse(valid("book", 2, 2))
+        File(dir, "00000002.jpg").writeBytes(image)
+        assertFalse(valid("other", 2, 2))
+        assertFalse(valid("book", 1, 2))
+        assertFalse(valid("book", 2, 3))
+        assertFalse(DownloadDirResolver.matchesCopy(dir, null, "book", 2, 2))
+    }
+
+    @Test
     fun `recognises every worker-saved decodable format, case-insensitively`() {
         for (name in listOf(
             "a.jpg", "a.jpeg", "a.png", "a.gif", "a.webp", "a.bmp",

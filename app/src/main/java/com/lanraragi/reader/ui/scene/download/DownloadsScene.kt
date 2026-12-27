@@ -479,7 +479,7 @@ class DownloadsScene : ToolbarScene(),
 
     private fun boundRowId(parent: EasyRecyclerView, view: View, position: Int): String? {
         if (position < 0 || view.parent !== parent || parent.getChildAdapterPosition(view) != position) return null
-        return (parent.getChildViewHolder(view) as? DownloadAdapter.DownloadHolder)?.boundArcid
+        return (parent.getChildViewHolder(view) as? DownloadAdapter.DownloadHolder)?.boundRowKey
     }
 
     @SuppressLint("RtlHardcoded")

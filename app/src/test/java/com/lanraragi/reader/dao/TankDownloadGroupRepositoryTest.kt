@@ -52,6 +52,17 @@ class TankDownloadGroupRepositoryTest {
     }
 
     @Test
+    fun refreshPreservesCreationAndDoesNotAdoptAnUnscopedGroup() = runTest {
+        val groups = db.tankDownloadGroupDao()
+        groups.upsert(TankDownloadGroup(TANK, 1, "Old", "[]", 123))
+        groups.upsert(TankDownloadGroup(TANK, 0, "Legacy", "[]", 122))
+        repo.putTankGroup(TANK, 1, "New", listOf(ARC_A))
+        assertEquals(123L, groups.getById(TANK, 1)?.createdTime)
+        repo.dissolveTankGroup(TANK, 0)
+        assertEquals("Legacy", groups.getById(TANK, 0)?.name)
+    }
+
+    @Test
     fun putTankGroup_tagsMembers_andObserverCarriesTankId() = runTest {
         repo.putDownloadInfo(downloadInfo(ARC_A, "A"))
         repo.putDownloadInfo(downloadInfo(ARC_B, "B"))

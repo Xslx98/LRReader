@@ -18,18 +18,19 @@ internal class DownloadSizeCache(
     },
 ) {
     suspend fun read(target: Target, refresh: Boolean = false): Long? = measurement.withLock {
-        if (refresh && target.finished) repo.invalidateSize(target.arcid)
-        val pointer = if (target.finished) {
-            repo.finishedPointer(target.arcid, target.owner, target.rootUri)
-        } else repo.sizePointer(target.arcid)
-        pointer ?: return null
+        val pointer = repo.sizePointer(target.arcid, target.owner, target.rootUri, target.finished) ?: return null
         val name = pointer.dirname?.takeIf(DownloadDirNaming::isSafeName) ?: return null
         val parent = root(target.rootUri)?.canonicalFile ?: return null
         val dir = File(parent, name)
         if (!dir.isDirectory || !dir.canRead() || dir.canonicalFile != dir) return null
         val stamp = dir.lastModified()
-        if (!target.finished) return walk(dir)
-        if (stamp > 0 && pointer.modified == stamp && pointer.measuredPath == dir.path) {
+        if (!target.finished) {
+            val bytes = walk(dir)
+            val current = repo.sizePointer(target.arcid, target.owner, target.rootUri, false)
+            return bytes.takeIf { current?.generation == pointer.generation && stamp == dir.lastModified() }
+        }
+        val unchanged = stamp > 0 && pointer.modified == stamp && pointer.measuredPath == dir.path
+        if (!refresh && unchanged) {
             pointer.bytes?.let { return it }
         }
         val bytes = walk(dir) ?: return null
