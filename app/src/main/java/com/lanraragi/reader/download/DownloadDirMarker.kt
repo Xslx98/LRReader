@@ -25,6 +25,7 @@ data class DownloadDirMarker(
     val serverProfileId: Long,
     val title: String? = null,
     val pagecount: Int? = null,
+    val pageOrder: String? = null,
 ) {
     companion object {
         const val FILE_NAME = ".lrr.json"

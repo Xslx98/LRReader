@@ -377,7 +377,11 @@ class LRRDownloadWorker(
         DownloadTempSweeper.sweep(downloadDir)
         // Self-describing directory (audit C05): names the arcid on disk, since
         // the title-based directory name alone cannot be traced back to it.
-        if (!DownloadDirMarker.write(StorageFile(downloadDir), DownloadDirMarker.of(info, total))) {
+        val storage = StorageFile(downloadDir)
+        val marker = PageOrder.forDownload(
+            downloadDir, DownloadDirMarker.read(storage), DownloadDirMarker.of(info, total), resolvedPagePaths,
+        )
+        if (!DownloadDirMarker.write(storage, marker)) {
             Log.w(TAG, "Failed to write the download dir marker")
         }
 
@@ -441,7 +445,7 @@ class LRRDownloadWorker(
 
     /** On disk with a valid header and size, and not marked for a re-download. */
     private fun isOnDiskAndValid(pageFile: File): Boolean =
-        pageFile.exists() && pageFile.length() > ImageMagic.MIN_IMAGE_SIZE && ImageMagic.isImage(pageFile) &&
+        pageFile.exists() && pageFile.length() >= ImageMagic.MIN_IMAGE_SIZE && ImageMagic.isImage(pageFile) &&
             !DownloadPageRepair.isMarked(pageFile)
 
     /**

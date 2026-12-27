@@ -12,7 +12,7 @@ import com.lanraragi.reader.download.LocalArchiveVerifier
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.util.CacheBudget
 import java.io.File
-import java.security.MessageDigest
+import com.lanraragi.reader.download.PageOrder
 
 /** One source snapshot shared by the single-book and tank grids. Only cached() runs during binding. */
 internal class PreviewBook(
@@ -28,7 +28,7 @@ internal class PreviewBook(
         "local:${dir.absolutePath}:${dir.lastModified()}"
     } else {
         val list = pages ?: LrrFileListCache.get(source, id)
-        list?.let { fingerprint(it) } ?: "count:$count"
+        list?.let { PageOrder.fingerprint(it) ?: it.contentHashCode().toString() } ?: "count:$count"
     }
     private val base = PreviewKey(profile, source, id, 0, revision)
     private val keys = java.util.concurrent.ConcurrentHashMap<Int, PreviewKey>()
@@ -61,14 +61,6 @@ internal class PreviewBook(
     }
 
     companion object {
-        private fun fingerprint(list: Array<String>): String {
-            val hash = MessageDigest.getInstance("SHA-256")
-            for (path in list) {
-                hash.update(path.substringBefore('?').toByteArray())
-                hash.update(0)
-            }
-            return java.util.Base64.getUrlEncoder().encodeToString(hash.digest())
-        }
 
         suspend fun local(profile: Long, source: String, id: String): PreviewBook? {
             val registry = ServiceRegistry.previews ?: return null
