@@ -1104,4 +1104,22 @@
     <string name="gap_missing">可能缺集</string>
     <string name="gap_results">系列及集數相符 · 最多從 1,000 項中顯示 30 項</string>
     <string name="gap_present">已確認收錄</string>
+    <string name="shelf_title">我的書架</string>
+    <string name="queue_title">閱讀佇列</string>
+    <string name="queue_later">稍後閱讀</string>
+    <string name="queue_add">加入閱讀佇列</string>
+    <string name="queue_skip">略過</string>
+    <string name="queue_return">返回佇列</string>
+    <string name="queue_replay">從頭重讀佇列</string>
+    <string name="queue_clear_done">移除已讀完的書</string>
+    <string name="queue_missing">移除確認缺失的書</string>
+    <string name="queue_new">新增佇列</string>
+    <string name="queue_manage">管理佇列</string>
+    <string name="queue_all">全部下載</string>
+    <string name="shelf_grid">網格</string>
+    <string name="shelf_local">僅離線可讀</string>
+    <string name="queue_drag">拖動排序</string>
+    <string name="queue_owner">請選擇同一已儲存伺服器的書</string>
+    <string name="queue_summary">共 %1$d 本 · 已讀完 %2$d · 離線 %3$d</string>
+    <string name="queue_result">已加入 %1$d · 已重用 %2$d · 不可用 %3$d · 失敗 %4$d</string>
 </resources>

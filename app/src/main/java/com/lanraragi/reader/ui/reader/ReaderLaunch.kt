@@ -3,6 +3,7 @@ package com.lanraragi.reader.ui.reader
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.lanraragi.reader.dao.QueueCursor
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.reading.LocalReadingProgress
@@ -45,6 +46,10 @@ class ReaderLaunch {
 
     /** The page the launch asked for; -1 = use the saved progress. */
     var page = 0
+    internal var cursor: QueueCursor? = null
+        private set
+    internal var shelfOffset: Float? = null
+        private set
 
     /** Reads the launch intent; returns whether its data arrives as a sticky event instead. */
     fun readIntent(intent: Intent): Boolean {
@@ -55,6 +60,8 @@ class ReaderLaunch {
         tankSeed = intent.getParcelableExtra(KEY_TANK_SEED)
         val onEvent = intent.getBooleanExtra(DATA_IN_EVENT, false)
         page = intent.getIntExtra(KEY_PAGE, -1)
+        cursor = QueueCursor.read(intent.getBundleExtra(QueueCursor.KEY), pairingKey())
+        shelfOffset = intent.getFloatExtra(QueueCursor.OFFSET, -1f).takeIf { it in 0f..1f }
         return onEvent
     }
 
@@ -71,6 +78,7 @@ class ReaderLaunch {
         downloadDir = savedInstanceState.getString(KEY_DOWNLOAD_DIR)
         archive = savedInstanceState.getParcelable(KEY_ARCHIVE)
         tankSeed = savedInstanceState.getParcelable(KEY_TANK_SEED)
+        cursor = QueueCursor.read(savedInstanceState.getBundle(QueueCursor.KEY), pairingKey())
         page = currentPage
     }
 
@@ -80,6 +88,7 @@ class ReaderLaunch {
         outState.putString(KEY_DOWNLOAD_DIR, downloadDir)
         archive?.let { outState.putParcelable(KEY_ARCHIVE, it) }
         tankSeed?.let { outState.putParcelable(KEY_TANK_SEED, it) }
+        cursor?.let { outState.putBundle(QueueCursor.KEY, it.bundle()) }
         outState.putInt(KEY_PAGE, page)
     }
 
@@ -118,6 +127,7 @@ class ReaderLaunch {
                 putExtra(KEY_PAGE, currentPage)
                 // Don't carry over DATA_IN_EVENT — sticky-event consumption
                 // already happened on the original launch.
+                removeExtra(QueueCursor.OFFSET)
                 removeExtra(DATA_IN_EVENT)
             }
     }

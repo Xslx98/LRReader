@@ -212,6 +212,9 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
      * instead of the SP-saved one (a thumbnail tap to a far page otherwise
      * always missed the warm and replayed the open fade-in).
      */
+    internal var shelfEntry = false
+    internal fun canRestoreShelf() = shelfEntry && !restore.userInteracted
+
     var initialPageOverride: Int
         get() = restoreRef.get().override
         set(value) {
@@ -228,7 +231,7 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
         if (sampling == null) setStraightenSideways(ReadingSettings.getStraightenSideways())
         super.start()
         lifecycleRef.updateAndGet { it.started() }
-        updateRestore { it.started() }
+        updateRestore { if (shelfEntry) it.started().copy(userNavigated = true) else it.started() }
     }
 
     // ==================== Page orientations ====================

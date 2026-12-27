@@ -1053,4 +1053,22 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="gap_missing">Möglicherweise fehlend</string>
     <string name="gap_results">Treffer nach Reihe und Nummer · bis zu 30 aus 1.000</string>
     <string name="gap_present">In diesem Sammelband bestätigt</string>
+    <string name="shelf_title">Mein Regal</string>
+    <string name="queue_title">Leselisten</string>
+    <string name="queue_later">Später</string>
+    <string name="queue_add">Zur Leseliste</string>
+    <string name="queue_skip">Überspringen</string>
+    <string name="queue_return">Zurück zur Leseliste</string>
+    <string name="queue_replay">Von vorne lesen</string>
+    <string name="queue_clear_done">Gelesene entfernen</string>
+    <string name="queue_missing">Nachweislich fehlende Bücher entfernen</string>
+    <string name="queue_new">Neue Leseliste</string>
+    <string name="queue_manage">Leselisten verwalten</string>
+    <string name="queue_all">Alle herunterladen</string>
+    <string name="shelf_grid">Raster</string>
+    <string name="shelf_local">Nur offline</string>
+    <string name="queue_drag">Zum Sortieren ziehen</string>
+    <string name="queue_owner">Bücher eines gespeicherten Servers wählen</string>
+    <string name="queue_summary">Bücher %1$d · Gelesen %2$d · Offline %3$d</string>
+    <string name="queue_result">Eingereiht %1$d · Lokal %2$d · Nicht verfügbar %3$d · Fehler %4$d</string>
 </resources>

@@ -1024,4 +1024,22 @@
     <string name="gap_missing">抜けの可能性</string>
     <string name="gap_results">シリーズと番号が一致 · 1,000件から最大30件</string>
     <string name="gap_present">収録を確認済み</string>
+    <string name="shelf_title">本棚</string>
+    <string name="queue_title">読書リスト</string>
+    <string name="queue_later">あとで読む</string>
+    <string name="queue_add">リストに追加</string>
+    <string name="queue_skip">スキップ</string>
+    <string name="queue_return">リストに戻る</string>
+    <string name="queue_replay">最初から再読</string>
+    <string name="queue_clear_done">読了済みを除外</string>
+    <string name="queue_missing">消失を確認した本を除外</string>
+    <string name="queue_new">リストを作成</string>
+    <string name="queue_manage">リストを管理</string>
+    <string name="queue_all">すべてダウンロード</string>
+    <string name="shelf_grid">グリッド</string>
+    <string name="shelf_local">オフラインのみ</string>
+    <string name="queue_drag">ドラッグして並べ替え</string>
+    <string name="queue_owner">同じ登録済みサーバーの本を選んでください</string>
+    <string name="queue_summary">合計 %1$d · 読了 %2$d · オフライン %3$d</string>
+    <string name="queue_result">追加 %1$d · 再利用 %2$d · 利用不可 %3$d · 失敗 %4$d</string>
 </resources>

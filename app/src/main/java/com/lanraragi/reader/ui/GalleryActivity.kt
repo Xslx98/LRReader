@@ -148,6 +148,18 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     private var canFinish = false
 
+    private fun showSize(size: Int) {
+        mSliderController.size = size
+        if (!restoreShelf || size <= 0) return
+        restoreShelf = false
+        val offset = mLaunch.shelfOffset ?: return
+        if (mGalleryProvider?.canRestoreShelf() == true) {
+            mGalleryView?.setCurrentPageScrollFraction(mLaunch.page.coerceIn(0, size - 1), offset)
+        }
+    }
+
+    private val queueReader by lazy { com.lanraragi.reader.ui.reader.ShelfReader(this, this, true) }
+    private var restoreShelf = true
     private var mContinuation: ReaderContinuationController? = null
 
     private var mTankProgress: TankoubonProgressSync? = null
@@ -183,6 +195,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         // provider warms / consumes the decoded slot for the page the
         // reader actually opens on. -1 = use saved progress.
         mGalleryProvider?.initialPageOverride = mLaunch.page
+        mGalleryProvider?.shelfEntry = mLaunch.shelfOffset != null
     }
 
     // ======== Sticky event ========
@@ -314,7 +327,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                 resolver = NextArchiveResolver(ServiceRegistry.networkModule.okHttpClient),
                 launchNext = { next -> launchNextArchive(next) },
             )
-            mLaunch.archive?.let { mContinuation?.setCurrentArchive(it.arcid) }
+            if (mLaunch.cursor == null) mLaunch.archive?.let { mContinuation?.setCurrentArchive(it.arcid) }
         }
 
         // Tank-level progress sync. Deliberately outside the scrim block: a
@@ -677,7 +690,9 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mainHandler.post {
             // A page turn past the last page: nowhere further to go here.
             if (atEnd) Haptics.reject(window.decorView)
-            mContinuation?.onEndOfBookEvent(atLastPage = atEnd)
+            val cursor = mLaunch.cursor
+            if (cursor == null) mContinuation?.onEndOfBookEvent(atLastPage = atEnd)
+            else if (atEnd) queueReader.end(cursor)
         }
     }
 
@@ -845,7 +860,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
         override fun run() {
             when (mKey) {
-                NOTIFY_KEY_SIZE -> mSliderController.size = mValue
+                NOTIFY_KEY_SIZE -> showSize(mValue)
                 NOTIFY_KEY_CURRENT_INDEX -> {
                     mSliderController.currentIndex = mValue
                     // A page turn invalidates the floating stamp card's anchor,

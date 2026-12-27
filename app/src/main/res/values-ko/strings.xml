@@ -1095,4 +1095,22 @@
     <string name="gap_missing">누락 가능성</string>
     <string name="gap_results">시리즈와 번호 일치 · 1,000개 중 최대 30개</string>
     <string name="gap_present">이 단행본에 포함됨</string>
+    <string name="shelf_title">내 책장</string>
+    <string name="queue_title">읽기 대기열</string>
+    <string name="queue_later">나중에 읽기</string>
+    <string name="queue_add">대기열에 추가</string>
+    <string name="queue_skip">건너뛰기</string>
+    <string name="queue_return">대기열로 돌아가기</string>
+    <string name="queue_replay">처음부터 다시 읽기</string>
+    <string name="queue_clear_done">완독한 책 삭제</string>
+    <string name="queue_missing">누락이 확인된 책 삭제</string>
+    <string name="queue_new">새 대기열</string>
+    <string name="queue_manage">대기열 관리</string>
+    <string name="queue_all">모두 다운로드</string>
+    <string name="shelf_grid">격자</string>
+    <string name="shelf_local">오프라인만</string>
+    <string name="queue_drag">끌어서 순서 변경</string>
+    <string name="queue_owner">저장된 서버 한 곳의 책을 선택하세요</string>
+    <string name="queue_summary">전체 %1$d · 완독 %2$d · 오프라인 %3$d</string>
+    <string name="queue_result">추가 %1$d · 재사용 %2$d · 사용 불가 %3$d · 실패 %4$d</string>
 </resources>
