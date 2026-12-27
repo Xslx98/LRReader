@@ -55,6 +55,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     private const val TAG = "ReaderPageCache"
     private const val CACHE_PARENT = "lrr_pages"
     private const val BUFFER_SIZE = 65536 // 64KB for LAN transfers
+    private val eviction = PageCacheEviction()
     private const val SP_CACHE_ACCESS = "lrr_cache_access"
     /** Radius one, with the resume page ahead of either neighbour. */
     internal fun detailPages(center: Int, count: Int): List<Int> =
@@ -126,19 +127,18 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     fun ensureCacheDir(context: Context, arcId: String): File {
         val appContext = context.applicationContext
         val dir = getCacheDir(appContext, arcId)
-        if (!dir.exists()) dir.mkdirs()
-
-        val noMedia = File(dir, ".nomedia")
-        if (!noMedia.exists()) {
-            try { noMedia.createNewFile() } catch (_: IOException) { }
-        }
-
-        appContext.getSharedPreferences(SP_CACHE_ACCESS, Context.MODE_PRIVATE)
-            .edit {
-                putLong(arcId, System.currentTimeMillis())
+        return eviction.writing(dir) {
+            if (!dir.exists()) dir.mkdirs()
+            val noMedia = File(dir, ".nomedia")
+            if (!noMedia.exists()) {
+                try { noMedia.createNewFile() } catch (_: IOException) { }
             }
-
-        return dir
+            val stamps = appContext.getSharedPreferences(SP_CACHE_ACCESS, Context.MODE_PRIVATE)
+            synchronized(stamps) {
+                stamps.edit { putLong(dir.name, System.currentTimeMillis()) }
+            }
+            dir
+        }
     }
 
     // ---- Atomic download with validation ----
@@ -209,25 +209,29 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     ) {
         if (LocalPage.probe(cacheFile)) return
 
-        // Delete any corrupt/tiny cached file before re-downloading
-        if (cacheFile.exists()) cacheFile.delete()
-
         val cacheDir = cacheFile.parentFile ?: throw IOException("No parent directory")
-        durable?.checkRoom(cacheDir)
-        val tmpFile = File(cacheDir, "${cacheFile.name}.${Thread.currentThread().id}.tmp")
-        try {
-            // Same as the download worker: images don't compress, and OkHttp's
-            // transparent gzip would drop Content-Length, which the
-            // completeness check and the progress bar rely on.
-            val request = Request.Builder().url(url).get().header("Accept-Encoding", "identity").build()
-            val call = client.newCall(request)
-            onCallCreated?.invoke(call)
-            val (contentLength, totalRead) = fetchToTemp(call, tmpFile, pageIndex, progressCallback, durable)
-            val problem = pageProblem(tmpFile, contentLength, totalRead)
-            if (problem != null) throw IOException(problem)
-            commitTemp(tmpFile, cacheFile)
-        } finally {
-            if (tmpFile.exists()) tmpFile.delete()
+        eviction.writing(cacheDir) {
+            // Eviction may have won before writer registration. Never recreate a durable download.
+            if (durable == null && cacheDir.parentFile?.name == CACHE_PARENT && !cacheDir.exists()) cacheDir.mkdirs()
+            // Delete any corrupt/tiny cached file before re-downloading
+            if (cacheFile.exists()) cacheFile.delete()
+
+            durable?.checkRoom(cacheDir)
+            val tmpFile = File(cacheDir, "${cacheFile.name}.${Thread.currentThread().id}.tmp")
+            try {
+                // Same as the download worker: images don't compress, and OkHttp's
+                // transparent gzip would drop Content-Length, which the
+                // completeness check and the progress bar rely on.
+                val request = Request.Builder().url(url).get().header("Accept-Encoding", "identity").build()
+                val call = client.newCall(request)
+                onCallCreated?.invoke(call)
+                val (contentLength, totalRead) = fetchToTemp(call, tmpFile, pageIndex, progressCallback, durable)
+                val problem = pageProblem(tmpFile, contentLength, totalRead)
+                if (problem != null) throw IOException(problem)
+                commitTemp(tmpFile, cacheFile)
+            } finally {
+                if (tmpFile.exists()) tmpFile.delete()
+            }
         }
     }
 
@@ -314,56 +318,20 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
      */
     fun cleanupOldCaches(context: Context, maxTotalBytes: Long = CacheBudget.readerPages(context)) {
         val appContext = context.applicationContext
-        val parentDir = cacheRoot(appContext)
-        if (!parentDir.exists() || !parentDir.isDirectory) return
-
-        val archiveDirs = parentDir.listFiles() ?: return
-        // Drop access stamps whose directory is gone (the OS clears app
-        // caches on its own): the prefs file otherwise grows forever.
-        val sp0 = appContext.getSharedPreferences(SP_CACHE_ACCESS, Context.MODE_PRIVATE)
-        val present = archiveDirs.mapTo(HashSet()) { it.name }
-        val stale = sp0.all.keys.filter { it !in present }
-        if (stale.isNotEmpty()) sp0.edit { stale.forEach { remove(it) } }
-        if (archiveDirs.isEmpty()) return
-
-        var totalSize: Long = 0
-        val dirList = archiveDirs.toMutableList()
-        for (dir in dirList) totalSize += getDirSize(dir)
-
-        if (totalSize <= maxTotalBytes) return
-
-        val sp = appContext.getSharedPreferences(SP_CACHE_ACCESS, Context.MODE_PRIVATE)
-        dirList.sortWith(Comparator.comparingLong { dir -> sp.getLong(dir.name, 0L) })
-
-        sp.edit {
-            for (dir in dirList) {
-                if (totalSize <= maxTotalBytes) break
-                val dirSize = getDirSize(dir)
-                deleteDir(dir)
-                remove(dir.name)
-                totalSize -= dirSize
-                Log.d(TAG, "Evicted cache: ${dir.name} (${dirSize / 1024} KB)")
-            }
-        }
+        val stamps = appContext.getSharedPreferences(SP_CACHE_ACCESS, Context.MODE_PRIVATE)
+        eviction.cleanup(cacheRoot(appContext), stamps, maxTotalBytes)
     }
 
     /**
      * Deletes every cached page and its access stamp. A profile delete calls
      * it (audit C22): pages are keyed by arcid alone, so the deleted server's
-     * cannot be told apart. Deletes the same way [cleanupOldCaches] evicts.
+     * cannot be told apart. Unlike budget eviction, a purge must target every directory.
      * Call off the main thread.
      */
     fun clearDiskCache(context: Context) {
         val appContext = context.applicationContext
         cacheRoot(appContext).listFiles()?.forEach { if (it.isDirectory) deleteDir(it) }
         appContext.getSharedPreferences(SP_CACHE_ACCESS, Context.MODE_PRIVATE).edit { clear() }
-    }
-
-    private fun getDirSize(dir: File): Long {
-        val files = dir.listFiles() ?: return 0
-        var size: Long = 0
-        for (f in files) size += f.length()
-        return size
     }
 
     private fun deleteDir(dir: File) {
@@ -638,7 +606,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
 
     /**
      * Preload pages around [centerPage] from the detail page before the user
-     * opens the reader. Downloads `[centerPage-1, centerPage, centerPage+1]`
+     * opens the reader. Downloads `[centerPage, centerPage-1, centerPage+1]`
      * (clamped to valid range) using the same cache directory and file naming
      * as the reader, producing immediate cache hits when the reader opens.
      *

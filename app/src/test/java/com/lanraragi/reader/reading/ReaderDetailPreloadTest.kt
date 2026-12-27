@@ -43,7 +43,12 @@ class ReaderDetailPreloadTest {
     }
 
     @Test(timeout = 30_000)
-    fun slowPreviousPageCannotDelayTheResumeSlot() = runBlocking {
+    fun slowPreviousPageCannotDelayTheResumeSlot() = exerciseWarmup(cancel = false)
+
+    @Test(timeout = 30_000)
+    fun cancellingAtThePreviousPageNeverStartsTheNextOne() = exerciseWarmup(cancel = true)
+
+    private fun exerciseWarmup(cancel: Boolean) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val arcid = "b".repeat(40)
         ServiceRegistry.initializeForTest(network = stubNetworkModule(OkHttpClient()))
@@ -72,10 +77,13 @@ class ReaderDetailPreloadTest {
             try {
                 assertTrue(slow.await(10, TimeUnit.SECONDS))
                 assertTrue(ReaderPageCache.hasWarmSlot(arcid, 1))
+                if (cancel) job.cancel()
                 release.countDown()
                 withTimeout(10_000) { job.join() }
-                assertEquals(3, server.requestCount)
-                assertEquals(listOf("/1", "/0", "/2"), List(3) { server.takeRequest().path })
+                assertEquals(cancel, job.isCancelled)
+                val expected = if (cancel) listOf("/1", "/0") else listOf("/1", "/0", "/2")
+                assertEquals(expected.size, server.requestCount)
+                assertEquals(expected, List(expected.size) { server.takeRequest().path })
             } finally {
                 release.countDown()
                 job.cancel()
