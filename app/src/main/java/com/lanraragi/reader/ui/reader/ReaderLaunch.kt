@@ -72,13 +72,16 @@ class ReaderLaunch {
      * tap) is spent, or the restore would treat the session as navigated and
      * drop the saved scroll position. As in [resumeIntent].
      */
-    fun restore(savedInstanceState: Bundle, currentPage: Int) {
+    fun restore(savedInstanceState: Bundle, currentPage: Int, original: Intent? = null) {
         action = savedInstanceState.getString(KEY_ACTION)
         filename = savedInstanceState.getString(KEY_FILENAME)
         downloadDir = savedInstanceState.getString(KEY_DOWNLOAD_DIR)
         archive = savedInstanceState.getParcelable(KEY_ARCHIVE)
         tankSeed = savedInstanceState.getParcelable(KEY_TANK_SEED)
-        cursor = QueueCursor.read(savedInstanceState.getBundle(QueueCursor.KEY), pairingKey())
+        val origin = QueueCursor.read(original?.getBundleExtra(QueueCursor.KEY), pairingKey())
+        val saved = QueueCursor.read(savedInstanceState.getBundle(QueueCursor.KEY), pairingKey())
+        cursor = origin?.takeIf { it.token == saved?.token }
+        shelfOffset = null
         page = currentPage
     }
 

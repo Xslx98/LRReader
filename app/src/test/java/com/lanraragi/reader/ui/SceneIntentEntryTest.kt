@@ -48,7 +48,7 @@ class SceneIntentEntryTest {
         val type = com.lanraragi.reader.ui.scene.shelf.ShelfScene::class.java
         MainScenes.register()
         assertEquals(type, SceneFactory.create(type.name).javaClass)
-        assertEquals(listOf(HomeProbeScene::class.java), scenesAfter(Intent().naming(type)))
+        assertEquals(listOf(HomeProbeScene::class.java), scenesAfter(exported().naming(type)))
     }
 
     @After

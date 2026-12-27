@@ -231,7 +231,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     private fun onRestore(savedInstanceState: Bundle) {
         mSliderController.currentIndex = savedInstanceState.getInt(KEY_CURRENT_INDEX)
-        mLaunch.restore(savedInstanceState, mSliderController.currentIndex)
+        mLaunch.restore(savedInstanceState, mSliderController.currentIndex, intent)
         mImageOps.pendingSaveFileName = savedInstanceState.getString(KEY_PENDING_SAVE_FILE)
         buildProvider()
     }
@@ -417,7 +417,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mSliderController.onTrackingChanged = { tracking -> mReturn?.setTracking(tracking) }
 
         val size = galleryProvider.size()
-        mSliderController.size = size
+        showSize(size)
         readPage = startPage
         mSliderController.currentIndex = startPage
         mSliderController.layoutMode = galleryView.layoutMode
@@ -689,7 +689,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         val atEnd = gv.isReachEnd
         mainHandler.post {
             // A page turn past the last page: nowhere further to go here.
-            if (atEnd) Haptics.reject(window.decorView)
+            if (atEnd) {
+                Haptics.reject(window.decorView)
+                if (mGalleryProvider?.size() == 1) movement.record(0, 0f, true)
+                movement.flush()
+            }
             val cursor = mLaunch.cursor
             if (cursor == null) mContinuation?.onEndOfBookEvent(atLastPage = atEnd)
             else if (atEnd) queueReader.end(cursor)

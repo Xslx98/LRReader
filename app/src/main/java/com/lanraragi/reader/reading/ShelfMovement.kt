@@ -5,9 +5,11 @@ import android.os.Handler
 /** Coalesce render-thread updates without allocating a task per frame. */
 internal class ShelfMovement(
     private val handler: Handler,
-    private val clock: () -> Long,
+    private val clock: Clock,
     private val save: (Int, Float?, Long) -> Unit,
 ) : Runnable {
+    fun interface Clock { fun now(): Long }
+
     private var pending = -1
     private var offset = 0f
     private var finished = false
@@ -19,7 +21,7 @@ internal class ShelfMovement(
         pending = index
         finished = atEnd
         offset = fraction
-        time = clock()
+        time = clock.now()
     }
 
     @Synchronized

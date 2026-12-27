@@ -7,6 +7,7 @@ import com.lanraragi.reader.client.api.LRRHttpException
 import com.lanraragi.reader.client.api.LRRServerApi
 import com.lanraragi.reader.client.api.isTankoubonId
 import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.dao.toArchive
 import com.lanraragi.reader.dao.ShelfBook
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.server.ServerConnections
@@ -63,22 +64,26 @@ internal object ShelfRoute {
         return Target(item, seed, page.coerceIn(0, (item.pagecount - 1).coerceAtLeast(0)), offset)
     }
 
-    private suspend fun tank(context: Context, row: ShelfBook, replay: Boolean): Target {
-        val data = ServiceRegistry.dataModule
-        val repo = data.downloadDbRepository
+    internal suspend fun localTank(
+        context: Context, row: ShelfBook, repo: com.lanraragi.reader.dao.DownloadDbRepository,
+        resolver: DownloadDirResolver,
+    ): TankSessionSeed? {
         val ids = repo.getTankGroupMemberIds(row.book, row.profile)
-        val members = repo.getTankMemberArchives(row.book, row.profile)
-        val offline = ids.isNotEmpty() && ids == members.map { it.arcid } && members.all {
-            val info = data.downloadManager.getDownloadInfo(it.arcid)
-            info?.state == DownloadState.FINISH && DownloadDirResolver.localDownloadDir(
-                context, it.copy(serverProfileId = row.profile),
-            ) != null
+        if (ids.isEmpty()) return null
+        val rows = repo.downloadRowsForMembers(ids).associateBy { it.arcid }
+        val members = ids.map { id ->
+            val member = rows[id]?.takeIf { it.downloadState == DownloadState.FINISH } ?: return null
+            val item = member.toArchive().copy(serverProfileId = row.profile)
+            val dir = resolver.localDownloadDir(context, item) ?: return null
+            if (!resolver.isLocalCopyComplete(dir, item.pagecount)) return null
+            TankMemberSeed(id, item.title, item.pagecount)
         }
-        val seed = if (offline) {
-            TankSessionSeed(row.book, row.archive.title, row.profile, members.map {
-                TankMemberSeed(it.arcid, it.title, it.pagecount)
-            })
-        } else TankSessionRouter.resumeLaunch(context, row.book, row.profile).seed
+        return TankSessionSeed(row.book, row.archive.title, row.profile, members)
+    }
+
+    private suspend fun tank(context: Context, row: ShelfBook, replay: Boolean): Target {
+        val seed = localTank(context, row, ServiceRegistry.dataModule.downloadDbRepository, DownloadDirResolver)
+            ?: TankSessionRouter.resumeLaunch(context, row.book, row.profile).seed
         val page = when {
             replay -> 0
             seed.serverProgress > 0 -> TankProgress.start0(context, row.profile, row.book, seed.server)
