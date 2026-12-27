@@ -10,7 +10,7 @@ import java.nio.file.Files
 @kotlinx.serialization.Serializable
 internal enum class Damage(val repairable: Boolean = false) {
     IDENTITY, STORAGE, AMBIGUOUS, UNSUPPORTED, BUDGET, BUSY,
-    MISSING(true), EMPTY(true), INVALID(true), MARKED(true), DECODE(true)
+    MISSING(true), EMPTY(true), INVALID(true), MARKED, DECODE(true)
 }
 
 /** One-based ordinals. Zero denotes a book-level refusal, never a repair target. */
@@ -50,7 +50,7 @@ internal object DownloadInspection {
         when {
             Files.isSymbolicLink(file.toPath()) || !file.isFile || !file.canRead() -> Damage.STORAGE
             file.length() < ImageMagic.MIN_IMAGE_SIZE -> Damage.EMPTY
-            DownloadPageRepair.isMarked(file) -> Damage.MARKED
+            DownloadPageRepair.isMarked(file) -> content(file, decode) ?: Damage.MARKED
             else -> content(file, decode)
         }
     } catch (_: IOException) {

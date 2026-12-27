@@ -22,6 +22,15 @@ class DownloadInspectionTest {
     private fun page(name: String) = dir.newFile(name).apply { writeBytes(bytes) }
 
     @Test
+    fun markerAloneDoesNotAuthorizeReplacement() {
+        val marked = page("0001.jpg")
+        DownloadPageRepair.mark(marked)
+        assertFalse(Damage.MARKED.repairable)
+        assertEquals(Damage.DECODE, DownloadInspection.inspect(marked) { Damage.DECODE })
+        assertEquals(Damage.MARKED, DownloadInspection.inspect(marked) { null })
+    }
+
+    @Test
     fun missingAndCorruptPagesAreSeparateFromUnknownAndDuplicateCandidates() {
         page("0001.jpg")
         page("0002.jpg").writeBytes(byteArrayOf())

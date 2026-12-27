@@ -33,7 +33,7 @@ internal class InspectionRepair(private val report: InspectionReport) {
     ): String {
         val id = target.id
         val connection = ServerConnections.forProfile(target.owner)
-        val pages = LRRArchiveApi.getFileList(connection.client, connection.baseUrl, id)
+        val pages = freshList(connection.baseUrl)
         if (!sameOrder(marker, pages)) return "identity"
         val wanted = report.issues.filter { (page, damage) -> damage.repairable && current[page] == damage }
         if (wanted.isEmpty()) return "identity"
@@ -44,10 +44,7 @@ internal class InspectionRepair(private val report: InspectionReport) {
             val saved = VerifiedReplacement.replace(
                 file, { staged ->
                     fetch(connection.baseUrl, path, staged)
-                    val latest = ServerConnections.forProfile(target.owner)
-                    if (latest.baseUrl != connection.baseUrl ||
-                        !sameOrder(marker, LRRArchiveApi.getFileList(latest.client, latest.baseUrl, id))
-                    ) throw IOException("Source order changed during repair")
+                    if (!sameOrder(marker, freshList(connection.baseUrl))) throw IOException("Source order changed")
                 },
                 { DownloadInspection.inspect(it, DownloadInspection::deep) == null },
                 { matches(dir, root, marker) && db.prepareRepair(id, target.generation.toLong()) },
@@ -74,6 +71,32 @@ internal class InspectionRepair(private val report: InspectionReport) {
             DownloadDirMarker.read(dir) == marker
     }
 
+    /** A repair has one page in flight and yields to existing scheduled downloads. */
+    private suspend fun awaitSlot(): com.lanraragi.reader.server.ServerConnection {
+        while (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                !ServiceRegistry.dataModule.downloadManager.isIdle
+            } || ServiceRegistry.dataModule.downloadReadingHooks.isForegroundReading
+        ) delay(500)
+        return ServerConnections.forProfile(target.owner)
+    }
+
+    private suspend fun freshList(url: String): Array<String> {
+        var attempt = 0
+        while (true) {
+            val source = awaitSlot()
+            check(source.baseUrl == url) { "Source changed" }
+            try {
+                return LRRArchiveApi.getFileList(source.client, url, target.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val decision = PageRetryPolicy.decideList(e, ++attempt)
+                if (decision !is PageRetryPolicy.Decision.Retry) throw e
+                delay(decision.delayMillis)
+            }
+        }
+    }
+
     private suspend fun fetch(url: String, path: String, staged: File) {
         var attempt = 0
         while (true) {
@@ -91,7 +114,7 @@ internal class InspectionRepair(private val report: InspectionReport) {
 
     private suspend fun fetchOnce(url: String, path: String, staged: File) {
         kotlin.coroutines.coroutineContext.ensureActive()
-        if (ServerConnections.forProfile(target.owner).baseUrl != url) throw IOException("Source changed")
+        if (awaitSlot().baseUrl != url) throw IOException("Source changed")
         suspendCancellableCoroutine<Unit> { continuation ->
             val row = DownloadInfo().apply { arcid = target.id; serverProfileId = target.owner }
             val worker = LRRDownloadWorker(ServiceRegistry.appModule.getContext(), row)
