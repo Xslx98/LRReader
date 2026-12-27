@@ -21,12 +21,8 @@ import com.lanraragi.reader.Settings
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.diagnostics.Analytics
 import com.lanraragi.reader.diagnostics.Crash
-import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.settings.DownloadSettings
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -53,7 +49,7 @@ class BackupController(private val fragment: Fragment) {
 
     private val createDocument = fragment.registerForActivityResult(
         ActivityResultContracts.CreateDocument(MIME_JSON)
-    ) { uri -> if (uri != null) export(uri) }
+    ) { uri -> if (uri != null) BackupExporter.export(app, uri) }
 
     private val openDocument = fragment.registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -85,31 +81,6 @@ class BackupController(private val fragment: Fragment) {
 
     fun startRestore() {
         openDocument.launch(arrayOf(MIME_JSON, "application/octet-stream", "text/plain"))
-    }
-
-    private fun export(uri: Uri) {
-        ServiceRegistry.coroutineModule.ioScope.launch {
-            val ok = try {
-                val backup = exporter(app).collect()
-                val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-                out.use { BackupCodec.write(backup, it) }
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                Log.e(TAG, "Backup export failed", e)
-                false
-            } catch (e: Exception) {
-                // A revoked grant is a SecurityException and the snapshot can fail in
-                // SQLite: either used to end the job without telling the user.
-                Log.e(TAG, "Backup export failed", e)
-                recordFailure(e)
-                false
-            }
-            withContext(Dispatchers.Main) {
-                Toast.makeText(app, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_LONG).show()
-            }
-        }
     }
 
     private fun render(state: RestoreState) {
@@ -204,16 +175,9 @@ class BackupController(private val fragment: Fragment) {
             null
         }
 
-        private fun exporter(app: Context) = BackupExporter(
-            AppDatabase.getInstance(app), Settings.getPreferences(), readingProgress(app),
-        )
-
         private fun importer(app: Context) = BackupImporter(
-            AppDatabase.getInstance(app), Settings.getPreferences(), readingProgress(app),
+            AppDatabase.getInstance(app), Settings.getPreferences(), BackupExporter.progress(app),
             DownloadRelinker.onDisk(), DownloadSettings::getCurrentDownloadRootUri,
         )
-
-        private fun readingProgress(app: Context) =
-            app.getSharedPreferences(GalleryProvider2.SP_READING_PROGRESS, Context.MODE_PRIVATE)
     }
 }

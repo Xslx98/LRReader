@@ -266,7 +266,7 @@ object LRRTankoubonApi {
         summary: String? = null,
         tags: String? = null,
     ) {
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             if (listOf(archives, name, summary, tags).all { it == null }) {
                 throw LRRClientValidationException("updateTankoubon called with nothing to update")
             }
@@ -287,41 +287,37 @@ object LRRTankoubonApi {
                 .addPathSegment(requireValidTankId(tankId))
                 .build()
             val body = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
-            val request = Request.Builder().url(url).put(body).build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
+            Request.Builder().url(url).put(body).build()
         }
     }
 
     /** DELETE /api/tankoubons/{id} 🔑 — removes the tank, never its archives. */
     @JvmStatic
     suspend fun deleteTankoubon(client: OkHttpClient, baseUrl: String, tankId: String) {
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             val url = parseBaseUrl(baseUrl).newBuilder()
                 .addPathSegments("api/tankoubons")
                 .addPathSegment(requireValidTankId(tankId))
                 .build()
-            val request = Request.Builder().url(url).delete().build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
+            Request.Builder().url(url).delete().build()
         }
     }
 
     /** PUT /api/tankoubons/{id}/{archive} 🔑 — append [arcid] at the tank's end. */
     @JvmStatic
     suspend fun addToTankoubon(client: OkHttpClient, baseUrl: String, tankId: String, arcid: String) {
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             val url = memberUrl(baseUrl, tankId, arcid)
-            val request = Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
+            Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
         }
     }
 
     /** DELETE /api/tankoubons/{id}/{archive} 🔑 — remove [arcid] from the tank. */
     @JvmStatic
     suspend fun removeFromTankoubon(client: OkHttpClient, baseUrl: String, tankId: String, arcid: String) {
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             val url = memberUrl(baseUrl, tankId, arcid)
-            val request = Request.Builder().url(url).delete().build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
+            Request.Builder().url(url).delete().build()
         }
     }
 
@@ -335,7 +331,7 @@ object LRRTankoubonApi {
     /** PUT /api/tankoubons/{id}/thumbnail?page= 🔑 — cover from a GLOBAL 1-indexed page. */
     @JvmStatic
     suspend fun updateTankThumbnail(client: OkHttpClient, baseUrl: String, tankId: String, globalPage1: Int) {
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             if (globalPage1 < 1) throw LRRClientValidationException("globalPage1 must be >= 1: $globalPage1")
             val url = parseBaseUrl(baseUrl).newBuilder()
                 .addPathSegments("api/tankoubons")
@@ -343,8 +339,7 @@ object LRRTankoubonApi {
                 .addPathSegment("thumbnail")
                 .addQueryParameter("page", globalPage1.toString())
                 .build()
-            val request = Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
+            Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
         }
     }
 
@@ -361,17 +356,16 @@ object LRRTankoubonApi {
         globalPage1: Int,
         serverTracksProgress: Boolean?,
     ) {
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             if (globalPage1 < 1) throw LRRClientValidationException("globalPage1 must be >= 1: $globalPage1")
-            if (serverTracksProgress == false) return@withContext
+            if (serverTracksProgress == false) return@sendMutation null
             val url = parseBaseUrl(baseUrl).newBuilder()
                 .addPathSegments("api/tankoubons")
                 .addPathSegment(requireValidTankId(tankId))
                 .addPathSegment("progress")
                 .addPathSegment(globalPage1.toString())
                 .build()
-            val request = Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
+            Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
         }
     }
 }

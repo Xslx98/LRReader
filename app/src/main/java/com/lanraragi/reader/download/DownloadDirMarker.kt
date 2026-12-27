@@ -3,10 +3,12 @@ package com.lanraragi.reader.download
 import android.util.Log
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.util.CappedInputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
 
 /**
  * `.lrr.json` written into every download directory (audit 2026-10-04 C05,
@@ -29,6 +31,7 @@ data class DownloadDirMarker(
         const val VERSION = 1
         private const val TMP_NAME = "$FILE_NAME.tmp"
         private const val TAG = "DownloadDirMarker"
+        private const val MAX_BYTES = 256L * 1024
 
         private val json = Json {
             ignoreUnknownKeys = true
@@ -46,8 +49,11 @@ data class DownloadDirMarker(
         /** The marker in [dir], or null when it is absent or unreadable. */
         fun read(dir: StorageFile): DownloadDirMarker? {
             val file = dir.findFile(FILE_NAME) ?: return null
+            if (!file.isFile || Files.isSymbolicLink(file.file.toPath())) return null
             return try {
-                file.openInputStream().use { json.decodeFromString(serializer(), it.readBytes().decodeToString()) }
+                CappedInputStream(file.openInputStream(), MAX_BYTES) { IOException("Oversized marker") }.use {
+                    json.decodeFromString(serializer(), it.readBytes().decodeToString(throwOnInvalidSequence = true))
+                }
             } catch (e: IOException) {
                 unreadable(e)
             } catch (e: IllegalArgumentException) {

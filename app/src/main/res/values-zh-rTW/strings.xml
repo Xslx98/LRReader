@@ -638,7 +638,9 @@
     <string name="settings_download_clean_redundancy">清除冗餘的檔案</string>
     <string name="settings_download_clean_redundancy_summary">清除已下載但不在下載列表中的圖檔</string>
     <string name="settings_download_clean_redundancy_no_redundancy">未發現冗餘檔案</string>
-    <string name="settings_download_clean_redundancy_done">完成冗餘檔案清理，共清理了 %d 個檔案</string>
+    <string name="cleanup_unknown">歸屬不明</string>
+    <string name="cleanup_unreadable">無法讀取</string>
+    <string name="settings_download_clean_redundancy_done">已刪除 %1$d · 已略過 %2$d · 失敗 %3$d</string>
 
     <string name="settings_advanced">進階</string>
     <string name="settings_advanced_save_crash_log">應用崩潰時儲存錯誤日誌</string>
@@ -760,9 +762,6 @@
     <string name="settings_download_cleaning">正在清理下載項</string>
     <plurals name="settings_download_clean_invalid_done">
         <item quantity="other">完成清理 %d 個下載項</item>
-    </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="other">刪除 %d 個不在下載清單中的資料夾？</item>
     </plurals>
     <string name="settings_download_clean_invalid_no_invalid">沒有需要清空的下載項</string>
 
@@ -1030,7 +1029,9 @@
     <string name="settings_advanced_restore">還原資料</string>
     <string name="settings_advanced_restore_summary">將備份檔案合併到本裝置的資料中</string>
     <string name="backup_done">備份已儲存</string>
-    <string name="backup_failed">無法儲存備份</string>
+    <string name="backup_failed">無法儲存備份 · 請捨棄不完整的檔案</string>
+    <string name="backup_busy">正在備份，請稍候</string>
+    <string name="backup_too_large">備份超過 128 MiB 上限</string>
     <string name="restore_invalid">此檔案不是 LR Reader 備份，或來自較新的版本</string>
     <string name="restore_unreadable">無法讀取此檔案</string>
     <string name="restore_confirm_title">還原此備份？</string>

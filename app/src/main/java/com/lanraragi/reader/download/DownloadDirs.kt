@@ -24,6 +24,7 @@ import com.lanraragi.reader.settings.DownloadSettings
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.util.ImageMagic
 import java.util.Locale
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Helpers for resolving an archive's on-disk download directory and the
@@ -42,6 +43,10 @@ object DownloadDirs {
     /** Process-wide: its mutex is what makes pointer allocation atomic. */
     private val allocator =
         DownloadDirAllocator({ ServiceRegistry.dataModule.downloadDbRepository }, ::resolveRootDir)
+
+    /** Coordinate external pointer writers with allocation and a single cleanup decision. */
+    internal suspend fun <T> withStableOwnership(block: suspend () -> T): T =
+        allocator.mutex.withLock { block() }
 
     /**
      * The download directory [arcid]'s `DOWNLOAD_DIRNAME` pointer names, or

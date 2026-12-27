@@ -635,7 +635,9 @@
     <string name="settings_download_clean_redundancy">清理下载冗余</string>
     <string name="settings_download_clean_redundancy_summary">清理下载目录中不在下载列表里的图片文件</string>
     <string name="settings_download_clean_redundancy_no_redundancy">未发现冗余</string>
-    <string name="settings_download_clean_redundancy_done">完成冗余清理，共清理 %d 项</string>
+    <string name="cleanup_unknown">归属未知</string>
+    <string name="cleanup_unreadable">无法读取</string>
+    <string name="settings_download_clean_redundancy_done">已删除 %1$d · 已跳过 %2$d · 失败 %3$d</string>
     <string name="settings_download_clean_invalid_download_summary">移除无效的下载项</string>
     <string name="settings_download_clean_invalid_download">清理无效下载</string>
 
@@ -805,9 +807,6 @@
     <string name="settings_download_cleaning">正在清理下载项</string>
     <plurals name="settings_download_clean_invalid_done">
         <item quantity="other">完成清理 %d 个下载项</item>
-    </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="other">删除 %d 个不在下载列表中的文件夹？</item>
     </plurals>
     <string name="settings_download_clean_invalid_no_invalid">没有需要清空的下载项</string>
 
@@ -1046,7 +1045,9 @@
     <string name="settings_advanced_restore">恢复数据</string>
     <string name="settings_advanced_restore_summary">将备份文件合并到本设备的数据中</string>
     <string name="backup_done">备份已保存</string>
-    <string name="backup_failed">无法保存备份</string>
+    <string name="backup_failed">无法保存备份 · 请丢弃不完整的文件</string>
+    <string name="backup_busy">正在备份，请稍候</string>
+    <string name="backup_too_large">备份超过 128 MiB 上限</string>
     <string name="restore_invalid">此文件不是 LR Reader 备份，或来自更新的版本</string>
     <string name="restore_unreadable">无法读取此文件</string>
     <string name="restore_confirm_title">恢复此备份？</string>

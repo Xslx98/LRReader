@@ -169,17 +169,16 @@ object LRRStampApi {
         position: String? = null,
     ) {
         require(content != null || position != null) { "updateStamp needs content or position" }
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             val urlBuilder = parseBaseUrl(baseUrl).newBuilder()
                 .addPathSegments("api/stamps")
                 .addPathSegment(requireNonBlankStampId(stampId))
             if (content != null) urlBuilder.addQueryParameter("content", content)
             if (position != null) urlBuilder.addQueryParameter("position", position)
-            val request = Request.Builder()
+            Request.Builder()
                 .url(urlBuilder.build())
                 .put(EMPTY_REQUEST_BODY)
                 .build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
         }
     }
 
@@ -188,16 +187,15 @@ object LRRStampApi {
      */
     @JvmStatic
     suspend fun deleteStamp(client: OkHttpClient, baseUrl: String, stampId: String) {
-        withContext(Dispatchers.IO) {
+        client.sendMutation {
             val url = parseBaseUrl(baseUrl).newBuilder()
                 .addPathSegments("api/stamps")
                 .addPathSegment(requireNonBlankStampId(stampId))
                 .build()
-            val request = Request.Builder()
+            Request.Builder()
                 .url(url)
                 .delete()
                 .build()
-            client.newCall(request).await().use { response -> ensureSuccess(response) }
         }
     }
 }

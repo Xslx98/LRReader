@@ -85,6 +85,13 @@ class DownloadDirAllocatorTest {
     }
 
     @Test
+    fun allocate_reservesSanitizedLegacyNamesBeforeTheirFolderExists() = runTest {
+        repo.putDownloadDirname("other", "Vol:1")
+        allocator.allocate("a1", "Vol1")
+        assertEquals("Vol1 (2)", repo.getDownloadDirname("a1"))
+    }
+
+    @Test
     fun allocate_treatsClaimedNamesCaseInsensitively() = runTest {
         repo.putDownloadDirname("other", "vol 1")
         allocator.allocate("a1", "Vol 1")

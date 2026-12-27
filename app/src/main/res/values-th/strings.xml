@@ -635,7 +635,9 @@
     <string name="settings_download_clean_redundancy">ลบการดาวน์โหลดที่ไม่จำเป็น</string>
     <string name="settings_download_clean_redundancy_summary">ลบรูปภาพแกลเลอรี่ที่ไม่ได้อยู่ในรายการดาวน์โหลด แต่อยู่ในแหล่งดาวน์โหลด</string>
     <string name="settings_download_clean_redundancy_no_redundancy">ไม่มีสิ่งที่ไม่จำเป็น</string>
-    <string name="settings_download_clean_redundancy_done">การลบสิ่งที่ไม่จำเป็นเสร็จสิ้น ลบไปแล้วทั้งหมด %d ชิ้น</string>
+    <string name="cleanup_unknown">ยังไม่ยืนยัน</string>
+    <string name="cleanup_unreadable">อ่านไม่ได้</string>
+    <string name="settings_download_clean_redundancy_done">ลบ %1$d · ข้าม %2$d · ล้มเหลว %3$d</string>
 
     <string name="settings_advanced">ขั้นสูง</string>
     <string name="settings_advanced_save_crash_log">บันทึกข้อผิดพลาดเมื่อเกิด crash</string>
@@ -747,9 +749,6 @@
     <string name="settings_download_cleaning">กำลังล้างรายการดาวน์โหลด</string>
     <plurals name="settings_download_clean_invalid_done">
         <item quantity="other">ล้าง %d รายการดาวน์โหลดแล้ว</item>
-    </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="other">ลบ %d โฟลเดอร์ที่ไม่อยู่ในรายการดาวน์โหลดหรือไม่?</item>
     </plurals>
     <string name="settings_download_clean_invalid_no_invalid">ไม่มีรายการดาวน์โหลดที่ไม่ถูกต้อง</string>
 
@@ -1023,7 +1022,9 @@
     <string name="settings_advanced_restore">กู้คืนข้อมูล</string>
     <string name="settings_advanced_restore_summary">รวมไฟล์สำรองเข้ากับข้อมูลในอุปกรณ์นี้</string>
     <string name="backup_done">บันทึกไฟล์สำรองแล้ว</string>
-    <string name="backup_failed">บันทึกไฟล์สำรองไม่ได้</string>
+    <string name="backup_failed">บันทึกไฟล์สำรองไม่ได้ · โปรดลบไฟล์ที่ไม่สมบูรณ์</string>
+    <string name="backup_busy">กำลังสำรองข้อมูล</string>
+    <string name="backup_too_large">ข้อมูลสำรองเกิน 128 MiB</string>
     <string name="restore_invalid">ไฟล์นี้ไม่ใช่ไฟล์สำรองของ LR Reader หรือมาจากเวอร์ชันที่ใหม่กว่า</string>
     <string name="restore_unreadable">อ่านไฟล์นี้ไม่ได้</string>
     <string name="restore_confirm_title">กู้คืนไฟล์สำรองนี้หรือไม่</string>

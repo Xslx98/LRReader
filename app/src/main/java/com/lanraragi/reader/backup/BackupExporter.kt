@@ -1,5 +1,20 @@
 package com.lanraragi.reader.backup
 
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import android.util.Log
+import com.lanraragi.reader.R
+import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.Settings
+import com.lanraragi.reader.diagnostics.Analytics
+import com.lanraragi.reader.diagnostics.Crash
+import com.lanraragi.reader.reading.GalleryProvider2
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.util.CappedInputStream
@@ -9,6 +24,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -24,9 +41,42 @@ object BackupCodec {
         encodeDefaults = true
     }
 
-    fun write(backup: LrrBackup, out: OutputStream) {
-        out.write(json.encodeToString(LrrBackup.serializer(), backup).encodeToByteArray())
+    fun write(backup: LrrBackup, out: OutputStream) = write(backup, out, MAX_BACKUP_BYTES)
+
+    @OptIn(ExperimentalSerializationApi::class)
+    internal fun write(backup: LrrBackup, out: OutputStream, maxBytes: Long) {
+        // Count encoded bytes (including escaping), not characters or archive rows.
+        val capped = object : OutputStream() {
+            private var remaining = maxBytes
+
+            override fun write(b: Int) {
+                checkSize(1)
+                out.write(b)
+            }
+
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                checkSize(len)
+                out.write(b, off, len)
+            }
+
+            private fun checkSize(len: Int) {
+                if (len > remaining) throw BackupFormatException("File larger than $maxBytes bytes")
+                remaining -= len
+            }
+        }
+        json.encodeToStream(LrrBackup.serializer(), backup, capped)
         out.flush()
+    }
+
+    /** Do not open (and truncate) the picked document until encoding has succeeded. */
+    internal fun export(backup: LrrBackup, cache: File, maxBytes: Long = MAX_BACKUP_BYTES, open: () -> OutputStream) {
+        val temp = File.createTempFile("lrr-backup-", ".tmp", cache)
+        try {
+            temp.outputStream().use { write(backup, it, maxBytes) }
+            temp.inputStream().use { input -> open().use { input.copyTo(it) } }
+        } finally {
+            temp.delete()
+        }
     }
 
     /**
@@ -116,6 +166,49 @@ class BackupExporter(
     }
 
     companion object {
+        private val exporting = AtomicBoolean()
+
+        internal fun progress(app: Context) =
+            app.getSharedPreferences(GalleryProvider2.SP_READING_PROGRESS, Context.MODE_PRIVATE)
+
+        internal fun export(app: Context, uri: Uri) {
+            ServiceRegistry.coroutineModule.ioScope.launch {
+                if (!exporting.compareAndSet(false, true)) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(app, R.string.backup_busy, Toast.LENGTH_LONG).show()
+                    }
+                    return@launch
+                }
+                val message = try {
+                    val exporter = BackupExporter(AppDatabase.getInstance(app), Settings.getPreferences(), progress(app))
+                    BackupCodec.export(exporter.collect(), app.cacheDir) {
+                        app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+                    }
+                    R.string.backup_done
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: BackupFormatException) {
+                    R.string.backup_too_large
+                } catch (e: IOException) {
+                    Log.e("BackupExporter", "Backup export failed", e)
+                    val errno = (e.cause as? android.system.ErrnoException)?.errno
+                    if (errno == android.system.OsConstants.ENOSPC) R.string.download_failure_no_space else R.string.backup_failed
+                } catch (e: Exception) {
+                    // A revoked grant is a SecurityException and the snapshot can fail in
+                    // SQLite: either used to end the job without telling the user.
+                    Log.e("BackupExporter", "Backup export failed", e)
+                    Analytics.recordException(e)
+                    Crash.saveNonFatal(e)
+                    R.string.backup_failed
+                } finally {
+                    exporting.set(false)
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         const val TS_SUFFIX = "_ts"
         private const val SEP = ":"
 

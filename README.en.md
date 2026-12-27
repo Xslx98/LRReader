@@ -101,6 +101,8 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 ### Downloads and offline reading
 
+- **Download cleanup** lets you review individual folders in Download settings. Unverified folders start unchecked. Folders with unreadable markers are skipped. Ownership is checked again before deletion.
+
 - **Offline downloads**: whole archives download in the background and resume where they left off. After a network drop the app waits for the connection to come back and carries on, without holding a wake lock while it waits. Failure reasons show on the card and in the notification; the whole queue pauses when storage runs out; and downloads step aside while you're reading.
 - **Read while downloading**: open an archive (or a tankoubon member) that's still downloading. Pages already on disk open instantly, and pages the reader fetches itself are saved to the download folder so the downloader doesn't fetch them again. Offline, pages that haven't arrived yet show as errors rather than cutting the book short.
 - **Storage used**: **Settings → Download** shows how much space the archives in your download list take (unfinished ones included) and how many there are, in a unit that fits the size.
@@ -116,7 +118,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Categories**: browse, create and edit LANraragi categories.
 - **Upload**: upload archives from your phone, or have the server download one from a URL, with live progress.
 - **Remote delete**: delete archives on the server, with an optional 3-second countdown to prevent accidental deletion.
-- **Backup and restore**: export your server list (without API keys), history, favorites, reading progress and settings to a file. Restoring merges with what's already on the device and re-links downloads whose files are still there.
+- **Backup and restore**: export your server list (without API keys), history, favorites, reading progress and settings to a file. Exports run one at a time and need temporary space for the backup. Both export and restore have a 128 MiB limit. If an export fails, discard the empty or incomplete file. Restoring merges with what's already on the device and re-links downloads whose files are still there.
 
 ### Security and privacy
 

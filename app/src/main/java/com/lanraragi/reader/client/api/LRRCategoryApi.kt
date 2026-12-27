@@ -151,7 +151,7 @@ object LRRCategoryApi {
         name: String,
         search: String? = null,
         pinned: Boolean = false
-    ) = withContext(Dispatchers.IO) {
+    ) = client.sendMutation {
         val formBuilder = FormBody.Builder()
             .add("name", name)
         if (!search.isNullOrEmpty()) {
@@ -165,13 +165,10 @@ object LRRCategoryApi {
             .addPathSegment("categories")
             .addPathSegment(requireValidCategoryId(categoryId))
             .build()
-        val request = Request.Builder()
+        Request.Builder()
             .url(url)
             .put(formBuilder.build())
             .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
     }
 
     /**
@@ -182,19 +179,16 @@ object LRRCategoryApi {
         client: OkHttpClient,
         baseUrl: String,
         categoryId: String
-    ) = withContext(Dispatchers.IO) {
+    ) = client.sendMutation {
         val url = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegment("api")
             .addPathSegment("categories")
             .addPathSegment(requireValidCategoryId(categoryId))
             .build()
-        val request = Request.Builder()
+        Request.Builder()
             .url(url)
             .delete()
             .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
     }
 
     /**
@@ -206,20 +200,17 @@ object LRRCategoryApi {
         baseUrl: String,
         categoryId: String,
         arcid: String
-    ) = withContext(Dispatchers.IO) {
+    ) = client.sendMutation {
         val url = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegment("api")
             .addPathSegment("categories")
             .addPathSegment(requireValidCategoryId(categoryId))
             .addPathSegment(requireValidCategoryMemberId(arcid))
             .build()
-        val request = Request.Builder()
+        Request.Builder()
             .url(url)
             .put(EMPTY_REQUEST_BODY)
             .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
     }
 
     /**
@@ -231,19 +222,16 @@ object LRRCategoryApi {
         baseUrl: String,
         categoryId: String,
         arcid: String
-    ) = withContext(Dispatchers.IO) {
+    ) = client.sendMutation {
         val url = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegment("api")
             .addPathSegment("categories")
             .addPathSegment(requireValidCategoryId(categoryId))
             .addPathSegment(requireValidCategoryMemberId(arcid))
             .build()
-        val request = Request.Builder()
+        Request.Builder()
             .url(url)
             .delete()
             .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
     }
 }

@@ -678,7 +678,9 @@
     <string name="settings_download_clean_redundancy">Borrar imágenes sobrantes</string>
     <string name="settings_download_clean_redundancy_summary">Elimina las imágenes almacenadas en la ruta de descarga que no se encuentran en la lista de descarga</string>
     <string name="settings_download_clean_redundancy_no_redundancy">Sin redundancia</string>
-    <string name="settings_download_clean_redundancy_done">Limpieza de redundancia completada, se limpiaron %d elementos en total</string>
+    <string name="cleanup_unknown">Sin verificar</string>
+    <string name="cleanup_unreadable">Ilegible</string>
+    <string name="settings_download_clean_redundancy_done">Eliminados %1$d · Omitidos %2$d · Errores %3$d</string>
 
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_advanced_save_crash_log">Guardar registro de fallos cuando la aplicación falla</string>
@@ -803,11 +805,6 @@
         <item quantity="one">%d elemento de descarga limpiado</item>
         <item quantity="other">%d elementos de descarga limpiados</item>
         <item quantity="many">%d elementos de descarga limpiados</item>
-    </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="one">¿Eliminar %d carpeta que no está en la lista de descargas?</item>
-        <item quantity="other">¿Eliminar %d carpetas que no están en la lista de descargas?</item>
-        <item quantity="many">¿Eliminar %d carpetas que no están en la lista de descargas?</item>
     </plurals>
     <string name="settings_download_clean_invalid_no_invalid">No hay elementos de descarga no válidos</string>
 
@@ -1084,7 +1081,9 @@ Esta acción no se puede deshacer.</string>
     <string name="settings_advanced_restore">Restaurar datos</string>
     <string name="settings_advanced_restore_summary">Combina un archivo de copia con los datos de este dispositivo</string>
     <string name="backup_done">Copia guardada</string>
-    <string name="backup_failed">No se pudo guardar la copia</string>
+    <string name="backup_failed">No se pudo guardar la copia · Descarta el archivo incompleto</string>
+    <string name="backup_busy">Copia en curso</string>
+    <string name="backup_too_large">La copia supera los 128 MiB</string>
     <string name="restore_invalid">Este archivo no es una copia de LR Reader o es de una versión más nueva</string>
     <string name="restore_unreadable">No se pudo leer este archivo</string>
     <string name="restore_confirm_title">¿Restaurar esta copia?</string>

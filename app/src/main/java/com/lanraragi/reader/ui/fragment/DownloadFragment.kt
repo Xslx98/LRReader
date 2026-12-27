@@ -101,6 +101,8 @@ class DownloadFragment : PreferenceFragmentCompat(),
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        findPreference<com.lanraragi.reader.preference.CleanRedundancyPreference>("clean_redundancy")?.owner =
+            viewLifecycleOwner
         val manager = ServiceRegistry.dataModule.downloadManager
         // Measure once the download list has loaded, again when a download changes
         // state while the screen is open, and on every return (downloads may have

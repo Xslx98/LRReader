@@ -668,7 +668,9 @@
     <string name="settings_download_clean_redundancy">Effacer fichiers inutiles de téléchargement</string>
     <string name="settings_download_clean_redundancy_summary">Effacer les fichiers des galeries qui ne sont pas dans la liste de téléchargement mais se trouvent dans la destination de téléchargement</string>
     <string name="settings_download_clean_redundancy_no_redundancy">Rien à effacer</string>
-    <string name="settings_download_clean_redundancy_done">Nettoyage complété avec succès, %d objets effacés</string>
+    <string name="cleanup_unknown">Non vérifié</string>
+    <string name="cleanup_unreadable">Illisible</string>
+    <string name="settings_download_clean_redundancy_done">Supprimés %1$d · Ignorés %2$d · Échecs %3$d</string>
 
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_save_crash_log">Enrégistrer le rapport crash</string>
@@ -791,11 +793,6 @@
         <item quantity="one">%d élément de téléchargement nettoyé</item>
         <item quantity="other">%d éléments de téléchargement nettoyés</item>
         <item quantity="many">%d éléments de téléchargement nettoyés</item>
-    </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="one">Supprimer %d dossier absent de la liste des téléchargements ?</item>
-        <item quantity="other">Supprimer %d dossiers absents de la liste des téléchargements ?</item>
-        <item quantity="many">Supprimer %d dossiers absents de la liste des téléchargements ?</item>
     </plurals>
     <string name="settings_download_clean_invalid_no_invalid">Aucun élément de téléchargement invalide</string>
 
@@ -1088,7 +1085,9 @@ Cette action est irréversible.</string>
     <string name="settings_advanced_restore">Restaurer les données</string>
     <string name="settings_advanced_restore_summary">Fusionne un fichier de sauvegarde avec les données de cet appareil</string>
     <string name="backup_done">Sauvegarde enregistrée</string>
-    <string name="backup_failed">Impossible d\'enregistrer la sauvegarde</string>
+    <string name="backup_failed">Impossible d\'enregistrer la sauvegarde · Supprimez le fichier incomplet</string>
+    <string name="backup_busy">Sauvegarde en cours</string>
+    <string name="backup_too_large">La sauvegarde dépasse 128 Mio</string>
     <string name="restore_invalid">Ce fichier n\'est pas une sauvegarde LR Reader, ou il provient d\'une version plus récente</string>
     <string name="restore_unreadable">Impossible de lire ce fichier</string>
     <string name="restore_confirm_title">Restaurer cette sauvegarde ?</string>

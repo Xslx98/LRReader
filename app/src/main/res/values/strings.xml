@@ -28,10 +28,6 @@
         <item quantity="one">Cleaned %d download item</item>
         <item quantity="other">Cleaned %d download items</item>
     </plurals>
-    <plurals name="settings_download_clean_redundancy_confirm">
-        <item quantity="one">Delete %d folder not in the download list?</item>
-        <item quantity="other">Delete %d folders not in the download list?</item>
-    </plurals>
     <string name="settings_download_clean_invalid_no_invalid">No invalid download items to clean</string>
     <string name="settings_download_export_no_items">No items to export</string>
     <string name="settings_download_export_failed">Failed to export download items</string>
@@ -738,7 +734,9 @@
     <string name="settings_download_clean_redundancy">Clear download redundancy</string>
     <string name="settings_download_clean_redundancy_summary">Remove gallery images which are not in download list but in download location</string>
     <string name="settings_download_clean_redundancy_no_redundancy">No redundancy</string>
-    <string name="settings_download_clean_redundancy_done">Redundancy cleaning completed, clean-up %d items totally</string>
+    <string name="cleanup_unknown">Unverified</string>
+    <string name="cleanup_unreadable">Unreadable</string>
+    <string name="settings_download_clean_redundancy_done">Deleted %1$d · Skipped %2$d · Failed %3$d</string>
     <string name="settings_download_clean_invalid_download_summary">Remove download items which are invalid</string>
     <string name="settings_download_clean_invalid_download">Clean invaild download</string>
 
@@ -1115,7 +1113,9 @@
     <string name="settings_advanced_restore">Restore data</string>
     <string name="settings_advanced_restore_summary">Merge a backup file into the data on this device</string>
     <string name="backup_done">Backup saved</string>
-    <string name="backup_failed">Could not save the backup</string>
+    <string name="backup_failed">Could not save the backup · Discard any incomplete file</string>
+    <string name="backup_busy">Backup already in progress</string>
+    <string name="backup_too_large">Backup exceeds 128 MiB</string>
     <string name="restore_invalid">This file is not an LR Reader backup, or it comes from a newer version</string>
     <string name="restore_unreadable">Could not read this file</string>
     <string name="restore_confirm_title">Restore this backup?</string>

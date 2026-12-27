@@ -120,7 +120,7 @@ object LRRArchiveApi {
         title: String? = null,
         tags: String? = null,
         summary: String? = null
-    ): Unit = withContext(Dispatchers.IO) {
+    ): Unit = client.sendMutation {
         val urlBuilder = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegments("api/archives")
             .addPathSegment(requireValidArcid(arcid))
@@ -128,13 +128,10 @@ object LRRArchiveApi {
         if (title != null) urlBuilder.addQueryParameter("title", title)
         if (tags != null) urlBuilder.addQueryParameter("tags", tags)
         if (summary != null) urlBuilder.addQueryParameter("summary", summary)
-        val request = Request.Builder()
+        Request.Builder()
             .url(urlBuilder.build())
             .put(EMPTY_REQUEST_BODY)
             .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
     }
 
     /**
@@ -440,19 +437,16 @@ object LRRArchiveApi {
         client: OkHttpClient,
         baseUrl: String,
         arcid: String
-    ) = withContext(Dispatchers.IO) {
+    ) = client.sendMutation {
         val url = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegments("api/archives")
             .addPathSegment(requireValidArcid(arcid))
             .addPathSegment("isnew")
             .build()
-        val request = Request.Builder()
+        Request.Builder()
             .url(url)
             .delete()
             .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
     }
 
     /**
@@ -470,21 +464,18 @@ object LRRArchiveApi {
         arcid: String,
         page: Int,
         serverTracksProgress: Boolean?,
-    ) = withContext(Dispatchers.IO) {
-        if (serverTracksProgress == false) return@withContext
+    ) = client.sendMutation {
+        if (serverTracksProgress == false) return@sendMutation null
         val url = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegments("api/archives")
             .addPathSegment(requireValidArcid(arcid))
             .addPathSegment("progress")
             .addPathSegment(page.toString())
             .build()
-        val request = Request.Builder()
+        Request.Builder()
             .url(url)
             .put(EMPTY_REQUEST_BODY)
             .build()
-        client.newCall(request).await().use { response ->
-            ensureSuccess(response)
-        }
     }
 
     /**
@@ -499,7 +490,7 @@ object LRRArchiveApi {
         baseUrl: String,
         arcid: String,
         page1: Int,
-    ) = withContext(Dispatchers.IO) {
+    ) = client.sendMutation {
         if (page1 < 1) throw LRRClientValidationException("page1 must be >= 1: $page1")
         val url = parseBaseUrl(baseUrl).newBuilder()
             .addPathSegments("api/archives")
@@ -507,7 +498,6 @@ object LRRArchiveApi {
             .addPathSegment("thumbnail")
             .addQueryParameter("page", page1.toString())
             .build()
-        val request = Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
-        client.newCall(request).await().use { response -> ensureSuccess(response) }
+        Request.Builder().url(url).put(EMPTY_REQUEST_BODY).build()
     }
 }
