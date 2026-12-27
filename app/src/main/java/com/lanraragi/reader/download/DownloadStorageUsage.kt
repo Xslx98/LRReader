@@ -1,5 +1,8 @@
 package com.lanraragi.reader.download
 
+import com.lanraragi.reader.ServiceRegistry
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
 import kotlinx.coroutines.CancellationException
@@ -25,10 +28,10 @@ object DownloadStorageUsage {
      * What measuring one download needs, copied from the main-thread-owned
      * [DownloadInfo] so the IO side never reads the shared row.
      */
-    data class Target(val arcid: String, val rootUri: String?, val finished: Boolean) {
+    data class Target(val arcid: String, val rootUri: String?, val finished: Boolean, val owner: Long = 0) {
         companion object {
             fun of(info: DownloadInfo) =
-                Target(info.arcid, info.downloadRootUri, info.state == DownloadState.FINISH)
+                Target(info.arcid, info.downloadRootUri, info.state == DownloadState.FINISH, info.serverProfileId)
         }
     }
 
@@ -49,36 +52,40 @@ object DownloadStorageUsage {
     ): Flow<DownloadLoadState> =
         combine(loadState, downloadStates.distinctUntilChanged()) { load, _ -> load }
 
-    /** Bytes in all files under [dir]; 0 when it is not a directory. */
-    fun directorySize(dir: File): Long {
-        if (!dir.isDirectory) return 0L
-        return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    /** Empty is zero. Missing, unreadable and failed walks have no measurement. */
+    fun directorySize(dir: File, checkActive: () -> Unit = {}): Long? {
+        if (!dir.isDirectory || !dir.canRead()) return null
+        var bytes = 0L
+        for (file in dir.walkTopDown().onFail { _, error -> throw error }.onEnter {
+            it.canonicalFile == it.absoluteFile
+        }) {
+            checkActive()
+            if (!file.canRead()) return null
+            if (file.isFile && file.canonicalFile == file.absoluteFile) bytes += file.length()
+        }
+        return bytes
     }
 
-    /** Size of [target]'s download directory; 0 when it has none. */
-    suspend fun sizeOf(target: Target): Long {
-        if (!target.finished) return measure(target)
-        return DownloadSizeCache.get(target.arcid)
-            ?: measure(target).also { DownloadSizeCache.put(target.arcid, it) }
-    }
+    suspend fun sizeOf(target: Target): Long? = measure(target, false)
 
-    /** Total size of [targets]; [measure] is the per-download size (a seam for tests). */
-    suspend fun total(
-        targets: List<Target>,
-        measure: suspend (Target) -> Long = ::sizeOf,
-    ): Long {
-        var sum = 0L
-        for (target in targets) sum += measure(target)
-        return sum
-    }
-
-    private suspend fun measure(target: Target): Long = try {
-        val dir = DownloadDirs.findGalleryDownloadDir(target.arcid, target.rootUri)
-        if (dir == null) 0L else directorySize(dir.file)
+    suspend fun measure(target: Target, refresh: Boolean): Long? = try {
+        DownloadSizeCache(ServiceRegistry.dataModule.downloadDbRepository).read(target, refresh)
     } catch (e: CancellationException) {
         throw e
     } catch (ignored: Exception) {
-        // An unreadable directory counts as empty rather than failing the sum.
-        0L
+        null
+    }
+
+    data class Summary(val bytes: Long, val unknown: Int)
+
+    suspend fun summary(targets: List<Target>, measure: suspend (Target) -> Long?): Summary {
+        var sum = 0L
+        var unknown = 0
+        for (target in targets.distinctBy { it.arcid }) {
+            currentCoroutineContext().ensureActive()
+            val bytes = measure(target)
+            if (bytes == null) unknown++ else sum += bytes
+        }
+        return Summary(sum, unknown)
     }
 }

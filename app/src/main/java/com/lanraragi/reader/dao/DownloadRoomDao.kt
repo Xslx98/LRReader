@@ -14,6 +14,27 @@ import androidx.room.*
 @Dao
 interface DownloadRoomDao {
 
+    @Query(
+        """SELECT * FROM DOWNLOAD_DIRNAME WHERE ARCID = :id
+        AND EXISTS (SELECT 1 FROM ARCHIVE_LOCAL_STATE WHERE ARCID = :id AND SERVER_PROFILE_ID = :owner
+        AND DOWNLOAD_STATE = 3 AND DOWNLOAD_ROOT_URI IS :root)"""
+    )
+    suspend fun finishedPointer(id: String, owner: Long, root: String?): DownloadDirname?
+
+    @Query("UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES = NULL, SIZE_GENERATION = random() WHERE ARCID = :id")
+    suspend fun invalidateSize(id: String)
+
+    @Query(
+        """UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES = :bytes, SIZE_PATH = :path, SIZE_MTIME = :modified
+        WHERE ARCID = :id AND SIZE_GENERATION = :generation
+        AND EXISTS (SELECT 1 FROM ARCHIVE_LOCAL_STATE WHERE ARCID = :id AND SERVER_PROFILE_ID = :owner
+        AND DOWNLOAD_STATE = 3 AND DOWNLOAD_ROOT_URI IS :root)"""
+    )
+    suspend fun publishSize(
+        id: String, owner: Long, root: String?, generation: Long,
+        path: String, modified: Long, bytes: Long,
+    ): Int
+
     // --- DOWNLOAD_DIRNAME ---
 
     @Query("SELECT * FROM DOWNLOAD_DIRNAME WHERE ARCID = :arcid")

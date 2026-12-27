@@ -76,7 +76,7 @@ class DownloadsViewModel @JvmOverloads constructor(
     private val downloadDb: DownloadDbRepository = ServiceRegistry.dataModule.downloadDbRepository,
     private val tagCache: () -> LRRTagCache = { ServiceRegistry.clientModule.tagCache },
     ioDispatcher: CoroutineDispatcher = ServiceRegistry.coroutineModule.ioDispatcher,
-    measureSize: suspend (DownloadStorageUsage.Target) -> Long = DownloadStorageUsage::sizeOf,
+    measureSize: suspend (DownloadStorageUsage.Target) -> Long? = DownloadStorageUsage::sizeOf,
 ) : ViewModel(), DownloadInfoListener {
     private val executor = DownloadListInfosExecutor(ioDispatcher, measureSize)
     private var pass = 0L
@@ -382,6 +382,7 @@ class DownloadsViewModel @JvmOverloads constructor(
             return
         }
         val rows = ArrayList(labelList)
+        val members = _tankMembers.value
         _filter.update { it.copy(applying = true) }
         passJob = viewModelScope.launch {
             try {
@@ -392,7 +393,7 @@ class DownloadsViewModel @JvmOverloads constructor(
                         ensureActive()
                         matcher.matches(it)
                     }
-                    filter.order?.let { executor.executeFilterAndSort(searched, it) } ?: searched
+                    filter.order?.let { executor.executeFilterAndSort(searched, it, members) } ?: searched
                 }
                 if (id == pass) _downloadList.value = result
             } catch (e: CancellationException) {

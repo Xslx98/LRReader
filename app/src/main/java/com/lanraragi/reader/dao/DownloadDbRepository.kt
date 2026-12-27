@@ -192,6 +192,7 @@ class DownloadDbRepository(
         // (arcid, profile) row can be collapsed if no subsystem remains.
         val pid = archiveLocalStateDao.getDownloadProfileIdByArcid(arcid) ?: return
         archiveLocalStateDao.clearDownloadAndPruneForProfile(arcid, pid)
+        invalidateSize(arcid)
     }
 
     suspend fun putDownloadInfoBatch(list: List<DownloadInfo>) {
@@ -205,6 +206,7 @@ class DownloadDbRepository(
     suspend fun removeDownloadInfoBatchByArcids(arcids: List<String>) {
         if (arcids.isEmpty()) return
         archiveLocalStateDao.clearDownloadAndPruneBatch(arcids)
+        for (id in arcids) invalidateSize(id)
     }
 
     /**
@@ -225,6 +227,9 @@ class DownloadDbRepository(
         // only the display fields the DownloadInfo actually owns. [existing] is
         // supplied by the DAO's merged-upsert wrapper so the read shares the
         // write's transaction (lost-update fix).
+        if (downloadInfo.state != DownloadState.FINISH || existing?.downloadState != DownloadState.FINISH ||
+            existing.downloadRootUri != downloadInfo.downloadRootUri
+        ) invalidateSize(downloadInfo.arcid)
         val archiveJson = if (existing != null) {
             // Keep the stored value when the in-memory DownloadInfo has no
             // better one: a corrupt-json boot fallback or a legacy import
@@ -461,6 +466,19 @@ class DownloadDbRepository(
     // DOWNLOAD DIRNAME (separate table, not touched by L1)
     // ═══════════════════════════════════════════════════════════
 
+    internal suspend fun finishedPointer(id: String, owner: Long, root: String?) =
+        downloadDao.finishedPointer(id, owner, root)
+
+    internal suspend fun sizePointer(id: String): DownloadDirname? = downloadDao.loadDirname(id)
+
+    internal suspend fun invalidateSize(id: String) = downloadDao.invalidateSize(id)
+
+    internal suspend fun publishSize(pointer: DownloadDirname, owner: Long, root: String?): Boolean =
+        downloadDao.publishSize(
+            pointer.arcid, owner, root, pointer.generation,
+            requireNotNull(pointer.measuredPath), requireNotNull(pointer.modified), requireNotNull(pointer.bytes),
+        ) == 1
+
     suspend fun getDownloadDirname(arcid: String): String? {
         return downloadDao.loadDirname(arcid)?.dirname
     }
@@ -469,6 +487,8 @@ class DownloadDbRepository(
         val raw = downloadDao.loadDirname(arcid)
         if (raw != null) {
             raw.dirname = dirname
+            raw.bytes = null
+            raw.generation = kotlin.random.Random.nextLong()
             downloadDao.updateDirname(raw)
         } else {
             val newRaw = DownloadDirname(arcid = arcid, dirname = dirname)

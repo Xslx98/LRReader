@@ -169,7 +169,7 @@ Debug APK 生成在 `app/build/outputs/apk/appRelease/debug/`。构建签名的 
 | **语言** | Kotlin（全部应用代码，包括阅读器的 GL 渲染框架） |
 | **网络** | OkHttp 4.12 + Kotlin 协程 |
 | **序列化** | kotlinx-serialization（所有 JSON） |
-| **数据库** | Room 2.8 + KSP（schema v34，多服务器状态使用复合主键） |
+| **数据库** | Room 2.8 + KSP（schema v35，多服务器状态使用复合主键） |
 | **图片加载** | 封面和缩略图用 Coil 3；阅读器页面用 Android ImageDecoder 按目标尺寸采样解码，辅以轻量 JNI 辅助库 |
 | **安全** | Android Keystore + AES-GCM（API 密钥、图案锁） |
 | **构建** | Gradle + R8 |
@@ -184,7 +184,7 @@ LRReader/
 │   ├── java/com/lanraragi/reader/      # 业务代码（Kotlin）
 │   │   ├── client/api/                 # LANraragi REST 客户端（LRRArchiveApi、LRRTankoubonApi……）
 │   │   ├── server/                     # 服务器配置、连接选择、认证与明文拦截
-│   │   ├── dao/                        # Room 数据库（AppDatabase.kt，schema v34）
+│   │   ├── dao/                        # Room 数据库（AppDatabase.kt，schema v35）
 │   │   ├── domain/                     # 领域模型（Archive……）
 │   │   ├── download/                   # 下载子系统（DownloadManager 门面、worker）
 │   │   ├── reading/                    # 阅读器数据源（在线流式 / 本地目录 / 混合 / 合订本）

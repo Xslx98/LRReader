@@ -972,4 +972,6 @@
     <string name="restore_done_message">アーカイブ %1$d 件を復元、ダウンロード %2$d 件を再リンク（この端末で見つからないもの %3$d 件）、サーバー %4$d 件を追加しました。</string>
     <string name="restore_done_keys">追加したサーバーの API キーをサーバー一覧で入力してください。</string>
     <string name="restore_done_restart">アプリを再起動します。</string>
+    <string name="download_remeasure">使用容量を再計算</string>
+    <string name="download_size_unknown">%1$s・不明 %2$d 件</string>
 </resources>

@@ -66,6 +66,7 @@ class DownloadFragment : PreferenceFragmentCompat(),
 
     private var mDownloadLocation: Preference? = null
     private var mStorageUsage: Preference? = null
+    private var refreshingSize = false
     private var storageUsageJob: Job? = null
 
     private val importFileLauncher = registerForActivityResult(
@@ -83,6 +84,10 @@ class DownloadFragment : PreferenceFragmentCompat(),
         mDownloadLocation = findPreference(KEY_DOWNLOAD_LOCATION)
         mStorageUsage = findPreference(KEY_DOWNLOAD_STORAGE_USAGE)
         mStorageUsage?.isSelectable = false
+        findPreference<Preference>("download_remeasure")?.setOnPreferenceClickListener {
+            updateStorageUsage(!refreshingSize)
+            true
+        }
         val exportDownloadItems = findPreference<Preference>(KEY_EXPORT_DOWNLOAD_ITEMS)
         val importDownloadItems = findPreference<Preference>(KEY_IMPORT_DOWNLOAD_ITEMS)
         val cleanInvalidDownload = findPreference<Preference>(KEY_CLEAN_INVALID_DOWNLOAD)
@@ -128,7 +133,7 @@ class DownloadFragment : PreferenceFragmentCompat(),
                 storageUsageJob?.cancel()
                 pref.summary = null
             }
-            DownloadLoadState.Loaded -> updateStorageUsage()
+            DownloadLoadState.Loaded -> updateStorageUsage(refreshingSize)
         }
     }
 
@@ -138,31 +143,44 @@ class DownloadFragment : PreferenceFragmentCompat(),
         mStorageUsage = null
     }
 
-    private fun updateStorageUsage() {
+    private fun updateStorageUsage(refresh: Boolean = false) {
         val pref = mStorageUsage ?: return
         val manager = ServiceRegistry.dataModule.downloadManager
         // Before the load ends the list is empty; onDownloadsChanged measures then.
         if (manager.loadState.value != DownloadLoadState.Loaded) return
         // Snapshot on main (DownloadManager and its rows are main-thread confined), measure on IO.
         val targets = DownloadStorageUsage.snapshot(manager.downloadInfoList)
+        setRefreshingSize(refresh && targets.isNotEmpty())
         if (targets.isEmpty()) {
             storageUsageJob?.cancel()
             pref.setSummary(R.string.settings_download_storage_usage_none)
             return
         }
-        if (pref.summary == null) pref.setSummary(R.string.settings_download_storage_usage_calculating)
+        if (refresh || pref.summary == null) pref.setSummary(R.string.settings_download_storage_usage_calculating)
         storageUsageJob?.cancel()
         storageUsageJob = viewLifecycleOwner.lifecycleScope.launch {
-            val bytes = withContext(Dispatchers.IO) { DownloadStorageUsage.total(targets) }
+            val usage = withContext(Dispatchers.IO) {
+                DownloadStorageUsage.summary(targets) { DownloadStorageUsage.measure(it, refresh) }
+            }
+            setRefreshingSize(false)
             val context = context ?: return@launch
             // Formatter picks B / kB / MB / GB to fit the size, in the user's locale.
-            pref.summary = resources.getQuantityString(
+            val result = resources.getQuantityString(
                 R.plurals.settings_download_storage_usage_summary,
                 targets.size,
-                Formatter.formatFileSize(context, bytes),
+                Formatter.formatFileSize(context, usage.bytes),
                 targets.size,
             )
+            pref.summary = if (usage.unknown == 0) result else
+                getString(R.string.download_size_unknown, result, usage.unknown)
         }
+    }
+
+    private fun setRefreshingSize(active: Boolean) {
+        refreshingSize = active
+        findPreference<Preference>("download_remeasure")?.setTitle(
+            if (active) R.string.cancel else R.string.download_remeasure
+        )
     }
 
     fun onUpdateDownloadLocation() {

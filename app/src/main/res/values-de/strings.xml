@@ -1001,4 +1001,6 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="restore_done_message">%1$d Archive wiederhergestellt, %2$d Downloads neu verknüpft (%3$d auf diesem Gerät nicht gefunden), %4$d Server hinzugefügt.</string>
     <string name="restore_done_keys">Gib in der Serverliste den API-Schlüssel jedes hinzugefügten Servers ein.</string>
     <string name="restore_done_restart">Die App startet jetzt neu.</string>
+    <string name="download_remeasure">Speicherbelegung neu berechnen</string>
+    <string name="download_size_unknown">%1$s · Unbekannt: %2$d</string>
 </resources>

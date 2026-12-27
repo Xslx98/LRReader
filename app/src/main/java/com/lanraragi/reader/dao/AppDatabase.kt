@@ -46,7 +46,7 @@ import kotlinx.serialization.json.Json
         DailyReadingAggregate::class,
         TankDownloadGroup::class
     ],
-    version = 34,
+    version = 35,
     exportSchema = true
 )
 @TypeConverters(DateConverter::class, DownloadStateConverter::class, DownloadFailureReasonConverter::class)
@@ -90,7 +90,7 @@ abstract class AppDatabase : RoomDatabase() {
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
                 .openHelperFactory(QuarantiningOpenHelperFactory())
                 .addCallback(DownloadArcidGuard)
-                .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34)
+                .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35)
                 .build()
 
         /**
@@ -413,6 +413,16 @@ abstract class AppDatabase : RoomDatabase() {
         internal val MIGRATION_31_32 = object : Migration(31, 32) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `ARCHIVE_LOCAL_STATE` ADD COLUMN `DOWNLOAD_FAILURE_REASON` TEXT")
+            }
+        }
+
+        @VisibleForTesting
+        internal val MIGRATION_34_35 = object : Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE DOWNLOAD_DIRNAME ADD COLUMN SIZE_GENERATION INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE DOWNLOAD_DIRNAME ADD COLUMN SIZE_BYTES INTEGER")
+                db.execSQL("ALTER TABLE DOWNLOAD_DIRNAME ADD COLUMN SIZE_PATH TEXT")
+                db.execSQL("ALTER TABLE DOWNLOAD_DIRNAME ADD COLUMN SIZE_MTIME INTEGER")
             }
         }
 
