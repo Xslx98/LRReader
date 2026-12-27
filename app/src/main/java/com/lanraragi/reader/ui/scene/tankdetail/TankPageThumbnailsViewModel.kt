@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.cover.PageThumbnailCache
-import com.lanraragi.reader.cover.PageThumbnailRepository
+import com.lanraragi.reader.cover.PreviewBook
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.TankPageMap
 import com.lanraragi.reader.tankoubon.TankPageGridLayout
@@ -50,13 +50,21 @@ class TankPageThumbnailsViewModel(
     private val pageJobs = PageFetchJobs()
 
     /** Identity of the current source so a re-bind with the same members is a no-op. */
+    private var books = java.util.concurrent.ConcurrentHashMap<String, PreviewBook>()
+
+    fun cached(global0: Int): android.graphics.Bitmap? {
+        val (member, page) = locate(global0) ?: return null
+        return books[member.arcid]?.cached(page)
+    }
+
     private var sourceKey: String? = null
 
     /** Publishes the grid for [newMembers] (server order) served from [newBaseUrl]. */
     fun start(newMembers: List<Archive>, newBaseUrl: String) {
-        val key = newBaseUrl + "|" + newMembers.joinToString(",") { it.arcid + ":" + it.pagecount }
+        val key = newBaseUrl + "|" + newMembers.joinToString(",") { "${it.serverProfileId}:${it.arcid}:${it.pagecount}" }
         if (key == sourceKey) return
         sourceKey = key
+        books = java.util.concurrent.ConcurrentHashMap()
         pageJobs.cancelAll()
         members = newMembers
         baseUrl = newBaseUrl
@@ -78,16 +86,20 @@ class TankPageThumbnailsViewModel(
         val (member, page0) = locate(global0) ?: return
         val cur = _pageStates.value[global0]
         if (cur is PageState.Loading || cur is PageState.Failed) return
-        if (PageThumbnailCache.get(member.arcid, page0) != null) return
+        if (cached(global0) != null) return
 
         _pageStates.update { it + (global0 to PageState.Loading) }
-        val key = sourceKey
+        val target = books
         val job = viewModelScope.launch(
             Dispatchers.IO + exceptionHandler,
             start = CoroutineStart.LAZY,
         ) {
-            val result = PageThumbnailRepository.loadThumbnail(member.arcid, page0, url)
-            if (sourceKey != key) return@launch
+            val book = target.getOrPut(member.arcid) {
+                PreviewBook.local(member.serverProfileId, url, member.arcid)
+                    ?: PreviewBook(member.serverProfileId, url, member.arcid, member.pagecount)
+            }
+            val result = book.fetch(page0)
+            if (target !== books) return@launch
             _pageStates.update { current ->
                 if (result.isSuccess) current - global0 else current + (global0 to PageState.Failed)
             }

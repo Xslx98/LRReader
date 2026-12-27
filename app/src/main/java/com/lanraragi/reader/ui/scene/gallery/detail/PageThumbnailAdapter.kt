@@ -55,6 +55,7 @@ import java.util.Locale
  */
 internal class PageThumbnailAdapter(
     private val onPageClick: (page: Int) -> Unit,
+    private val cachedPage: (Int) -> android.graphics.Bitmap?,
     private val onPageRetry: (page: Int) -> Unit,
 ) : RecyclerView.Adapter<PageThumbnailAdapter.VH>() {
 
@@ -164,7 +165,7 @@ internal class PageThumbnailAdapter(
             holder.imageBindState = ImageBindState.EMPTY
             return
         }
-        val cachedBitmap = PageThumbnailCache.get(currentArcid, position)
+        val cachedBitmap = cachedPage(position)
         when {
             cachedBitmap != null -> {
                 if (holder.imageBindState == ImageBindState.BITMAP) {

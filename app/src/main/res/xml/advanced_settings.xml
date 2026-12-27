@@ -47,6 +47,18 @@
         app:allowDividerAbove="true" />
 
     <com.lanraragi.framework.preference.ListPreference
+        android:defaultValue="128"
+        android:key="preview_cache_size"
+        android:summary="%s"
+        android:title="@string/preview_disk_size"
+        app:entries="@array/preview_size_entries"
+        app:entryValues="@array/preview_size_values" />
+
+    <Preference
+        android:key="clear_previews"
+        android:title="@string/preview_clear" />
+
+    <com.lanraragi.framework.preference.ListPreference
         android:defaultValue="160"
         android:key="read_cache_size"
         android:summary="%s"

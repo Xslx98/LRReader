@@ -27,6 +27,7 @@ import java.util.Locale
  */
 internal class TankPageGridAdapter(
     private val onPageClick: (global0: Int) -> Unit,
+    private val cachedPage: (Int) -> android.graphics.Bitmap?,
     private val onPageRetry: (global0: Int) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
@@ -109,8 +110,7 @@ internal class TankPageGridAdapter(
     }
 
     private fun bindPageImage(holder: PageHolder, item: Item.Page) {
-        val arcid = members.getOrNull(item.memberIndex)?.arcid
-        val cached = arcid?.let { PageThumbnailCache.get(it, item.page0) }
+        val cached = cachedPage(item.global0)
         when {
             cached != null -> {
                 if (holder.hasBitmap) holder.image.setImageBitmap(cached) else fadeIn(holder.image, cached)

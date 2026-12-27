@@ -1045,4 +1045,7 @@
     <string name="restore_done_restart">應用程式即將重新啟動。</string>
     <string name="download_remeasure">重新計算使用空間</string>
     <string name="download_size_unknown">%1$s · 未知 %2$d 項</string>
+    <string name="preview_disk_size">頁面預覽磁碟快取</string>
+    <string name="preview_clear">清除頁面預覽快取</string>
+    <string name="preview_cleared">已清除頁面預覽快取</string>
 </resources>

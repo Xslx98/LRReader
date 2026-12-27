@@ -974,4 +974,7 @@
     <string name="restore_done_restart">アプリを再起動します。</string>
     <string name="download_remeasure">使用容量を再計算</string>
     <string name="download_size_unknown">%1$s・不明 %2$d 件</string>
+    <string name="preview_disk_size">ページプレビューのディスクキャッシュ</string>
+    <string name="preview_clear">ページプレビューを消去</string>
+    <string name="preview_cleared">ページプレビューを消去しました</string>
 </resources>

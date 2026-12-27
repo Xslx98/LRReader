@@ -45,10 +45,24 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
 
         shareDiagnostics?.onPreferenceClickListener = this
         clearMemoryCache?.onPreferenceClickListener = this
+        findPreference<Preference>("clear_previews")?.setOnPreferenceClickListener {
+            updatePreviews(null)
+            true
+        }
+        findPreference<Preference>("preview_cache_size")?.setOnPreferenceChangeListener { _, value ->
+            updatePreviews(value.toString().toInt())
+            true
+        }
     }
 
-    override fun onResume() {
-        super.onResume()
+    private fun updatePreviews(size: Int?) {
+        val library = ServiceRegistry.previews ?: return
+        viewLifecycleOwner.lifecycleScope.launch(ServiceRegistry.coroutineModule.exceptionHandler) {
+            kotlinx.coroutines.withContext(ServiceRegistry.coroutineModule.ioDispatcher) {
+                if (size == null) library.clear() else library.disk.resize(library.limit(size))
+            }
+            if (size == null) Toast.makeText(requireContext(), R.string.preview_cleared, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onPreferenceClick(preference: Preference): Boolean {
@@ -63,6 +77,7 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
 
     private fun clearMemoryCache(): Boolean {
         (requireActivity().application as LRReaderApplication).clearMemoryCache()
+        updatePreviews(null)
         Runtime.getRuntime().gc()
         return false
     }

@@ -1038,4 +1038,7 @@
     <string name="restore_done_restart">แอปจะเริ่มใหม่ตอนนี้</string>
     <string name="download_remeasure">คำนวณพื้นที่ที่ใช้อีกครั้ง</string>
     <string name="download_size_unknown">%1$s · ไม่ทราบ %2$d รายการ</string>
+    <string name="preview_disk_size">แคชภาพตัวอย่างหน้าบนดิสก์</string>
+    <string name="preview_clear">ล้างภาพตัวอย่างหน้า</string>
+    <string name="preview_cleared">ล้างภาพตัวอย่างหน้าแล้ว</string>
 </resources>

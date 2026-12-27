@@ -1045,4 +1045,7 @@
     <string name="restore_done_restart">앱을 다시 시작합니다.</string>
     <string name="download_remeasure">저장공간 사용량 다시 계산</string>
     <string name="download_size_unknown">%1$s · 확인 불가 %2$d개</string>
+    <string name="preview_disk_size">페이지 미리보기 디스크 캐시</string>
+    <string name="preview_clear">페이지 미리보기 지우기</string>
+    <string name="preview_cleared">페이지 미리보기를 지웠습니다</string>
 </resources>

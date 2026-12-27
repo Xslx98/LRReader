@@ -58,6 +58,7 @@ class TankCoverPagePicker(
 
         val spanCount = spanCount()
         val adapter = PageThumbnailAdapter(
+            cachedPage = viewModel::cached,
             onPageClick = { page0 ->
                 sheet.dismiss()
                 onPick(page0)

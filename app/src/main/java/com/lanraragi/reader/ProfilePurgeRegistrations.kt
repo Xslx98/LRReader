@@ -45,6 +45,7 @@ object ProfilePurgeRegistrations {
             // The deleted server's images on disk.
             ProfilePurgeListener { ServiceRegistry.clientModule.clearCoverCaches() },
             ProfilePurgeListener { ReaderPageCache.clearDiskCache(app) },
+            ProfilePurgeListener { ServiceRegistry.previews?.clear(it.id) },
             // Shell surfaces last, once the history they read is purged: a
             // shortcut to the deleted profile is a dead end (issue #16); the
             // widget re-renders from the surviving profiles (issue #9).

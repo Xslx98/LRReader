@@ -1061,4 +1061,7 @@
     <string name="restore_done_restart">应用即将重启。</string>
     <string name="download_remeasure">重新计算占用空间</string>
     <string name="download_size_unknown">%1$s · 未知 %2$d 项</string>
+    <string name="preview_disk_size">页面预览磁盘缓存</string>
+    <string name="preview_clear">清除页面预览缓存</string>
+    <string name="preview_cleared">已清除页面预览缓存</string>
 </resources>

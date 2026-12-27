@@ -1129,4 +1129,7 @@
     <string name="restore_done_restart">The app restarts now.</string>
     <string name="download_remeasure">Recalculate storage usage</string>
     <string name="download_size_unknown">%1$s · Unknown: %2$d</string>
+    <string name="preview_disk_size">Page preview disk cache</string>
+    <string name="preview_clear">Clear page previews</string>
+    <string name="preview_cleared">Page previews cleared</string>
 </resources>

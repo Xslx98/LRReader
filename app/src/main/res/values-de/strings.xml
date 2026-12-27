@@ -1003,4 +1003,7 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="restore_done_restart">Die App startet jetzt neu.</string>
     <string name="download_remeasure">Speicherbelegung neu berechnen</string>
     <string name="download_size_unknown">%1$s · Unbekannt: %2$d</string>
+    <string name="preview_disk_size">Festplattencache für Seitenvorschauen</string>
+    <string name="preview_clear">Seitenvorschauen löschen</string>
+    <string name="preview_cleared">Seitenvorschauen gelöscht</string>
 </resources>

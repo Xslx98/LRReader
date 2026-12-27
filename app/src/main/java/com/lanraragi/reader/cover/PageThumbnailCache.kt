@@ -146,8 +146,20 @@ object PageThumbnailCache : Cacheable, com.lanraragi.framework.util.MemoryTrimma
         }
     }
 
+    @Volatile internal var epoch = 0L
+        private set
+
+    internal fun publish(key: PreviewKey, bitmap: Bitmap, generation: Long): Boolean = synchronized(lru) {
+        if (generation != epoch) return@synchronized false
+        put(key.memoryKey, key.page, bitmap)
+        true
+    }
+
     override fun clearCache() {
-        synchronized(lru) { lru.evictAll() }
+        synchronized(lru) {
+            epoch++
+            lru.evictAll()
+        }
     }
 
     /** Audit C12: half under pressure, all when the process may be killed. */

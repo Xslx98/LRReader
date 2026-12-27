@@ -1101,4 +1101,7 @@ Cette action est irréversible.</string>
     <string name="restore_done_restart">L\'application redémarre maintenant.</string>
     <string name="download_remeasure">Recalculer l’espace utilisé</string>
     <string name="download_size_unknown">%1$s · Non mesurés : %2$d</string>
+    <string name="preview_disk_size">Cache disque des aperçus de pages</string>
+    <string name="preview_clear">Effacer les aperçus de pages</string>
+    <string name="preview_cleared">Aperçus de pages effacés</string>
 </resources>

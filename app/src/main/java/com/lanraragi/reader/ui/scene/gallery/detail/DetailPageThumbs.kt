@@ -75,6 +75,7 @@ class DetailPageThumbs(
         this.spanCount = spanCount
 
         val adapter = PageThumbnailAdapter(
+            cachedPage = pageThumbsViewModel::cached,
             onPageClick = { page0 -> openReaderAtPage(page0) },
             onPageRetry = { page0 -> pageThumbsViewModel.retryPage(page0) },
         )
