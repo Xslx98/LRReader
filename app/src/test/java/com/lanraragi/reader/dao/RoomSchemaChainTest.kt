@@ -94,10 +94,16 @@ class RoomSchemaChainTest {
     }
 
     /** Opens [name] through the production builder (full chain + Room validation) and runs [block]. */
-    private fun <T> upgrade(name: String, block: (SupportSQLiteDatabase) -> T): T {
+    private fun <T> upgrade(
+        name: String,
+        verify: (AppDatabase) -> Unit = {},
+        block: (SupportSQLiteDatabase) -> T,
+    ): T {
         val db = AppDatabase.build(context, name)
         try {
-            return block(db.openHelper.writableDatabase)
+            val result = block(db.openHelper.writableDatabase)
+            verify(db)
+            return result
         } finally {
             db.close()
             context.deleteDatabase(name)
@@ -125,6 +131,29 @@ class RoomSchemaChainTest {
         }
     }
 
+    // Freeze the v2.10 Archive wire format independently of the current serializer.
+    private fun snapshot(owner: Int, progress: Int) = """
+        {"arcid":"a","title":"Story $owner","tags":{"artist":["Artist $owner"]},
+         "pagecount":12,"progress":$progress,"extension":"zip","filename":"a.zip",
+         "thumbnailUrl":"","rating":0.0,"isnew":false,"lastreadtime":0,"serverProfileId":$owner}
+    """.trimIndent()
+
+    private fun verifyReadingStats(db: AppDatabase) = kotlinx.coroutines.runBlocking {
+        val history = HistoryRepository(db.archiveLocalStateDao(), db).getAllHistoryStatsRows()
+        assertEquals(2, history.size)
+        for (profile in 1L..2L) {
+            val archive = requireNotNull(history.single { it.serverProfileId == profile }.archive)
+            assertEquals(profile, archive.serverProfileId)
+            assertEquals(12, archive.pagecount)
+            assertEquals(if (profile == 1L) 5 else 4, archive.progress)
+            assertEquals(listOf("Artist $profile"), archive.tags["artist"])
+            val daily = db.statsDao().getDailyAggregatesForProfile(profile).single()
+            assertEquals(20000L, daily.epochDay)
+            assertEquals(if (profile == 1L) 18L else 4L, daily.pagesRead)
+            assertEquals(if (profile == 1L) 1 else 0, daily.completed)
+        }
+    }
+
     @Test
     fun releasedAndIntermediateDatabasesKeepOwnedDownloadsHistoryAndSettings() {
         for (version in 33..36) {
@@ -134,15 +163,17 @@ class RoomSchemaChainTest {
                 db.execSQL(
                     "INSERT INTO ARCHIVE_LOCAL_STATE " +
                         "(ARCID,SERVER_PROFILE_ID,ARCHIVE_JSON,HISTORY_TIME,HISTORY_SCROLL_PAGE,HISTORY_SCROLL_FRACTION," +
-                        "DOWNLOAD_STATE,DOWNLOAD_TANK_ID) VALUES ('a',1,'{}',99,4,0.375,3,'t'),('a',2,'{}',88,3,0.5,NULL,NULL)"
+                        "DOWNLOAD_STATE,DOWNLOAD_TANK_ID) VALUES ('a',1,?,99,4,0.375,3,'t'),('a',2,?,88,3,0.5,NULL,NULL)",
+                    arrayOf(snapshot(1, 5), snapshot(2, 4)),
                 )
+                db.execSQL("INSERT INTO DAILY_READING_AGGREGATE VALUES (20000,1,18,1),(20000,2,4,0)")
                 db.execSQL("INSERT INTO TANK_DOWNLOAD_GROUP VALUES ('t',1,'First','[\"a\"]',100)")
                 if (version >= 34) db.execSQL("INSERT INTO TANK_DOWNLOAD_GROUP VALUES ('t',2,'Second','[\"b\"]',200)")
                 db.execSQL("INSERT INTO DOWNLOAD_DIRNAME (ARCID,DIRNAME) VALUES ('a','folder')")
                 if (version >= 35) db.execSQL("UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES=0,SIZE_GENERATION=8,SIZE_PATH='path'")
                 if (version >= 36) db.execSQL("INSERT INTO BOOK_PREFERENCE VALUES (2,0,'a','reading_direction',1,3)")
             }
-            upgrade(name) { db ->
+            upgrade(name, ::verifyReadingStats) { db ->
                 db.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
                 db.query("SELECT * FROM TANK_DOWNLOAD_GROUP ORDER BY SERVER_PROFILE_ID").use {
                     assertEquals(if (version == 33) 1 else 2, it.count)
