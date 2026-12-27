@@ -1085,6 +1085,8 @@ Esta acción no se puede deshacer.</string>
     <string name="settings_advanced_restore_summary">Combina un archivo de copia con los datos de este dispositivo</string>
     <string name="backup_done">Copia guardada</string>
     <string name="backup_failed">No se pudo guardar la copia</string>
+    <string name="backup_busy">Copia en curso</string>
+    <string name="backup_too_large">La copia supera los 128 MiB</string>
     <string name="restore_invalid">Este archivo no es una copia de LR Reader o es de una versión más nueva</string>
     <string name="restore_unreadable">No se pudo leer este archivo</string>
     <string name="restore_confirm_title">¿Restaurar esta copia?</string>

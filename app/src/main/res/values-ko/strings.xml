@@ -1031,6 +1031,8 @@
     <string name="settings_advanced_restore_summary">백업 파일을 이 기기의 데이터와 병합합니다</string>
     <string name="backup_done">백업을 저장했습니다</string>
     <string name="backup_failed">백업을 저장하지 못했습니다</string>
+    <string name="backup_busy">백업 진행 중</string>
+    <string name="backup_too_large">백업이 128 MiB를 초과합니다</string>
     <string name="restore_invalid">이 파일은 LR Reader 백업이 아니거나 더 새로운 버전에서 만든 것입니다</string>
     <string name="restore_unreadable">이 파일을 읽지 못했습니다</string>
     <string name="restore_confirm_title">이 백업을 복원할까요?</string>

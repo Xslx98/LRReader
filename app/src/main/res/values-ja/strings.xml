@@ -960,6 +960,8 @@
     <string name="settings_advanced_restore_summary">バックアップファイルをこの端末のデータに統合します</string>
     <string name="backup_done">バックアップを保存しました</string>
     <string name="backup_failed">バックアップを保存できませんでした</string>
+    <string name="backup_busy">バックアップ中です</string>
+    <string name="backup_too_large">バックアップが 128 MiB を超えています</string>
     <string name="restore_invalid">このファイルは LR Reader のバックアップではないか、新しいバージョンのものです</string>
     <string name="restore_unreadable">このファイルを読み込めませんでした</string>
     <string name="restore_confirm_title">このバックアップを復元しますか？</string>

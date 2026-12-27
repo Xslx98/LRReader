@@ -32,6 +32,7 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Settings → Advanced → back up / restore (audit C05, ruling R18). Files go
@@ -89,25 +90,36 @@ class BackupController(private val fragment: Fragment) {
 
     private fun export(uri: Uri) {
         ServiceRegistry.coroutineModule.ioScope.launch {
-            val ok = try {
-                val backup = exporter(app).collect()
-                val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-                out.use { BackupCodec.write(backup, it) }
-                true
+            if (!exporting.compareAndSet(false, true)) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(app, R.string.backup_busy, Toast.LENGTH_LONG).show()
+                }
+                return@launch
+            }
+            val message = try {
+                BackupCodec.export(exporter(app).collect(), app.cacheDir) {
+                    app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+                }
+                R.string.backup_done
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: BackupFormatException) {
+                R.string.backup_too_large
             } catch (e: IOException) {
                 Log.e(TAG, "Backup export failed", e)
-                false
+                val errno = (e.cause as? android.system.ErrnoException)?.errno
+                if (errno == android.system.OsConstants.ENOSPC) R.string.download_failure_no_space else R.string.backup_failed
             } catch (e: Exception) {
                 // A revoked grant is a SecurityException and the snapshot can fail in
                 // SQLite: either used to end the job without telling the user.
                 Log.e(TAG, "Backup export failed", e)
                 recordFailure(e)
-                false
+                R.string.backup_failed
+            } finally {
+                exporting.set(false)
             }
             withContext(Dispatchers.Main) {
-                Toast.makeText(app, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_LONG).show()
+                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -167,6 +179,7 @@ class BackupController(private val fragment: Fragment) {
         private const val TAG = "BackupController"
         private const val MIME_JSON = "application/json"
         private const val MILLIS = 1000L
+        private val exporting = AtomicBoolean()
 
         /** One per process; touched on the main thread only. */
         private var shared: RestoreSession? = null

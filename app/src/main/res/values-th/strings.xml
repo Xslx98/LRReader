@@ -1024,6 +1024,8 @@
     <string name="settings_advanced_restore_summary">รวมไฟล์สำรองเข้ากับข้อมูลในอุปกรณ์นี้</string>
     <string name="backup_done">บันทึกไฟล์สำรองแล้ว</string>
     <string name="backup_failed">บันทึกไฟล์สำรองไม่ได้</string>
+    <string name="backup_busy">กำลังสำรองข้อมูล</string>
+    <string name="backup_too_large">ข้อมูลสำรองเกิน 128 MiB</string>
     <string name="restore_invalid">ไฟล์นี้ไม่ใช่ไฟล์สำรองของ LR Reader หรือมาจากเวอร์ชันที่ใหม่กว่า</string>
     <string name="restore_unreadable">อ่านไฟล์นี้ไม่ได้</string>
     <string name="restore_confirm_title">กู้คืนไฟล์สำรองนี้หรือไม่</string>

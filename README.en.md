@@ -116,7 +116,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Categories**: browse, create and edit LANraragi categories.
 - **Upload**: upload archives from your phone, or have the server download one from a URL, with live progress.
 - **Remote delete**: delete archives on the server, with an optional 3-second countdown to prevent accidental deletion.
-- **Backup and restore**: export your server list (without API keys), history, favorites, reading progress and settings to a file. Restoring merges with what's already on the device and re-links downloads whose files are still there.
+- **Backup and restore**: export your server list (without API keys), history, favorites, reading progress and settings to a file. Exports run one at a time and need temporary space for the backup. Both export and restore have a 128 MiB limit. If an export fails, discard the empty or incomplete file. Restoring merges with what's already on the device and re-links downloads whose files are still there.
 
 ### Security and privacy
 

@@ -990,6 +990,8 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="settings_advanced_restore_summary">Eine Sicherungsdatei mit den Daten auf diesem Gerät zusammenführen</string>
     <string name="backup_done">Sicherung gespeichert</string>
     <string name="backup_failed">Sicherung konnte nicht gespeichert werden</string>
+    <string name="backup_busy">Sicherung läuft bereits</string>
+    <string name="backup_too_large">Sicherung größer als 128 MiB</string>
     <string name="restore_invalid">Diese Datei ist keine LR-Reader-Sicherung oder stammt aus einer neueren Version</string>
     <string name="restore_unreadable">Diese Datei konnte nicht gelesen werden</string>
     <string name="restore_confirm_title">Diese Sicherung wiederherstellen?</string>

@@ -9,6 +9,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -24,9 +26,42 @@ object BackupCodec {
         encodeDefaults = true
     }
 
-    fun write(backup: LrrBackup, out: OutputStream) {
-        out.write(json.encodeToString(LrrBackup.serializer(), backup).encodeToByteArray())
+    fun write(backup: LrrBackup, out: OutputStream) = write(backup, out, MAX_BACKUP_BYTES)
+
+    @OptIn(ExperimentalSerializationApi::class)
+    internal fun write(backup: LrrBackup, out: OutputStream, maxBytes: Long) {
+        // Count encoded bytes (including escaping), not characters or archive rows.
+        val capped = object : OutputStream() {
+            private var remaining = maxBytes
+
+            override fun write(b: Int) {
+                checkSize(1)
+                out.write(b)
+            }
+
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                checkSize(len)
+                out.write(b, off, len)
+            }
+
+            private fun checkSize(len: Int) {
+                if (len > remaining) throw BackupFormatException("File larger than $maxBytes bytes")
+                remaining -= len
+            }
+        }
+        json.encodeToStream(LrrBackup.serializer(), backup, capped)
         out.flush()
+    }
+
+    /** Do not open (and truncate) the picked document until encoding has succeeded. */
+    internal fun export(backup: LrrBackup, cache: File, maxBytes: Long = MAX_BACKUP_BYTES, open: () -> OutputStream) {
+        val temp = File.createTempFile("lrr-backup-", ".tmp", cache)
+        try {
+            temp.outputStream().use { write(backup, it, maxBytes) }
+            temp.inputStream().use { input -> open().use { input.copyTo(it) } }
+        } finally {
+            temp.delete()
+        }
     }
 
     /**

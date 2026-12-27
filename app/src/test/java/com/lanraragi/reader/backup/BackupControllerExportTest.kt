@@ -30,6 +30,8 @@ import org.robolectric.shadows.ShadowToast
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.function.Supplier
 
 /**
@@ -105,6 +107,35 @@ class BackupControllerExportTest {
         assertEquals(context.getString(R.string.backup_done), awaitToast())
         val backup = BackupCodec.read(ByteArrayInputStream(written.toByteArray()))
         assertEquals(BuildConfig.VERSION_NAME, backup.appVersion)
+    }
+
+    @Test
+    fun overlappingBackupDoesNotOpenAnotherDocument() {
+        val opened = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        shadowOf(context.contentResolver).registerOutputStreamSupplier(
+            document,
+            Supplier {
+                opened.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+                object : ByteArrayOutputStream() {
+                    override fun close() = closed.countDown()
+                }
+            },
+        )
+        try {
+            backUpToTheDocument()
+            check(opened.await(5, TimeUnit.SECONDS))
+            backUpToTheDocument()
+            assertEquals(context.getString(R.string.backup_busy), awaitToast())
+        } finally {
+            release.countDown()
+        }
+        check(closed.await(5, TimeUnit.SECONDS))
+        awaitUntil(message = "first export never completed") {
+            ShadowToast.getTextOfLatestToast() == context.getString(R.string.backup_done)
+        }
     }
 
     @Test

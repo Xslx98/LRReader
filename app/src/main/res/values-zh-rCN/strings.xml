@@ -1047,6 +1047,8 @@
     <string name="settings_advanced_restore_summary">将备份文件合并到本设备的数据中</string>
     <string name="backup_done">备份已保存</string>
     <string name="backup_failed">无法保存备份</string>
+    <string name="backup_busy">正在备份，请稍候</string>
+    <string name="backup_too_large">备份超过 128 MiB 上限</string>
     <string name="restore_invalid">此文件不是 LR Reader 备份，或来自更新的版本</string>
     <string name="restore_unreadable">无法读取此文件</string>
     <string name="restore_confirm_title">恢复此备份？</string>

@@ -1089,6 +1089,8 @@ Cette action est irréversible.</string>
     <string name="settings_advanced_restore_summary">Fusionne un fichier de sauvegarde avec les données de cet appareil</string>
     <string name="backup_done">Sauvegarde enregistrée</string>
     <string name="backup_failed">Impossible d\'enregistrer la sauvegarde</string>
+    <string name="backup_busy">Sauvegarde en cours</string>
+    <string name="backup_too_large">La sauvegarde dépasse 128 Mio</string>
     <string name="restore_invalid">Ce fichier n\'est pas une sauvegarde LR Reader, ou il provient d\'une version plus récente</string>
     <string name="restore_unreadable">Impossible de lire ce fichier</string>
     <string name="restore_confirm_title">Restaurer cette sauvegarde ?</string>
