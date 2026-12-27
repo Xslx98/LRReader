@@ -25,6 +25,15 @@ class DownloadRelinker(private val listDirs: (rootUri: String) -> List<Pair<Stri
         return found
     }
 
+    internal fun verified(found: Relink, id: String, owner: Long): Boolean {
+        if (!com.lanraragi.reader.download.DownloadDirNaming.isSafeName(found.dirname)) return false
+        val root = StorageFile.fromUri(found.rootUri.toUri()) ?: return false
+        val dir = root.findFile(found.dirname) ?: return false
+        return com.lanraragi.reader.download.LocalArchiveVerifier.matchesCopy(
+            dir.file, DownloadDirMarker.read(dir), id, owner, 0
+        )
+    }
+
     companion object {
         fun onDisk(): DownloadRelinker = DownloadRelinker { rootUri ->
             val root = StorageFile.fromUri(rootUri.toUri())

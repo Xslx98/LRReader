@@ -109,18 +109,44 @@ class BackupRoundTripTest {
     )
 
     @Test
+    fun firstRestoreKeepsTwoGroupsSharingOneVerifiedDownload() {
+        val home = seedSource()
+        val root = java.io.File(ctx.cacheDir, "shared-restore")
+        val dir = root.resolve("Title").apply { mkdirs() }
+        dir.resolve(".lrr.json").writeText("""{"arcid":"ondisk","serverProfileId":$home,"pagecount":1}""")
+        dir.resolve("0001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+        runBlocking {
+            val other = source.miscDao().insertServerProfile(ServerProfile(name = "Other", url = "https://other.test"))
+            for (owner in listOf(home, other)) {
+                source.tankDownloadGroupDao().upsert(TankDownloadGroup("TANK_same", owner, "Book", """["ondisk"]""", 1))
+            }
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking {
+            BackupImporter(target, dstSettings, dstProgress, DownloadRelinker.onDisk(),
+                { android.net.Uri.fromFile(root).toString() }).restore(backup)
+            assertEquals(2, target.tankDownloadGroupDao().getAll().size)
+        }
+    }
+
+    @Test
     fun backupCannotClaimAnUnverifiedLocalDownloadFromAnotherProfile() {
         val home = seedSource()
         runBlocking {
             source.tankDownloadGroupDao().upsert(TankDownloadGroup("TANK_other", home, "Other", """["gone"]""", 1))
             val local = target.miscDao().insertServerProfile(ServerProfile(name = "Local", url = "https://local.test"))
             target.archiveLocalStateDao().insertNew(
-                ArchiveLocalState("gone", serverProfileId = local, archiveJson = "{}", downloadState = DownloadState.FINISH)
+                ArchiveLocalState("gone", serverProfileId = local, archiveJson = "{}", downloadState = DownloadState.FINISH,
+                    downloadRootUri = "file:///new")
             )
         }
         val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
         runBlocking {
             importer().restore(backup)
+            assertEquals(0, target.tankDownloadGroupDao().getAll().size)
+            target.downloadDao().insertDirname(com.lanraragi.reader.dao.DownloadDirname("gone", "Wrong"))
+            BackupImporter(target, dstSettings, dstProgress, DownloadRelinker { listOf("Wrong" to "gone") },
+                { "file:///new" }).restore(backup)
             assertEquals(0, target.tankDownloadGroupDao().getAll().size)
         }
     }
