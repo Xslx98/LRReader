@@ -1045,4 +1045,12 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="dynamic_omitted">Nur der Suchausdruck wird gespeichert. Kategorie, Sortierung, NEU, nur ohne Tags, Gruppierung und Ausblenden gelesener Bücher entfallen.</string>
     <string name="dynamic_required">Suchausdruck eingeben</string>
     <string name="tags_remove">Tag entfernen</string>
+    <string name="tank_gaps">Auf fehlende Kapitel prüfen</string>
+    <string name="gap_none">Keine eindeutigen Lücken</string>
+    <string name="gap_duplicates">Mögliche Duplikate</string>
+    <string name="gap_unknown">Unbekannte Titel</string>
+    <string name="gap_extras">Extras</string>
+    <string name="gap_missing">Möglicherweise fehlend</string>
+    <string name="gap_results">Treffer nach Reihe und Nummer · bis zu 30 aus 1.000</string>
+    <string name="gap_present">In diesem Sammelband bestätigt</string>
 </resources>

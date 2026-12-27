@@ -251,6 +251,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         // Instant header from the nav arg while the fetch runs.
         mTitle?.text = viewModel.seedName
 
+        GapDialog(this, ::reload)
         observeViewModel()
         if (viewModel.loadState.value is LoadState.Idle) {
             viewModel.load()
@@ -859,6 +860,10 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         val ctx = ehContext ?: return
         val s = viewModel.state.value ?: return
         PopupMenu(ctx, anchor).apply {
+            menu.add(R.string.tank_gaps).setOnMenuItemClickListener {
+                ViewModelProvider(this@TankDetailScene)[GapViewModel::class.java].open(s, viewModel.tanks)
+                true
+            }
             menu.add(R.string.tank_manage_members).setOnMenuItemClickListener {
                 openMemberManagement()
                 true

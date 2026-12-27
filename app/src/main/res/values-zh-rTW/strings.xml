@@ -1087,4 +1087,12 @@
     <string name="dynamic_omitted">只儲存搜尋式，不含分類、排序、僅新書、僅無標籤、分組及隱藏已讀完。</string>
     <string name="dynamic_required">請輸入搜尋式</string>
     <string name="tags_remove">移除標籤</string>
+    <string name="tank_gaps">檢查缺集</string>
+    <string name="gap_none">未發現明確缺集</string>
+    <string name="gap_duplicates">疑似重複</string>
+    <string name="gap_unknown">無法辨識的標題</string>
+    <string name="gap_extras">番外</string>
+    <string name="gap_missing">可能缺集</string>
+    <string name="gap_results">系列與集數相符 · 最多從 1,000 筆中顯示 30 筆</string>
+    <string name="gap_present">已確認收錄</string>
 </resources>

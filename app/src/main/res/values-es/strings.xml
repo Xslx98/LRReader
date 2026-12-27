@@ -1139,4 +1139,12 @@ Esta acción no se puede deshacer.</string>
     <string name="dynamic_omitted">Solo se guarda la expresión. Se omiten categoría, orden, NUEVO, solo sin etiquetas, agrupación y ocultar terminados.</string>
     <string name="dynamic_required">Introduce una expresión de búsqueda</string>
     <string name="tags_remove">Quitar etiqueta</string>
+    <string name="tank_gaps">Buscar capítulos faltantes</string>
+    <string name="gap_none">Sin huecos evidentes</string>
+    <string name="gap_duplicates">Posibles duplicados</string>
+    <string name="gap_unknown">Títulos no reconocidos</string>
+    <string name="gap_extras">Extras</string>
+    <string name="gap_missing">Posibles faltantes</string>
+    <string name="gap_results">Coincidencias por serie y número · hasta 30 de 1000</string>
+    <string name="gap_present">Confirmados en el tomo</string>
 </resources>

@@ -1103,4 +1103,12 @@
     <string name="dynamic_omitted">仅保存搜索表达式，不含分类、排序、仅新书、仅无标签、分组和隐藏已读完。</string>
     <string name="dynamic_required">请输入搜索表达式</string>
     <string name="tags_remove">移除标签</string>
+    <string name="tank_gaps">检测缺集</string>
+    <string name="gap_none">未发现明确缺集</string>
+    <string name="gap_duplicates">疑似重复</string>
+    <string name="gap_unknown">未识别标题</string>
+    <string name="gap_extras">番外</string>
+    <string name="gap_missing">可能缺集</string>
+    <string name="gap_results">系列和集数匹配 · 最多从 1,000 项中显示 30 项</string>
+    <string name="gap_present">已确认收录</string>
 </resources>

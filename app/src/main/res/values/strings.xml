@@ -1171,4 +1171,12 @@
     <string name="dynamic_omitted">Only the search expression is saved. Category, sort order, NEW, untagged only, grouping and hiding finished books are omitted.</string>
     <string name="dynamic_required">Enter a search expression</string>
     <string name="tags_remove">Remove tag</string>
+    <string name="tank_gaps">Check for missing chapters</string>
+    <string name="gap_none">No clear gaps found</string>
+    <string name="gap_duplicates">Possible duplicates</string>
+    <string name="gap_unknown">Unrecognized titles</string>
+    <string name="gap_extras">Extras</string>
+    <string name="gap_missing">Possibly missing</string>
+    <string name="gap_results">Top matches by series and number · up to 30 from 1,000 results</string>
+    <string name="gap_present">Confirmed in this tank</string>
 </resources>

@@ -1087,4 +1087,12 @@
     <string name="dynamic_omitted">검색식만 저장됩니다. 카테고리, 정렬, 신규, 태그 없음, 그룹화, 완독 숨김은 제외됩니다.</string>
     <string name="dynamic_required">검색식을 입력하세요</string>
     <string name="tags_remove">태그 삭제</string>
+    <string name="tank_gaps">누락된 회차 확인</string>
+    <string name="gap_none">명확한 누락 없음</string>
+    <string name="gap_duplicates">중복 의심</string>
+    <string name="gap_unknown">인식되지 않은 제목</string>
+    <string name="gap_extras">외전</string>
+    <string name="gap_missing">누락 가능성</string>
+    <string name="gap_results">시리즈와 번호 일치 · 1,000개 중 최대 30개</string>
+    <string name="gap_present">이 단행본에 포함됨</string>
 </resources>

@@ -1016,4 +1016,12 @@
     <string name="dynamic_omitted">検索式のみ保存します。カテゴリ、並び順、新着、タグなしのみ、グループ化、読了の非表示は含みません。</string>
     <string name="dynamic_required">検索式を入力してください</string>
     <string name="tags_remove">タグを削除</string>
+    <string name="tank_gaps">抜けている話を確認</string>
+    <string name="gap_none">明確な抜けはありません</string>
+    <string name="gap_duplicates">重複の可能性</string>
+    <string name="gap_unknown">認識できないタイトル</string>
+    <string name="gap_extras">番外編</string>
+    <string name="gap_missing">抜けの可能性</string>
+    <string name="gap_results">シリーズと番号が一致 · 1,000件から最大30件</string>
+    <string name="gap_present">収録を確認済み</string>
 </resources>

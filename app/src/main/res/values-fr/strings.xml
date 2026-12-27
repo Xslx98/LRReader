@@ -1143,4 +1143,12 @@ Cette action est irréversible.</string>
     <string name="dynamic_omitted">Seule la requête est enregistrée. Catégorie, tri, NOUVEAU, sans tags, regroupement et masquage des livres lus sont ignorés.</string>
     <string name="dynamic_required">Saisissez une requête</string>
     <string name="tags_remove">Retirer un tag</string>
+    <string name="tank_gaps">Détecter les chapitres manquants</string>
+    <string name="gap_none">Aucun manque évident</string>
+    <string name="gap_duplicates">Doublons possibles</string>
+    <string name="gap_unknown">Titres non reconnus</string>
+    <string name="gap_extras">Hors-série</string>
+    <string name="gap_missing">Manques possibles</string>
+    <string name="gap_results">Série et numéro identiques · jusqu’à 30 sur 1 000</string>
+    <string name="gap_present">Présence confirmée dans ce volume</string>
 </resources>

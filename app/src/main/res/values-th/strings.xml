@@ -1080,4 +1080,12 @@
     <string name="dynamic_omitted">บันทึกเฉพาะคำค้น ไม่รวมหมวดหมู่ การเรียง ใหม่ ไม่มีแท็ก การจัดกลุ่ม และการซ่อนเล่มที่อ่านจบ</string>
     <string name="dynamic_required">ป้อนคำค้น</string>
     <string name="tags_remove">ลบแท็ก</string>
+    <string name="tank_gaps">ตรวจหาตอนที่ขาด</string>
+    <string name="gap_none">ไม่พบตอนที่ขาดอย่างชัดเจน</string>
+    <string name="gap_duplicates">อาจซ้ำกัน</string>
+    <string name="gap_unknown">ชื่อที่ไม่รู้จัก</string>
+    <string name="gap_extras">ตอนพิเศษ</string>
+    <string name="gap_missing">อาจขาดหาย</string>
+    <string name="gap_results">ชุดและหมายเลขตรงกัน · สูงสุด 30 จาก 1,000 รายการ</string>
+    <string name="gap_present">ยืนยันว่าอยู่ในเล่มนี้</string>
 </resources>
