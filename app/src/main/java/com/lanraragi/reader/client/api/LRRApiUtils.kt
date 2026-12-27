@@ -19,6 +19,11 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import javax.net.ssl.SSLException
@@ -30,6 +35,18 @@ import com.lanraragi.reader.util.CappedInputStream
  */
 
 private const val TAG = "LRRApi"
+
+/**
+ * Mutations with no result body share one coroutine state machine. Build the
+ * request on IO too. A disabled progress endpoint returns null before dispatch.
+ */
+internal suspend fun OkHttpClient.sendMutation(
+    io: CoroutineDispatcher = Dispatchers.IO,
+    buildRequest: () -> Request?,
+): Unit = withContext(io) {
+    val request = buildRequest() ?: return@withContext
+    newCall(request).await().use { ensureSuccess(it) }
+}
 
 /**
  * Parse [baseUrl] into an [okhttp3.HttpUrl], throwing a clear [IOException]
