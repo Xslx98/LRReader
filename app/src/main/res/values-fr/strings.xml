@@ -279,7 +279,7 @@
     <!-- History -->
     <string name="no_history">Votre historique des lectures de galerie s\'affichera ici</string>
     <string name="clear_all">Tout effacer</string>
-    <string name="clear_all_history">Effacer l\'historique de lecture de ce serveur ?</string>
+    <string name="clear_all_history">Effacer l\'historique de lecture de ce serveur ? La section Continuer la lecture sera aussi vidée. Les files seront conservées.</string>
 
 
 
@@ -1151,4 +1151,22 @@ Cette action est irréversible.</string>
     <string name="gap_missing">Manques possibles</string>
     <string name="gap_results">Série et numéro identiques · jusqu’à 30 sur 1 000</string>
     <string name="gap_present">Présence confirmée dans ce volume</string>
+    <string name="shelf_title">Mon étagère</string>
+    <string name="queue_title">Files de lecture</string>
+    <string name="queue_later">Plus tard</string>
+    <string name="queue_add">Ajouter à la file</string>
+    <string name="queue_skip">Passer</string>
+    <string name="queue_return">Retour à la file</string>
+    <string name="queue_replay">Relire depuis le début</string>
+    <string name="queue_clear_done">Retirer les livres terminés</string>
+    <string name="queue_missing">Retirer les livres manquants vérifiés</string>
+    <string name="queue_new">Nouvelle file</string>
+    <string name="queue_manage">Gérer les files</string>
+    <string name="queue_all">Tout télécharger</string>
+    <string name="shelf_grid">Grille</string>
+    <string name="shelf_local">Hors ligne uniquement</string>
+    <string name="queue_owner">Choisissez un seul serveur enregistré</string>
+    <string name="queue_summary">Livres %1$d · Lus %2$d · Hors ligne %3$d</string>
+    <string name="queue_result">En file %1$d · Réutilisés %2$d · Indisponibles %3$d · Échecs %4$d</string>
+    <string name="queue_copy">Copier</string>
 </resources>

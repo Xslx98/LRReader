@@ -52,6 +52,30 @@ class TankDownloadGroupRepositoryTest {
     }
 
     @Test
+    fun shelfOpensAnOrderedWholeTankFromRoomOnIoOnlyWhenEveryFileIsUsable() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val a = downloadInfo(ARC_A, "A")
+        repo.putDownloadInfo(a)
+        repo.putDownloadInfo(downloadInfo(ARC_B, "B"))
+        repo.putTankGroup(TANK, 1, "Books", listOf(ARC_B, ARC_A))
+        val book = ShelfBook(1, TANK, a.toArchive().copy(arcid = TANK).toArchiveJson(), 0, null, 1)
+        var complete = true
+        val resolver = object : com.lanraragi.reader.reading.DownloadDirResolver {
+            override suspend fun localDownloadDir(context: Context, archive: com.lanraragi.reader.domain.Archive) =
+                context.filesDir
+            override suspend fun pendingDownloadDir(archive: com.lanraragi.reader.domain.Archive) = null
+            override fun isLocalCopyComplete(dir: java.io.File, expectedPages: Int) = complete
+        }
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val route = com.lanraragi.reader.reading.ShelfRoute
+            val seed = route.localTank(context, book, repo, resolver)
+            assertEquals(listOf(ARC_B, ARC_A), seed?.members?.map { it.arcid })
+            complete = false
+            assertNull(route.localTank(context, book, repo, resolver))
+        }
+    }
+
+    @Test
     fun refreshPreservesCreationAndDoesNotAdoptAnUnscopedGroup() = runTest {
         val groups = db.tankDownloadGroupDao()
         groups.upsert(TankDownloadGroup(TANK, 1, "Old", "[]", 123))

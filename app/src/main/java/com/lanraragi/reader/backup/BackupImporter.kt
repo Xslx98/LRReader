@@ -18,8 +18,8 @@ import com.lanraragi.reader.dao.TankDownloadGroup
 import com.lanraragi.reader.reading.LocalReadingProgress
 
 /**
- * Merges a backup into this device's data (audit C05, ruling R18). Nothing local
- * is deleted; see [BackupMerge] for the per-field rules. Database writes are one
+ * Merges a backup into this device's data (audit C05, ruling R18). Only explicit v2
+ * deletion records supersede newer-feature data; see [BackupMerge] for the per-field rules. Database writes are one
  * transaction; the two preference files are written after it commits, and a
  * failure there is a [CommittedRestoreException]. Restored
  * profiles have no API key and are never made active: the user picks a server
@@ -84,6 +84,9 @@ class BackupImporter(
             val ids = withLegacyRows(profileIds, backup.profiles)
             val archives = restoreArchives(backup.archives, ids, onDisk, relinkedIds)
             if (backup.version >= 2 && backup.bookFields.isNotEmpty()) restoreBookFields(backup.bookFields, profileIds)
+            if (backup.version >= 2) {
+                for ((id, shelf) in backup.shelves) restoreShelf(db, id, requireNotNull(profileIds[id]), shelf)
+            }
             restoreLabels(backup.downloadLabels)
             restoreTankGroups(backup.tankGroups, ids, reusable.localOwners(ids))
             restoreQuickSearches(backup.quickSearches)
@@ -96,6 +99,11 @@ class BackupImporter(
             // has (the next profile with such an id writes its own key).
             markProfilesKeyless(addedIds)
             Triple(archives.copy(profilesAdded = addedIds.size), ids, addedIds)
+        }
+        if (backup.version >= 2) for (shelf in backup.shelves.values) {
+            com.lanraragi.reader.dao.ShelfStore.eventTime(
+                maxOf(shelf.books.maxOfOrNull { it.activity } ?: 0L, shelf.hides.values.maxOrNull() ?: 0L),
+            )
         }
         // Entries from backups made before progress was kept per server belong to its active one.
         val legacyOwner = backup.profiles.firstOrNull { it.isActive }?.id?.let { ids[it] }

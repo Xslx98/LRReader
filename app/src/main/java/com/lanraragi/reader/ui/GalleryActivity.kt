@@ -119,6 +119,15 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val mLaunch = ReaderLaunch()
+    private val movement = com.lanraragi.reader.reading.ShelfMovement(
+        mainHandler, { com.lanraragi.reader.dao.ShelfStore.eventTime() },
+    ) { page, fraction, at ->
+        com.lanraragi.reader.reading.ReadingHistoryRecorder.default.moved(
+            mLaunch.archive, mLaunch.tankSeed, mGalleryProvider?.size() ?: 0, page, fraction, at,
+        )
+    }
+
+    override fun onReadingMovement(index: Int, fraction: Float, atEnd: Boolean) = movement.record(index, fraction, atEnd)
 
     // The page in the saved state this instance was created from; -1 without one.
     // The visible spread can re-anchor without a page turn. Only reading
@@ -139,6 +148,18 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     private var canFinish = false
 
+    private fun showSize(size: Int) {
+        mSliderController.size = size
+        if (!restoreShelf || size <= 0) return
+        restoreShelf = false
+        val offset = mLaunch.shelfOffset ?: return
+        if (mGalleryProvider?.canRestoreShelf() == true) {
+            mGalleryView?.setCurrentPageScrollFraction(mLaunch.page.coerceIn(0, size - 1), offset)
+        }
+    }
+
+    private val queueReader by lazy { com.lanraragi.reader.ui.reader.ShelfReader(this, this, true) }
+    private var restoreShelf = true
     private var mContinuation: ReaderContinuationController? = null
 
     private var mTankProgress: TankoubonProgressSync? = null
@@ -174,6 +195,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         // provider warms / consumes the decoded slot for the page the
         // reader actually opens on. -1 = use saved progress.
         mGalleryProvider?.initialPageOverride = mLaunch.page
+        mGalleryProvider?.shelfEntry = mLaunch.shelfOffset != null
     }
 
     // ======== Sticky event ========
@@ -209,7 +231,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     private fun onRestore(savedInstanceState: Bundle) {
         mSliderController.currentIndex = savedInstanceState.getInt(KEY_CURRENT_INDEX)
-        mLaunch.restore(savedInstanceState, mSliderController.currentIndex)
+        mLaunch.restore(savedInstanceState, mSliderController.currentIndex, intent)
         mImageOps.pendingSaveFileName = savedInstanceState.getString(KEY_PENDING_SAVE_FILE)
         buildProvider()
     }
@@ -305,7 +327,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                 resolver = NextArchiveResolver(ServiceRegistry.networkModule.okHttpClient),
                 launchNext = { next -> launchNextArchive(next) },
             )
-            mLaunch.archive?.let { mContinuation?.setCurrentArchive(it.arcid) }
+            if (mLaunch.cursor == null) mLaunch.archive?.let { mContinuation?.setCurrentArchive(it.arcid) }
         }
 
         // Tank-level progress sync. Deliberately outside the scrim block: a
@@ -395,7 +417,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         mSliderController.onTrackingChanged = { tracking -> mReturn?.setTracking(tracking) }
 
         val size = galleryProvider.size()
-        mSliderController.size = size
+        showSize(size)
         readPage = startPage
         mSliderController.currentIndex = startPage
         mSliderController.layoutMode = galleryView.layoutMode
@@ -426,12 +448,13 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     override fun onDestroy() {
         mInputHandler.shutdown()
         mSliderController.destroy()
+        mPageHost.detach()
+        movement.flush()
         // Drop pending posts (queued NotifyTasks + the 300ms onWindowFocusChanged
         // runnable) so none run against a destroyed Activity/window.
         mainHandler.removeCallbacksAndMessages(null)
         window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(updateBackCallback)
 
-        mPageHost.detach()
         mGalleryProvider?.let { provider ->
             provider.setListener(null)
             provider.stop()
@@ -493,6 +516,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         // Suspend auto page-turn while backgrounded; resumed in onResume().
         mInputHandler.pauseAutoRead()
         mPageHost.onPause()
+        movement.flush()
     }
 
     override fun onResume() {
@@ -665,8 +689,14 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         val atEnd = gv.isReachEnd
         mainHandler.post {
             // A page turn past the last page: nowhere further to go here.
-            if (atEnd) Haptics.reject(window.decorView)
-            mContinuation?.onEndOfBookEvent(atLastPage = atEnd)
+            if (atEnd) {
+                Haptics.reject(window.decorView)
+                if (mGalleryProvider?.size() == 1) movement.record(0, 0f, true)
+                movement.flush()
+            }
+            val cursor = mLaunch.cursor
+            if (cursor == null) mContinuation?.onEndOfBookEvent(atLastPage = atEnd)
+            else if (atEnd) queueReader.end(cursor)
         }
     }
 
@@ -834,7 +864,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
         override fun run() {
             when (mKey) {
-                NOTIFY_KEY_SIZE -> mSliderController.size = mValue
+                NOTIFY_KEY_SIZE -> showSize(mValue)
                 NOTIFY_KEY_CURRENT_INDEX -> {
                     mSliderController.currentIndex = mValue
                     // A page turn invalidates the floating stamp card's anchor,

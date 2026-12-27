@@ -15,6 +15,7 @@
  */
 package com.lanraragi.reader.ui.scene.download
 
+import com.lanraragi.reader.ui.scene.shelf.QueuePicker
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -22,6 +23,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MenuItem
+import com.lanraragi.reader.dao.toArchive
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -341,6 +343,7 @@ class DownloadsScene : ToolbarScene(),
     }
 
     override fun onDestroyView() {
+        queueAction = null
         super.onDestroyView()
 
         mDragDropHelper?.cleanup()
@@ -367,6 +370,20 @@ class DownloadsScene : ToolbarScene(),
 
     override fun onNavigationClick(view: View) {
         onBackPressed()
+    }
+
+    private var queueAction: MenuItem? = null
+
+    override fun onMenuCreated(menu: android.view.Menu) {
+        queueAction = menu.add(R.string.queue_add).apply {
+            isVisible = isSelecting
+            setOnMenuItemClickListener {
+                val checked = mSelectionHelper?.checkedKeys.orEmpty()
+                val books = mList.orEmpty().filter { it.rowKey in checked }.map { it.toArchive() }
+                QueuePicker(requireContext(), viewLifecycleOwner).add(books) { mSelectionHelper?.exit() }
+                true
+            }
+        }
     }
 
     override fun getMenuResId(): Int = R.menu.scene_download
@@ -623,6 +640,7 @@ class DownloadsScene : ToolbarScene(),
         override val mRecyclerView: EasyRecyclerView? get() = this@DownloadsScene.recyclerView
         override val mFabLayout: FabLayout? get() = if (this@DownloadsScene::mFabLayout.isInitialized) this@DownloadsScene.mFabLayout else null
         override val actionFabDrawable: AddDeleteDrawable? get() = mActionFabDrawable
+        override fun queueVisible(active: Boolean) { queueAction?.isVisible = active }
         override val selection get() = viewModel.selection
         override fun keyAt(position: Int): String? = this@DownloadsScene.keyAt(position)
         override fun setDrawerLockMode(lockMode: Int, gravity: Int) =

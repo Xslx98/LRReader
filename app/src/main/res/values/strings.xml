@@ -334,7 +334,7 @@
     <!-- History -->
     <string name="no_history">Viewed galleries will be shown here</string>
     <string name="clear_all">Clear all</string>
-    <string name="clear_all_history">Clear this server\'s reading history?</string>
+    <string name="clear_all_history">Clear this server\'s reading history? This also clears Continue Reading. Queues are kept.</string>
 
     <!-- Set Security -->
     <string name="set_pattern_protection">Set pattern protection</string>
@@ -1179,4 +1179,22 @@
     <string name="gap_missing">Possibly missing</string>
     <string name="gap_results">Top matches by series and number · up to 30 from 1,000 results</string>
     <string name="gap_present">Confirmed in this tank</string>
+    <string name="shelf_title">My shelf</string>
+    <string name="queue_title">Reading queues</string>
+    <string name="queue_later">Later</string>
+    <string name="queue_add">Add to queue</string>
+    <string name="queue_skip">Skip</string>
+    <string name="queue_return">Return to queue</string>
+    <string name="queue_replay">Replay from start</string>
+    <string name="queue_clear_done">Remove finished books</string>
+    <string name="queue_missing">Remove confirmed missing books</string>
+    <string name="queue_new">New queue</string>
+    <string name="queue_manage">Manage queues</string>
+    <string name="queue_all">Download all</string>
+    <string name="shelf_grid">Grid</string>
+    <string name="shelf_local">Offline only</string>
+    <string name="queue_owner">Choose books from one saved server</string>
+    <string name="queue_summary">Books %1$d · Finished %2$d · Offline %3$d</string>
+    <string name="queue_result">Queued %1$d · Reused %2$d · Unavailable %3$d · Failed %4$d</string>
+    <string name="queue_copy">Copy</string>
 </resources>

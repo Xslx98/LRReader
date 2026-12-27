@@ -280,7 +280,7 @@
     <!-- History -->
     <string name="no_history">Las galerías visualizadas se muestran aquí</string>
     <string name="clear_all">Limpiar todo</string>
-    <string name="clear_all_history">¿Borrar el historial de lectura de este servidor?</string>
+    <string name="clear_all_history">¿Borrar el historial de lectura de este servidor? También se vaciará Continuar leyendo. Se conservarán las colas.</string>
 
 
     <!-- Set Security -->
@@ -1147,4 +1147,22 @@ Esta acción no se puede deshacer.</string>
     <string name="gap_missing">Posibles faltantes</string>
     <string name="gap_results">Coincidencias por serie y número · hasta 30 de 1000</string>
     <string name="gap_present">Confirmados en el tomo</string>
+    <string name="shelf_title">Mi estantería</string>
+    <string name="queue_title">Colas de lectura</string>
+    <string name="queue_later">Más tarde</string>
+    <string name="queue_add">Añadir a la cola</string>
+    <string name="queue_skip">Saltar</string>
+    <string name="queue_return">Volver a la cola</string>
+    <string name="queue_replay">Releer desde el inicio</string>
+    <string name="queue_clear_done">Quitar libros terminados</string>
+    <string name="queue_missing">Quitar libros ausentes verificados</string>
+    <string name="queue_new">Nueva cola</string>
+    <string name="queue_manage">Gestionar colas</string>
+    <string name="queue_all">Descargar todo</string>
+    <string name="shelf_grid">Cuadrícula</string>
+    <string name="shelf_local">Solo sin conexión</string>
+    <string name="queue_owner">Elige libros de un solo servidor guardado</string>
+    <string name="queue_summary">Libros %1$d · Leídos %2$d · Sin conexión %3$d</string>
+    <string name="queue_result">En cola %1$d · Locales %2$d · No disponibles %3$d · Fallos %4$d</string>
+    <string name="queue_copy">Copiar</string>
 </resources>

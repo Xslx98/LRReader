@@ -102,6 +102,13 @@ internal class DetailActionHandler(
         val popup = PopupMenu(context, otherActions!!, Gravity.TOP)
         popupMenu = popup
         popup.menuInflater.inflate(R.menu.scene_gallery_detail, popup.menu)
+        popup.menu.add(R.string.queue_add).setOnMenuItemClickListener {
+            viewModel.getEffectiveArchive()?.let {
+                val source = it.copy(serverProfileId = viewModel.getSourceProfileId())
+                com.lanraragi.reader.ui.scene.shelf.QueuePicker(context, lifecycleOwner).add(listOf(source))
+            }
+            true
+        }
         // Show LANraragi-specific menu items only when connected
         val isLrrConnected = ServerSession.getServerUrl() != null
         val deleteItem = popup.menu.findItem(R.id.action_lrr_delete)

@@ -263,7 +263,7 @@
     <!-- History -->
     <string name="no_history">这里是阅读历史</string>
     <string name="clear_all">全部清除</string>
-    <string name="clear_all_history">清除此服务器的阅读历史？</string>
+    <string name="clear_all_history">清除此服务器的阅读历史？这也会清空「继续阅读」，阅读队列会保留。</string>
 
 
     <!-- Set Security -->
@@ -1111,4 +1111,22 @@
     <string name="gap_missing">可能缺集</string>
     <string name="gap_results">系列和集数匹配 · 最多从 1,000 项中显示 30 项</string>
     <string name="gap_present">已确认收录</string>
+    <string name="shelf_title">我的书架</string>
+    <string name="queue_title">阅读队列</string>
+    <string name="queue_later">稍后阅读</string>
+    <string name="queue_add">加入阅读队列</string>
+    <string name="queue_skip">跳过</string>
+    <string name="queue_return">返回队列</string>
+    <string name="queue_replay">从头重读队列</string>
+    <string name="queue_clear_done">移除已读完的书</string>
+    <string name="queue_missing">移除确认缺失的书</string>
+    <string name="queue_new">新建队列</string>
+    <string name="queue_manage">管理队列</string>
+    <string name="queue_all">全部下载</string>
+    <string name="shelf_grid">网格</string>
+    <string name="shelf_local">仅离线可读</string>
+    <string name="queue_owner">请选择同一已保存服务器的书</string>
+    <string name="queue_summary">共 %1$d 本 · 已读完 %2$d · 离线 %3$d</string>
+    <string name="queue_result">已加入 %1$d · 已复用 %2$d · 不可用 %3$d · 失败 %4$d</string>
+    <string name="queue_copy">复制</string>
 </resources>

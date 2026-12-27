@@ -269,7 +269,7 @@
     <!-- History -->
     <string name="no_history">ประวัติการเข้าชมแกลเลอรี่จะอยู่ตรงนี้</string>
     <string name="clear_all">ลบทั้งหมด</string>
-    <string name="clear_all_history">ล้างประวัติการอ่านของเซิร์ฟเวอร์นี้หรือไม่?</string>
+    <string name="clear_all_history">ล้างประวัติการอ่านของเซิร์ฟเวอร์นี้หรือไม่? รายการอ่านต่อจะถูกล้างด้วย คิวจะยังคงอยู่</string>
 
     <string name="copy_tag">คัดลอกแท็ก</string>
 
@@ -1088,4 +1088,22 @@
     <string name="gap_missing">อาจขาดหาย</string>
     <string name="gap_results">ชุดและหมายเลขตรงกัน · สูงสุด 30 จาก 1,000 รายการ</string>
     <string name="gap_present">ยืนยันว่าอยู่ในเล่มนี้</string>
+    <string name="shelf_title">ชั้นหนังสือของฉัน</string>
+    <string name="queue_title">คิวการอ่าน</string>
+    <string name="queue_later">อ่านภายหลัง</string>
+    <string name="queue_add">เพิ่มลงคิว</string>
+    <string name="queue_skip">ข้าม</string>
+    <string name="queue_return">กลับไปที่คิว</string>
+    <string name="queue_replay">อ่านใหม่ตั้งแต่ต้น</string>
+    <string name="queue_clear_done">นำหนังสือที่อ่านจบออก</string>
+    <string name="queue_missing">นำหนังสือที่ยืนยันว่าหายออก</string>
+    <string name="queue_new">คิวใหม่</string>
+    <string name="queue_manage">จัดการคิว</string>
+    <string name="queue_all">ดาวน์โหลดทั้งหมด</string>
+    <string name="shelf_grid">ตาราง</string>
+    <string name="shelf_local">ออฟไลน์เท่านั้น</string>
+    <string name="queue_owner">เลือกหนังสือจากเซิร์ฟเวอร์ที่บันทึกไว้เพียงแห่งเดียว</string>
+    <string name="queue_summary">ทั้งหมด %1$d · อ่านจบ %2$d · ออฟไลน์ %3$d</string>
+    <string name="queue_result">เข้าคิว %1$d · ใช้ซ้ำ %2$d · ไม่พร้อม %3$d · ล้มเหลว %4$d</string>
+    <string name="queue_copy">คัดลอก</string>
 </resources>

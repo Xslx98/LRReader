@@ -118,12 +118,17 @@
 # (-224 B dex, -1 ref): APK 5514701 -> 5560013, download 2653035 -> 2676132,
 # dex 4040920 -> 4079656, refs 26975 -> 27122. Add only 36 KiB APK,
 # 22 KiB download, 38 KiB dex and 152 refs. Res 1366826 and lib 6296 fit.
+# 2026-12-27 (2.11 R5, owner-approved measured increments). Local arm64
+# vs R4 after trimming transactional DAO wrappers (-1280 B dex, -23 refs):
+# APK 5560013 -> 5654538, download 2676209 -> 2724232, dex 4079680 ->
+# 4162004, refs 27122 -> 27419. Add only 90 KiB APK, 46 KiB download,
+# 78 KiB dex and 288 refs. Res 1379239 and lib 6296 still fit.
 tolerance.percent 1.5
-apk.file        5480168
-apk.download    2637920
-dex             4021792
+apk.file        5572328
+apk.download    2685024
+dex             4101664
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   26736
+dex.method_refs   27024

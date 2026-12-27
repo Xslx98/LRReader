@@ -159,6 +159,12 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         private set
 
     private var hasShownPage = false
+    private var navigation = false
+
+    private fun navigate() {
+        navigation = hasShownPage
+        restoringPosition = false
+    }
 
     private fun relayout() {
         if (hasShownPage) restoringPosition = true
@@ -456,6 +462,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun setPagerIntervalInternal(interval: Int) {
+        relayout()
         pagerInterval = interval
         pagerLayoutManager?.setInterval(interval)
     }
@@ -473,6 +480,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun setScrollIntervalInternal(interval: Int) {
+        relayout()
         scrollInterval = interval
         scrollLayoutManager?.setInterval(interval)
     }
@@ -931,12 +939,12 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (gesture != next) firstScroll = true
         gesture = next
 
-        restoringPosition = false
+        navigate()
         layoutManager?.onScroll(dx, dy, totalX, totalY, x, y)
     }
 
     private fun onFlingInternal(velocityX: Float, velocityY: Float) {
-        restoringPosition = false
+        navigate()
         layoutManager?.onFling(velocityX, velocityY)
     }
 
@@ -1030,7 +1038,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     // A jump the user asked for lands on the page's first half, also when the
     // page is already on screen (setCurrentPage leaves the half alone).
     private fun jumpToPageInternal(page: Int) {
-        restoringPosition = false
+        navigate()
         val layoutManager = this.layoutManager
         if (layoutManager != null) {
             layoutManager.jumpToIndex(page)
@@ -1053,12 +1061,12 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun pageLeftInternal() {
-        restoringPosition = false
+        navigate()
         layoutManager?.onPageLeft()
     }
 
     private fun pageRightInternal() {
-        restoringPosition = false
+        navigate()
         layoutManager?.onPageRight()
     }
 
@@ -1141,7 +1149,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                         setCurrentPageInternal(calls.intArg(i, 0))
                     }
                     METHOD_RETURN_TO_PAGE -> {
-                        restoringPosition = false
+                        navigate()
                         setCurrentPageWithFractionInternal(calls.intArg(i, 0), calls.floatArg(i, 1))
                     }
                     METHOD_JUMP_TO_PAGE -> {
@@ -1164,8 +1172,14 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     METHOD_SET_SPREAD_PAIRING -> setSpreadPairingInternal(calls.intArg(i, 0))
                     METHOD_RELOAD_PAGES -> reloadPagesInternal()
                     METHOD_SET_SPLIT_MODE -> setSplitModeInternal(calls.intArg(i, 0))
-                    METHOD_TOGGLE_PAGE_SPLIT -> pagerLayoutManager?.togglePageSplit(calls.intArg(i, 0))
-                    METHOD_ROTATE_PAGE -> pagerLayoutManager?.rotatePage(calls.intArg(i, 0), calls.intArg(i, 1))
+                    METHOD_TOGGLE_PAGE_SPLIT -> {
+                        relayout()
+                        pagerLayoutManager?.togglePageSplit(calls.intArg(i, 0))
+                    }
+                    METHOD_ROTATE_PAGE -> {
+                        relayout()
+                        pagerLayoutManager?.rotatePage(calls.intArg(i, 0), calls.intArg(i, 1))
+                    }
                 }
             }
         } finally {
@@ -1176,6 +1190,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     override fun render(canvas: GLCanvas) {
         willFill = true
         val oldCurrentIndex = currentIndex
+        val oldPosition = scrollPositionBits
 
         // Dispatch method
         dispatchMethod()
@@ -1236,7 +1251,12 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (splitChanged(oldCurrentIndex, oldHalf, newCurrentIndex, newHalf) && listener != null) {
             listener.onUpdateCurrentSplit(newCurrentIndex, newHalf)
         }
-        if (!restoringPosition) restoredSourcePage = -1
+        if (restoringPosition) navigation = false else restoredSourcePage = -1
+        val hasPosition = oldCurrentIndex >= 0 && newCurrentIndex >= 0
+        val moved = oldPosition != scrollPositionBits || oldHalf != newHalf
+        if (navigation && hasPosition && moved) {
+            listener?.onReadingMovement(newCurrentIndex, Float.fromBits(scrollPositionBits.toInt()), isReachEnd)
+        }
         if (newCurrentIndex >= 0) hasShownPage = true
         if (oldCurrentIndex != newCurrentIndex && listener != null) {
             listener.onUpdateCurrentIndex(newCurrentIndex)
@@ -1638,6 +1658,9 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
         @RenderThread
         fun onUpdateCurrentIndex(index: Int)
+
+        /** A navigation gesture changed the page or intra-page position. Render thread. */
+        fun onReadingMovement(index: Int, fraction: Float, atEnd: Boolean) = Unit
 
         /**
          * The pages on screen are now [first]..[last] in reading order. Fires

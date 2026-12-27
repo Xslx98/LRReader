@@ -618,6 +618,9 @@ class ServerListViewModelTest {
         ServerSession.setApiKeyForProfile(gone, "k")
         val dao = db.archiveLocalStateDao()
         val stats = db.statsDao()
+        val prefs = ctx.getSharedPreferences("shelf", 0)
+        val keys = listOf(gone.toString(), "queue.$gone", "grid.$gone")
+        for (key in keys + kept.toString()) prefs.edit().putString(key, "later").apply()
         runBlocking {
             dao.insertNew(ArchiveLocalState(arcid = "read", serverProfileId = gone, archiveJson = "{}", historyTime = 1L))
             dao.insertNew(ArchiveLocalState(arcid = "fav", serverProfileId = gone, archiveJson = "{}", favoriteTime = 1L))
@@ -636,6 +639,8 @@ class ServerListViewModelTest {
         vm.deleteProfile(ServerProfile(id = gone, name = "Gone", url = "https://gone.example"))
 
         awaitUntil { runBlocking { stats.getDailyAggregatesForProfile(gone) }.isEmpty() }
+        awaitUntil { keys.none { prefs.contains(it) } }
+        assertEquals("later", prefs.getString(kept.toString(), null))
         runBlocking {
             assertEquals(null, dao.loadByArcidAndProfile("read", gone))
             assertEquals(null, dao.loadByArcidAndProfile("fav", gone))

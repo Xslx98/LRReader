@@ -5,6 +5,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.client.api.LRRTankoubonApi
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.server.resolveSourceBaseUrl
+import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -37,6 +38,17 @@ class ReadingHistoryRecorder(
 ) {
 
     private val scope: CoroutineScope by lazy { scope ?: ServiceRegistry.coroutineModule.ioScope }
+
+    internal fun moved(archive: Archive?, seed: TankSessionSeed?, total: Int, page: Int, fraction: Float?, at: Long) {
+        scope.launch {
+            suspendRunCatching {
+                val book = archive ?: seed?.let { tankEntry(it, baseUrlOf(it.profileId)) } ?: return@suspendRunCatching
+                val item = if (total > 0 && total != book.pagecount) book.copy(pagecount = total) else book
+                val anchor = if (fraction == null) item.pagecount - 1 else page
+                ServiceRegistry.dataModule.historyRepository.shelf.move(item, anchor, at, fraction?.coerceIn(0f, 1f))
+            }.onFailure { if (com.lanraragi.reader.BuildConfig.DEBUG) Log.w(TAG, "Failed to save reading position", it) }
+        }
+    }
 
     fun record(archive: Archive?, tankSeed: TankSessionSeed?) {
         archive?.let {

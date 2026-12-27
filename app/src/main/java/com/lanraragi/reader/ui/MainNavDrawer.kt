@@ -180,6 +180,7 @@ class MainNavDrawer(
             }
             R.id.nav_favourite -> activity.startScene(Announcer(LRRCategoriesScene::class.java))
             R.id.nav_tankoubons -> activity.startScene(Announcer(GalleryTankListScene::class.java))
+            R.id.nav_shelf -> activity.startScene(Announcer(com.lanraragi.reader.ui.scene.shelf.ShelfScene::class.java))
             R.id.nav_history -> activity.startScene(Announcer(HistoryScene::class.java))
             R.id.nav_downloads -> activity.startScene(Announcer(DownloadsScene::class.java))
             R.id.nav_stats -> activity.startScene(Announcer(StatisticsScene::class.java))

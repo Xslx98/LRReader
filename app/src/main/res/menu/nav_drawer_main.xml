@@ -34,6 +34,11 @@
             android:icon="@drawable/v_book_open_black_x24"/>
 
         <item
+            android:id="@+id/nav_shelf"
+            android:title="@string/shelf_title"
+            android:icon="@drawable/ic_baseline_bookmarks_24"/>
+
+        <item
             android:id="@+id/nav_history"
             android:title="@string/history"
             android:icon="@drawable/v_history_black_x24"/>

@@ -1,6 +1,7 @@
 package com.lanraragi.reader.backup
 
 import android.content.Context
+import com.lanraragi.reader.dao.ShelfStore
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.AppDatabase
@@ -146,6 +147,138 @@ class BackupRoundTripTest {
             assertTrue(dst.read(local).isEmpty())
             assertFalse(dst.edit(local, mapOf(field to 1), 13))
             assertTrue(target.miscDao().allBookFields().isEmpty())
+        }
+    }
+
+    @Test
+    fun shelfRemapsProfilesAndMergesEditsWithoutRevivingDeletedItems() {
+        val home = seedSource()
+        runBlocking {
+            target.miscDao().insertServerProfile(ServerProfile(name = "Other", url = "https://other.test"))
+            val src = ShelfStore(source)
+            val dst = ShelfStore(target)
+            val books = listOf("a", "b", "c").map {
+                com.lanraragi.reader.testArchive(it.repeat(40), it, serverProfileId = home, pagecount = 10)
+            }
+            val trip = src.create(home, "Trip")
+            val later = ShelfStore.LATER
+            src.add(home, later, books)
+            src.add(home, trip, books)
+            src.move(books.first(), 5, src.tick(), 0.4f)
+            val initial = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            importer().restore(initial)
+            val mapped = target.miscDao().findProfileByUrl("http://10.0.0.2:3000")!!.id
+            assertTrue(mapped != home)
+            val local = dst.read(mapped)
+            assertEquals(mapped, local.visible.single().archive.serverProfileId)
+            assertEquals(0.4f, local.visible.single().fraction)
+            assertEquals(books.map { it.arcid }, local.order(later))
+            assertTrue(dst.read(home).books.isEmpty())
+            dst.reorder(mapped, later, local.order(later).reversed())
+            dst.remove(mapped, later, setOf(books[1].arcid))
+            val extra = books.first().copy(arcid = "d".repeat(40))
+            src.add(home, later, listOf(extra))
+            src.removeQueue(home, trip)
+            src.clear(home)
+            val newer = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            repeat(2) {
+                importer().restore(newer)
+                importer().restore(initial)
+                importer().restore(initial.copy(version = 1))
+                val merged = dst.read(mapped)
+                assertTrue(merged.visible.isEmpty())
+                assertFalse(merged.available(trip))
+                assertEquals(listOf(books.first().arcid, books.last().arcid, extra.arcid), merged.order(later))
+            }
+            dst.add(mapped, later, listOf(books[1].copy(serverProfileId = mapped)))
+            importer().restore(newer)
+            assertEquals(books[1].arcid, dst.read(mapped).order(later).last())
+        }
+    }
+
+    @Test
+    fun queueNameCollisionAndDeletionTiesAreStableAcrossImports() {
+        val home = seedSource()
+        runBlocking {
+            val src = ShelfStore(source)
+            val dst = ShelfStore(target)
+            val book = com.lanraragi.reader.testArchive("b".repeat(40), "Book", serverProfileId = home, pagecount = 10)
+            val trip = src.create(home, "Weekend")
+            src.add(home, trip, listOf(book))
+            src.move(book, 4, src.tick())
+            val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            val local = target.miscDao().insertServerProfile(ServerProfile(name = "A", url = "http://10.0.0.2:3000"))
+            val other = dst.create(local, "Weekend")
+            repeat(2) { importer().restore(backup) }
+            val before = dst.read(local)
+            assertEquals("Weekend (2)", before.queues[trip]?.name)
+            assertEquals("Weekend", before.queues[other]?.name)
+            val saved = backup.shelves.getValue(home)
+            val row = saved.queues.getValue(trip)
+            val deletion = BackupQueue(row.name, row.edited, row.ordered, emptyList(), emptyMap(), row.added)
+            val partial = BackupShelf(hides = mapOf(book.arcid to saved.books.single().activity), queues = mapOf(trip to deletion))
+            importer().restore(backup.copy(shelves = mapOf(home to partial)))
+            importer().restore(backup)
+            val after = dst.read(local)
+            assertTrue(after.visible.isEmpty())
+            assertTrue(after.order(trip).isEmpty())
+            assertEquals("Weekend", after.queues[other]?.name)
+        }
+    }
+
+    @Test
+    fun restoreReusesRetiredNamesAndAdvancesTheClock() {
+        val home = seedSource()
+        runBlocking {
+            val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            val local = target.miscDao().insertServerProfile(ServerProfile(name = "A", url = "http://10.0.0.2:3000"))
+            val dst = ShelfStore(target)
+            val old = dst.create(local, "Weekend")
+            val replacement = "00000000-0000-0000-0000-000000000000"
+            val future = dst.tick() + 86400000
+            fun queue(name: String?) = BackupQueue(name, future, future, emptyList(), emptyMap(), emptyMap())
+            val book = com.lanraragi.reader.testArchive("b".repeat(40), "Book", serverProfileId = home, pagecount = 10)
+            val change = BackupShelf(
+                books = listOf(BackupShelfBook(book, 2, null, future)),
+                queues = mapOf(old to queue(null), replacement to queue(" Weekend ")),
+            )
+            repeat(2) { importer().restore(backup.copy(shelves = mapOf(home to change))) }
+            assertEquals("Weekend", dst.read(local).queues[replacement]?.name)
+            dst.clear(local)
+            assertTrue(dst.read(local).visible.isEmpty())
+            dst.move(book.copy(serverProfileId = local), 3, dst.tick())
+            assertEquals(3, dst.read(local).visible.single().page)
+        }
+    }
+
+    @Test
+    fun deletedQueueCannotSmuggleOrphanedMembers() {
+        val home = seedSource()
+        runBlocking {
+            val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            val bad = BackupQueue(null, 50, 50, listOf("x"), mapOf("x" to 2L), emptyMap())
+            val invalid = BackupShelf(queues = mapOf(java.util.UUID.randomUUID().toString() to bad))
+            try {
+                importer().restore(backup.copy(shelves = mapOf(home to invalid)))
+                org.junit.Assert.fail()
+            } catch (_: IllegalArgumentException) {
+                assertTrue(target.miscDao().getAllServerProfiles().isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun malformedQueueRollsBackNewProfile() {
+        val home = seedSource()
+        runBlocking {
+            val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            val bad = BackupQueue("", 0, 0, listOf("bad"), emptyMap(), emptyMap())
+            try {
+                importer().restore(backup.copy(shelves = mapOf(home to BackupShelf(queues = mapOf("later" to bad)))))
+                org.junit.Assert.fail()
+            } catch (_: IllegalArgumentException) {
+                assertTrue(target.miscDao().getAllServerProfiles().isEmpty())
+            }
         }
     }
 

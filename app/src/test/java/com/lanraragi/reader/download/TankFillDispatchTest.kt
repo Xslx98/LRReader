@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.TankGroupReconciler
 import com.lanraragi.reader.dao.toArchive
+import com.lanraragi.reader.dao.toArchiveJson
 import com.lanraragi.reader.domain.Archive
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -55,6 +56,24 @@ class TankFillDispatchTest {
             assertNull("members go to the default label", intent.getStringExtra(DownloadService.KEY_LABEL))
             intent.action to ids.toList()
         }.toList()
+    }
+
+    @Test
+    fun queueNeverClaimsBlockedMembersOrSchedulesAnOverlapTwice() = runBlocking {
+        val blocked = downloadRow("busy", DownloadState.DOWNLOAD).apply { serverProfileId = 2 }
+        val done = downloadRow("local", DownloadState.FINISH).apply { serverProfileId = 7 }
+        fixture.seedRows(blocked, done)
+        val item = blocked.toArchive().copy(serverProfileId = 7)
+        val tankId = "TANK_1234567890"
+        fun entry(archive: Archive) = com.lanraragi.reader.dao.ShelfBook(
+            7, archive.arcid, archive.toArchiveJson(), -1, null, 0,
+        )
+        val books = listOf(entry(item), entry(done.toArchive()), entry(item.copy(arcid = tankId)))
+        val queue = QueueDownload(kotlinx.coroutines.Dispatchers.IO, fixture.manager, { 7L }) { listOf(item) }
+        val result = queue.enqueue(context, 7, books)
+        assertEquals(context.getString(com.lanraragi.reader.R.string.queue_result, 0, 1, 1, 0), result)
+        assertNull(fixture.dbRepo.getTankGroup(tankId, 7))
+        assertEquals(0, sentToTheService().size)
     }
 
     @Test

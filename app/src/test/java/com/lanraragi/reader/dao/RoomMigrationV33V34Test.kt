@@ -14,6 +14,41 @@ import org.robolectric.annotation.Config
 @Config(sdk = [30], application = android.app.Application::class)
 class RoomMigrationV33V34Test {
     @Test
+    fun migrationFrom36PreservesBookOverridesAndCascadesOnlyTheDeletedProfile() {
+        val config = SupportSQLiteOpenHelper.Configuration.builder(ApplicationProvider.getApplicationContext())
+            .name(null)
+            .callback(object : SupportSQLiteOpenHelper.Callback(36) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE SERVER_PROFILES (ID INTEGER NOT NULL PRIMARY KEY, NAME TEXT)")
+                    db.execSQL("INSERT INTO SERVER_PROFILES VALUES (1,'Home'),(2,'Other')")
+                    AppDatabase.MIGRATION_35_36.migrate(db)
+                    db.execSQL("INSERT INTO BOOK_PREFERENCE VALUES (2,0,'b','f',1,3)")
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build()
+        FrameworkSQLiteOpenHelperFactory().create(config).use { helper ->
+            val db = helper.writableDatabase
+            db.setForeignKeyConstraintsEnabled(true)
+            AppDatabase.MIGRATION_36_37.migrate(db)
+            for (profile in 1..2) {
+                db.execSQL("INSERT INTO SHELF_BOOK VALUES ($profile,'b','{}',1,0.5,7)")
+                db.execSQL("INSERT INTO SHELF_HIDE VALUES ($profile,'b',8)")
+                db.execSQL("INSERT INTO READING_QUEUE VALUES ($profile,'later','',0,8)")
+                db.execSQL("INSERT INTO QUEUE_ITEM VALUES ($profile,'later','b',0,8)")
+            }
+            db.execSQL("DELETE FROM SERVER_PROFILES WHERE ID=1")
+            for (table in listOf("BOOK_PREFERENCE", "SHELF_BOOK", "SHELF_HIDE", "READING_QUEUE", "QUEUE_ITEM")) {
+                db.query("SELECT profile FROM $table").use {
+                    assertEquals(1, it.count)
+                    it.moveToFirst()
+                    assertEquals(2L, it.getLong(0))
+                }
+            }
+        }
+    }
+
+    @Test
     fun migrationFrom35KeepsProfilesAndScopesResetsToTheirOwner() {
         val config = SupportSQLiteOpenHelper.Configuration.builder(ApplicationProvider.getApplicationContext())
             .name(null)
