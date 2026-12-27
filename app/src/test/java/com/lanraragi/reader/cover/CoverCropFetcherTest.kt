@@ -418,6 +418,24 @@ class CoverCropFetcherTest {
     }
 
     @Test
+    fun cancellationWhileReadingAnOpenBodyClosesTheFallback() {
+        val reading = CountDownLatch(1)
+        client = client.newBuilder().eventListener(object : okhttp3.EventListener() {
+            override fun responseBodyStart(call: okhttp3.Call) {
+                if (call.request().url.encodedPath.endsWith("/p0.png")) reading.countDown()
+            }
+        }).build()
+        pageReply = MockResponse().setBody(Buffer().write(page)).throttleBody(1, 2, TimeUnit.SECONDS)
+        runBlocking {
+            val url = server.url("/api/archives/$arcid/thumbnail").toString()
+            val job = launch(Dispatchers.IO) { fetchNow(url, "preview:large:$arcid:0") }
+            check(reading.await(5, TimeUnit.SECONDS))
+            job.cancelAndJoin()
+        }
+        assertEquals(1, thumbCloses.get())
+    }
+
+    @Test
     fun aCropCancelledWhileThePageLoads_closesTheThumbnail() {
         pageDelayMs = 2_000 // long enough to cancel in, short enough for the server to shut down
         runBlocking {

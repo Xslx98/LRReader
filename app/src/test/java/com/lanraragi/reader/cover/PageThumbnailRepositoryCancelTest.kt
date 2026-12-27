@@ -86,10 +86,15 @@ class PageThumbnailRepositoryCancelTest {
     private fun load(): Job = scope.launch { PageThumbnailRepository.loadThumbnail(arcid, 0, baseUrl) }
 
     @Test(timeout = 30_000)
-    fun cancellationInterruptsOpenBodiesAndReleasesTheQueue() {
+    fun cancellationInterruptsOpenBodiesAndReleasesTheQueue() = cancelDuringBody(200)
+
+    @Test(timeout = 30_000)
+    fun cancellationInterruptsPendingJobBodies() = cancelDuringBody(202)
+
+    private fun cancelDuringBody(status: Int) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) =
-                MockResponse().setBody("slow-body").throttleBody(1, 3, TimeUnit.SECONDS)
+                MockResponse().setResponseCode(status).setBody("slow-body").throttleBody(1, 3, TimeUnit.SECONDS)
         }
         val jobs = (1..5).map { page ->
             scope.launch { PageThumbnailRepository.loadThumbnail(arcid, page, baseUrl) }

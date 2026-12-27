@@ -4,7 +4,7 @@ import com.lanraragi.reader.client.api.data.LRRArchive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.Serializable
+import com.lanraragi.reader.client.api.data.LRRFileList
 import okhttp3.Response
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,14 +40,10 @@ import java.security.MessageDigest
  */
 object LRRArchiveApi {
 
-    @Serializable
-    private class FileList(val pages: Array<String>? = null)
-
     /** Preserve OkHttp charset and BOM handling for small text envelopes. */
     private fun Response.archiveText(limit: Long = MAX_JSON_BODY_BYTES): String {
         val content = body ?: throw LRREmptyBodyException()
-        if (content.contentLength() > limit || content.source().request(limit + 1)) throw LRRBodyTooLargeException(limit)
-        return content.string()
+        return content.bounded(limit).string()
     }
 
     /**
@@ -90,7 +86,7 @@ object LRRArchiveApi {
                 .url(url)
                 .get()
                 .build()
-            client.newCall(request).await().use { response ->
+            client.newCall(request).awaitBody { response ->
                 ensureSuccess(response)
                 lrrJson.decodeFromString<LRRArchive>(response.archiveText())
             }
@@ -164,18 +160,18 @@ object LRRArchiveApi {
             .url(url)
             .get()
             .build()
-        client.newCall(request).await().use { response ->
+        client.newCall(request).awaitBody { response ->
             ensureSuccess(response)
             val body = response.body ?: throw LRREmptyBodyException()
             // Stream ordinary UTF-8 page lists directly into the ordered array.
             // Keep OkHttp decoding for a proxy's explicit charset or BOM.
             if (body.contentLength() > MAX_JSON_BODY_BYTES) throw LRRBodyTooLargeException(MAX_JSON_BODY_BYTES)
-            val hasBom = body.source().request(1) && body.source().buffer[0] < 0
+            val hasBom = body.source().request(1) && body.source().buffer[0] <= 0
             val charset = body.contentType()?.charset() ?: Charsets.UTF_8
             val list = if (charset != Charsets.UTF_8 || hasBom) {
-                lrrJson.decodeFromString<FileList>(response.archiveText())
+                lrrJson.decodeFromString<LRRFileList>(response.archiveText())
             } else {
-                decodeJsonBody<FileList>(response)
+                decodeJsonBody<LRRFileList>(response)
             }
             list.pages ?: throw LRRMissingFieldException("pages")
         }
@@ -201,7 +197,7 @@ object LRRArchiveApi {
             .url(url)
             .delete()
             .build()
-        client.newCall(request).await().use { response ->
+        client.newCall(request).awaitBody { response ->
             ensureSuccess(response)
             val jsonObj = Json.parseToJsonElement(response.archiveText()).jsonObject
             val success = jsonObj["success"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
@@ -262,7 +258,7 @@ object LRRArchiveApi {
             .url(url)
             .put(bodyBuilder.build())
             .build()
-        client.newCall(request).await().use { response ->
+        client.newCall(request).awaitBody { response ->
             ensureSuccess(response)
             val jsonObj = Json.parseToJsonElement(response.archiveText()).jsonObject
             val success = jsonObj["success"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
@@ -404,10 +400,9 @@ object LRRArchiveApi {
             .url(url)
             .get()
             .build()
-        val call = client.newCall(request)
-        call.await().use { response ->
+        client.newCall(request).awaitBody { response ->
             when (response.code) {
-                HTTP_OK -> PageThumbnailFetchResult.Ready(call.previewBytes(response, Runtime.getRuntime().maxMemory() / 128))
+                HTTP_OK -> PageThumbnailFetchResult.Ready(response.previewBytes(Runtime.getRuntime().maxMemory() / 128))
                 HTTP_ACCEPTED -> {
                     val body = response.archiveText(MAX_ERROR_BODY_BYTES)
                     val jobId = runCatching {

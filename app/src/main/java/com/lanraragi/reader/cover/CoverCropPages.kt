@@ -3,7 +3,7 @@ package com.lanraragi.reader.cover
 import com.lanraragi.reader.archive.ArchivePageList
 import com.lanraragi.reader.client.api.previewBytes
 import com.lanraragi.reader.client.api.LRRTankoubonApi
-import com.lanraragi.reader.client.api.await
+import com.lanraragi.reader.client.api.awaitBody
 import com.lanraragi.reader.client.api.resolvePageUrl
 import com.lanraragi.reader.server.ServerConnection
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
@@ -102,11 +102,10 @@ class CoverCropPages(
     /** Downloads [source]'s page; throws on a failed call. */
     suspend fun download(source: CropSource): ByteArray {
         val request = Request.Builder().url(resolvePageUrl(source.baseUrl, pagePath(source))).get().build()
-        val call = pageClient().newCall(request)
-        return call.await().use { response ->
+        return pageClient().newCall(request).awaitBody { response ->
             // An image, so not ensureSuccess (which wants a JSON body).
             if (!response.isSuccessful) throw IOException("page HTTP ${response.code}")
-            call.previewBytes(response, maxPageBytes)
+            response.previewBytes(maxPageBytes)
         }
     }
 

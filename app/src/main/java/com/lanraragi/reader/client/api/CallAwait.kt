@@ -8,19 +8,21 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
 
-/**
- * Read only a bounded preview, including chunked and transparently inflated
- * responses. The caller owns the response. Keep cancellation wired through
- * the blocking body read, after [await] has delivered the headers.
- */
-internal suspend fun Call.previewBytes(response: Response, limit: Long): ByteArray =
+/** Extend call cancellation beyond headers until the blocking body read ends. */
+internal suspend fun <T> Call.awaitBody(read: (Response) -> T): T = await().use { response ->
     suspendCancellableCoroutine { continuation ->
         continuation.invokeOnCancellation { cancel() }
-        val body = response.body ?: throw LRREmptyBodyException()
-        if (body.contentType()?.subtype == "html") throw InvalidPreviewException("HTML instead of an image")
-        if (body.contentLength() > limit || body.source().request(limit + 1)) throw LRRBodyTooLargeException(limit)
-        continuation.resume(body.bytes())
+        // A cancelled socket can throw IOException here. Resume the continuation
+        // so an already cancelled caller observes its CancellationException.
+        val value = try {
+            read(response)
+        } catch (e: Exception) {
+            continuation.resumeWithException(e)
+            return@suspendCancellableCoroutine
+        }
+        continuation.resume(value)
     }
+}
 
 /**
  * Suspends until the call completes, propagating coroutine cancellation to
