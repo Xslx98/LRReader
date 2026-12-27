@@ -56,7 +56,9 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     private const val CACHE_PARENT = "lrr_pages"
     private const val BUFFER_SIZE = 65536 // 64KB for LAN transfers
     private const val SP_CACHE_ACCESS = "lrr_cache_access"
-    private const val DETAIL_PRELOAD_RADIUS = 1 // Pages before and after the progress page
+    /** Radius one, with the resume page ahead of either neighbour. */
+    internal fun detailPages(center: Int, count: Int): List<Int> =
+        listOf(center, center - 1, center + 1).filter { it in 0 until count }
 
     /**
      * TTL for the decoded-page slot. Long enough to bridge a typical
@@ -660,78 +662,66 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         // the same pattern.
         val job = ServiceRegistry.coroutineModule.ioScope.launch(start = CoroutineStart.LAZY) {
             try {
-            previous?.join()
-            val appContext = context.applicationContext
-            ensureCacheDir(appContext, arcId)
+                previous?.join()
+                val appContext = context.applicationContext
+                ensureCacheDir(appContext, arcId)
 
-            val client = ServiceRegistry.networkModule.longReadClient
-            // Reuse the file list cache so a re-entry to the same detail
-            // page within the cache TTL avoids the /files round-trip.
-            val pages = LrrFileListCache.get(serverUrl, arcId) ?: run {
-                val fetched = LRRArchiveApi.getFileList(client, serverUrl, arcId)
-                LrrFileListCache.put(serverUrl, arcId, fetched)
-                fetched
-            }
-            if (pages.isEmpty()) return@launch
-
-            // Shared page-streaming client (no call cap, no HTTP cache) — see
-            // INetworkModule.pageStreamClient for the rationale.
-            val pageClient = ServiceRegistry.networkModule.pageStreamClient
-
-            val start = (centerPage - DETAIL_PRELOAD_RADIUS).coerceAtLeast(0)
-            val end = (centerPage + DETAIL_PRELOAD_RADIUS).coerceAtMost(pages.size - 1)
-
-            for (pageIndex in start..end) {
-                // Left the detail page: stop between pages too (audit C18).
-                ensureActive()
-                val cacheFile = getCacheFile(appContext, arcId, pageIndex)
-                if (!(LocalPage.probe(cacheFile))) {
-                    try {
-                        val pageUrl = resolvePageUrl(serverUrl, pages[pageIndex])
-                        downloadCancellable(pageClient, pageUrl, cacheFile, pageIndex)
-                        Log.d(TAG, "Detail preloaded page $pageIndex for $arcId")
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.d(TAG, "Detail preload page $pageIndex failed: ${e.message}")
-                        continue
-                    }
+                val client = ServiceRegistry.networkModule.longReadClient
+                // Reuse the file list cache so a re-entry to the same detail
+                // page within the cache TTL avoids the /files round-trip.
+                val pages = LrrFileListCache.get(serverUrl, arcId) ?: run {
+                    val fetched = LRRArchiveApi.getFileList(client, serverUrl, arcId)
+                    LrrFileListCache.put(serverUrl, arcId, fetched)
+                    fetched
                 }
+                if (pages.isEmpty()) return@launch
 
-                // Decode-warm the *center* page only: it's the one the
-                // reader will display first, and decoding its neighbours
-                // would bloat memory before they're actually visible.
-                if (pageIndex == centerPage && hasWarmSlot(arcId, centerPage)) {
-                    Log.i(TAG, "[WARM] preloadForDetail slot already warm arcid=$arcId page=$centerPage")
-                } else if (pageIndex == centerPage) {
-                    val decodeStart = System.currentTimeMillis()
-                    try {
-                        val decoded = withContext(
-                            ServiceRegistry.coroutineModule.decoderDispatcher
-                        ) {
-                            FileInputStream(cacheFile).use { fis ->
-                                Image.decode(fis, false)
+                // Shared page-streaming client (no call cap, no HTTP cache) — see
+                // INetworkModule.pageStreamClient for the rationale.
+                val pageClient = ServiceRegistry.networkModule.pageStreamClient
+
+                for (pageIndex in detailPages(centerPage, pages.size)) {
+                    // Left the detail page: stop between pages too (audit C18).
+                    ensureActive()
+                    val cacheFile = getCacheFile(appContext, arcId, pageIndex)
+                    if (!fetchDetailPage(pageClient, serverUrl, pages[pageIndex], cacheFile, pageIndex)) continue
+
+                    // Decode-warm the *center* page only: it's the one the
+                    // reader will display first, and decoding its neighbours
+                    // would bloat memory before they're actually visible.
+                    if (pageIndex == centerPage && hasWarmSlot(arcId, centerPage)) {
+                        Log.i(TAG, "[WARM] preloadForDetail slot already warm arcid=$arcId page=$centerPage")
+                    } else if (pageIndex == centerPage) {
+                        val decodeStart = System.currentTimeMillis()
+                        try {
+                            val decoded = withContext(
+                                ServiceRegistry.coroutineModule.decoderDispatcher
+                            ) {
+                                FileInputStream(cacheFile).use { fis ->
+                                    Image.decode(fis, false)
+                                }
                             }
+                            if (decoded != null) {
+                                storeDecodedSlot(arcId, centerPage, decoded)
+                                Log.i(
+                                    TAG,
+                                    "[WARM] preloadForDetail done arcid=$arcId page=$centerPage " +
+                                        "decodeMs=${System.currentTimeMillis() - decodeStart}"
+                                )
+                            } else {
+                                Log.i(TAG, "[WARM] preloadForDetail decode null arcid=$arcId page=$centerPage")
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "[WARM] preloadForDetail decode-warm $centerPage failed: ${e.message}")
                         }
-                        if (decoded != null) {
-                            storeDecodedSlot(arcId, centerPage, decoded)
-                            Log.i(
-                                TAG,
-                                "[WARM] preloadForDetail done arcid=$arcId page=$centerPage " +
-                                    "decodeMs=${System.currentTimeMillis() - decodeStart}"
-                            )
-                        } else {
-                            Log.i(TAG, "[WARM] preloadForDetail decode null arcid=$arcId page=$centerPage")
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.w(TAG, "[WARM] preloadForDetail decode-warm $centerPage failed: ${e.message}")
                     }
                 }
-            }
 
-            cleanupOldCaches(appContext)
+                cleanupOldCaches(appContext)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.d(TAG, "Detail preload failed for $arcId: ${e.message}")
             }
@@ -739,6 +729,25 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         registerActiveWarmup(arcId, job)
         job.start()
         return job
+    }
+
+    private fun CoroutineScope.fetchDetailPage(
+        client: OkHttpClient,
+        serverUrl: String,
+        path: String,
+        cacheFile: File,
+        pageIndex: Int,
+    ): Boolean {
+        if (LocalPage.probe(cacheFile)) return true
+        return try {
+            downloadCancellable(client, resolvePageUrl(serverUrl, path), cacheFile, pageIndex)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(TAG, "Detail preload page $pageIndex failed: ${e.message}")
+            false
+        }
     }
 
     /**

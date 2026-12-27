@@ -1,0 +1,88 @@
+package com.lanraragi.reader.reading
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.client.api.LrrFileListCache
+import com.lanraragi.reader.resetReaderStatics
+import com.lanraragi.reader.stubNetworkModule
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30], application = android.app.Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ReaderDetailPreloadTest {
+    @Test
+    fun radiusOneClipsOutOfRangeProgressWithoutMovingTheCenter() {
+        assertEquals(listOf(0, 1), ReaderPageCache.detailPages(0, 3))
+        assertEquals(listOf(2, 1), ReaderPageCache.detailPages(2, 3))
+        assertEquals(listOf(2), ReaderPageCache.detailPages(3, 3))
+        assertEquals(listOf(0), ReaderPageCache.detailPages(-1, 3))
+        assertTrue(ReaderPageCache.detailPages(0, 0).isEmpty())
+        assertTrue(ReaderPageCache.detailPages(Int.MAX_VALUE, 3).isEmpty())
+        assertTrue(ReaderPageCache.detailPages(Int.MIN_VALUE, 3).isEmpty())
+    }
+
+    @Test(timeout = 30_000)
+    fun slowPreviousPageCannotDelayTheResumeSlot() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val arcid = "b".repeat(40)
+        ServiceRegistry.initializeForTest(network = stubNetworkModule(OkHttpClient()))
+        Image.screenWidth = 1080
+        Image.screenHeight = 1920
+        val random = kotlin.random.Random(42)
+        val bitmap = Bitmap.createBitmap(IntArray(128 * 128) { random.nextInt() }, 128, 128, Bitmap.Config.ARGB_8888)
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        val slow = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.path == "/0") {
+                        slow.countDown()
+                        release.await(10, TimeUnit.SECONDS)
+                    }
+                    return MockResponse().setBody(Buffer().write(out.toByteArray()))
+                }
+            }
+            val url = server.url("/").toString().trimEnd('/')
+            LrrFileListCache.put(url, arcid, arrayOf("/0", "/1", "/2"))
+            val job = ReaderPageCache.preloadForDetail(context, arcid, url, 1)
+            try {
+                assertTrue(slow.await(10, TimeUnit.SECONDS))
+                assertTrue(ReaderPageCache.hasWarmSlot(arcid, 1))
+                release.countDown()
+                withTimeout(10_000) { job.join() }
+                assertEquals(3, server.requestCount)
+                assertEquals(listOf("/1", "/0", "/2"), List(3) { server.takeRequest().path })
+            } finally {
+                release.countDown()
+                job.cancel()
+                job.join()
+                ReaderPageCache.clearCache()
+                resetReaderStatics()
+            }
+        }
+    }
+}
