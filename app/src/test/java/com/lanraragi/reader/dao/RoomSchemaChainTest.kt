@@ -126,6 +126,71 @@ class RoomSchemaChainTest {
     }
 
     @Test
+    fun releasedAndIntermediateDatabasesKeepOwnedDownloadsHistoryAndSettings() {
+        for (version in 33..36) {
+            val name = "reader-211-from-$version.db"
+            createAt(version, name) { db ->
+                db.execSQL("INSERT INTO SERVER_PROFILES VALUES (1,'A','https://a.example',1,1),(2,'B','https://b.example',0,1)")
+                db.execSQL(
+                    "INSERT INTO ARCHIVE_LOCAL_STATE " +
+                        "(ARCID,SERVER_PROFILE_ID,ARCHIVE_JSON,HISTORY_TIME,HISTORY_SCROLL_PAGE,HISTORY_SCROLL_FRACTION," +
+                        "DOWNLOAD_STATE,DOWNLOAD_TANK_ID) VALUES ('a',1,'{}',99,4,0.375,3,'t'),('a',2,'{}',88,3,0.5,NULL,NULL)"
+                )
+                db.execSQL("INSERT INTO TANK_DOWNLOAD_GROUP VALUES ('t',1,'First','[\"a\"]',100)")
+                if (version >= 34) db.execSQL("INSERT INTO TANK_DOWNLOAD_GROUP VALUES ('t',2,'Second','[\"b\"]',200)")
+                db.execSQL("INSERT INTO DOWNLOAD_DIRNAME (ARCID,DIRNAME) VALUES ('a','folder')")
+                if (version >= 35) db.execSQL("UPDATE DOWNLOAD_DIRNAME SET SIZE_BYTES=0,SIZE_GENERATION=8,SIZE_PATH='path'")
+                if (version >= 36) db.execSQL("INSERT INTO BOOK_PREFERENCE VALUES (2,0,'a','f',1,3)")
+            }
+            upgrade(name) { db ->
+                db.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+                db.query("SELECT * FROM TANK_DOWNLOAD_GROUP ORDER BY SERVER_PROFILE_ID").use {
+                    assertEquals(if (version == 33) 1 else 2, it.count)
+                    assertTrue(it.moveToFirst())
+                    assertEquals("First", it.getString(it.getColumnIndexOrThrow("NAME")))
+                    if (version >= 34) {
+                        assertTrue(it.moveToNext())
+                        assertEquals("Second", it.getString(it.getColumnIndexOrThrow("NAME")))
+                    }
+                }
+                db.query("SELECT DIRNAME,SIZE_BYTES,SIZE_GENERATION FROM DOWNLOAD_DIRNAME WHERE ARCID='a'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("folder", it.getString(0))
+                    assertEquals(version < 35, it.isNull(1))
+                    if (version >= 35) assertEquals(0L, it.getLong(1))
+                    assertEquals(if (version >= 35) 8 else 0, it.getInt(2))
+                }
+                db.query(
+                    "SELECT HISTORY_TIME,HISTORY_SCROLL_PAGE,HISTORY_SCROLL_FRACTION,DOWNLOAD_STATE,DOWNLOAD_TANK_ID " +
+                        "FROM ARCHIVE_LOCAL_STATE WHERE ARCID='a' ORDER BY SERVER_PROFILE_ID"
+                ).use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(99, it.getInt(0))
+                    assertEquals(4, it.getInt(1))
+                    assertEquals(0.375, it.getDouble(2), 0.0)
+                    assertEquals(3, it.getInt(3))
+                    assertEquals("t", it.getString(4))
+                    assertTrue(it.moveToNext())
+                    assertEquals(88, it.getInt(0))
+                    assertEquals(3, it.getInt(1))
+                    assertEquals(0.5, it.getDouble(2), 0.0)
+                    assertTrue(it.isNull(3) && it.isNull(4))
+                }
+                db.query("SELECT value FROM BOOK_PREFERENCE WHERE profile=2").use {
+                    assertEquals(if (version == 36) 1 else 0, it.count)
+                    if (version == 36) {
+                        assertTrue(it.moveToFirst())
+                        assertEquals(1, it.getInt(0))
+                    }
+                }
+                for (table in listOf("SHELF_BOOK", "SHELF_HIDE", "READING_QUEUE", "QUEUE_ITEM")) {
+                    db.query("SELECT * FROM $table").use { assertEquals(0, it.count) }
+                }
+            }
+        }
+    }
+
+    @Test
     fun everyExportedVersion_upgradesToLatest() {
         val latest = versions.last()
         assertTrue("expected exports from v9 on, got $versions", versions.first() <= 9)
