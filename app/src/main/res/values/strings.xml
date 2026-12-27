@@ -1158,4 +1158,12 @@
     <string name="book_inherited">Default</string>
     <string name="book_reset">Reset all</string>
     <string name="book_layout_failed">Could not save book settings</string>
+    <string name="batch_more">More</string>
+    <string name="tags_preview">Review changes</string>
+    <string name="tags_help">Fill both fields to replace a tag. Ratings, source and dates are protected.</string>
+    <string name="tags_changed">Changes</string>
+    <string name="tags_same">Unchanged</string>
+    <string name="tags_conflict">Conflict</string>
+    <string name="tags_pending">Not started</string>
+    <string name="tags_invalid">Enter a valid, editable tag</string>
 </resources>

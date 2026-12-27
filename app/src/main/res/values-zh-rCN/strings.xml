@@ -1090,4 +1090,12 @@
     <string name="book_inherited">跟随全局</string>
     <string name="book_reset">全部重置</string>
     <string name="book_layout_failed">无法保存本书设置</string>
+    <string name="batch_more">更多</string>
+    <string name="tags_preview">预览更改</string>
+    <string name="tags_help">两栏都填即可替换标签。评分、来源和时间标签受保护。</string>
+    <string name="tags_changed">更改</string>
+    <string name="tags_same">无变化</string>
+    <string name="tags_conflict">冲突</string>
+    <string name="tags_pending">未开始</string>
+    <string name="tags_invalid">请输入有效且可编辑的标签</string>
 </resources>

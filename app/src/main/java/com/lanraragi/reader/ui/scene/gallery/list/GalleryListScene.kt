@@ -515,6 +515,10 @@ open class GalleryListScene : BaseScene(),
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        com.lanraragi.reader.ui.scene.BatchTagDialog(this) {
+            multiSelectHelper?.exit()
+            mHelper?.refresh()
+        }
         // Batch progress drives the bottom action bar. View-scoped (not
         // fragment-scoped like the onCreate collectors) so a re-created view
         // does not stack duplicate collectors targeting a dead helper.

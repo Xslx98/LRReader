@@ -1130,4 +1130,12 @@ Cette action est irréversible.</string>
     <string name="book_inherited">Par défaut</string>
     <string name="book_reset">Tout réinitialiser</string>
     <string name="book_layout_failed">Impossible d’enregistrer les réglages du livre</string>
+    <string name="batch_more">Plus</string>
+    <string name="tags_preview">Vérifier les modifications</string>
+    <string name="tags_help">Remplissez les deux champs pour remplacer un tag. Notes, source et dates protégées.</string>
+    <string name="tags_changed">Modifications</string>
+    <string name="tags_same">Inchangé</string>
+    <string name="tags_conflict">Conflit</string>
+    <string name="tags_pending">Non démarré</string>
+    <string name="tags_invalid">Saisissez un tag modifiable</string>
 </resources>

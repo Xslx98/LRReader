@@ -120,6 +120,12 @@
                 android:text="@string/tank_set_cover" />
 
             <TextView
+                android:id="@+id/member_action_tags"
+                style="@style/BatchActionButton"
+                app:drawableTopCompat="@drawable/v_dots_vertical_x24"
+                android:text="@string/lrr_edit_tags" />
+
+            <TextView
                 android:id="@+id/member_action_remove"
                 style="@style/BatchActionButton"
                 app:drawableTint="?attr/destructiveColor"

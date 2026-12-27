@@ -1083,4 +1083,12 @@
     <string name="book_inherited">跟隨全域</string>
     <string name="book_reset">全部重設</string>
     <string name="book_layout_failed">無法儲存本書設定</string>
+    <string name="batch_more">更多</string>
+    <string name="tags_preview">預覽變更</string>
+    <string name="tags_help">填寫兩欄可取代標籤。評分、來源及時間標籤受保護。</string>
+    <string name="tags_changed">變更</string>
+    <string name="tags_same">無變化</string>
+    <string name="tags_conflict">衝突</string>
+    <string name="tags_pending">未開始</string>
+    <string name="tags_invalid">請輸入有效且可編輯的標籤</string>
 </resources>

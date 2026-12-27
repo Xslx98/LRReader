@@ -112,6 +112,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 ### Batch selection
 
+- Choose More → Edit Tags to preview additions, removals or replacements. Tank edits affect the tank itself. In Manage members, only selected archives change. Conflicts are skipped and failed items can be reviewed again.
 - **Slide to select**: long-press a row and keep sliding to select a run of rows. While selecting, long-press any row or swipe sideways on one to slide-select again; starting on a row that's already selected clears the run instead. Hold your finger near the top or bottom edge of the list to auto-scroll.
 - **Batch actions**: download, add to a category, add to a tankoubon, clear NEW marks or delete. **Add to Tankoubon** opens a searchable bottom sheet: recently used tankoubons come first, each shows how much of the selection it already holds ("x/y already in it"), and you can create a new one straight from the name you type. Archives that are already members are skipped, and a short animation shows them merging in.
 

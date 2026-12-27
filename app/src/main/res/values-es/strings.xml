@@ -1126,4 +1126,12 @@ Esta acción no se puede deshacer.</string>
     <string name="book_inherited">General</string>
     <string name="book_reset">Restablecer todo</string>
     <string name="book_layout_failed">No se pudieron guardar los ajustes del libro</string>
+    <string name="batch_more">Más</string>
+    <string name="tags_preview">Revisar cambios</string>
+    <string name="tags_help">Rellena ambos campos para sustituir. Valoración, origen y fechas protegidos.</string>
+    <string name="tags_changed">Cambios</string>
+    <string name="tags_same">Sin cambios</string>
+    <string name="tags_conflict">Conflicto</string>
+    <string name="tags_pending">Sin iniciar</string>
+    <string name="tags_invalid">Introduce una etiqueta editable</string>
 </resources>

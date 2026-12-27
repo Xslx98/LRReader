@@ -1032,4 +1032,12 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="book_inherited">Standard</string>
     <string name="book_reset">Alle zurücksetzen</string>
     <string name="book_layout_failed">Bucheinstellungen konnten nicht gespeichert werden</string>
+    <string name="batch_more">Mehr</string>
+    <string name="tags_preview">Änderungen prüfen</string>
+    <string name="tags_help">Zum Ersetzen beide Felder ausfüllen. Bewertungen, Quelle und Zeitangaben sind geschützt.</string>
+    <string name="tags_changed">Änderungen</string>
+    <string name="tags_same">Unverändert</string>
+    <string name="tags_conflict">Konflikt</string>
+    <string name="tags_pending">Nicht gestartet</string>
+    <string name="tags_invalid">Bearbeitbares Tag eingeben</string>
 </resources>

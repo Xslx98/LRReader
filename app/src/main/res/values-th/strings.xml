@@ -1067,4 +1067,12 @@
     <string name="book_inherited">ค่าเริ่มต้น</string>
     <string name="book_reset">รีเซ็ตทั้งหมด</string>
     <string name="book_layout_failed">บันทึกการตั้งค่าหนังสือไม่ได้</string>
+    <string name="batch_more">เพิ่มเติม</string>
+    <string name="tags_preview">ตรวจสอบการเปลี่ยนแปลง</string>
+    <string name="tags_help">กรอกทั้งสองช่องเพื่อแทนที่แท็ก แก้ไขคะแนน แหล่งที่มา และวันที่ไม่ได้</string>
+    <string name="tags_changed">เปลี่ยนแปลง</string>
+    <string name="tags_same">ไม่เปลี่ยน</string>
+    <string name="tags_conflict">ขัดแย้ง</string>
+    <string name="tags_pending">ยังไม่เริ่ม</string>
+    <string name="tags_invalid">ป้อนแท็กที่แก้ไขได้</string>
 </resources>

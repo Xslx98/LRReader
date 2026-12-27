@@ -1003,4 +1003,12 @@
     <string name="book_inherited">既定</string>
     <string name="book_reset">すべてリセット</string>
     <string name="book_layout_failed">この本の設定を保存できませんでした</string>
+    <string name="batch_more">その他</string>
+    <string name="tags_preview">変更を確認</string>
+    <string name="tags_help">両方に入力すると置換します。評価、出典、日付は保護されています。</string>
+    <string name="tags_changed">変更</string>
+    <string name="tags_same">変更なし</string>
+    <string name="tags_conflict">競合</string>
+    <string name="tags_pending">未開始</string>
+    <string name="tags_invalid">編集可能なタグを入力してください</string>
 </resources>

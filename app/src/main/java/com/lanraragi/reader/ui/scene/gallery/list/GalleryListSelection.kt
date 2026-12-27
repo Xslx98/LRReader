@@ -63,6 +63,14 @@ object GalleryListSelection {
                     .distinctBy { it.arcid }
             }
 
+            override fun editTags() {
+                val items = selectedArchives()
+                val profile = activeProfileId()
+                if (items.any { it.serverProfileId != 0L && it.serverProfileId != profile }) return
+                androidx.lifecycle.ViewModelProvider(scene)[com.lanraragi.reader.ui.scene.BatchTagViewModel::class.java]
+                    .start(profile, items, scene.isTankMode)
+            }
+
             override fun activeProfileId(): Long = ServerSession.getActiveProfileId()
             override fun isSelectionActive(): Boolean = scene.multiSelectHelper?.isActive == true
             override fun exitSelection() { scene.multiSelectHelper?.exit() }

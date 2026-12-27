@@ -1074,4 +1074,12 @@
     <string name="book_inherited">기본값</string>
     <string name="book_reset">모두 재설정</string>
     <string name="book_layout_failed">책 설정을 저장하지 못했습니다</string>
+    <string name="batch_more">더보기</string>
+    <string name="tags_preview">변경 확인</string>
+    <string name="tags_help">두 칸을 채우면 교체합니다. 평점, 출처, 날짜는 보호됩니다.</string>
+    <string name="tags_changed">변경</string>
+    <string name="tags_same">변경 없음</string>
+    <string name="tags_conflict">충돌</string>
+    <string name="tags_pending">시작 전</string>
+    <string name="tags_invalid">편집 가능한 태그를 입력하세요</string>
 </resources>
