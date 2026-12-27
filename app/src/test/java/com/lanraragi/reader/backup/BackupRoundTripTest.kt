@@ -109,7 +109,15 @@ class BackupRoundTripTest {
     )
 
     @Test
-    fun firstRestoreKeepsTwoGroupsSharingOneVerifiedDownload() {
+    fun firstRestoreKeepsTwoGroupsSharingOneVerifiedDownload() = assertSharedRestore(false)
+
+    @Test
+    fun firstRestoreRemapsVerifiedSharedCopyWithItsProfile() = assertSharedRestore(true)
+
+    private fun assertSharedRestore(remap: Boolean) {
+        if (remap) runBlocking {
+            target.miscDao().insertServerProfile(ServerProfile(name = "Extra", url = "https://extra.test"))
+        }
         val home = seedSource()
         val root = java.io.File(ctx.cacheDir, "shared-restore")
         val dir = root.resolve("Title").apply { mkdirs() }
@@ -126,6 +134,9 @@ class BackupRoundTripTest {
             BackupImporter(target, dstSettings, dstProgress, DownloadRelinker.onDisk(),
                 { android.net.Uri.fromFile(root).toString() }).restore(backup)
             assertEquals(2, target.tankDownloadGroupDao().getAll().size)
+            val local = target.miscDao().getAllServerProfiles().single { it.name == "Home" }.id
+            val located = BackupMerge.Relink(android.net.Uri.fromFile(root).toString(), "Title")
+            assertEquals(true, DownloadRelinker.onDisk().verified(located, "ondisk", local))
         }
     }
 

@@ -34,6 +34,17 @@ class DownloadRelinker(private val listDirs: (rootUri: String) -> List<Pair<Stri
         )
     }
 
+    /** Only newly relinked copies are eligible. Never rewrite an existing local owner's marker. */
+    internal fun remapVerified(found: Relink, id: String, source: Long, owner: Long) {
+        if (!verified(found, id, source)) return
+        val dir = StorageFile.fromUri(found.rootUri.toUri())?.findFile(found.dirname) ?: return
+        val marker = DownloadDirMarker.read(dir) ?: return
+        val matches = marker.version == DownloadDirMarker.VERSION && marker.arcid == id && marker.serverProfileId == source
+        if (matches && !DownloadDirMarker.write(dir, marker.copy(serverProfileId = owner))) {
+            android.util.Log.e("DownloadRelinker", "Could not remap a restored directory marker")
+        }
+    }
+
     companion object {
         fun onDisk(): DownloadRelinker = DownloadRelinker { rootUri ->
             val root = StorageFile.fromUri(rootUri.toUri())

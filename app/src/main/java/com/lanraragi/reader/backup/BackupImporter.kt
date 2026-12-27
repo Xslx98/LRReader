@@ -68,7 +68,7 @@ class BackupImporter(
             val ids = withLegacyRows(profileIds, backup.profiles)
             val archives = restoreArchives(backup.archives, ids, onDisk)
             restoreLabels(backup.downloadLabels)
-            restoreTankGroups(backup.tankGroups, ids, reusable)
+            restoreTankGroups(backup.tankGroups, ids, reusable.localOwners(ids))
             restoreQuickSearches(backup.quickSearches)
             restoreSearchHistory(backup.searchHistory, ids)
             restoreAggregates(backup.dailyAggregates, ids)
@@ -83,6 +83,12 @@ class BackupImporter(
         // Entries from backups made before progress was kept per server belong to its active one.
         val legacyOwner = backup.profiles.firstOrNull { it.isActive }?.id?.let { ids[it] }
         return try {
+            for ((id, source) in reusable.imported) {
+                val owner = ids[source] ?: continue
+                if (owner != source && db.archiveLocalStateDao().getDownloadProfileIdByArcid(id) == owner) {
+                    relinker.remapVerified(onDisk.getValue(id), id, source, owner)
+                }
+            }
             mergeReadingProgress(backup.readingProgress, ids, legacyOwner)
             result.copy(settingsApplied = BackupSettings.apply(settings, backup.settings))
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
@@ -174,9 +180,17 @@ class BackupImporter(
     }
 
     /** Verify existing copies before entering the restore transaction. */
+    private class VerifiedCopies(
+        val existing: Map<String, Long>, val imported: Map<String, Long>,
+    ) {
+        fun localOwners(ids: Map<Long, Long>) = existing + imported.mapNotNull { (id, source) ->
+            ids[source]?.let { id to it }
+        }
+    }
+
     private suspend fun verifiedCopies(
         backup: LrrBackup, onDisk: Map<String, BackupMerge.Relink>,
-    ): Map<String, Long> {
+    ): VerifiedCopies {
         val ids = backup.tankGroups.flatMap { com.lanraragi.reader.dao.TankGroupReconciler.decode(it.memberIdsJson) }
             .distinct().filter { it in onDisk }
         val result = HashMap<String, Long>()
@@ -192,12 +206,13 @@ class BackupImporter(
                 ) result[row.arcid] = row.serverProfileId
             }
         }
+        val imported = HashMap<String, Long>()
         for (row in backup.archives) {
             if (row.arcid in pending && row.downloadState == com.lanraragi.reader.dao.DownloadState.FINISH.code &&
                 relinker.verified(onDisk.getValue(row.arcid), row.arcid, row.profileId)
-            ) result[row.arcid] = row.profileId
+            ) imported[row.arcid] = row.profileId
         }
-        return result
+        return VerifiedCopies(result, imported)
     }
 
     /** A tank group comes back when one of its members is a download on this device. */
