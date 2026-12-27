@@ -27,6 +27,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.lanraragi.reader.R
+import com.lanraragi.reader.client.api.isTankoubonId
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.download.DownloadService
@@ -65,6 +66,7 @@ internal class DownloadBatchOpsHelper(
         fun positionInList(position: Int): Int
         fun onClickPrimaryFab(view: FabLayout, fab: FloatingActionButton?)
         fun launchGallery(intent: Intent)
+        fun openTankCard(info: DownloadInfo)
         fun getResources(): android.content.res.Resources
 
         /** The list's multi-select; null before the view (tests). */
@@ -199,14 +201,16 @@ internal class DownloadBatchOpsHelper(
     }
 
     @VisibleForTesting
-    internal fun viewRandom(list: List<DownloadInfo>): Job? {
+    internal fun viewRandom(list: List<DownloadInfo>, choose: (Int) -> Int = { kotlin.random.Random.nextInt(it) }): Job? {
         if (list.isEmpty()) return null
-        val position = (Math.random() * list.size).toInt().coerceIn(0, list.size - 1)
         val activity = callback.activity2 ?: return null
+        val downloadInfo = list[choose(list.size)]
+        if (isTankoubonId(downloadInfo.arcid)) {
+            return callback.viewLifecycleOwner.lifecycleScope.launch { callback.openTankCard(downloadInfo) }
+        }
 
         // Route through GalleryOpenHelper so a fully-downloaded archive opens from local
         // files (and works offline) instead of always streaming from the server.
-        val downloadInfo = list[position]
         val archive = downloadInfo.toArchive()
         val knownComplete = downloadInfo.state == DownloadState.FINISH
         // View-scoped like DownloadGalleryOpenHelper: launchGallery uses the
@@ -219,6 +223,8 @@ internal class DownloadBatchOpsHelper(
                     readIntentBuilder(activity, archive, knownComplete)
                 }
                 callback.launchGallery(intent)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("DownloadBatchOps", "Failed to build random read intent", e)
             }

@@ -658,6 +658,7 @@ class DownloadsScene : ToolbarScene(),
         override fun positionInList(position: Int): Int = this@DownloadsScene.positionInList(position)
         override fun onClickPrimaryFab(view: FabLayout, fab: FloatingActionButton?) =
             this@DownloadsScene.onClickPrimaryFab(view, fab)
+        override fun openTankCard(info: DownloadInfo) = this@DownloadsScene.openTankCard(info)
         override fun launchGallery(intent: Intent) = galleryActivityLauncher.launch(intent)
         override fun getResources(): android.content.res.Resources = this@DownloadsScene.getResources()
     }
