@@ -68,6 +68,76 @@ class ReaderPageCacheWarmDirSkipTest {
         runBlocking { ReaderPageCache.consumeDecodedPage(arcid, 0)?.recycle() }
     }
 
+    @Test(timeout = 15_000)
+    fun recreatedReaderWaitsForEditsAndDeletionFencesLateChanges() = runBlocking {
+        val db = com.lanraragi.reader.inMemoryAppDatabase(context, inlineExecutors = false)
+        try {
+            val dao = db.miscDao()
+            val owner = dao.insertServerProfile(
+                com.lanraragi.reader.dao.ServerProfile(name = "Source", url = "https://source.test")
+            )
+            val key = com.lanraragi.reader.dao.BookKey(owner, true, arcid)
+            val prefs = com.lanraragi.reader.dao.BookPreferences(dao)
+            val split = com.lanraragi.reader.settings.ReadingSettings.KEY_SPLIT_WIDE_PAGES
+            val first = prefs.enqueue(key, mapOf(split to 1))
+            val last = prefs.enqueue(key, mapOf(split to 0))
+            org.junit.Assert.assertEquals(mapOf(split to 0), prefs.read(key))
+            org.junit.Assert.assertTrue(first.await() && last.await())
+            assertFalse(prefs.enqueue(key, mapOf(split to 1, "invalid" to 1)).await())
+            org.junit.Assert.assertEquals(mapOf(split to 0), prefs.read(key))
+            dao.deleteServerProfile(requireNotNull(dao.findProfileById(owner)))
+            assertFalse(prefs.enqueue(key, mapOf(split to 1)).await())
+            org.junit.Assert.assertTrue(prefs.read(key).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun warmUsesSourceArchiveSampling() = runBlocking {
+        com.lanraragi.reader.Settings.initialize(context)
+        val db = com.lanraragi.reader.inMemoryAppDatabase(context, inlineExecutors = false)
+        try {
+            val owner = db.miscDao().insertServerProfile(
+                com.lanraragi.reader.dao.ServerProfile(name = "Source", url = "https://source.test")
+            )
+            val preferences = com.lanraragi.reader.dao.BookPreferences(db.miscDao())
+            ServiceRegistry.overrideForTest(data = object : com.lanraragi.reader.module.IDataModule by
+                com.lanraragi.reader.module.DataModule(context) {
+                override val bookPreferences = preferences
+            })
+            val width = com.lanraragi.framework.lib.glgallery.GalleryView.SCALE_FIT_WIDTH
+            preferences.edit(com.lanraragi.reader.dao.BookKey(owner, false, arcid), mapOf("page_scaling" to width))
+            ReaderPageCache.warmDir(context, arcid, dir, 0, owner).join()
+            val image = requireNotNull(ReaderPageCache.consumeDecodedPage(arcid, 0)) {
+                org.robolectric.shadows.ShadowLog.getLogs().takeLast(8).joinToString()
+            }
+            org.junit.Assert.assertEquals(com.lanraragi.framework.lib.image.PageFit.FIT_WIDTH, image.readerFit)
+            val height = com.lanraragi.framework.lib.glgallery.GalleryView.SCALE_FIT_HEIGHT
+            ReaderPageCache.storeDecodedSlotForTest(arcid, 0, image)
+            preferences.edit(com.lanraragi.reader.dao.BookKey(owner, false, arcid), mapOf("page_scaling" to height))
+            ReaderPageCache.warmDir(context, arcid, dir, 0, owner).join()
+            val replacement = requireNotNull(ReaderPageCache.consumeDecodedPage(arcid, 0))
+            org.junit.Assert.assertEquals(com.lanraragi.framework.lib.image.PageFit.FIT_HEIGHT, replacement.readerFit)
+            ReaderPageCache.storeDecodedSlotForTest(arcid, 0, replacement)
+            preferences.edit(com.lanraragi.reader.dao.BookKey(owner, false, arcid), mapOf("page_scaling" to width))
+            val release = CompletableDeferred<Unit>()
+            val previous = launch { release.await() }
+            ReaderPageCache.registerActiveWarmupForTest(arcid, previous)
+            val rewarm = ReaderPageCache.warmDir(context, arcid, dir, 0, owner)
+            launch { release.complete(Unit) }
+            val fit = com.lanraragi.framework.lib.image.PageFit.FIT_WIDTH
+            val sampling = com.lanraragi.framework.lib.image.ReaderSampling(fit, false)
+            val consumed = ReaderPageCache.consumeDecodedPage(arcid, 0, 5_000, sampling)
+            rewarm.join()
+            org.junit.Assert.assertEquals(fit, consumed?.readerFit)
+            consumed?.recycle()
+            Unit
+        } finally {
+            db.close()
+        }
+    }
+
     private fun slotImage(): Image = Image.create(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))!!
 
     @Test(timeout = 15_000)

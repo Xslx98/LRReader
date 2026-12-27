@@ -11,6 +11,7 @@ package com.lanraragi.reader.reading
 
 import android.content.Context
 import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.framework.lib.image.ReaderSampling
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.util.ImageMagic
 import com.lanraragi.reader.util.NaturalComparator
@@ -130,16 +131,21 @@ internal object DirImageFiles {
      * so the native decoder can mmap it. Caller should run on the
      * decoder dispatcher. [sideways]: see [Image.decode].
      */
-    fun decode(context: Context, file: StorageFile, sideways: (Int, Int) -> Boolean = Image.NEVER_SIDEWAYS): Image? {
+    fun decode(
+        context: Context, file: StorageFile, sideways: (Int, Int) -> Boolean = Image.NEVER_SIDEWAYS,
+        sampling: ReaderSampling? = null,
+    ): Image? {
         val inputStream = file.openInputStream()
         return if (inputStream is FileInputStream) {
-            inputStream.use { Image.decode(it, false, sideways) }
+            inputStream.use { Image.decode(it, false, sampling, sideways) }
         } else {
-            decodeViaTempFile(context, inputStream, sideways)
+            decodeViaTempFile(context, inputStream, sideways, sampling)
         }
     }
 
-    private fun decodeViaTempFile(context: Context, inputStream: InputStream, sideways: (Int, Int) -> Boolean): Image? {
+    private fun decodeViaTempFile(
+        context: Context, inputStream: InputStream, sideways: (Int, Int) -> Boolean, sampling: ReaderSampling?,
+    ): Image? {
         val tmpFile = File.createTempFile(
             "dir_img_", ".tmp", context.applicationContext.cacheDir
         )
@@ -147,7 +153,7 @@ internal object DirImageFiles {
             inputStream.use { inp ->
                 FileOutputStream(tmpFile).use { fos -> inp.copyTo(fos) }
             }
-            return FileInputStream(tmpFile).use { fis -> Image.decode(fis, false, sideways) }
+            return FileInputStream(tmpFile).use { fis -> Image.decode(fis, false, sampling, sideways) }
         } finally {
             tmpFile.delete()
         }

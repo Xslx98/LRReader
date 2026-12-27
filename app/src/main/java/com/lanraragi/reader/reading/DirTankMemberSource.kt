@@ -3,6 +3,7 @@ package com.lanraragi.reader.reading
 import android.content.Context
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.framework.lib.image.ReaderSampling
 import com.lanraragi.reader.util.FileUtils
 import com.lanraragi.reader.storage.StorageFile
 import java.io.IOException
@@ -64,10 +65,11 @@ internal class DirTankMemberSource(
         page0: Int,
         onPercent: ((Float) -> Unit)?,
         sideways: (Int, Int) -> Boolean,
+        sampling: ReaderSampling?,
     ): Image? {
         val file = fileAt(page0) ?: throw IOException("Page $page0 missing in dir for $arcid")
         return withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-            DirImageFiles.decode(appContext, file, sideways)
+            DirImageFiles.decode(appContext, file, sideways, sampling)
         }
     }
 

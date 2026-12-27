@@ -1153,4 +1153,9 @@
     <string name="inspect_repaired">Repair finished</string>
     <string name="inspect_repair_failed">Repair incomplete. Check the source and free space.</string>
     <string name="inspect_passed">Pages passed</string>
+    <string name="book_layout">This book</string>
+    <string name="book_defaults">Global settings</string>
+    <string name="book_inherited">Default</string>
+    <string name="book_reset">Reset all</string>
+    <string name="book_layout_failed">Could not save book settings</string>
 </resources>

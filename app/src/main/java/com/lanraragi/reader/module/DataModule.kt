@@ -37,6 +37,10 @@ class DataModule(private val context: Context) : IDataModule, Cacheable {
         HistoryRepository(db.archiveLocalStateDao(), db)
     }
 
+    override val bookPreferences by lazy {
+        com.lanraragi.reader.dao.BookPreferences(AppDatabase.getInstance(context).miscDao())
+    }
+
     override val profileRepository: ProfileRepository by lazy {
         ProfileRepository(AppDatabase.getInstance(context).miscDao())
     }

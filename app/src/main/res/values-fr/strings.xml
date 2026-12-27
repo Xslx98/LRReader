@@ -1125,4 +1125,9 @@ Cette action est irréversible.</string>
     <string name="inspect_repaired">Réparation terminée</string>
     <string name="inspect_repair_failed">Réparation incomplète. Vérifiez la source et l’espace libre.</string>
     <string name="inspect_passed">Pages validées</string>
+    <string name="book_layout">Ce livre</string>
+    <string name="book_defaults">Réglages généraux</string>
+    <string name="book_inherited">Par défaut</string>
+    <string name="book_reset">Tout réinitialiser</string>
+    <string name="book_layout_failed">Impossible d’enregistrer les réglages du livre</string>
 </resources>

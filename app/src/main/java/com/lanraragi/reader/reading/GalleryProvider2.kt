@@ -71,7 +71,7 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
      * was refused; after stop() the page is taken and released (true).
      */
     protected suspend fun consumeWarmSlot(arcid: String, page: Int, label: String, logTag: String): Boolean {
-        val image = ReaderPageCache.consumeDecodedPage(arcid, page, awaitInflightWarmMs = PROVIDER_WARM_AWAIT_MS)
+        val image = ReaderPageCache.consumeDecodedPage(arcid, page, PROVIDER_WARM_AWAIT_MS, sampling)
             ?: return false
         Log.i(logTag, "[PROGRESS] decoded slot HIT$label for page=$page")
         if (notifyPageSucceed(page, image)) return true
@@ -225,7 +225,7 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
 
     override fun start() {
         // Before the first decode: a recognised sideways spread is sampled turned.
-        setStraightenSideways(ReadingSettings.getStraightenSideways())
+        if (sampling == null) setStraightenSideways(ReadingSettings.getStraightenSideways())
         super.start()
         lifecycleRef.updateAndGet { it.started() }
         updateRestore { it.started() }

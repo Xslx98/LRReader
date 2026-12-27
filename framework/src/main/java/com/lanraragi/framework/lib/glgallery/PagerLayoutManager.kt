@@ -85,6 +85,11 @@ internal class PagerLayoutManager(
 
     // Current index
     private var index = 0
+    private var resumeSecondAt = -1
+
+    fun preserveHalf() {
+        resumeSecondAt = if (currentHalf == GalleryView.HALF_SECOND) index else -1
+    }
 
     private val tempRect = Rect()
 
@@ -664,6 +669,7 @@ internal class PagerLayoutManager(
         updateSpreadActive(width, height)
         // Before either branch returns: a spread switched on turns split off.
         updateSplitActive(width, height)
+        if (!splitActive) resumeSecondAt = -1
         if (spreadActive) {
             fillSpreadPages(size)
             layoutSlots(width, height)
@@ -728,8 +734,13 @@ internal class PagerLayoutManager(
         if (current.first == null) {
             // Open, resume, a jump, rotation, a data change or switching
             // split on: the first half of a wide page.
-            arrivedBackward = false
-            fillSlot(current, splitPlanner.landing(splitPages, index))
+            arrivedBackward = resumeSecondAt == index
+            resumeSecondAt = -1
+            if (arrivedBackward && splitPlanner.shouldSplit(splitPages, index)) {
+                fillSlot(current, index, GalleryView.HALF_SECOND)
+            } else {
+                fillSlot(current, splitPlanner.landing(splitPages, index))
+            }
         }
         val segment = currentSegment
         val before = splitPlanner.before(splitPages, segment)

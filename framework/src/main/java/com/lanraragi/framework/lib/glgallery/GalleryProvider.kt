@@ -26,6 +26,7 @@ import com.lanraragi.framework.lib.glview.image.ImageTexture
 import com.lanraragi.framework.lib.glview.image.ImageWrapper
 import com.lanraragi.framework.lib.glview.view.GLRoot
 import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.framework.lib.image.ReaderSampling
 import com.lanraragi.framework.util.MemoryTrim
 import com.lanraragi.framework.util.MemoryTrimmable
 import com.lanraragi.framework.util.OSUtils
@@ -170,6 +171,20 @@ abstract class GalleryProvider protected constructor(
     fun onPageFitChanged() {
         OSUtils.checkMainLoop()
         synchronized(aspectsLock) {
+            imageCache.clearPages()
+        }
+    }
+
+    @Volatile
+    var sampling: ReaderSampling? = null
+        private set
+
+    @UiThread
+    fun configureSampling(value: ReaderSampling) {
+        OSUtils.checkMainLoop()
+        synchronized(aspectsLock) {
+            if (sampling == value) return
+            sampling = value
             imageCache.clearPages()
         }
     }
@@ -588,7 +603,7 @@ abstract class GalleryProvider protected constructor(
      */
     private fun notifyPageSizesChanged() {
         // Only the split pager reacts. Sizes are still recorded for a later switch.
-        if (!Image.splitWideSource()) return
+        if (!(sampling?.splitWide ?: Image.splitWideSource())) return
         val listener = this.listener ?: return
         val glRoot = this.glRoot ?: return
         if (stopped || !sizesNotifyPending.compareAndSet(false, true)) return
@@ -617,7 +632,9 @@ abstract class GalleryProvider protected constructor(
         val imageWrapper = synchronized(aspectsLock) {
             if (generation != pageGeneration) return false
             val fit = image.readerFit
-            if (fit != null && (fit != Image.pageFitSource() || image.readerSplitWide != Image.splitWideSource())) {
+            val activeFit = sampling?.fit ?: Image.pageFitSource()
+            val activeSplit = sampling?.splitWide ?: Image.splitWideSource()
+            if (fit != null && (fit != activeFit || image.readerSplitWide != activeSplit)) {
                 return false
             }
             sizeChanged = recordPageSizeLocked(
@@ -690,7 +707,7 @@ abstract class GalleryProvider protected constructor(
         task.setData(type, index, percent, image, error)
         // A separate size task can take the uploader's last idle slot before a
         // pending frame. Recheck split slots in the same callback as the image.
-        if (sizeChanged && Image.splitWideSource() &&
+        if (sizeChanged && (sampling?.splitWide ?: Image.splitWideSource()) &&
             sizesNotifyPending.compareAndSet(false, true)
         ) {
             task.pendingSizes = sizesNotifyPending

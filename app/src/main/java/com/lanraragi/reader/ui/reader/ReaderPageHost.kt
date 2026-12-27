@@ -15,6 +15,7 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.diagnostics.DiagLog
 import com.lanraragi.reader.reading.GalleryProvider2
 import com.lanraragi.reader.reading.SpreadPairingStore
+import com.lanraragi.reader.reading.ReaderLayout
 import com.lanraragi.reader.settings.ReadingSettings
 
 /**
@@ -60,6 +61,7 @@ class ReaderPageHost(private val activity: Activity) {
         provider: GalleryProvider2,
         listener: GalleryView.Listener,
         startPage: Int,
+        layout: ReaderLayout,
         onGenericMotion: View.OnGenericMotionListener,
         onDataChanged: () -> Unit,
     ): GalleryView {
@@ -67,19 +69,19 @@ class ReaderPageHost(private val activity: Activity) {
         this.glRootView = glRootView
         val adapter = PageAdapter(glRootView, provider, onDataChanged)
         this.adapter = adapter
-        pageFit = ReadingSettings.getPageFit()
-        splitWide = ReadingSettings.isSplitWideEffective()
+        pageFit = layout.sampling.fit
+        splitWide = layout.sampling.splitWide
         AnimatorDurationScale.refresh(activity)
-        val galleryView = ReaderGalleryViews.build(activity, adapter, listener, startPage)
+        val galleryView = ReaderGalleryViews.build(activity, adapter, listener, startPage, layout)
         this.galleryView = galleryView
         glRootView.setContentPane(galleryView)
         glRootView.setOnGenericMotionListener(onGenericMotion)
         provider.galleryView = galleryView
         provider.setListener(adapter)
         provider.setGLRoot(glRootView)
-        galleryView.setSpreadMode(ReadingSettings.getSpreadReading())
-        galleryView.setSplitMode(splitMode())
-        firstPageAlone = ReadingSettings.getSpreadFirstPageAlone()
+        galleryView.setSpreadMode(layout.spread)
+        galleryView.setSplitMode(splitMode(layout))
+        firstPageAlone = layout.firstAlone
         pairingStore = SpreadPairingStore.of(activity)
         val key = pairingKey
         shifted = key != null && pairingStore.isShifted(key.first, key.second)
@@ -89,24 +91,24 @@ class ReaderPageHost(private val activity: Activity) {
     }
 
     /** Wide pages read as halves in portrait while the setting is on (the pager decides when). */
-    private fun splitMode(): Int =
-        if (ReadingSettings.getSplitWidePages()) GalleryView.SPLIT_PORTRAIT else GalleryView.SPLIT_OFF
+    private fun splitMode(layout: ReaderLayout): Int =
+        if (layout.split) GalleryView.SPLIT_PORTRAIT else GalleryView.SPLIT_OFF
 
     /** The page-view side of a settings-dialog change. */
     fun applySettings(
         provider: GalleryProvider2?,
-        layoutMode: Int, scaleMode: Int, startPosition: Int, showPageInterval: Boolean,
+        layout: ReaderLayout, showPageInterval: Boolean,
     ) {
         val gv = galleryView ?: return
-        val pageFit = PageFit.of(layoutMode, scaleMode)
+        val pageFit = layout.sampling.fit
         // Splitting changes the fit a wide page is sampled for (FW-1), and
         // leaving the long strip can flip it with the same fit.
-        val splitWide = ReadingSettings.isSplitWideEffective()
+        val splitWide = layout.sampling.splitWide
         // Straightening changes which pages are sampled turned: the provider
         // drops its cached pages itself, the ones on screen reload below.
-        val straighten = ReadingSettings.getStraightenSideways()
+        val straighten = layout.turnSideways
         val straightenChanged = provider != null && provider.straightenSideways != straighten
-        if (straightenChanged) provider?.setStraightenSideways(straighten)
+        if (straightenChanged) provider.setStraightenSideways(straighten)
         val fitChanged = pageFit != this.pageFit || splitWide != this.splitWide
         if (fitChanged) {
             // Decoded pages are sampled for the old fit (a FIT-sampled wide
@@ -116,18 +118,18 @@ class ReaderPageHost(private val activity: Activity) {
             // reloaded below, once the new modes are posted.
             this.pageFit = pageFit
             this.splitWide = splitWide
-            provider?.onPageFitChanged()
+            provider?.configureSampling(layout.sampling)
         }
-        gv.layoutMode = layoutMode
-        gv.setSpreadMode(ReadingSettings.getSpreadReading())
-        gv.setSplitMode(splitMode())
-        val alone = ReadingSettings.getSpreadFirstPageAlone()
+        gv.layoutMode = layout.direction
+        gv.setSpreadMode(layout.spread)
+        gv.setSplitMode(splitMode(layout))
+        val alone = layout.firstAlone
         if (alone != firstPageAlone) {
             firstPageAlone = alone
             repair(gv)
         }
-        gv.setScaleMode(scaleMode)
-        gv.setStartPosition(startPosition)
+        gv.setScaleMode(layout.scale)
+        gv.setStartPosition(layout.start)
         if (fitChanged || straightenChanged) {
             gv.reloadPages()
         }
@@ -176,6 +178,7 @@ class ReaderPageHost(private val activity: Activity) {
      */
     fun saveScrollFraction(provider: GalleryProvider2?) {
         val gv = galleryView
+        if (gv?.restoringPosition == true) return
         if (provider != null && gv != null && gv.layoutMode == GalleryView.LAYOUT_TOP_TO_BOTTOM) {
             val position = gv.currentScrollPosition
             provider.putScrollFraction(position.page, position.fraction)
@@ -197,7 +200,7 @@ class ReaderPageHost(private val activity: Activity) {
     /** Shows [page0], at [fraction] of its height when that is past its top (vertical mode). */
     fun showPage(page0: Int, fraction: Float) {
         val gv = galleryView ?: return
-        if (fraction > 0f) gv.setCurrentPageScrollFraction(page0, fraction) else gv.setCurrentPage(page0)
+        gv.returnToPage(page0, fraction)
     }
 
     fun onPause() {

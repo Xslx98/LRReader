@@ -5,6 +5,7 @@ import android.os.Build
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.framework.lib.image.DecodeResult
 import com.lanraragi.framework.lib.image.Image
+import com.lanraragi.framework.lib.image.ReaderSampling
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.client.api.LRRArchiveApi
 import com.lanraragi.reader.client.api.LrrFileListCache
@@ -63,6 +64,7 @@ internal interface TankMemberSource {
         page0: Int,
         onPercent: ((Float) -> Unit)? = null,
         sideways: (Int, Int) -> Boolean = Image.NEVER_SIDEWAYS,
+        sampling: ReaderSampling? = null,
     ): Image?
 
     /** Download-only warm of [page0] (no decode). Best-effort; never throws. */
@@ -151,6 +153,7 @@ internal class LrrTankMemberSource(
         page0: Int,
         onPercent: ((Float) -> Unit)?,
         sideways: (Int, Int) -> Boolean,
+        sampling: ReaderSampling?,
     ): Image? {
         // One file for this attempt (see PageLoadLoop): fetch and decode agree on it.
         val file = cacheFile(page0)
@@ -159,7 +162,7 @@ internal class LrrTankMemberSource(
             throw IOException("Cached page $page0 missing or too small for $arcid")
         }
         val decoded = withContext(ServiceRegistry.coroutineModule.decoderDispatcher) {
-            FileInputStream(file).use { fis -> Image.decodeResult(fis, false, sideways) }
+            FileInputStream(file).use { fis -> Image.decodeResult(fis, false, sampling, sideways) }
         }
         if (decoded is DecodeResult.Ok) return decoded.value
         // Audit 2026-10-06d PERF-01: only damaged bytes in the reader cache
@@ -171,7 +174,7 @@ internal class LrrTankMemberSource(
         // P4-d). The hand-over happens once per page, so this recurses once.
         val failure = PageFailure.ofDecode(decoded, ImageMagic.detect(file), Build.VERSION.SDK_INT)
         if (failure is PageFailure.Corrupt) {
-            if (store?.handOverDamagedPage(page0, file) == true) return obtainImage(page0, onPercent, sideways)
+            if (store?.handOverDamagedPage(page0, file) == true) return obtainImage(page0, onPercent, sideways, sampling)
             if (file.parentFile != store?.downloadDir) file.delete()
         }
         throw PageDecodeException(failure)

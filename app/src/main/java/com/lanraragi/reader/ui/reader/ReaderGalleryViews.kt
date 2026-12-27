@@ -6,6 +6,7 @@ import com.lanraragi.framework.util.attrColor
 import com.lanraragi.framework.lib.glgallery.GalleryView
 import com.lanraragi.framework.util.attrColor
 import com.lanraragi.reader.R
+import com.lanraragi.reader.reading.ReaderLayout
 import com.lanraragi.reader.settings.ReadingSettings
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLContext
@@ -44,13 +45,14 @@ object ReaderGalleryViews {
         adapter: GalleryView.Adapter,
         listener: GalleryView.Listener,
         startPage: Int,
+        layout: ReaderLayout,
     ): GalleryView {
         val resources = context.resources
         return GalleryView.Builder(context, adapter)
             .setListener(listener)
-            .setLayoutMode(ReadingSettings.getReadingDirection())
-            .setScaleMode(ReadingSettings.getPageScaling())
-            .setStartPosition(ReadingSettings.getStartPosition())
+            .setLayoutMode(layout.direction)
+            .setScaleMode(layout.scale)
+            .setStartPosition(layout.start)
             .setStartPage(startPage)
             .setBackgroundColor(context.attrColor(android.R.attr.colorBackground))
             .setEdgeColor(

@@ -108,12 +108,17 @@
 # 3960028 -> 4019404 and refs 26627 -> 26899 after trimming the checkpoint
 # serializer (-1284 B, -7 refs). Raise only exhausted metrics by 36 KiB and
 # 56 refs. APK 5496029, download 2642538, res 1352015 and lib 6296 fit.
+# 2026-12-27 (2.11 R3, owner-approved measured increments). Local arm64
+# vs R2: per-book layout and restore guards after trimming unused Room
+# entity methods (-480 B dex, -3 refs). Download 2642558 -> 2652998,
+# dex 4019440 -> 4041004, refs 26900 -> 26976. Add only 10 KiB download,
+# 20 KiB dex and 72 refs. APK 5514701, res 1354286 and lib 6296 still fit.
 tolerance.percent 1.5
 apk.file        5443304
-apk.download    2605152
-dex             3962400
+apk.download    2615392
+dex             3982880
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   26512
+dex.method_refs   26584

@@ -1027,4 +1027,9 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="inspect_repaired">Reparatur abgeschlossen</string>
     <string name="inspect_repair_failed">Reparatur unvollständig. Quelle und Speicher prüfen.</string>
     <string name="inspect_passed">Seiten ohne Befund</string>
+    <string name="book_layout">Dieses Buch</string>
+    <string name="book_defaults">Globale Einstellungen</string>
+    <string name="book_inherited">Standard</string>
+    <string name="book_reset">Alle zurücksetzen</string>
+    <string name="book_layout_failed">Bucheinstellungen konnten nicht gespeichert werden</string>
 </resources>

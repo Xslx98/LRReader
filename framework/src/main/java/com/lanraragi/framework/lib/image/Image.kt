@@ -700,9 +700,16 @@ class Image @Suppress("LongParameterList") private constructor(
             stream: FileInputStream,
             hardware: Boolean = true,
             sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
+        ): Image? = decode(stream, hardware, null, sideways)
+
+        fun decode(
+            stream: FileInputStream,
+            hardware: Boolean,
+            sampling: ReaderSampling?,
+            sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
         ): Image? {
-            val fit = pageFitSource()
-            val split = splitWideSource()
+            val fit = sampling?.fit ?: pageFitSource()
+            val split = sampling?.splitWide ?: splitWideSource()
             return traceSection(TraceSections.READER_DECODE) {
                 retryOnOutOfMemory(rewind = { stream.channel.position(0) }) { multiplier ->
                     Image(
@@ -759,10 +766,17 @@ class Image @Suppress("LongParameterList") private constructor(
             stream: FileInputStream,
             hardware: Boolean = true,
             sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
+        ): DecodeResult<Image> = decodeResult(stream, hardware, null, sideways)
+
+        fun decodeResult(
+            stream: FileInputStream,
+            hardware: Boolean,
+            sampling: ReaderSampling?,
+            sideways: (Int, Int) -> Boolean = NEVER_SIDEWAYS,
         ): DecodeResult<Image> {
             // Sampled by the reader's scale mode, read once, like [decode].
-            val fit = pageFitSource()
-            val split = splitWideSource()
+            val fit = sampling?.fit ?: pageFitSource()
+            val split = sampling?.splitWide ?: splitWideSource()
             return traceSection(TraceSections.READER_DECODE) {
                 decodeWithOomRetry(rewind = { stream.channel.position(0) }) { multiplier ->
                     Image(

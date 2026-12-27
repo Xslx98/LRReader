@@ -67,7 +67,8 @@ class RoomMigrationTest {
             "ARCHIVE_LOCAL_STATE",
             "SEARCH_HISTORY", "DAILY_READING_AGGREGATE",
             // v30: tank downloads grouping (Track 2)
-            "TANK_DOWNLOAD_GROUP"
+            "TANK_DOWNLOAD_GROUP",
+            "BOOK_PREFERENCE"
         )
         assertEquals(expectedTables, tables)
     }

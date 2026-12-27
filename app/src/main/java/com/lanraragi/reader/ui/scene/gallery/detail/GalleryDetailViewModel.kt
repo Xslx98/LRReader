@@ -483,7 +483,7 @@ class GalleryDetailViewModel(
                     )
                 }
                 val storage = com.lanraragi.reader.storage.StorageFile(dir)
-                ReaderPageCache.joinOwned(ReaderPageCache.warmDir(context, arcId, storage, startPage))
+                ReaderPageCache.joinOwned(ReaderPageCache.warmDir(context, arcId, storage, startPage, archive.serverProfileId))
                 return@launch
             }
             val serverUrl = try {
@@ -500,7 +500,7 @@ class GalleryDetailViewModel(
                     "[WARM] detailVM LRR trigger arcid=$arcId page=$startPage"
                 )
             }
-            ReaderPageCache.joinOwned(ReaderPageCache.preloadForDetail(context, arcId, serverUrl, startPage))
+            ReaderPageCache.joinOwned(ReaderPageCache.preloadForDetail(context, arcId, serverUrl, startPage, archive.serverProfileId))
         }
     }
 

@@ -76,6 +76,7 @@ API 密钥是 App 访问服务器的凭证，在 LANraragi 网页端设置：
 
 ### 阅读
 
+- 阅读设置默认只修改当前档案或整本合订本。各项可单独跟随全局设置，也可固定当前值。点「全局设置」修改默认值。
 - **流畅的阅读器**：GL 渲染、按需解码、智能预加载。
 - **双页阅读**：左右翻页模式下两页并排显示，可在「双页阅读」设置中选择关闭、仅横屏或始终（默认关闭）。从右往左阅读时第一页在右侧，跨页大图独占一屏，两页同步缩放和拖动，首页也可以单独显示。若配对错位，点顶栏的「配对错开一页」即可修正；App 按档案记住这一设置（合订本整本记一次），下次打开保持同样的配对。
 - **竖屏切分宽页**：打开「竖屏时切分宽页」后（默认关闭），左右翻页模式下竖屏阅读时，一张横向的双页扫描图会切成左右两半分别满屏显示，按阅读方向先看右半（从右往左）或左半，再翻到另一半；顶栏页码显示为「第 105 / 200 页 · 1/2」。长按页面可选「显示整页」或「切分此页」，这个选择随档案保存；横屏、条漫模式和双页阅读显示时整页显示。
@@ -171,7 +172,7 @@ Debug APK 生成在 `app/build/outputs/apk/appRelease/debug/`。构建签名的 
 | **语言** | Kotlin（全部应用代码，包括阅读器的 GL 渲染框架） |
 | **网络** | OkHttp 4.12 + Kotlin 协程 |
 | **序列化** | kotlinx-serialization（所有 JSON） |
-| **数据库** | Room 2.8 + KSP（schema v35，多服务器状态使用复合主键） |
+| **数据库** | Room 2.8 + KSP（schema v36，多服务器状态使用复合主键） |
 | **图片加载** | 封面和缩略图用 Coil 3；阅读器页面用 Android ImageDecoder 按目标尺寸采样解码，辅以轻量 JNI 辅助库 |
 | **安全** | Android Keystore + AES-GCM（API 密钥、图案锁） |
 | **构建** | Gradle + R8 |
@@ -186,7 +187,7 @@ LRReader/
 │   ├── java/com/lanraragi/reader/      # 业务代码（Kotlin）
 │   │   ├── client/api/                 # LANraragi REST 客户端（LRRArchiveApi、LRRTankoubonApi……）
 │   │   ├── server/                     # 服务器配置、连接选择、认证与明文拦截
-│   │   ├── dao/                        # Room 数据库（AppDatabase.kt，schema v35）
+│   │   ├── dao/                        # Room 数据库（AppDatabase.kt，schema v36）
 │   │   ├── domain/                     # 领域模型（Archive……）
 │   │   ├── download/                   # 下载子系统（DownloadManager 门面、worker）
 │   │   ├── reading/                    # 阅读器数据源（在线流式 / 本地目录 / 混合 / 合订本）

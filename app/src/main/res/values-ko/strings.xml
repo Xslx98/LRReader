@@ -1069,4 +1069,9 @@
     <string name="inspect_repaired">복구 완료</string>
     <string name="inspect_repair_failed">복구 미완료. 출처와 저장 공간을 확인하세요.</string>
     <string name="inspect_passed">검사를 통과한 페이지</string>
+    <string name="book_layout">이 책</string>
+    <string name="book_defaults">전체 설정</string>
+    <string name="book_inherited">기본값</string>
+    <string name="book_reset">모두 재설정</string>
+    <string name="book_layout_failed">책 설정을 저장하지 못했습니다</string>
 </resources>

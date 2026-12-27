@@ -56,6 +56,27 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
     }
 
     @Test
+    fun `a restore after a real jump cannot inherit its progress permission`() {
+        attachedAtStart()
+        view.jumpToPage(TARGET, 3)
+        view.render(canvas)
+        assertEquals(false, view.restoringPosition)
+        view.setCurrentPage(START)
+        view.render(canvas)
+        assertEquals(true, view.restoringPosition)
+        view.jumpToPage(TARGET, 4)
+        view.render(canvas)
+        view.layoutMode = if (layoutMode == GalleryView.LAYOUT_LEFT_TO_RIGHT) {
+            GalleryView.LAYOUT_RIGHT_TO_LEFT
+        } else GalleryView.LAYOUT_LEFT_TO_RIGHT
+        view.render(canvas)
+        assertEquals(true, view.restoringPosition)
+        view.jumpToPage(START, 5)
+        view.render(canvas)
+        assertEquals(false, view.restoringPosition)
+    }
+
+    @Test
     fun `a jump to the page on screen still reports its landing`() {
         attachedAtStart()
 

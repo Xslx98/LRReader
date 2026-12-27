@@ -147,7 +147,7 @@ object GalleryOpenHelper {
                         archive.serverProfileId,
                     )
                 }
-                ReaderPageCache.warmDir(context, archive.arcid, storage, warmPage)
+                ReaderPageCache.warmDir(context, archive.arcid, storage, warmPage, archive.serverProfileId)
             }
         } else {
             // No local files, or an incomplete local copy with network up —
@@ -201,7 +201,7 @@ object GalleryOpenHelper {
                     )
                 }
                 if (BuildConfig.DEBUG) Log.i(TAG, "[WARM] openHelper LRR trigger arcid=${archive.arcid} page=$warmupPage")
-                ReaderPageCache.preloadForDetail(context, archive.arcid, serverUrl, warmupPage)
+                ReaderPageCache.preloadForDetail(context, archive.arcid, serverUrl, warmupPage, archive.serverProfileId)
             }
         }
 

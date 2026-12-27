@@ -1062,4 +1062,9 @@
     <string name="inspect_repaired">ซ่อมแซมเสร็จแล้ว</string>
     <string name="inspect_repair_failed">ซ่อมแซมไม่เสร็จ โปรดตรวจสอบแหล่งที่มาและพื้นที่ว่าง</string>
     <string name="inspect_passed">หน้าที่ผ่านการตรวจสอบ</string>
+    <string name="book_layout">หนังสือเล่มนี้</string>
+    <string name="book_defaults">การตั้งค่าส่วนกลาง</string>
+    <string name="book_inherited">ค่าเริ่มต้น</string>
+    <string name="book_reset">รีเซ็ตทั้งหมด</string>
+    <string name="book_layout_failed">บันทึกการตั้งค่าหนังสือไม่ได้</string>
 </resources>

@@ -164,6 +164,17 @@ class SplitPagerTest(private val layoutMode: Int) {
     private fun currentView(page: Int): GalleryPageView = view.findPageByIndex(page, 0)!!
 
     @Test
+    fun `resampling keeps the visible half`() {
+        keyNext()
+        keyNext()
+        assertEquals("3.2", shown())
+        render { view.reloadPages() }
+        assertEquals("3.2", shown())
+        keyPrevious()
+        assertEquals("3.1", shown())
+    }
+
+    @Test
     fun `keys and tap zones walk a wide page half by half`() {
         assertEquals("2", shown())
         keyNext()

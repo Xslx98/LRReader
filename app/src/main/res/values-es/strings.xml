@@ -1121,4 +1121,9 @@ Esta acción no se puede deshacer.</string>
     <string name="inspect_repaired">Reparación terminada</string>
     <string name="inspect_repair_failed">Reparación incompleta. Verifica el origen y el espacio libre.</string>
     <string name="inspect_passed">Páginas correctas</string>
+    <string name="book_layout">Este libro</string>
+    <string name="book_defaults">Ajustes globales</string>
+    <string name="book_inherited">General</string>
+    <string name="book_reset">Restablecer todo</string>
+    <string name="book_layout_failed">No se pudieron guardar los ajustes del libro</string>
 </resources>

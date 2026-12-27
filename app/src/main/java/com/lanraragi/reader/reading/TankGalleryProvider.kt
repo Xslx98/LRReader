@@ -371,7 +371,7 @@ class TankGalleryProvider(
         generation: Int,
         retried: Boolean = false,
     ): Boolean {
-        val image = source.obtainImage(local0, { pct -> notifyPagePercent(global0, pct) }, sidewaysPredicate(global0))
+        val image = source.obtainImage(local0, { pct -> notifyPagePercent(global0, pct) }, sidewaysPredicate(global0), sampling)
         if (isStopped) {
             image?.recycle()
             return true
