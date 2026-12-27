@@ -1,0 +1,12 @@
+New:
+
+- Resume unfinished books on My shelf. Organize reading queues separately for each server.
+- Customize reading settings per book.
+- Edit tags in batches, save searches as dynamic categories and check tankoubons for missing chapters.
+- Check downloads and repair damaged pages.
+
+Improved:
+
+- Tag suggestions are faster. Page previews reuse local files and a disk cache. Finished downloads remember their size.
+
+New backups require 2.11 or later. Older backups still import.

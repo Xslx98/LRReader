@@ -7,6 +7,21 @@ This file is generated from `fastlane/metadata/android/en-US/changelogs/` by
 `scripts/changelog.py`; edit those files, not this one. Releases before 1.12.1
 have no entry.
 
+## 2.11.0
+
+New:
+
+- Resume unfinished books on My shelf. Organize reading queues separately for each server.
+- Customize reading settings per book.
+- Edit tags in batches, save searches as dynamic categories and check tankoubons for missing chapters.
+- Check downloads and repair damaged pages.
+
+Improved:
+
+- Tag suggestions are faster. Page previews reuse local files and a disk cache. Finished downloads remember their size.
+
+New backups require 2.11 or later. Older backups still import.
+
 ## 2.10.0
 
 New:
