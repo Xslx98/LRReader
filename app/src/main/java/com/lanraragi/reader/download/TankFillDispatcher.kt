@@ -14,6 +14,7 @@ import android.content.res.Resources
 import com.lanraragi.reader.R
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.dao.DownloadState
+import com.lanraragi.reader.dao.DownloadInfo
 
 /**
  * "Fill the tank" — the ONE download path for a whole tankoubon, shared by
@@ -38,11 +39,18 @@ object TankFillDispatcher {
         val queued: Int get() = toAdd.size + toRestart.size
     }
 
-    internal fun planFor(members: List<Archive>, profile: Long, manager: DownloadManager): Plan {
+    internal suspend fun planFor(members: List<Archive>, profile: Long, manager: DownloadManager): Plan {
+        val verified = mutableMapOf<String, DownloadInfo>()
+        for (archive in members) {
+            val row = manager.getDownloadInfo(archive.arcid) ?: continue
+            if (row.serverProfileId != profile && row.state == DownloadState.FINISH &&
+                LocalArchiveVerifier.canShare(row.arcid, row.serverProfileId, archive.pagecount)
+            ) verified[row.arcid] = row
+        }
         val allowed = members.filter { archive ->
             val row = manager.getDownloadInfo(archive.arcid)
             row == null || row.serverProfileId == profile ||
-                manager.tankGroupFor(archive.arcid, profile)?.member(row) != null
+                (verified[archive.arcid] === row && row.state == DownloadState.FINISH)
         }
         val split = plan(allowed, manager::getDownloadState)
         return Plan(split.toAdd, split.toRestart, split.alreadyLocal, members.size - allowed.size)
@@ -67,6 +75,7 @@ object TankFillDispatcher {
         profileId: Long,
         memberIdsInOrder: List<String>,
     ) {
+        if (plan.queued == 0 && plan.alreadyLocal == 0) return
         val restarts = plan.toRestart.filter { downloadManager.getDownloadInfo(it)?.serverProfileId == profileId }
         if (restarts.isNotEmpty()) {
             context.startService(DownloadRequests.restartIntent(context, restarts))
@@ -103,8 +112,14 @@ object TankFillDispatcher {
     }
 
     /** User feedback line, mirroring the batch-download wording. */
-    fun feedback(resources: Resources, plan: Plan): String = when {
-        plan.blocked > 0 -> resources.getString(R.string.tank_download_group_failed)
+    fun feedback(resources: Resources, plan: Plan): String {
+        val blocked = plan.blocked
+        if (blocked == 0) return summary(resources, plan)
+        val skipped = resources.getQuantityString(R.plurals.tank_fill_unreachable, blocked, blocked)
+        return if (plan.queued == 0 && plan.alreadyLocal == 0) skipped else summary(resources, plan) + "\n" + skipped
+    }
+
+    private fun summary(resources: Resources, plan: Plan): String = when {
         plan.queued == 0 && plan.alreadyLocal > 0 ->
             resources.getQuantityString(R.plurals.batch_download_all_local, plan.alreadyLocal, plan.alreadyLocal)
         plan.alreadyLocal == 0 ->

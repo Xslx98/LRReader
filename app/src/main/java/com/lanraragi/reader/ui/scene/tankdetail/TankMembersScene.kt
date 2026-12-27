@@ -1,5 +1,9 @@
 package com.lanraragi.reader.ui.scene.tankdetail
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import com.lanraragi.reader.util.suspendRunCatching
+
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -544,13 +548,20 @@ class TankMembersScene : BaseScene() {
         }
         requestNotificationPermissionForDownloads()
         val dm = ServiceRegistry.dataModule.downloadManager
-        val plan = TankFillDispatcher.planFor(members, viewModel.profileId, dm)
-        TankFillDispatcher.dispatch(
-            ctx, dm, plan,
-            viewModel.tankId, viewModel.tankName.value, viewModel.profileId,
-            members.map { it.arcid },
-        )
-        Toast.makeText(ctx, TankFillDispatcher.feedback(resources, plan), Toast.LENGTH_SHORT).show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            suspendRunCatching {
+                val plan = TankFillDispatcher.planFor(members, viewModel.profileId, dm)
+                TankFillDispatcher.dispatch(
+                    ctx, dm, plan,
+                    viewModel.tankId, viewModel.tankName.value, viewModel.profileId,
+                    members.map { it.arcid },
+                )
+                Toast.makeText(ctx, TankFillDispatcher.feedback(resources, plan), Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                android.util.Log.e("TankFill", "Cannot start tank download", it)
+                Toast.makeText(ctx, R.string.tank_download_group_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun showDeleteDialog() {

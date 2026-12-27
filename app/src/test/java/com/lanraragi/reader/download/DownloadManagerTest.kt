@@ -1256,6 +1256,49 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun aForeignClaimCanReuseValidatedFilesBeforeFirstTagAndAfterCompletion() {
+        val root = tmp.newFolder("share").toURI().toString()
+        val row = finishedRow("book", 100L).apply { downloadRootUri = root }
+        fixture.seedRows(row)
+        val dir = runBlocking { DownloadDirs.allocateGalleryDownloadDir("book", "Book", root) }!!
+        dir.file.resolve("00000001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+        assertTrue(DownloadDirMarker.write(dir, DownloadDirMarker.of(row, 1)))
+        val plan = runBlocking { TankFillDispatcher.planFor(listOf(row.toArchive()), 2, manager) }
+        assertEquals(1, plan.alreadyLocal)
+        assertEquals(0, plan.queued)
+        row.state = DownloadState.NONE
+        runBlocking {
+            fixture.dbRepo.putDownloadInfo(row)
+            fixture.dbRepo.putTankGroup("TANK_2", 2, "Foreign", listOf(row.arcid))
+        }
+        awaitUntil { manager.tankGroupFor(row.arcid, 2) != null }
+        row.state = DownloadState.FINISH
+        runBlocking { fixture.dbRepo.putDownloadInfo(row) }
+        awaitUntil { manager.tankGroupFor(row.arcid, 2)?.member(row) != null }
+    }
+
+    @Test
+    fun aForeignClaimCannotCreateAnEmptyGroupOrWriteThroughLegacyProfile() {
+        val root = tmp.newFolder("legacy").toURI().toString()
+        val row = finishedRow("pending", 100L).apply { downloadRootUri = root; state = DownloadState.NONE }
+        fixture.seedRows(row)
+        val dir = runBlocking { DownloadDirs.allocateGalleryDownloadDir(row.arcid, "Book", root) }!!
+        dir.file.resolve("00000001.jpg").writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(2048))
+        val archive = row.toArchive().copy(serverProfileId = 0L)
+        val resolver = com.lanraragi.reader.reading.DownloadDirResolver
+        runBlocking {
+            assertNull(resolver.localDownloadDir(context, archive))
+            assertNull(resolver.pendingDownloadDir(archive))
+        }
+        val plan = runBlocking { TankFillDispatcher.planFor(listOf(archive), 2, manager) }
+        TankFillDispatcher.dispatch(context, manager, plan, "TANK_2", "Blocked", 2, listOf(row.arcid))
+        runBlocking {
+            manager.repo.awaitDbWrites()
+            assertNull(fixture.dbRepo.getTankGroup("TANK_2", 2))
+        }
+    }
+
+    @Test
     fun aForeignClaimNeverRoutesAnActiveRowToTheOtherServersNotification() {
         fixture.seedRows(finishedRow("shared", 100L).apply { label = "Comics" })
         val repo = ServiceRegistry.dataModule.downloadDbRepository
@@ -1270,7 +1313,7 @@ class DownloadManagerTest {
         assertNull(foreign.member(manager.getDownloadInfo("shared")))
         val row = requireNotNull(manager.getDownloadInfo("shared"))
         row.state = DownloadState.NONE
-        val plan = TankFillDispatcher.planFor(listOf(row.toArchive()), 2, manager)
+        val plan = runBlocking { TankFillDispatcher.planFor(listOf(row.toArchive()), 2, manager) }
         assertEquals(0, plan.queued)
         assertEquals(0, plan.alreadyLocal)
         assertEquals(1, plan.blocked)

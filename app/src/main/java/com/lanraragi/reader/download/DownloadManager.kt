@@ -16,6 +16,8 @@
 
 package com.lanraragi.reader.download
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import android.content.Context
 import android.os.Looper
 import android.util.Log
@@ -77,8 +79,11 @@ class DownloadManager(
         }
         scope.launch {
             try {
-                ServiceRegistry.dataModule.downloadDbRepository.observeTankGroups().collect { groups ->
-                    val db = ServiceRegistry.dataModule.downloadDbRepository
+                val db = ServiceRegistry.dataModule.downloadDbRepository
+                kotlinx.coroutines.flow.combine(db.observeTankGroups(), db.observeDownloadStates()) { groups, states ->
+                    val members = groups.flatMap { com.lanraragi.reader.dao.TankGroupReconciler.decode(it.memberIdsJson) }
+                    groups to members.filter { states[it] == DownloadState.FINISH }
+                }.distinctUntilChanged().collect { (groups, _) ->
                     val shared = TankGroupIndex.verifiedSharedOwners(groups, db)
                     tankIndex = groups.groupBy { it.serverProfileId }.mapValues { TankGroupIndex.build(it.value, shared) }
                 }

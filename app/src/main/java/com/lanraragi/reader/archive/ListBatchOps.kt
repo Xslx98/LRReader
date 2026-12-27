@@ -59,6 +59,7 @@ object ListBatchOps {
                     TankFillDispatcher.dispatch(
                         context, downloadManager, plan, m.tankId, m.name, archive.serverProfileId, m.memberIdsInOrder,
                     )
+                    if (plan.blocked > 0) throw IOException(TankFillDispatcher.feedback(context.resources, plan))
                 }
             }
             BatchOp.SortTanks ->
