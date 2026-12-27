@@ -46,7 +46,7 @@ class ReadingHistoryRecorder(
                 val item = if (total > 0 && total != book.pagecount) book.copy(pagecount = total) else book
                 val anchor = if (fraction == null) item.pagecount - 1 else page
                 ServiceRegistry.dataModule.historyRepository.shelf.move(item, anchor, at, fraction?.coerceIn(0f, 1f))
-            }.onFailure { Log.w(TAG, "Failed to save reading position", it) }
+            }.onFailure { if (com.lanraragi.reader.BuildConfig.DEBUG) Log.w(TAG, "Failed to save reading position", it) }
         }
     }
 

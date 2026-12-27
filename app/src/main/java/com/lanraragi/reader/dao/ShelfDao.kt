@@ -18,7 +18,8 @@ class ShelfBook(
     val profile: Long, val book: String, val snapshot: String,
     val page: Int, val fraction: Float?, val activity: Long,
 ) {
-    val archive get() = requireNotNull(HistoryRepository.decodeOrNull(snapshot))
+    @delegate:androidx.room.Ignore
+    val archive by lazy { requireNotNull(HistoryRepository.decodeOrNull(snapshot)) }
     // A non-null anchor on the final page means its lower portion or other half remains unread.
     val finished get() = fraction == null && page >= 0 && page + 1 >= archive.pagecount
 }

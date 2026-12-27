@@ -33,6 +33,24 @@ class ShelfStoreTest {
     fun close() = db.close()
 
     @Test
+    fun resumeStartsAtLatestUnfinishedAndReplayAlwaysUsesFirst() = runTest {
+        val later = ShelfStore.LATER
+        val items = listOf(book("a"), book("b"), book("c"))
+        shelf.add(1, later, items)
+        shelf.move(items[1], 4, shelf.tick())
+        shelf.move(items[2], 9, shelf.tick())
+        val state = shelf.read(1)
+        val rows = state.rows(later, setOf("b", "c"))
+        assertEquals("b", rows.resume(false)?.book)
+        assertEquals("a", rows.resume(true)?.book)
+        assertEquals(2, rows.offline.size)
+        assertEquals(1, rows.done)
+        assertEquals(listOf("b"), state.rows(null, setOf("b")).filter("STORY", true).map { it.book })
+        assertTrue(rows.filter("missing", false).isEmpty())
+        assertFalse(shelf.add(1, later, listOf(book("d", 2))))
+    }
+
+    @Test
     fun lastPageStillInProgressUntilItsEndIsReached() = runTest {
         val item = book("a")
         shelf.move(item, 9, shelf.tick(), 0.25f)
@@ -130,4 +148,26 @@ class ShelfStoreTest {
         assertTrue(reopened.read(1).order(later).isEmpty())
     }
 
+
+    @Test
+    fun completionAndQueueCursorSurviveShelfDismissalAndLargeQueueReordering() = runTest {
+        val later = ShelfStore.LATER
+        val items = (0 until 60).map { book(it.toString()) } + book("TANK_1234567890")
+        shelf.add(1, later, items)
+        shelf.move(items[59], 9, shelf.tick())
+        val launch = QueueCursor(1, later, "58", replay = false)
+        assertEquals("TANK_1234567890", shelf.resolve(launch)?.next?.book)
+        val replay = QueueCursor(1, later, "58", replay = true)
+        assertEquals("59", shelf.resolve(replay)?.next?.book)
+        shelf.clear(1)
+        shelf.reorder(1, later, items.map { it.arcid }.reversed())
+        assertEquals("57", ShelfStore(db).resolve(replay)?.next?.book)
+        shelf.remove(1, later, setOf("58"))
+        assertNull(shelf.resolve(replay))
+        assertNull(shelf.resolve(QueueCursor(2, later, "58", false)))
+        assertNull(QueueCursor.read(launch.bundle(), 2L to "58"))
+        assertNull(QueueCursor.read(launch.bundle(), 1L to "59"))
+        assertEquals(launch.token, QueueCursor.read(launch.bundle(), 1L to "58")?.token)
+        assertNotEquals(launch.token, replay.token)
+    }
 }

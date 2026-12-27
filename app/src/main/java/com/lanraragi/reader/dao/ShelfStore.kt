@@ -40,6 +40,9 @@ internal class ShelfStore(private val db: AppDatabase) {
         }
     }
 
+    suspend fun resolve(cursor: QueueCursor, skip: Set<String> = emptySet()) =
+        db.withTransaction { snapshot(cursor.profile).step(cursor, skip) }
+
     suspend fun read(profile: Long) = db.withTransaction { snapshot(profile) }
 
     internal fun snapshot(profile: Long) =
