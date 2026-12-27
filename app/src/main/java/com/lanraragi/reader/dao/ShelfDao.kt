@@ -19,7 +19,8 @@ class ShelfBook(
     val page: Int, val fraction: Float?, val activity: Long,
 ) {
     val archive get() = requireNotNull(HistoryRepository.decodeOrNull(snapshot))
-    val finished get() = page >= 0 && page + 1 >= archive.pagecount
+    // A non-null anchor on the final page means its lower portion or other half remains unread.
+    val finished get() = fraction == null && page >= 0 && page + 1 >= archive.pagecount
 }
 
 /** Identifier only. The empty key clears a profile, and a reserved key marks completed seeding. */

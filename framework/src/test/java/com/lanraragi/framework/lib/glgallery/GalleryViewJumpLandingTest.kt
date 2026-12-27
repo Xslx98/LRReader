@@ -27,7 +27,9 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
     private class RecordingListener : RecordingGalleryListener() {
         val events = mutableListOf<String>()
         val moves = mutableListOf<Int>()
-        override fun onReadingMovement(index: Int, fraction: Float) {
+        val ends = mutableListOf<Boolean>()
+        override fun onReadingMovement(index: Int, fraction: Float, atEnd: Boolean) {
+            ends += atEnd
             moves += index
         }
         override fun onJumpLanded(first: Int, last: Int, token: Int) {
@@ -57,6 +59,24 @@ class GalleryViewJumpLandingTest(private val layoutMode: Int) {
         attach()
         assertEquals(listOf("index $START"), listener.events)
         listener.events.clear()
+    }
+
+    @Test
+    fun finalViewportCompletesEvenWhenItStartsBeforeTheLastPage() {
+        attach()
+        view.setSpreadMode(GalleryView.SPREAD_ALWAYS)
+        view.setSpreadPairing(false, false, GalleryView.PARITY_UNKNOWN)
+        view.render(canvas)
+        view.jumpToPage(SIZE - 1, 1)
+        view.render(canvas)
+        assertEquals(true, listener.ends.last())
+        view.jumpToPage(START, 2)
+        view.render(canvas)
+        assertEquals(false, listener.ends.last())
+        view.setScrollInterval(19)
+        view.setPagerInterval(19)
+        view.render(canvas)
+        assertEquals(true, view.restoringPosition)
     }
 
     @Test

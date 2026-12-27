@@ -14,7 +14,7 @@ import org.robolectric.Shadows.shadowOf
 class ShelfMovementTest {
     @Test
     fun flushOnlyRealMotionOnceAndRetainItsEventTime() {
-        val saves = mutableListOf<Triple<Int, Float, Long>>()
+        val saves = mutableListOf<Triple<Int, Float?, Long>>()
         var time = 10L
         val looper = Looper.getMainLooper()
         val movement = ShelfMovement(Handler(looper), { time }) { page, fraction, at ->
@@ -32,5 +32,8 @@ class ShelfMovementTest {
         movement.record(1, 0f)
         shadowOf(looper).idleFor(1, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals(Triple(1, 0f, 11L), saves.last())
+        movement.record(8, 0.8f, atEnd = true)
+        movement.flush()
+        assertEquals(Triple(8, null, 11L), saves.last())
     }
 }

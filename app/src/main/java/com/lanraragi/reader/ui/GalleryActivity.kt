@@ -127,7 +127,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         )
     }
 
-    override fun onReadingMovement(index: Int, fraction: Float) = movement.record(index, fraction)
+    override fun onReadingMovement(index: Int, fraction: Float, atEnd: Boolean) = movement.record(index, fraction, atEnd)
 
     // The page in the saved state this instance was created from; -1 without one.
     // The visible spread can re-anchor without a page turn. Only reading
@@ -435,13 +435,13 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     override fun onDestroy() {
         mInputHandler.shutdown()
         mSliderController.destroy()
+        mPageHost.detach()
+        movement.flush()
         // Drop pending posts (queued NotifyTasks + the 300ms onWindowFocusChanged
         // runnable) so none run against a destroyed Activity/window.
-        movement.flush()
         mainHandler.removeCallbacksAndMessages(null)
         window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(updateBackCallback)
 
-        mPageHost.detach()
         mGalleryProvider?.let { provider ->
             provider.setListener(null)
             provider.stop()
@@ -494,7 +494,6 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     override fun onPause() {
-        movement.flush()
         super.onPause()
         val provider = mGalleryProvider
         mPageHost.saveScrollFraction(provider)
@@ -504,6 +503,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         // Suspend auto page-turn while backgrounded; resumed in onResume().
         mInputHandler.pauseAutoRead()
         mPageHost.onPause()
+        movement.flush()
     }
 
     override fun onResume() {

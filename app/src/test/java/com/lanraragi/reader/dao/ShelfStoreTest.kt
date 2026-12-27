@@ -33,6 +33,15 @@ class ShelfStoreTest {
     fun close() = db.close()
 
     @Test
+    fun lastPageStillInProgressUntilItsEndIsReached() = runTest {
+        val item = book("a")
+        shelf.move(item, 9, shelf.tick(), 0.25f)
+        assertEquals(9, shelf.read(1).visible.single().page)
+        shelf.move(item, 9, shelf.tick())
+        assertTrue(shelf.read(1).visible.isEmpty())
+    }
+
+    @Test
     fun dismissalAndClearWinOverDelayedMovementButNotNewMovement() = runTest {
         val item = book("TANK_1234567890")
         val old = shelf.tick()

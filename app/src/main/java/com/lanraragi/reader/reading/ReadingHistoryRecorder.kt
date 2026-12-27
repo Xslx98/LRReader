@@ -39,12 +39,13 @@ class ReadingHistoryRecorder(
 
     private val scope: CoroutineScope by lazy { scope ?: ServiceRegistry.coroutineModule.ioScope }
 
-    internal fun moved(archive: Archive?, seed: TankSessionSeed?, total: Int, page: Int, fraction: Float, at: Long) {
+    internal fun moved(archive: Archive?, seed: TankSessionSeed?, total: Int, page: Int, fraction: Float?, at: Long) {
         scope.launch {
             suspendRunCatching {
                 val book = archive ?: seed?.let { tankEntry(it, baseUrlOf(it.profileId)) } ?: return@suspendRunCatching
                 val item = if (total > 0 && total != book.pagecount) book.copy(pagecount = total) else book
-                ServiceRegistry.dataModule.historyRepository.shelf.move(item, page, at, fraction.takeIf { it in 0f..1f })
+                val anchor = if (fraction == null) item.pagecount - 1 else page
+                ServiceRegistry.dataModule.historyRepository.shelf.move(item, anchor, at, fraction?.coerceIn(0f, 1f))
             }.onFailure { Log.w(TAG, "Failed to save reading position", it) }
         }
     }

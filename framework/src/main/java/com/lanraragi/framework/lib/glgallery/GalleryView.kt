@@ -462,6 +462,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun setPagerIntervalInternal(interval: Int) {
+        relayout()
         pagerInterval = interval
         pagerLayoutManager?.setInterval(interval)
     }
@@ -479,6 +480,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
     }
 
     private fun setScrollIntervalInternal(interval: Int) {
+        relayout()
         scrollInterval = interval
         scrollLayoutManager?.setInterval(interval)
     }
@@ -1170,8 +1172,14 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
                     METHOD_SET_SPREAD_PAIRING -> setSpreadPairingInternal(calls.intArg(i, 0))
                     METHOD_RELOAD_PAGES -> reloadPagesInternal()
                     METHOD_SET_SPLIT_MODE -> setSplitModeInternal(calls.intArg(i, 0))
-                    METHOD_TOGGLE_PAGE_SPLIT -> pagerLayoutManager?.togglePageSplit(calls.intArg(i, 0))
-                    METHOD_ROTATE_PAGE -> pagerLayoutManager?.rotatePage(calls.intArg(i, 0), calls.intArg(i, 1))
+                    METHOD_TOGGLE_PAGE_SPLIT -> {
+                        relayout()
+                        pagerLayoutManager?.togglePageSplit(calls.intArg(i, 0))
+                    }
+                    METHOD_ROTATE_PAGE -> {
+                        relayout()
+                        pagerLayoutManager?.rotatePage(calls.intArg(i, 0), calls.intArg(i, 1))
+                    }
                 }
             }
         } finally {
@@ -1245,8 +1253,9 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         }
         if (restoringPosition) navigation = false else restoredSourcePage = -1
         val hasPosition = oldCurrentIndex >= 0 && newCurrentIndex >= 0
-        if (navigation && hasPosition && oldPosition != scrollPositionBits) {
-            listener?.onReadingMovement(newCurrentIndex, Float.fromBits(scrollPositionBits.toInt()))
+        val moved = oldPosition != scrollPositionBits || oldHalf != newHalf
+        if (navigation && hasPosition && moved) {
+            listener?.onReadingMovement(newCurrentIndex, Float.fromBits(scrollPositionBits.toInt()), isReachEnd)
         }
         if (newCurrentIndex >= 0) hasShownPage = true
         if (oldCurrentIndex != newCurrentIndex && listener != null) {
@@ -1651,7 +1660,7 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         fun onUpdateCurrentIndex(index: Int)
 
         /** A navigation gesture changed the page or intra-page position. Render thread. */
-        fun onReadingMovement(index: Int, fraction: Float) = Unit
+        fun onReadingMovement(index: Int, fraction: Float, atEnd: Boolean) = Unit
 
         /**
          * The pages on screen are now [first]..[last] in reading order. Fires
