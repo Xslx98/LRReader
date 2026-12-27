@@ -421,6 +421,23 @@ class TankDownloadGroupRepositoryTest {
     }
 
     @Test
+    fun selectingEveryClaimIncludesTheOwningGroup() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "Shared"))
+        repo.putTankGroup(TANK, 1, "Owned", listOf(ARC_A))
+        repo.putTankGroup(TANK, 2, "Other", listOf(ARC_A))
+        assertEquals(setOf(ARC_A), repo.deletableMembers(setOf(ARC_A), setOf("$TANK@1", "$TANK@2")))
+        assertEquals(emptySet<String>(), repo.deletableMembers(setOf(ARC_A), setOf("$TANK@1")))
+    }
+
+    @Test
+    fun explicitlySelectedStandaloneSurvivesTheForeignClaimFilter() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "Solo"))
+        repo.putTankGroup(TANK, 2, "Other", listOf(ARC_A))
+        val deleted = repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A), setOf("$TANK@2"), setOf(ARC_A))
+        assertEquals(setOf(ARC_A), deleted)
+    }
+
+    @Test
     fun foreignCardCannotRemoveAnIndependentlyOwnedDownload() = runTest {
         repo.putDownloadInfo(downloadInfo(ARC_A, "Own"))
         repo.putTankGroup(TANK, 2L, "Foreign", listOf(ARC_A))

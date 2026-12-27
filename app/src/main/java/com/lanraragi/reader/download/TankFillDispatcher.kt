@@ -33,8 +33,19 @@ object TankFillDispatcher {
         val toAdd: List<Archive>,
         val toRestart: List<String>,
         val alreadyLocal: Int,
+        val blocked: Int = 0,
     ) {
         val queued: Int get() = toAdd.size + toRestart.size
+    }
+
+    internal fun planFor(members: List<Archive>, profile: Long, manager: DownloadManager): Plan {
+        val allowed = members.filter { archive ->
+            val row = manager.getDownloadInfo(archive.arcid)
+            row == null || row.serverProfileId == profile ||
+                manager.tankGroupFor(archive.arcid, profile)?.member(row) != null
+        }
+        val split = plan(allowed, manager::getDownloadState)
+        return Plan(split.toAdd, split.toRestart, split.alreadyLocal, members.size - allowed.size)
     }
 
     /** Pure split of [members] by their current download state ([DownloadRequests.plan]). */
@@ -56,8 +67,9 @@ object TankFillDispatcher {
         profileId: Long,
         memberIdsInOrder: List<String>,
     ) {
-        if (plan.toRestart.isNotEmpty()) {
-            context.startService(DownloadRequests.restartIntent(context, plan.toRestart))
+        val restarts = plan.toRestart.filter { downloadManager.getDownloadInfo(it)?.serverProfileId == profileId }
+        if (restarts.isNotEmpty()) {
+            context.startService(DownloadRequests.restartIntent(context, restarts))
         }
         for (member in plan.toAdd) {
             context.startService(DownloadRequests.addIntent(context, member, label = null))
@@ -92,6 +104,7 @@ object TankFillDispatcher {
 
     /** User feedback line, mirroring the batch-download wording. */
     fun feedback(resources: Resources, plan: Plan): String = when {
+        plan.blocked > 0 -> resources.getString(R.string.tank_download_group_failed)
         plan.queued == 0 && plan.alreadyLocal > 0 ->
             resources.getQuantityString(R.plurals.batch_download_all_local, plan.alreadyLocal, plan.alreadyLocal)
         plan.alreadyLocal == 0 ->

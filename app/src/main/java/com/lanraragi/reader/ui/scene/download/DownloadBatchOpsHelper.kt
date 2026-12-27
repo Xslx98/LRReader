@@ -131,11 +131,11 @@ internal class DownloadBatchOpsHelper(
         when (position) {
             1 -> { // Start
                 callback.requestNotificationPermissionForDownloads()
-                startRange(expanded.arcids, act)
+                if (expanded.controls.isNotEmpty()) startRange(expanded.controls, act)
                 selection.exit()
             }
             2 -> { // Stop
-                stopRange(expanded.arcids)
+                if (expanded.controls.isNotEmpty()) stopRange(expanded.controls)
                 selection.exit()
             }
             3 -> { // Delete
@@ -143,7 +143,9 @@ internal class DownloadBatchOpsHelper(
                 val arcids = expanded.arcids
                 deleteRange(context, infos, arcids) { deleteFiles ->
                     selection.exit()
-                    callback.viewModel.deleteRangeDownloads(infos, arcids, deleteFiles, expanded.cardIds)
+                    callback.viewModel.deleteRangeDownloads(
+                        infos, arcids, deleteFiles, expanded.cardIds, expanded.rowsOnly.map { it.arcid }.toSet()
+                    )
                 }
             }
             4 -> { // Move — cards have no label home (no group-row label column)

@@ -1256,6 +1256,28 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun aForeignClaimNeverRoutesAnActiveRowToTheOtherServersNotification() {
+        fixture.seedRows(finishedRow("shared", 100L).apply { label = "Comics" })
+        val repo = ServiceRegistry.dataModule.downloadDbRepository
+        runBlocking {
+            manager.repo.awaitDbWrites()
+            repo.putTankGroup("TANK_1", 1, "Owned", listOf("other"))
+            repo.putTankGroup("TANK_1", 2, "Foreign", listOf("shared", "other"))
+        }
+        awaitUntil { manager.tankGroupFor("other", 2)?.name == "Foreign" }
+        assertNull(manager.tankGroupFor("shared"))
+        val foreign = requireNotNull(manager.tankGroupFor("other", 2))
+        assertNull(foreign.member(manager.getDownloadInfo("shared")))
+        val row = requireNotNull(manager.getDownloadInfo("shared"))
+        row.state = DownloadState.NONE
+        val plan = TankFillDispatcher.planFor(listOf(row.toArchive()), 2, manager)
+        assertEquals(0, plan.queued)
+        assertEquals(0, plan.alreadyLocal)
+        assertEquals(1, plan.blocked)
+        assertEquals("Owned", manager.tankGroupFor("other", 1)?.name)
+    }
+
+    @Test
     fun deletingATankLeavesSharedActiveWorkersAlone() {
         val shared = finishedRow("shared", 100L)
         fixture.seedRows(shared)

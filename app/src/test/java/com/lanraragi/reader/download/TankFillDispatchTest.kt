@@ -59,7 +59,7 @@ class TankFillDispatchTest {
 
     @Test
     fun dispatch_restartsTheUnfinishedRows_addsTheMissingOnes_andRecordsTheWholeTank() {
-        fixture.seedRows(downloadRow("m1", DownloadState.FINISH), downloadRow("m2", DownloadState.FAILED))
+        fixture.seedRows(downloadRow("m1", DownloadState.FINISH), downloadRow("m2", DownloadState.FAILED).apply { serverProfileId = 7L })
         val members = listOf("m1", "m2", "m3", "m4").map { downloadRow(it).toArchive() }
         val plan = TankFillDispatcher.plan(members, fixture.manager::getDownloadState)
 

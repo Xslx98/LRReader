@@ -50,7 +50,8 @@ object TankDownloadGrouping {
         for (group in groups) {
             for (id in memberIdsOf(group)) {
                 val row = rows[id] ?: continue
-                if (row.serverProfileId != group.serverProfileId && id !in verified &&
+                val candidate = row.serverProfileId != group.serverProfileId && row.state == DownloadState.FINISH
+                if (candidate && id !in verified &&
                     LocalArchiveVerifier.canShare(id, row.serverProfileId, row.pagecount)
                 ) verified.add(id)
             }

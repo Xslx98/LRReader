@@ -61,12 +61,24 @@ interface DownloadDirResolver {
 
         override suspend fun localDownloadDir(context: Context, archive: Archive): File? {
             val owner = ServiceRegistry.dataModule.downloadDbRepository.downloadOwner(archive.arcid)
-            if (owner != null && owner != archive.serverProfileId && archive.serverProfileId > 0) {
-                val dir = DownloadDirs.findGalleryDownloadDir(archive.arcid) ?: return null
-                return dir.file.takeIf {
-                    LocalArchiveVerifier.matchesCopy(it, DownloadDirMarker.read(dir), archive.arcid, owner, archive.pagecount)
-                }
+            if (owner != null && owner != archive.serverProfileId) {
+                return verifiedSharedDir(archive, owner)
             }
+
+            return ownDir(context, archive)
+        }
+
+        private suspend fun verifiedSharedDir(archive: Archive, owner: Long): File? {
+            if (ServiceRegistry.dataModule.downloadDbRepository.getDownloadState(archive.arcid) !=
+                com.lanraragi.reader.dao.DownloadState.FINISH
+            ) return null
+            val dir = DownloadDirs.findGalleryDownloadDir(archive.arcid) ?: return null
+            return dir.file.takeIf {
+                LocalArchiveVerifier.matchesCopy(it, DownloadDirMarker.read(dir), archive.arcid, owner, archive.pagecount)
+            }
+        }
+
+        private suspend fun ownDir(context: Context, archive: Archive): File? {
             // 1. Primary resolution.
             existingDir(DownloadDirs.findGalleryDownloadDir(archive.arcid))
                 ?.let { primary -> if (hasImageFiles(primary)) return primary }
@@ -84,7 +96,7 @@ interface DownloadDirResolver {
             // IO coroutine and the in-memory repository asserts the main thread.
             val tracked = suspendRunCatching {
                 val owner = ServiceRegistry.dataModule.downloadDbRepository.downloadOwner(archive.arcid)
-                owner != null && (archive.serverProfileId == 0L || owner == archive.serverProfileId)
+                owner != null && owner == archive.serverProfileId
             }.getOrDefault(false)
             if (!tracked) return null
             return suspendRunCatching {

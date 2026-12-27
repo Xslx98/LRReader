@@ -544,7 +544,7 @@ class TankMembersScene : BaseScene() {
         }
         requestNotificationPermissionForDownloads()
         val dm = ServiceRegistry.dataModule.downloadManager
-        val plan = TankFillDispatcher.plan(members) { dm.getDownloadState(it) }
+        val plan = TankFillDispatcher.planFor(members, viewModel.profileId, dm)
         TankFillDispatcher.dispatch(
             ctx, dm, plan,
             viewModel.tankId, viewModel.tankName.value, viewModel.profileId,

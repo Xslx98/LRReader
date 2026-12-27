@@ -55,7 +55,7 @@ object ListBatchOps {
                 if (m.members.isEmpty()) throw IOException(context.getString(R.string.error_empty))
                 withContext(Dispatchers.Main) {
                     val downloadManager = ServiceRegistry.dataModule.downloadManager
-                    val plan = TankFillDispatcher.plan(m.members) { downloadManager.getDownloadState(it) }
+                    val plan = TankFillDispatcher.planFor(m.members, archive.serverProfileId, downloadManager)
                     TankFillDispatcher.dispatch(
                         context, downloadManager, plan, m.tankId, m.name, archive.serverProfileId, m.memberIdsInOrder,
                     )

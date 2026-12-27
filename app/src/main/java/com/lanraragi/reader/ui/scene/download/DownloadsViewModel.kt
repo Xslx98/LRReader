@@ -480,7 +480,7 @@ class DownloadsViewModel @JvmOverloads constructor(
 
     /** The label whose list shows [arcid]: a tank's card, and so its members, are on the default list. */
     fun labelListingArchive(arcid: String, label: String?): String? =
-        if (downloadManager.tankGroupFor(arcid) != null) null else label
+        if (tankCardIdFor(arcid) != null || downloadManager.tankGroupFor(arcid) != null) null else label
 
     /**
      * Adapter position for a full-list [index], or null when pagination is on
@@ -532,9 +532,10 @@ class DownloadsViewModel @JvmOverloads constructor(
         arcidList: List<String>,
         deleteFiles: Boolean,
         tankCardIds: Collection<String> = emptyList(),
+        standalone: Set<String> = emptySet(),
     ) {
         // Checked tank cards: their group rows go with the member rows.
-        downloadManager.deleteRangeDownloadAndFiles(downloadInfoList, arcidList, deleteFiles, tankCardIds)
+        downloadManager.deleteRangeDownloadAndFiles(downloadInfoList, arcidList, deleteFiles, tankCardIds, standalone)
     }
 
     /**

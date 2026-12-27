@@ -409,6 +409,7 @@ class DownloadRepository(
         dissolveTankIds: Collection<String> = emptyList(),
         onTankWriteFailed: () -> Unit = {},
         onTankDeleted: (Set<String>) -> Unit = {},
+        standalone: Set<String> = emptySet(),
     ) {
         assertMainThread()
         val arcidsToRemove = mutableListOf<String>()
@@ -429,7 +430,7 @@ class DownloadRepository(
                 onTankWriteFailed()
             }) {
                 val deleted = ServiceRegistry.dataModule.downloadDbRepository
-                    .removeDownloadsAndDissolveTankGroups(arcidsToRemove, tankIds)
+                    .removeDownloadsAndDissolveTankGroups(arcidsToRemove, tankIds, standalone)
                 restoreRetained(removed.filterNot { it.arcid in deleted })
                 forgetChapters(removed.filter { it.arcid in deleted })
                 onTankDeleted(deleted)

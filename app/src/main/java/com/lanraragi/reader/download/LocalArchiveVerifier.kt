@@ -19,6 +19,8 @@ object LocalArchiveVerifier {
         io: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO,
     ): Boolean =
         kotlinx.coroutines.withContext(io) {
+            val repo = com.lanraragi.reader.ServiceRegistry.dataModule.downloadDbRepository
+            if (repo.getDownloadState(id) != com.lanraragi.reader.dao.DownloadState.FINISH) return@withContext false
             val dir = DownloadDirs.findGalleryDownloadDir(id) ?: return@withContext false
             matchesCopy(dir.file, DownloadDirMarker.read(dir), id, owner, expected)
         }

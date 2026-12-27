@@ -275,6 +275,9 @@ class DownloadDbRepository(
     fun observeTankGroups(): Flow<List<TankDownloadGroup>> =
         tankGroupDao.observeAll().endOnDbFailure(TAG, "tank groups")
 
+    internal suspend fun downloadRowsForMembers(ids: Collection<String>) =
+        ids.chunked(SQL_IN_CHUNK).flatMap { archiveLocalStateDao.getDownloadsByArcids(it) }
+
     suspend fun getTankGroup(tankId: String, profileId: Long): TankDownloadGroup? = tankGroupDao.getById(tankId, profileId)
 
     // ── Tank membership ───────────────────────────────────────────
@@ -448,24 +451,30 @@ class DownloadDbRepository(
     }
 
     /** Shared members stay in the scheduler and on disk. Recheck inside the delete transaction. */
-    internal suspend fun deletableMembers(arcids: Set<String>, selected: Set<String>): Set<String> {
+    internal suspend fun deletableMembers(
+        arcids: Set<String>, selected: Set<String>, standalone: Set<String> = emptySet(),
+    ): Set<String> {
         val groups = tankGroupDao.getAll()
         check(groups.count { it.cardKey in selected && it.serverProfileId > 0 } == selected.size)
-        val deletable = arcids.toMutableSet()
+        val protected = mutableSetOf<String>()
+        val owned = mutableSetOf<String>()
         val owners = arcids.chunked(SQL_IN_CHUNK).flatMap { archiveLocalStateDao.getDownloadsByArcids(it) }
             .associate { it.arcid to it.serverProfileId }
         for (group in groups) {
             for (id in TankGroupReconciler.decode(group.memberIdsJson)) {
-                if (group.cardKey !in selected || owners[id] != group.serverProfileId) deletable.remove(id)
+                if (group.cardKey !in selected) protected.add(id)
+                else if (owners[id] == group.serverProfileId) owned.add(id)
             }
         }
-        return deletable
+        return arcids.filterTo(mutableSetOf()) { it in standalone || (it in owned && it !in protected) }
     }
 
-    suspend fun removeDownloadsAndDissolveTankGroups(arcids: List<String>, tankIds: Collection<String>) =
+    suspend fun removeDownloadsAndDissolveTankGroups(
+        arcids: List<String>, tankIds: Collection<String>, standalone: Set<String> = emptySet(),
+    ) =
         database.withTransaction {
             val selected = tankIds.toHashSet()
-            val deletable = deletableMembers(arcids.toSet(), selected)
+            val deletable = deletableMembers(arcids.toSet(), selected, standalone)
             val removed = tankGroupDao.getAll().filter { it.cardKey in selected }
             removeDownloadInfoBatchByArcids(deletable.toList())
             for (group in removed) {

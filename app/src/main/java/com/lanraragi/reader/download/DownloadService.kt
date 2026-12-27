@@ -552,7 +552,7 @@ class DownloadService : Service(), DownloadListener {
         // A tank member reports the WHOLE tank's progress (spec 2026-09-21
         // follow-up: a tankoubon is one download unit) — finished / total
         // aggregate over every member, keyed by the tank id.
-        val tank = mDownloadManager?.tankGroupFor(info.arcid)
+        val tank = mDownloadManager?.tankGroupFor(info.arcid, info.serverProfileId)
         val snap = if (tank != null) tankProgress(tank) else mDownloadManager?.progressFor(info.arcid)
         val finished = snap?.finished ?: -1
         val gateKey = tank?.cardKey ?: info.arcid
@@ -623,7 +623,7 @@ class DownloadService : Service(), DownloadListener {
 
         // A tank member never gets its own "done" line: the tank is one
         // entry, recorded only once every member is terminal.
-        val tank = mDownloadManager?.tankGroupFor(info.arcid)
+        val tank = mDownloadManager?.tankGroupFor(info.arcid, info.serverProfileId)
         val finish: Boolean
         val arcid: String
         val title: String?
@@ -779,7 +779,7 @@ class DownloadService : Service(), DownloadListener {
 
     /** Notification title: the tank's name for a member, the archive's title otherwise. */
     private fun notificationTitle(info: DownloadInfo): String? =
-        redacted(mDownloadManager?.tankGroupFor(info.arcid)?.name ?: info.title)
+        redacted(mDownloadManager?.tankGroupFor(info.arcid, info.serverProfileId)?.name ?: info.title)
 
     /**
      * With an app lock set, what is being downloaded is private: titles are
@@ -792,7 +792,7 @@ class DownloadService : Service(), DownloadListener {
     /** Whole-tank progress over the members' rows + live snapshots (main thread). */
     private fun tankProgress(tank: TankGroupIndex.Ref): ProgressSnapshot? {
         val dm = mDownloadManager ?: return null
-        val members = tank.memberIds.mapNotNull { dm.getDownloadInfo(it) }
+        val members = tank.memberIds.mapNotNull { tank.member(dm.getDownloadInfo(it)) }
         return TankProgressAggregate.of(tank.cardKey, members, dm::getDownloadInfo) { dm.progressFor(it) }
     }
 
@@ -804,7 +804,7 @@ class DownloadService : Service(), DownloadListener {
     private fun tankCompletion(tank: TankGroupIndex.Ref, just: DownloadInfo): TankNotificationPolicy.Outcome {
         val dm = mDownloadManager ?: return TankNotificationPolicy.Outcome.PENDING
         val states = tank.memberIds.map { id ->
-            if (id == just.arcid) just.state else dm.getDownloadState(id)
+            if (id == just.arcid) just.state else tank.member(dm.getDownloadInfo(id))?.state ?: DownloadState.INVALID
         }
         return TankNotificationPolicy.completion(states)
     }

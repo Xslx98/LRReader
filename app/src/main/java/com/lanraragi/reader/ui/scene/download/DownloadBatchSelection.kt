@@ -27,6 +27,7 @@ internal object DownloadBatchSelection {
         val cardIds: List<String>,
         /** Checked plain rows only — the label-move subset. */
         val rowsOnly: List<DownloadInfo>,
+        val controls: List<String>,
     ) {
         val arcids: List<String> get() = infos.map { it.arcid }
         val hasCards: Boolean get() = cardIds.isNotEmpty()
@@ -35,16 +36,20 @@ internal object DownloadBatchSelection {
     fun expand(selected: List<DownloadInfo>, membersOf: (String) -> List<DownloadInfo>): Expanded {
         val infos = ArrayList<DownloadInfo>(selected.size)
         val cardIds = ArrayList<String>()
+        val controls = ArrayList<String>()
         val rows = ArrayList<DownloadInfo>(selected.size)
         for (info in selected) {
             if (isTankoubonId(info.arcid)) {
                 cardIds.add(info.rowKey)
-                infos.addAll(membersOf(info.rowKey))
+                val members = membersOf(info.rowKey)
+                infos.addAll(members)
+                members.filter { it.serverProfileId == info.serverProfileId }.mapTo(controls) { it.arcid }
             } else {
                 infos.add(info)
                 rows.add(info)
+                controls.add(info.arcid)
             }
         }
-        return Expanded(infos, cardIds, rows)
+        return Expanded(infos, cardIds, rows, controls.distinct())
     }
 }

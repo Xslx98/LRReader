@@ -129,6 +129,7 @@ class DownloadTankCards(
     /** Card stop control: halt every member still queued or downloading. */
     fun stop(card: DownloadInfo) {
         val active = viewModel.tankMembersOf(card.rowKey)
+            .filter { it.serverProfileId == card.serverProfileId }
             .filter { it.state == DownloadState.WAIT || it.state == DownloadState.DOWNLOAD }
             .map { it.arcid }
         if (active.isNotEmpty()) viewModel.stopRangeDownloads(active)

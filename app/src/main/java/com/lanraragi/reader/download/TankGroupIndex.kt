@@ -9,6 +9,9 @@
  */
 package com.lanraragi.reader.download
 
+import com.lanraragi.reader.dao.toArchive
+import com.lanraragi.reader.dao.DownloadInfo
+import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.dao.TankDownloadGroup
 import com.lanraragi.reader.dao.TankGroupReconciler
 
@@ -22,15 +25,39 @@ import com.lanraragi.reader.dao.TankGroupReconciler
  */
 object TankGroupIndex {
 
-    data class Ref(val tankId: String, val name: String, val memberIds: List<String>, val cardKey: String)
+    data class Ref(
+        val tankId: String, val name: String, val memberIds: List<String>, val cardKey: String,
+        val profile: Long, val shared: Map<String, Long>,
+    ) {
+        fun member(row: DownloadInfo?): DownloadInfo? = row?.takeIf {
+            it.serverProfileId == profile ||
+                (it.state == DownloadState.FINISH && shared[it.arcid] == it.serverProfileId)
+        }
+    }
 
-    fun build(groups: List<TankDownloadGroup>): Map<String, Ref> {
+    internal suspend fun verifiedSharedOwners(
+        groups: List<TankDownloadGroup>, db: com.lanraragi.reader.dao.DownloadDbRepository,
+    ): Map<String, Long> {
+        val claims = groups.flatMap { group ->
+            TankGroupReconciler.decode(group.memberIdsJson).map { it to group.serverProfileId }
+        }.groupBy({ it.first }, { it.second })
+        val shared = mutableMapOf<String, Long>()
+        for (row in db.downloadRowsForMembers(claims.keys)) {
+            val owner = row.serverProfileId
+            if (row.downloadState == DownloadState.FINISH && claims.getValue(row.arcid).any { it != owner } &&
+                LocalArchiveVerifier.canShare(row.arcid, owner, row.toArchive().pagecount)
+            ) shared[row.arcid] = owner
+        }
+        return shared
+    }
+
+    fun build(groups: List<TankDownloadGroup>, shared: Map<String, Long> = emptyMap()): Map<String, Ref> {
         if (groups.isEmpty()) return emptyMap()
         val out = HashMap<String, Ref>()
         for (group in groups) {
             val ids = TankGroupReconciler.decode(group.memberIdsJson)
             if (ids.isEmpty()) continue
-            val ref = Ref(group.tankId, group.name, ids, group.cardKey)
+            val ref = Ref(group.tankId, group.name, ids, group.cardKey, group.serverProfileId, shared)
             for (id in ids) out.putIfAbsent(id, ref)
         }
         return out
