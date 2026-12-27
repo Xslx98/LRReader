@@ -48,7 +48,10 @@ class ReaderDetailPreloadTest {
     @Test(timeout = 30_000)
     fun cancellingAtThePreviousPageNeverStartsTheNextOne() = exerciseWarmup(cancel = true)
 
-    private fun exerciseWarmup(cancel: Boolean) = runBlocking {
+    @Test(timeout = 30_000)
+    fun unavailableCenterStillAllowsBothNeighbors() = exerciseWarmup(cancel = false, centerMissing = true)
+
+    private fun exerciseWarmup(cancel: Boolean, centerMissing: Boolean = false) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val arcid = "b".repeat(40)
         ServiceRegistry.initializeForTest(network = stubNetworkModule(OkHttpClient()))
@@ -64,6 +67,7 @@ class ReaderDetailPreloadTest {
         MockWebServer().use { server ->
             server.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (centerMissing && request.path == "/1") return MockResponse().setResponseCode(404)
                     if (request.path == "/0") {
                         slow.countDown()
                         release.await(10, TimeUnit.SECONDS)
@@ -76,7 +80,7 @@ class ReaderDetailPreloadTest {
             val job = ReaderPageCache.preloadForDetail(context, arcid, url, 1)
             try {
                 assertTrue(slow.await(10, TimeUnit.SECONDS))
-                assertTrue(ReaderPageCache.hasWarmSlot(arcid, 1))
+                assertEquals(!centerMissing, ReaderPageCache.hasWarmSlot(arcid, 1))
                 if (cancel) job.cancel()
                 release.countDown()
                 withTimeout(10_000) { job.join() }
@@ -89,6 +93,41 @@ class ReaderDetailPreloadTest {
                 job.cancel()
                 job.join()
                 ReaderPageCache.clearCache()
+                resetReaderStatics()
+            }
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun lateFileListDoesNotRecreatePurgedPages() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val arcid = "c".repeat(40)
+        ServiceRegistry.initializeForTest(network = stubNetworkModule(OkHttpClient()))
+        val listed = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (!request.path.orEmpty().endsWith("/files")) return MockResponse().setResponseCode(404)
+                    listed.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                    return MockResponse().setBody("""{"job":-1,"pages":["/0"]}""")
+                }
+            }
+            val url = server.url("/").toString().trimEnd('/')
+            val job = ReaderPageCache.preloadForDetail(context, arcid, url, 0)
+            try {
+                assertTrue(listed.await(10, TimeUnit.SECONDS))
+                assertTrue(ReaderPageCache.getCacheDir(context, arcid).exists())
+                ReaderPageCache.clearDiskCache(context)
+                release.countDown()
+                withTimeout(10_000) { job.join() }
+                assertEquals(1, server.requestCount)
+                assertTrue(!ReaderPageCache.getCacheDir(context, arcid).exists())
+            } finally {
+                release.countDown()
+                job.cancel()
+                job.join()
                 resetReaderStatics()
             }
         }

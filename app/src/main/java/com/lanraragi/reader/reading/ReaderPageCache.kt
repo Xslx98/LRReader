@@ -211,8 +211,8 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
 
         val cacheDir = cacheFile.parentFile ?: throw IOException("No parent directory")
         eviction.writing(cacheDir) {
-            // Eviction may have won before writer registration. Never recreate a durable download.
-            if (durable == null && cacheDir.parentFile?.name == CACHE_PARENT && !cacheDir.exists()) cacheDir.mkdirs()
+            // Never recreate a directory here. A profile purge may have removed it.
+            if (durable == null && !cacheDir.isDirectory) throw IOException("Page directory no longer exists")
             // Delete any corrupt/tiny cached file before re-downloading
             if (cacheFile.exists()) cacheFile.delete()
 
@@ -226,9 +226,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                 val call = client.newCall(request)
                 onCallCreated?.invoke(call)
                 val (contentLength, totalRead) = fetchToTemp(call, tmpFile, pageIndex, progressCallback, durable)
-                val problem = pageProblem(tmpFile, contentLength, totalRead)
-                if (problem != null) throw IOException(problem)
-                commitTemp(tmpFile, cacheFile)
+                commitTemp(tmpFile, cacheFile, contentLength, totalRead)
             } finally {
                 if (tmpFile.exists()) tmpFile.delete()
             }
@@ -300,7 +298,9 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
 
     /** Atomic rename; a concurrent writer that already landed the page counts as success. */
     @Throws(IOException::class)
-    private fun commitTemp(tmpFile: File, cacheFile: File) {
+    private fun commitTemp(tmpFile: File, cacheFile: File, contentLength: Long, totalRead: Long) {
+        val problem = pageProblem(tmpFile, contentLength, totalRead)
+        if (problem != null) throw IOException(problem)
         if (!tmpFile.renameTo(cacheFile)) {
             tmpFile.delete()
             if (!LocalPage.probe(cacheFile)) {
@@ -687,6 +687,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     }
                 }
 
+                ensureActive()
                 cleanupOldCaches(appContext)
             } catch (e: CancellationException) {
                 throw e

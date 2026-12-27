@@ -151,6 +151,34 @@ class PageCacheEvictionTest {
     }
 
     @Test
+    fun writerRegisteredBeforeSweepCanRestoreAMissingDirectoryWithAStaleStamp() {
+        val dir = File(folder.root, "reappears")
+        stamps.edit().putLong(dir.name, 1L).apply()
+        val cache = PageCacheEviction(listFiles = { root ->
+            val snapshot = root.listFiles()
+            check(dir.mkdir())
+            synchronized(stamps) { stamps.edit().putLong(dir.name, 200L).apply() }
+            snapshot
+        })
+        cache.writing(dir) { cache.cleanup(folder.root, stamps, 0) }
+        assertEquals(200L, stamps.getLong(dir.name, -1L))
+    }
+
+    @Test
+    fun cleanupRecoversAfterTheListingFails() {
+        val dir = archive(1)
+        var fail = true
+        val cache = PageCacheEviction(listFiles = {
+            if (fail) error("listing failed")
+            it.listFiles()
+        })
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) { cache.cleanup(folder.root, stamps, 0) }
+        fail = false
+        cache.cleanup(folder.root, stamps, 0)
+        assertFalse(dir.exists())
+    }
+
+    @Test
     fun reopenedDirectoryKeepsItsNewStampWhenTheBatchCommits() {
         val first = archive(1)
         val second = archive(2)

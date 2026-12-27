@@ -106,7 +106,9 @@ internal class PageCacheEviction(
         if (stale.isNotEmpty()) synchronized(stamps) {
             stamps.edit {
                 for (name in stale) {
-                    if (File(root, name) !in changed) remove(name)
+                    // A pre-existing writer marks the sweep only when it exits.
+                    val dir = File(root, name)
+                    if (!writers.containsKey(dir) && dir !in changed) remove(name)
                 }
             }
         }
