@@ -109,39 +109,33 @@ internal class InspectionController(private val app: Context) {
             "failed"
         }
         val checked = inspect(target, deep)
-        if (result != "done") return checked.copy(repair = result)
-        val updated = DownloadDirs.withStableOwnership {
-            val pointer = db.sizePointer(target.id)
-            if (pointer?.generation?.toString() != target.generation) return@withStableOwnership null
-            db.invalidateSize(target.id)
-            db.sizePointer(target.id)?.generation?.toString()
-        }
-        return checked.copy(repair = if (updated == null) "identity" else result, updated = updated)
+        return checked.copy(repair = result)
     }
 
     private suspend fun inspect(target: InspectionTarget, deep: Boolean): InspectionReport {
+        var count = 0
         val problems = try {
-            waitAndCheck(target, deep)
+            waitAndCheck(target, deep) { count = it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e("Inspection", "Cannot inspect download", e)
             mapOf(0 to Damage.STORAGE)
         }
-        return InspectionReport(target, deep, System.currentTimeMillis(), problems)
+        return InspectionReport(target, deep, System.currentTimeMillis(), problems, expected = count)
     }
 
-    private suspend fun waitAndCheck(target: InspectionTarget, deep: Boolean): Map<Int, Damage> {
+    private suspend fun waitAndCheck(target: InspectionTarget, deep: Boolean, counted: (Int) -> Unit): Map<Int, Damage> {
         while (true) {
             try {
-                return checkBook(target, deep)
+                return checkBook(target, deep, counted)
             } catch (_: ReaderBusy) {
                 while (ServiceRegistry.dataModule.downloadReadingHooks.isForegroundReading) delay(500)
             }
         }
     }
 
-    private suspend fun checkBook(target: InspectionTarget, deep: Boolean): Map<Int, Damage> {
+    private suspend fun checkBook(target: InspectionTarget, deep: Boolean, counted: (Int) -> Unit): Map<Int, Damage> {
         val id = target.id
         val row = db.downloadRowsForMembers(listOf(id)).singleOrNull()
         if (row?.serverProfileId != target.owner) return mapOf(0 to Damage.IDENTITY)
@@ -151,6 +145,7 @@ internal class InspectionController(private val app: Context) {
         val marker = DownloadDirMarker.read(dir)
         val expected = row.toArchive().pagecount.takeIf { it > 0 } ?: marker?.pagecount ?: 0
         val context = kotlin.coroutines.coroutineContext
+        counted(expected)
         val stamp = dir.file.lastModified()
         val issues = DownloadSizeCache.measurement.withLock {
             DownloadInspection.scan(dir.file, marker, id, target.owner, expected, if (deep) DownloadInspection::deep else null) {

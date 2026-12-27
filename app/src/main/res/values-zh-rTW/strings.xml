@@ -1068,4 +1068,5 @@
     <string name="inspect_confirm">只重新下載並取代確認遺失或損壞的頁面？無法核實原始順序時不會取代。</string>
     <string name="inspect_repaired">修復完成</string>
     <string name="inspect_repair_failed">修復未完成，請檢查來源及可用空間。</string>
+    <string name="inspect_passed">通過檢查的頁面</string>
 </resources>

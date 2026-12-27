@@ -15,7 +15,7 @@ internal data class InspectionTarget(val id: String, val owner: Long, val genera
 @Serializable
 internal data class InspectionReport(
     val target: InspectionTarget, val deep: Boolean, val time: Long,
-    val issues: Map<Int, Damage>, val repair: String = "", val updated: String? = null,
+    val issues: Map<Int, Damage>, val repair: String = "", val expected: Int = 0,
 )
 
 @Serializable
@@ -41,7 +41,7 @@ internal class InspectionJournal(private val root: File) {
             val next = plan() ?: return
             val result = check(next)
             kotlin.coroutines.coroutineContext.ensureActive()
-            finish(result, result.target.copy(generation = result.updated ?: result.target.generation))
+            finish(result)
         }
     }
 
@@ -57,10 +57,10 @@ internal class InspectionJournal(private val root: File) {
     }
 
     @Synchronized
-    fun finish(report: InspectionReport, updated: InspectionTarget = report.target) {
+    fun finish(report: InspectionReport) {
         val plan = plan() ?: return
         if (plan.current != report.target || plan.deep != report.deep) return
-        write(reportFile(report.target.id), report.copy(target = updated))
+        write(reportFile(report.target.id), report)
         if (plan.position + 1 == plan.targets.size) cancel()
         else write(pending, plan.copy(position = plan.position + 1))
     }

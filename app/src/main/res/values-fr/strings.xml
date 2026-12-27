@@ -1124,4 +1124,5 @@ Cette action est irréversible.</string>
     <string name="inspect_confirm">Remplacer uniquement les pages manquantes ou endommagées ? Si l’ordre initial est inconnu, rien ne sera remplacé.</string>
     <string name="inspect_repaired">Réparation terminée</string>
     <string name="inspect_repair_failed">Réparation incomplète. Vérifiez la source et l’espace libre.</string>
+    <string name="inspect_passed">Pages validées</string>
 </resources>

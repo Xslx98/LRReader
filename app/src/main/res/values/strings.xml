@@ -1152,4 +1152,5 @@
     <string name="inspect_confirm">Download and replace only confirmed missing or damaged pages? If the original order is unknown, no pages will be replaced.</string>
     <string name="inspect_repaired">Repair finished</string>
     <string name="inspect_repair_failed">Repair incomplete. Check the source and free space.</string>
+    <string name="inspect_passed">Pages passed</string>
 </resources>

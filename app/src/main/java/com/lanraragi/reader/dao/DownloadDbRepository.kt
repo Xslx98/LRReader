@@ -493,6 +493,9 @@ class DownloadDbRepository(
 
     internal suspend fun sizePointer(id: String): DownloadDirname? = downloadDao.loadDirname(id)
 
+    /** Caller holds the measurement mutex. Keep the generation for resuming a partial repair. */
+    internal suspend fun prepareRepair(id: String, generation: Long) = downloadDao.prepareRepair(id, generation) == 1
+
     internal suspend fun invalidateSize(id: String) = downloadDao.invalidateSize(id)
 
     internal suspend fun publishSize(pointer: DownloadDirname, owner: Long, root: String?): Boolean =

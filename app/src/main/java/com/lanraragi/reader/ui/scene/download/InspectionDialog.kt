@@ -83,12 +83,15 @@ internal class InspectionDialog(
         val text = buildString {
             appendLine(DateFormat.getDateTimeInstance().format(Date(report.time)))
             appendLine(context.getString(if (report.deep) R.string.inspect_deep else R.string.inspect_quick))
+            if (report.expected > 0 && 0 !in report.issues) {
+                appendLine("${context.getString(R.string.inspect_passed)}  ${report.expected - report.issues.size} / ${report.expected}")
+            }
             when (report.repair) {
                 "done" -> appendLine(context.getString(R.string.inspect_repaired))
                 "identity" -> appendLine(context.getString(R.string.inspect_identity))
                 "failed" -> appendLine(context.getString(R.string.inspect_repair_failed))
             }
-            if (report.issues.isEmpty()) appendLine(context.getString(R.string.inspect_good))
+            if (report.issues.isEmpty() && report.expected == 0) appendLine(context.getString(R.string.inspect_good))
             for ((damage, entries) in report.issues.entries.groupBy { it.value }) {
                 if (!damage.repairable) append(context.getString(R.string.inspect_unverified)).append(" · ")
                 append(context.getString(reason(damage)))

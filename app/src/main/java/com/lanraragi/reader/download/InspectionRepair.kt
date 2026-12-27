@@ -50,7 +50,7 @@ internal class InspectionRepair(private val report: InspectionReport) {
                     ) throw IOException("Source order changed during repair")
                 },
                 { DownloadInspection.inspect(it, DownloadInspection::deep) == null },
-                { matches(dir, root, marker) },
+                { matches(dir, root, marker) && db.prepareRepair(id, target.generation.toLong()) },
             )
             if (!saved) return "failed"
             com.lanraragi.reader.cover.PageThumbnailCache.clearCache()

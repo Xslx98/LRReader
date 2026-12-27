@@ -1120,4 +1120,5 @@ Esta acción no se puede deshacer.</string>
     <string name="inspect_confirm">¿Descargar y reemplazar solo las páginas ausentes o dañadas? Si se desconoce el orden original, no se reemplazará nada.</string>
     <string name="inspect_repaired">Reparación terminada</string>
     <string name="inspect_repair_failed">Reparación incompleta. Verifica el origen y el espacio libre.</string>
+    <string name="inspect_passed">Páginas correctas</string>
 </resources>

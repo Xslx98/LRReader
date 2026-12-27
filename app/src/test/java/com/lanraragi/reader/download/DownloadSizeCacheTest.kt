@@ -43,6 +43,32 @@ class DownloadSizeCacheTest {
     }
 
     @Test
+    fun interruptedRepairInvalidatesBytesWithoutLosingResumeIdentity() = runBlocking {
+        val dir = temp.newFolder("pages")
+        database { repo ->
+            repo.putDownloadInfo(row(DownloadState.FINISH))
+            repo.putDownloadDirname("book", dir.name)
+            val cache = DownloadSizeCache(repo, { temp.root })
+            assertEquals(0L, cache.read(target))
+            val generation = requireNotNull(repo.sizePointer("book")).generation
+            val first = File(dir, "0001.jpg")
+            suspend fun prepare() = repo.prepareRepair("book", generation)
+            assertEquals(true, VerifiedReplacement.replace(first, { it.writeText("page") }, { true }, { prepare() }))
+            try {
+                VerifiedReplacement.replace(File(dir, "0002.jpg"), { throw java.io.IOException() }, { true }, { prepare() })
+                org.junit.Assert.fail()
+            } catch (_: java.io.IOException) {
+                assertEquals("page", first.readText())
+                assertEquals(null, repo.sizePointer("book")?.bytes)
+                assertEquals(generation, repo.sizePointer("book")?.generation)
+                assertEquals(4L, cache.read(target))
+                assertEquals(false, repo.prepareRepair("book", generation + 1))
+                assertEquals(4L, repo.sizePointer("book")?.bytes)
+            }
+        }
+    }
+
+    @Test
     fun deletingATankAndKeepingFilesStillInvalidatesMeasurements() = runBlocking {
         val dir = temp.newFolder("pages")
         database { repo ->

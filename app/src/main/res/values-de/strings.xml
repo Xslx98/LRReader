@@ -1026,4 +1026,5 @@ Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="inspect_confirm">Nur fehlende oder beschädigte Seiten neu laden und ersetzen? Bei unbekannter ursprünglicher Reihenfolge bleiben alle Seiten erhalten.</string>
     <string name="inspect_repaired">Reparatur abgeschlossen</string>
     <string name="inspect_repair_failed">Reparatur unvollständig. Quelle und Speicher prüfen.</string>
+    <string name="inspect_passed">Seiten ohne Befund</string>
 </resources>

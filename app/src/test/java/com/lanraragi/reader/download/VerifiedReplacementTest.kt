@@ -17,6 +17,23 @@ class VerifiedReplacementTest {
     }
 
     @Test
+    fun onlyRootMayBeAliased() = runBlocking {
+        val root = dir.newFolder("downloads")
+        val book = java.io.File(root, "book").apply { mkdir() }
+        val alias = if (java.io.File.separatorChar == '/') {
+            java.nio.file.Files.createSymbolicLink(dir.root.resolve("alias").toPath(), root.toPath()).toFile()
+        } else root.resolve("book/..")
+        suspend fun replace(folder: java.io.File) = VerifiedReplacement.replace(
+            folder.resolve("0001.jpg"), { it.writeText("page") }, { true }, { true },
+        )
+        assertTrue(replace(alias.resolve("book")))
+        if (java.io.File.separatorChar == '/') {
+            val unsafe = java.nio.file.Files.createSymbolicLink(root.resolve("unsafe").toPath(), book.toPath())
+            assertFalse(replace(unsafe.toFile()))
+        }
+    }
+
+    @Test
     fun invalidDownloadOrChangedOrderNeverDestroysOriginal() = runBlocking {
         val target = original()
         val before = target.readBytes()
