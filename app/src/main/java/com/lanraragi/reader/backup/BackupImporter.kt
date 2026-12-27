@@ -67,7 +67,7 @@ class BackupImporter(
             val ids = withLegacyRows(profileIds, backup.profiles)
             val archives = restoreArchives(backup.archives, ids, onDisk)
             restoreLabels(backup.downloadLabels)
-            restoreTankGroups(backup.tankGroups, ids)
+            restoreTankGroups(backup.tankGroups, ids, onDisk)
             restoreQuickSearches(backup.quickSearches)
             restoreSearchHistory(backup.searchHistory, ids)
             restoreAggregates(backup.dailyAggregates, ids)
@@ -173,14 +173,21 @@ class BackupImporter(
     }
 
     /** A tank group comes back when one of its members is a download on this device. */
-    private suspend fun restoreTankGroups(groups: List<BackupTankGroup>, ids: Map<Long, Long>) {
+    private suspend fun restoreTankGroups(
+        groups: List<BackupTankGroup>, ids: Map<Long, Long>, onDisk: Map<String, BackupMerge.Relink>,
+    ) {
         val dao = db.tankDownloadGroupDao()
         val archives = db.archiveLocalStateDao()
         for (g in groups) {
             val profileId = ids[g.profileId]
             val wanted = profileId != null && dao.getById(g.tankId, profileId) == null &&
                 com.lanraragi.reader.dao.TankGroupReconciler.decode(g.memberIdsJson).chunked(500).any {
-                    archives.getDownloadsByArcids(it).isNotEmpty()
+                    archives.getDownloadsByArcids(it).any { row ->
+                        row.serverProfileId == profileId || onDisk[row.arcid]?.let { found ->
+                            found.rootUri == row.downloadRootUri &&
+                                found.dirname == db.downloadDao().loadDirname(row.arcid)?.dirname
+                        } == true
+                    }
                 }
             if (wanted) {
                 dao.upsert(TankDownloadGroup(g.tankId, profileId, g.name, g.memberIdsJson, g.createdTime))

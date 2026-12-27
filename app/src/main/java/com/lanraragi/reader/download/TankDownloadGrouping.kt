@@ -43,13 +43,33 @@ object TankDownloadGrouping {
         val tankMembers: Map<String, List<DownloadInfo>>,
     )
 
-    fun group(all: List<DownloadInfo>, groups: List<TankDownloadGroup>): Result {
+    internal suspend fun verifiedGroup(all: List<DownloadInfo>, groups: List<TankDownloadGroup>): Result {
+        if (groups.isEmpty()) return Result(all, emptyMap())
+        val rows = all.associateBy { it.arcid }
+        val verified = mutableSetOf<String>()
+        for (group in groups) {
+            for (id in memberIdsOf(group)) {
+                val row = rows[id] ?: continue
+                if (row.serverProfileId != group.serverProfileId && id !in verified &&
+                    LocalArchiveVerifier.canShare(id, row.serverProfileId, row.pagecount)
+                ) verified.add(id)
+            }
+        }
+        return group(all, groups, verified)
+    }
+
+    fun group(
+        all: List<DownloadInfo>, groups: List<TankDownloadGroup>, verified: Set<String> = emptySet(),
+    ): Result {
         if (groups.isEmpty()) return Result(all, emptyMap())
         val groupsById = groups.associateBy { it.cardKey }
+        val owners = all.associate { it.arcid to it.serverProfileId }
         val claimedBy = HashMap<String, String>()
         for (group in groups) {
             for (arcid in memberIdsOf(group)) {
-                claimedBy.putIfAbsent(arcid, group.cardKey)
+                if (owners[arcid] == group.serverProfileId || arcid in verified) {
+                    claimedBy.putIfAbsent(arcid, group.cardKey)
+                }
             }
         }
         if (claimedBy.isEmpty()) return Result(all, emptyMap())

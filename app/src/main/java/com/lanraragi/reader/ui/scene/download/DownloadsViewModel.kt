@@ -148,7 +148,7 @@ class DownloadsViewModel @JvmOverloads constructor(
                 downloadDb.observeTankGroups(),
             ) { allDownloads, groups ->
                 forgetDirsOfRemoved(allDownloads)
-                TankDownloadGrouping.group(allDownloads, groups)
+                TankDownloadGrouping.verifiedGroup(allDownloads, groups)
             }
                 // Grouping and the label filter are O(N) over every download
                 // row and used to run on Main for each emission (audit C17).

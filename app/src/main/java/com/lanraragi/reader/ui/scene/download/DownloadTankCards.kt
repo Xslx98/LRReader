@@ -10,6 +10,8 @@ import com.lanraragi.reader.server.ServerConnections
 import com.lanraragi.reader.dao.DownloadInfo
 import com.lanraragi.reader.dao.DownloadState
 import com.lanraragi.reader.download.TankFillDispatcher
+import com.lanraragi.reader.download.LocalArchiveVerifier
+import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.TankMemberSeed
 import com.lanraragi.reader.reading.TankSeedStore
 import com.lanraragi.reader.reading.TankSessionSeed
@@ -31,6 +33,10 @@ class DownloadTankCards(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
+    private suspend fun usable(member: Archive, profile: Long): Boolean =
+        member.serverProfileId == profile ||
+            LocalArchiveVerifier.canShare(member.arcid, member.serverProfileId, member.pagecount)
+
     /** The fill's member metadata fetch (it never calls [TankRepository.loadAll]). */
     private val tanks by lazy { TankRepository(TankMembershipSyncFactory.runnerSafely()::sync) }
 
@@ -44,8 +50,8 @@ class DownloadTankCards(
         scene.viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val members = withContext(ioDispatcher) {
-                    ServiceRegistry.dataModule.downloadDbRepository
-                        .getTankMemberArchives(info.arcid, info.serverProfileId)
+                    ServiceRegistry.dataModule.downloadDbRepository.getTankMemberArchives(info.arcid, info.serverProfileId)
+                        .filter { usable(it, info.serverProfileId) }
                 }
                 if (members.isEmpty()) return@launch
                 val seed = TankSessionSeed(
@@ -87,11 +93,12 @@ class DownloadTankCards(
                 val (ids, resolved) = withContext(ioDispatcher) {
                     val ids = data.downloadDbRepository.getTankGroupMemberIds(tankId, profileId)
                     val present = data.downloadDbRepository.getTankMemberArchives(tankId, profileId)
+                    val blocked = present.filterNot { usable(it, profileId) }.mapTo(HashSet()) { it.arcid }
                     val conn = suspendRunCatching {
                         ServerConnections.forProfile(profileId, data.profileLookupCache)
                     }.getOrNull()
-                    ids to TankFillDispatcher.resolveMembers(ids, present) { id ->
-                        if (conn == null) {
+                    ids to TankFillDispatcher.resolveMembers(ids, present.filterNot { it.arcid in blocked }) { id ->
+                        if (conn == null || id in blocked) {
                             null
                         } else {
                             suspendRunCatching { tanks.memberArchive(conn, id) }.getOrNull()

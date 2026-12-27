@@ -409,7 +409,7 @@ class DownloadDbRepository(
         val rows = database.withTransaction {
             order.distinct().chunked(SQL_IN_CHUNK).flatMap { archiveLocalStateDao.getDownloadsByArcids(it) }
         }
-        val byId = rows.associate { it.arcid to it.toArchive() }
+        val byId = rows.associate { it.arcid to it.toArchive().copy(serverProfileId = it.serverProfileId) }
         return order.mapNotNull { byId[it] }
     }
 
@@ -452,8 +452,12 @@ class DownloadDbRepository(
         val groups = tankGroupDao.getAll()
         check(groups.count { it.cardKey in selected && it.serverProfileId > 0 } == selected.size)
         val deletable = arcids.toMutableSet()
+        val owners = arcids.chunked(SQL_IN_CHUNK).flatMap { archiveLocalStateDao.getDownloadsByArcids(it) }
+            .associate { it.arcid to it.serverProfileId }
         for (group in groups) {
-            if (group.cardKey !in selected) deletable.removeAll(TankGroupReconciler.decode(group.memberIdsJson).toSet())
+            for (id in TankGroupReconciler.decode(group.memberIdsJson)) {
+                if (group.cardKey !in selected || owners[id] != group.serverProfileId) deletable.remove(id)
+            }
         }
         return deletable
     }

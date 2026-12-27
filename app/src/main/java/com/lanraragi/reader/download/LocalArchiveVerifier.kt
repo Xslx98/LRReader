@@ -14,6 +14,27 @@ import java.io.File
  */
 object LocalArchiveVerifier {
 
+    internal suspend fun canShare(
+        id: String, owner: Long, expected: Int,
+        io: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO,
+    ): Boolean =
+        kotlinx.coroutines.withContext(io) {
+            val dir = DownloadDirs.findGalleryDownloadDir(id) ?: return@withContext false
+            matchesCopy(dir.file, DownloadDirMarker.read(dir), id, owner, expected)
+        }
+
+    internal fun matchesCopy(
+        dir: File, marker: DownloadDirMarker?, id: String, owner: Long, expected: Int,
+    ): Boolean {
+        if (owner <= 0 || marker?.arcid != id || marker.serverProfileId != owner) return false
+        val pages = marker.pagecount ?: return false
+        if (pages <= 0 || (expected > 0 && pages != expected)) return false
+        val count = dir.listFiles()?.count { file ->
+            file.isFile && ImageMagic.SUPPORTED_IMAGE_EXTENSIONS.any { file.name.lowercase().endsWith(it) }
+        }
+        return count == pages && !DownloadPageRepair.hasPending(dir) && isComplete(dir, pages)
+    }
+
     /**
      * True when [dir] holds a valid image for every page `1..pagecount`.
      *

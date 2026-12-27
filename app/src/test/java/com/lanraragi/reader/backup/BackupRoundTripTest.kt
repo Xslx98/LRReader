@@ -109,6 +109,23 @@ class BackupRoundTripTest {
     )
 
     @Test
+    fun backupCannotClaimAnUnverifiedLocalDownloadFromAnotherProfile() {
+        val home = seedSource()
+        runBlocking {
+            source.tankDownloadGroupDao().upsert(TankDownloadGroup("TANK_other", home, "Other", """["gone"]""", 1))
+            val local = target.miscDao().insertServerProfile(ServerProfile(name = "Local", url = "https://local.test"))
+            target.archiveLocalStateDao().insertNew(
+                ArchiveLocalState("gone", serverProfileId = local, archiveJson = "{}", downloadState = DownloadState.FINISH)
+            )
+        }
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking {
+            importer().restore(backup)
+            assertEquals(0, target.tankDownloadGroupDao().getAll().size)
+        }
+    }
+
+    @Test
     fun sameTankIdSurvivesProfileRemapRepeatedImportAndLegacyInput() {
         val home = seedSource()
         runBlocking {

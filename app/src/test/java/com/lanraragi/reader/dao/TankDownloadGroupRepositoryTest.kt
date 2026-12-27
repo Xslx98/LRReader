@@ -421,9 +421,18 @@ class TankDownloadGroupRepositoryTest {
     }
 
     @Test
+    fun foreignCardCannotRemoveAnIndependentlyOwnedDownload() = runTest {
+        repo.putDownloadInfo(downloadInfo(ARC_A, "Own"))
+        repo.putTankGroup(TANK, 2L, "Foreign", listOf(ARC_A))
+        val deleted = repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A), listOf("$TANK@2"))
+        assertTrue(deleted.isEmpty())
+        assertEquals(1L, repo.observeDownloads().first().single().serverProfileId)
+    }
+
+    @Test
     fun deletingOneCardDoesNotRemoveFilesClaimedByAnotherProfile() = runTest {
         repo.putDownloadInfo(downloadInfo(ARC_A, "Shared"))
-        repo.putDownloadInfo(downloadInfo(ARC_B, "Second only"))
+        repo.putDownloadInfo(downloadInfo(ARC_B, "Second only").apply { serverProfileId = 2L })
         repo.putTankGroup(TANK, 1L, "First", listOf(ARC_A))
         repo.putTankGroup(TANK, 2L, "Second", listOf(ARC_B, ARC_A))
         repo.removeDownloadsAndDissolveTankGroups(listOf(ARC_A, ARC_B), listOf("$TANK@2"))
