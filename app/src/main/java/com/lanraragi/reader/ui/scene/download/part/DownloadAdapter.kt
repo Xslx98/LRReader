@@ -152,7 +152,7 @@ class DownloadAdapter(
         if (posInList < 0 || posInList >= list.size) {
             return 0
         }
-        return list[posInList].arcid.hashCode().toLong()
+        return list[posInList].rowKey.hashCode().toLong()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DownloadHolder {
@@ -209,7 +209,7 @@ class DownloadAdapter(
             val archive = info.toArchive()
 
             holder.thumb.load(
-                LRRCacheKeyFactory.getThumbKey(info.arcid), ArchiveCoverStamps.bust(archive.thumbnailUrl, info.arcid),
+                LRRCacheKeyFactory.getThumbKey(info.rowKey), ArchiveCoverStamps.bust(archive.thumbnailUrl, info.arcid),
                 ThumbDataContainer(mCallback.downloadDirFutureFor(info)), true, false
             )
 
@@ -221,8 +221,8 @@ class DownloadAdapter(
             bindSourceBadge(holder, info)
             bindForState(holder, info)
 
-            ViewCompat.setTransitionName(holder.thumb, TransitionNameFactory.getThumbTransitionName(info.arcid))
-            holder.boundArcid = info.arcid
+            ViewCompat.setTransitionName(holder.thumb, TransitionNameFactory.getThumbTransitionName(info.rowKey))
+            holder.boundArcid = info.rowKey
         } catch (e: Exception) {
             Analytics.recordException(e)
         }
@@ -363,7 +363,7 @@ class DownloadAdapter(
         // holder carried instead of showing another row's read progress.
         holder.readProgress.text = null
         val controls = tankCardControls(info.state, info.tankMissingCount)
-        val snap = mCallback.tankProgressSnapshotFor(info.arcid)
+        val snap = mCallback.tankProgressSnapshotFor(info.rowKey)
         if (controls.progress) {
             bindProgress(holder, info, animate, snap)
             return
@@ -405,7 +405,7 @@ class DownloadAdapter(
         val incomplete = info.tankMissingCount > 0 &&
             (info.state == DownloadState.FINISH || info.state == DownloadState.NONE)
         if (incomplete) {
-            val present = mCallback.tankMemberCountFor(info.arcid)
+            val present = mCallback.tankMemberCountFor(info.rowKey)
             return resources.getString(
                 R.string.download_state_tank_incomplete, present, present + info.tankMissingCount
             )

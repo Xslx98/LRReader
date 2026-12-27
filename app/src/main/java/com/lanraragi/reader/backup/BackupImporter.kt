@@ -178,9 +178,11 @@ class BackupImporter(
         val archives = db.archiveLocalStateDao()
         for (g in groups) {
             val profileId = ids[g.profileId]
-            val wanted = profileId != null && dao.getById(g.tankId) == null &&
-                archives.getDownloadsByTank(g.tankId).isNotEmpty()
-            if (wanted && profileId != null) {
+            val wanted = profileId != null && dao.getById(g.tankId, profileId) == null &&
+                com.lanraragi.reader.dao.TankGroupReconciler.decode(g.memberIdsJson).chunked(500).any {
+                    archives.getDownloadsByArcids(it).isNotEmpty()
+                }
+            if (wanted) {
                 dao.upsert(TankDownloadGroup(g.tankId, profileId, g.name, g.memberIdsJson, g.createdTime))
             }
         }

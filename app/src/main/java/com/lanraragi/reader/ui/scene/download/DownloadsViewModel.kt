@@ -262,7 +262,7 @@ class DownloadsViewModel @JvmOverloads constructor(
      * would be wiped against the empty start value.
      */
     fun retainSelection(list: List<DownloadInfo>) {
-        if (listLoaded) selection.retainAll(list.map { it.arcid })
+        if (listLoaded) selection.retainAll(list.map { it.rowKey })
     }
 
     /** The current (possibly filtered/sorted) list of downloads for the active label. */
@@ -474,7 +474,7 @@ class DownloadsViewModel @JvmOverloads constructor(
      */
     fun listIndexOfArchive(arcid: String): Int {
         val rowId = tankCardIdFor(arcid) ?: arcid
-        return _downloadList.value.indexOfFirst { it.arcid == rowId }
+        return _downloadList.value.indexOfFirst { it.rowKey == rowId }
     }
 
     /** The label whose list shows [arcid]: a tank's card, and so its members, are on the default list. */

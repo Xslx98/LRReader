@@ -528,7 +528,7 @@ class DownloadsScene : ToolbarScene(),
     /** The arcid of the row at page position [position], or null. */
     internal fun keyAt(position: Int): String? {
         if (position < 0 || recyclerView?.adapter?.let { position < it.itemCount } != true) return null
-        return mList?.getOrNull(positionInList(position))?.arcid
+        return mList?.getOrNull(positionInList(position))?.rowKey
     }
 
     override fun downloadDirFutureFor(info: DownloadInfo): CompletableFuture<StorageFile?> =

@@ -555,7 +555,7 @@ class DownloadService : Service(), DownloadListener {
         val tank = mDownloadManager?.tankGroupFor(info.arcid)
         val snap = if (tank != null) tankProgress(tank) else mDownloadManager?.progressFor(info.arcid)
         val finished = snap?.finished ?: -1
-        val gateKey = tank?.tankId ?: info.arcid
+        val gateKey = tank?.cardKey ?: info.arcid
 
         // Progress-delta gate (paired with NotificationDelay's 2 s time gate
         // for the AOSP "both must pass" behaviour). When the same archive is
@@ -636,7 +636,7 @@ class DownloadService : Service(), DownloadListener {
                 TankNotificationPolicy.Outcome.DONE -> finish = true
                 TankNotificationPolicy.Outcome.FAILED -> finish = false
             }
-            arcid = tank.tankId
+            arcid = tank.cardKey
             title = tank.name
         } else {
             finish = info.state == DownloadState.FINISH
@@ -793,7 +793,7 @@ class DownloadService : Service(), DownloadListener {
     private fun tankProgress(tank: TankGroupIndex.Ref): ProgressSnapshot? {
         val dm = mDownloadManager ?: return null
         val members = tank.memberIds.mapNotNull { dm.getDownloadInfo(it) }
-        return TankProgressAggregate.of(tank.tankId, members, dm::getDownloadInfo) { dm.progressFor(it) }
+        return TankProgressAggregate.of(tank.cardKey, members, dm::getDownloadInfo) { dm.progressFor(it) }
     }
 
     /**

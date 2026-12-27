@@ -51,7 +51,7 @@ class TankDownloadGroupingTest {
         assertEquals(DownloadState.FINISH, card.state)
         assertEquals(30L, card.time)
         assertEquals(TANK, card.tankId)
-        assertEquals(listOf("m1", "m2"), result.tankMembers.getValue(TANK).map { it.arcid })
+        assertEquals(listOf("m1", "m2"), result.tankMembers.getValue("$TANK@1").map { it.arcid })
     }
 
     @Test
@@ -99,7 +99,7 @@ class TankDownloadGroupingTest {
             ),
         )
         assertEquals(listOf(TANK), result.display.map { it.arcid })
-        assertEquals(listOf("m1"), result.tankMembers.getValue(TANK).map { it.arcid })
+        assertEquals(listOf("m1"), result.tankMembers.getValue("$TANK@1").map { it.arcid })
     }
 
     @Test

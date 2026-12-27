@@ -340,8 +340,8 @@ class TankRepository(
             TankCoverChoiceStore.default.remove(it)
             CoverCropStore.default.remove(it)
         },
-        val dissolveDownloadGroup: (String) -> Unit =
-            { ServiceRegistry.dataModule.downloadManager.dissolveTankGroupAsync(it) },
+        val dissolveDownloadGroup: (String, Long) -> Unit =
+            { id, profile -> ServiceRegistry.dataModule.downloadManager.dissolveTankGroupAsync(id, profile) },
     )
 
     /**
@@ -367,7 +367,7 @@ class TankRepository(
             LRRTankoubonApi.deleteTankoubon(c, serverUrl, tankId)
             deleted(serverUrl, tankId)
             deleteSteps.forgetCoverChoice(tankId)
-            deleteSteps.dissolveDownloadGroup(tankId)
+            deleteSteps.dissolveDownloadGroup(tankId, conn.profileId)
         }.await()
     }
 

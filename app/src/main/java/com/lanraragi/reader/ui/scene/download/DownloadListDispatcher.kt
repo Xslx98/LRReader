@@ -109,10 +109,10 @@ class DownloadListDispatcher(
             viewModel.tankCardIdFor(arcid)?.let { affected.add(it) }
         }
         list.forEachIndexed { indexInList, info ->
-            val id = info.arcid
+            val id = info.rowKey
             // Null = not on the page currently shown; notifying the modulo
             // position would rebind the wrong visible row.
-            val inPagePos = if (id != null && id in affected) {
+            val inPagePos = if (id in affected) {
                 viewModel.adapterPositionForListIndex(indexInList)
             } else {
                 null

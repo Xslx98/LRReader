@@ -48,8 +48,8 @@ internal object DownloadListDiff {
         var first = 0
         var before = old.size
         var after = new.size
-        while (first < minOf(before, after) && old[first].arcid == new[first].arcid) first++
-        while (first < minOf(before, after) && old[before - 1].arcid == new[after - 1].arcid) {
+        while (first < minOf(before, after) && old[first].rowKey == new[first].rowKey) first++
+        while (first < minOf(before, after) && old[before - 1].rowKey == new[after - 1].rowKey) {
             before--
             after--
         }
@@ -57,12 +57,12 @@ internal object DownloadListDiff {
         if (first == before || first == after) return total
 
         val positions = HashMap<String, Int>(before - first)
-        for (i in first until before) positions[old[i].arcid] = i
+        for (i in first until before) positions[old[i].rowKey] = i
         val tails = IntArray(minOf(before, after) - first)
         var shared = 0
         var length = 0
         for (i in first until after) {
-            val position = positions[new[i].arcid] ?: continue
+            val position = positions[new[i].rowKey] ?: continue
             shared++
             val found = tails.binarySearch(position, 0, length)
             val slot = if (found < 0) found.inv() else found

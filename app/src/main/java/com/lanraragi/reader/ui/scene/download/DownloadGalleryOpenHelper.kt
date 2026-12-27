@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 
 /** A page offset can change between binding and a click, even when the index still fits. */
 internal fun List<DownloadInfo>.boundRow(index: Int, boundArcid: String?): DownloadInfo? =
-    getOrNull(index)?.takeIf { it.arcid == boundArcid }
+    getOrNull(index)?.takeIf { it.rowKey == boundArcid }
 
 /**
  * Handles gallery item click + read-process update after returning from

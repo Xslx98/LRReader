@@ -481,7 +481,7 @@ class TankDetailViewModel(
          */
         private suspend fun downloadedTank(tankId: String, profileId: Long): OfflineTank? {
             val data = ServiceRegistry.dataModule
-            val group = data.downloadDbRepository.getTankGroup(tankId)
+            val group = data.downloadDbRepository.getTankGroup(tankId, profileId)
             if (group == null || group.serverProfileId != profileId) return null
             val members = TankGroupReconciler.decode(group.memberIdsJson)
                 .mapNotNull { arcid -> data.historyRepository.getArchiveSnapshot(arcid, profileId) }

@@ -267,7 +267,7 @@ class DownloadDbRepository(
     fun observeTankGroups(): Flow<List<TankDownloadGroup>> =
         tankGroupDao.observeAll().endOnDbFailure(TAG, "tank groups")
 
-    suspend fun getTankGroup(tankId: String): TankDownloadGroup? = tankGroupDao.getById(tankId)
+    suspend fun getTankGroup(tankId: String, profileId: Long): TankDownloadGroup? = tankGroupDao.getById(tankId, profileId)
 
     // ── Tank membership ───────────────────────────────────────────
     // The group row's member id list is the truth. DOWNLOAD_TANK_ID on a
@@ -285,8 +285,13 @@ class DownloadDbRepository(
      */
     private suspend fun retag(tankId: String, memberIds: List<String>?, take: Boolean = false) {
         archiveLocalStateDao.clearDownloadTankId(tankId)
-        memberIds?.forEach {
-            if (take) archiveLocalStateDao.setDownloadTankId(it, tankId) else archiveLocalStateDao.setDownloadTankIdIfFree(it, tankId)
+        // The legacy tag has no profile. Preserve claims on other profiles too.
+        val taken = if (take) memberIds.orEmpty().toHashSet() else emptySet()
+        for (group in tankGroupDao.matching(tankId)) {
+            for (id in TankGroupReconciler.decode(group.memberIdsJson)) {
+                if (id in taken) archiveLocalStateDao.setDownloadTankId(id, tankId)
+                else archiveLocalStateDao.setDownloadTankIdIfFree(id, tankId)
+            }
         }
     }
 
@@ -318,15 +323,10 @@ class DownloadDbRepository(
         name: String,
         memberIdsInOrder: List<String>,
     ) = database.withTransaction {
-        // A group keeps the profile that first downloaded it. Download rows
-        // are unique per arcid, so a second profile on the same server
-        // "downloading" the tank reuses the same member rows; taking the
-        // group over made the owner's tank card fall apart into singles.
-        val owner = tankGroupDao.getById(tankId)?.serverProfileId?.takeIf { it > 0 } ?: serverProfileId
         tankGroupDao.upsert(
             TankDownloadGroup(
                 tankId = tankId,
-                serverProfileId = owner,
+                serverProfileId = serverProfileId,
                 name = name,
                 memberIdsJson = ArchiveLocalStateJson.encodeToString(
                     ListSerializer(String.serializer()), memberIdsInOrder
@@ -352,7 +352,7 @@ class DownloadDbRepository(
         activeProfileId: Long,
     ): TankGroupReconciler.Result? = database.withTransaction {
         var result: TankGroupReconciler.Result? = null
-        tankGroupDao.modify(tankId) { group ->
+        tankGroupDao.modify(tankId, activeProfileId) { group ->
             val r = TankGroupReconciler.reconcile(group, serverName, serverMemberIds, activeProfileId)
             result = r
             r?.group ?: group
@@ -373,8 +373,8 @@ class DownloadDbRepository(
         }
 
     /** Ordered member ids stored on the group row (empty when the row is gone). */
-    suspend fun getTankGroupMemberIds(tankId: String): List<String> {
-        val group = tankGroupDao.getById(tankId) ?: return emptyList()
+    suspend fun getTankGroupMemberIds(tankId: String, profileId: Long): List<String> {
+        val group = tankGroupDao.getById(tankId, profileId) ?: return emptyList()
         return runCatching {
             ArchiveLocalStateJson.decodeFromString(
                 ListSerializer(String.serializer()), group.memberIdsJson
@@ -389,8 +389,8 @@ class DownloadDbRepository(
      * list, not the per-row tag: a member enqueued after the group was
      * persisted is still found the moment its download row exists.
      */
-    suspend fun getTankMemberArchives(tankId: String): List<Archive> {
-        val order = getTankGroupMemberIds(tankId)
+    suspend fun getTankMemberArchives(tankId: String, profileId: Long): List<Archive> {
+        val order = getTankGroupMemberIds(tankId, profileId)
         if (order.isEmpty()) return emptyList()
         // Chunked (audit 2026-10-06 N10): SQLite before Android 12 binds at
         // most 999 variables, and a tank can hold more members. One
@@ -407,9 +407,9 @@ class DownloadDbRepository(
      * app-side): rewrite the group's id list and clear the row tag; the
      * member reappears as a standalone download.
      */
-    suspend fun removeTankGroupMember(tankId: String, arcid: String): Unit = database.withTransaction {
+    suspend fun removeTankGroupMember(tankId: String, arcid: String, profileId: Long): Unit = database.withTransaction {
         var remaining: List<String>? = null
-        tankGroupDao.modify(tankId) { group ->
+        tankGroupDao.modify(tankId, profileId) { group ->
             val rest = TankGroupReconciler.decode(group.memberIdsJson).filterNot { it == arcid }
             if (rest.isEmpty()) {
                 null
@@ -429,8 +429,8 @@ class DownloadDbRepository(
      * Dissolve a tank group: drop the group row and untag every member —
      * the members reappear as standalone downloads (files untouched).
      */
-    suspend fun dissolveTankGroup(tankId: String) = database.withTransaction {
-        tankGroupDao.delete(tankId)
+    suspend fun dissolveTankGroup(tankId: String, profileId: Long) = database.withTransaction {
+        tankGroupDao.delete(tankId, profileId)
         retag(tankId, null)
     }
 
@@ -442,11 +442,19 @@ class DownloadDbRepository(
      */
     suspend fun removeDownloadsAndDissolveTankGroups(arcids: List<String>, tankIds: Collection<String>) =
         database.withTransaction {
-            if (arcids.isNotEmpty()) archiveLocalStateDao.clearDownloadAndPruneBatch(arcids)
-            for (tankId in tankIds) {
-                tankGroupDao.delete(tankId)
-                retag(tankId, null)
+            val selected = tankIds.toHashSet()
+            val (removed, kept) = tankGroupDao.getAll().partition { it.cardKey in selected }
+            check(removed.size == selected.size) { "Download groups changed during deletion" }
+            val deletable = arcids.toMutableSet()
+            for (group in kept) {
+                for (member in TankGroupReconciler.decode(group.memberIdsJson)) deletable.remove(member)
             }
+            archiveLocalStateDao.clearDownloadAndPruneBatch(deletable.toList())
+            for (group in removed) {
+                tankGroupDao.delete(group.tankId, group.serverProfileId)
+                retag(group.tankId, null)
+            }
+            deletable.toSet()
         }
 
     // ═══════════════════════════════════════════════════════════

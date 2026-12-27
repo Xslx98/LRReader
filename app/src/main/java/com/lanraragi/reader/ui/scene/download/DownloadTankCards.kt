@@ -45,7 +45,7 @@ class DownloadTankCards(
             try {
                 val members = withContext(ioDispatcher) {
                     ServiceRegistry.dataModule.downloadDbRepository
-                        .getTankMemberArchives(info.arcid)
+                        .getTankMemberArchives(info.arcid, info.serverProfileId)
                 }
                 if (members.isEmpty()) return@launch
                 val seed = TankSessionSeed(
@@ -81,8 +81,8 @@ class DownloadTankCards(
             try {
                 val data = ServiceRegistry.dataModule
                 val (ids, resolved) = withContext(ioDispatcher) {
-                    val ids = data.downloadDbRepository.getTankGroupMemberIds(tankId)
-                    val present = data.downloadDbRepository.getTankMemberArchives(tankId)
+                    val ids = data.downloadDbRepository.getTankGroupMemberIds(tankId, profileId)
+                    val present = data.downloadDbRepository.getTankMemberArchives(tankId, profileId)
                     val conn = suspendRunCatching {
                         ServerConnections.forProfile(profileId, data.profileLookupCache)
                     }.getOrNull()
@@ -117,7 +117,7 @@ class DownloadTankCards(
 
     /** Card stop control: halt every member still queued or downloading. */
     fun stop(card: DownloadInfo) {
-        val active = viewModel.tankMembersOf(card.arcid)
+        val active = viewModel.tankMembersOf(card.rowKey)
             .filter { it.state == DownloadState.WAIT || it.state == DownloadState.DOWNLOAD }
             .map { it.arcid }
         if (active.isNotEmpty()) viewModel.stopRangeDownloads(active)

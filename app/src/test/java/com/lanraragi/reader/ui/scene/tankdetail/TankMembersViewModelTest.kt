@@ -227,7 +227,7 @@ class TankMembersViewModelTest {
     ): TankMembersViewModel {
         val vm = TankMembersViewModel(
             baseUrlResolver = { ServerSession.getServerUrl()!! },
-            untagDownloadMember = { _, arcid -> log.add("untag $arcid") },
+            untagDownloadMember = { _, arcid, _ -> log.add("untag $arcid") },
             membershipSync = { profileId, url, tanks -> membershipSyncs.add(Triple(profileId, url, tanks)) },
         )
         vm.coverChoices = store
@@ -239,7 +239,7 @@ class TankMembersViewModelTest {
             deleteSteps = TankRepository.DeleteSteps(
                 clearCategories = { _, _, id, name -> log.add("dissolve categories $id $name"); true },
                 forgetCoverChoice = { store.remove(it) },
-                dissolveDownloadGroup = { id -> log.add("dissolve group $id") },
+                dissolveDownloadGroup = { id, _ -> log.add("dissolve group $id") },
             ),
         )
         vm.init(TANK, "Tank", profileId = 5L)

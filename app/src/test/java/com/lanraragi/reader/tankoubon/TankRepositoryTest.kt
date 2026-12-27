@@ -461,7 +461,7 @@ class TankRepositoryTest {
             true
         },
         forgetCoverChoice = { log += "cover $it" },
-        dissolveDownloadGroup = { log += "group $it" },
+        dissolveDownloadGroup = { id, _ -> log += "group $id" },
     )
 
     /** Answers DELETE with [deleteCode] and logs it into [log]. */

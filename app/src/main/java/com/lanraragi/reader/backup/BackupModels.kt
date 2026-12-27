@@ -26,7 +26,7 @@ data class LrrBackup(
 ) {
     companion object {
         const val FORMAT = "lrreader-backup"
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }
 

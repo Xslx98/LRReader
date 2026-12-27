@@ -33,6 +33,10 @@ import com.lanraragi.reader.domain.Archive
  */
 class DownloadInfo {
 
+    /** Stable list identity. Only synthetic tank rows need a profile qualifier. */
+    val rowKey: String
+        get() = if (arcid.startsWith("TANK_")) TankDownloadGroup.cardKey(arcid, serverProfileId) else arcid
+
     // ── Display fields (from Archive payload) ──
 
     @JvmField

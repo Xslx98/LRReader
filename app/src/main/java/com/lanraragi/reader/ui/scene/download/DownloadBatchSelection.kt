@@ -38,8 +38,8 @@ internal object DownloadBatchSelection {
         val rows = ArrayList<DownloadInfo>(selected.size)
         for (info in selected) {
             if (isTankoubonId(info.arcid)) {
-                cardIds.add(info.arcid)
-                infos.addAll(membersOf(info.arcid))
+                cardIds.add(info.rowKey)
+                infos.addAll(membersOf(info.rowKey))
             } else {
                 infos.add(info)
                 rows.add(info)

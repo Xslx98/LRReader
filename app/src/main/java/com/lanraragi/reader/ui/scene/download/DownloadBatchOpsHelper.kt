@@ -123,7 +123,7 @@ internal class DownloadBatchOpsHelper(
 
         // In list order, once per arcid.
         val checked = selection.checkedKeys
-        val selected = list.filter { it.arcid in checked }.distinctBy { it.arcid }
+        val selected = list.filter { it.rowKey in checked }.distinctBy { it.rowKey }
         // A checked tank card stands for its member rows (spec 2026-09-21
         // §4); the TANK_ id itself never reaches the service or scheduler.
         val expanded = DownloadBatchSelection.expand(selected) { callback.viewModel.tankMembersOf(it) }

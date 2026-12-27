@@ -45,11 +45,11 @@ object TankDownloadGrouping {
 
     fun group(all: List<DownloadInfo>, groups: List<TankDownloadGroup>): Result {
         if (groups.isEmpty()) return Result(all, emptyMap())
-        val groupsById = groups.associateBy { it.tankId }
+        val groupsById = groups.associateBy { it.cardKey }
         val claimedBy = HashMap<String, String>()
         for (group in groups) {
             for (arcid in memberIdsOf(group)) {
-                claimedBy.putIfAbsent(arcid, group.tankId)
+                claimedBy.putIfAbsent(arcid, group.cardKey)
             }
         }
         if (claimedBy.isEmpty()) return Result(all, emptyMap())

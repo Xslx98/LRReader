@@ -1264,12 +1264,12 @@ class DownloadManagerTest {
             dbRepo.putTankGroup("TANK_1", 1L, "Tank", listOf("tank_m1", "tank_m2"))
         }
 
-        manager.deleteRangeDownload(listOf("tank_m1", "tank_m2"), listOf("TANK_1"))
+        manager.deleteRangeDownload(listOf("tank_m1", "tank_m2"), listOf("TANK_1@1"))
         runBlocking { manager.repo.awaitDbWrites() }
 
         assertFalse(manager.containDownloadInfo("tank_m1"))
         runBlocking {
-            assertNull(dbRepo.getTankGroup("TANK_1"))
+            assertNull(dbRepo.getTankGroup("TANK_1", 1L))
             assertTrue(dbRepo.getAllDownloadInfo().none { it.arcid.startsWith("tank_m") })
         }
     }
@@ -1287,14 +1287,14 @@ class DownloadManagerTest {
             "CREATE TRIGGER fail_dissolve BEFORE DELETE ON TANK_DOWNLOAD_GROUP BEGIN SELECT RAISE(ABORT, 'injected'); END"
         )
 
-        manager.deleteRangeDownload(listOf("tank_m1"), listOf("TANK_1"))
+        manager.deleteRangeDownload(listOf("tank_m1"), listOf("TANK_1@1"))
         runBlocking { manager.repo.awaitDbWrites() }
 
         assertEquals(
             listOf(com.lanraragi.reader.event.TankSyncFailedEvent.Kind.DOWNLOAD_GROUP),
             events.map { it.kind },
         )
-        runBlocking { assertNotNull("rolled back: the card is still there to delete again", dbRepo.getTankGroup("TANK_1")) }
+        runBlocking { assertNotNull("rolled back: the card is still there to delete again", dbRepo.getTankGroup("TANK_1", 1L)) }
     }
 
     @Test
@@ -1305,7 +1305,7 @@ class DownloadManagerTest {
         )
         runBlocking { ServiceRegistry.dataModule.downloadDbRepository.putTankGroup("TANK_1", 1L, "Tank", emptyList()) }
 
-        manager.dissolveTankGroupAsync("TANK_1")
+        manager.dissolveTankGroupAsync("TANK_1", 1L)
 
         awaitUntil { events.isNotEmpty() }
         assertEquals(com.lanraragi.reader.event.TankSyncFailedEvent.Kind.DOWNLOAD_GROUP, events.single().kind)

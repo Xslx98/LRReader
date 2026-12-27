@@ -22,7 +22,7 @@ import com.lanraragi.reader.dao.TankGroupReconciler
  */
 object TankGroupIndex {
 
-    data class Ref(val tankId: String, val name: String, val memberIds: List<String>)
+    data class Ref(val tankId: String, val name: String, val memberIds: List<String>, val cardKey: String)
 
     fun build(groups: List<TankDownloadGroup>): Map<String, Ref> {
         if (groups.isEmpty()) return emptyMap()
@@ -30,7 +30,7 @@ object TankGroupIndex {
         for (group in groups) {
             val ids = TankGroupReconciler.decode(group.memberIdsJson)
             if (ids.isEmpty()) continue
-            val ref = Ref(group.tankId, group.name, ids)
+            val ref = Ref(group.tankId, group.name, ids, group.cardKey)
             for (id in ids) out.putIfAbsent(id, ref)
         }
         return out

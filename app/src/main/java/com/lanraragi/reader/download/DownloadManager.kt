@@ -69,7 +69,7 @@ class DownloadManager(
         mSpeedReminder = DownloadSpeedTracker(object : DownloadSpeedTracker.Callback {
             override fun getActiveTasks(): List<DownloadInfo> = scheduler.activeTasks.toList()
             override fun getDownloadListener(): DownloadListener? = eventBus.getDownloadListener()
-            override fun tankIdFor(arcid: String): String? = tankIndex[arcid]?.tankId
+            override fun tankIdFor(arcid: String): String? = tankIndex[arcid]?.cardKey
         }, progressTracker)
         scheduler = DownloadScheduler(mContext, scope, repo, eventBus, mSpeedReminder, progressTracker, workerFactory)
         repo.startLoading {
@@ -433,16 +433,16 @@ class DownloadManager(
     }
 
     /** Untag every member and drop the group row (files/rows untouched). */
-    fun dissolveTankGroupAsync(tankId: String) {
+    fun dissolveTankGroupAsync(tankId: String, profileId: Long) {
         launchTankGroupWrite("Failed to dissolve tank group $tankId") {
-            ServiceRegistry.dataModule.downloadDbRepository.dissolveTankGroup(tankId)
+            ServiceRegistry.dataModule.downloadDbRepository.dissolveTankGroup(tankId, profileId)
         }
     }
 
     /** Remove one member from its downloaded-tank group (member removed app-side). */
-    fun untagTankMemberAsync(tankId: String, arcid: String) {
+    fun untagTankMemberAsync(tankId: String, arcid: String, profileId: Long) {
         launchTankGroupWrite("Failed to untag tank member $arcid") {
-            ServiceRegistry.dataModule.downloadDbRepository.removeTankGroupMember(tankId, arcid)
+            ServiceRegistry.dataModule.downloadDbRepository.removeTankGroupMember(tankId, arcid, profileId)
         }
     }
 
@@ -568,8 +568,16 @@ class DownloadManager(
     ) {
         repo.assertMainThread()
         val targets = infos.map { it.arcid to it.downloadRootUri }
-        deleteRangeDownload(arcidList, dissolveTankIds)
-        rememberAndDeleteDirs(deleteFiles, targets)
+        if (dissolveTankIds.isEmpty()) {
+            deleteRangeDownload(arcidList)
+            rememberAndDeleteDirs(deleteFiles, targets)
+        } else {
+            // Only the committed transaction knows which files are still shared.
+            DownloadSettings.putRemoveImageFiles(deleteFiles)
+            deleteRangeDownload(arcidList, dissolveTankIds) { deleted ->
+                if (deleteFiles) deleteDirs(targets.filter { it.first in deleted })
+            }
+        }
     }
 
     /** Seam for tests: removes one archive's download directory. */
@@ -579,7 +587,10 @@ class DownloadManager(
 
     private fun rememberAndDeleteDirs(deleteFiles: Boolean, targets: List<Pair<String, String?>>) {
         DownloadSettings.putRemoveImageFiles(deleteFiles)
-        if (!deleteFiles) return
+        if (deleteFiles) deleteDirs(targets)
+    }
+
+    private fun deleteDirs(targets: List<Pair<String, String?>>) {
         scope.launch {
             for ((arcid, rootUri) in targets) {
                 try {
@@ -632,10 +643,14 @@ class DownloadManager(
      * cards deleted with these members: their group rows go in the same
      * transaction as the member rows (audit 2026-10-04 REL-24).
      */
-    fun deleteRangeDownload(arcidList: List<String>, dissolveTankIds: Collection<String> = emptyList()) {
+    fun deleteRangeDownload(
+        arcidList: List<String>,
+        dissolveTankIds: Collection<String> = emptyList(),
+        onTankDeleted: (Set<String>) -> Unit = {},
+    ) {
         repo.assertMainThread()
         scheduler.stopRangeDownload(arcidList)
-        repo.deleteInfoRange(arcidList.toHashSet(), dissolveTankIds, ::postTankGroupWriteFailed)
+        repo.deleteInfoRange(arcidList.toHashSet(), dissolveTankIds, ::postTankGroupWriteFailed, onTankDeleted)
         DownloadResumeBanner.markResumed(arcidList)
         scheduler.ensureDownload()
     }
