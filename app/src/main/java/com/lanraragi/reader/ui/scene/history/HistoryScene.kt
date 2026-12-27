@@ -175,14 +175,19 @@ class HistoryScene : ToolbarScene(),
         mRecyclerView.setOnItemClickListener(this)
         mRecyclerView.setOnItemLongClickListener(this)
 
-        // Bottom batch action bar (shared widget). History supports a single
-        // batch op — remove-from-history — so the gallery-specific buttons are
-        // hidden and the delete slot is repurposed with the remove label.
+        // The shared bar offers queue and history removal actions.
         val bar = ViewUtils.requireView(view, R.id.batch_action_bar)
         batchBar = bar
         batchCountView = bar.findViewById(R.id.batch_count)
         bar.findViewById<View>(R.id.batch_download).visibility = View.GONE
-        bar.findViewById<View>(R.id.batch_category).visibility = View.GONE
+        bar.findViewById<TextView>(R.id.batch_category).apply {
+            setText(R.string.queue_add)
+            setOnClickListener {
+                val ids = viewModel.selection.checked
+                val items = mRows.items.map { it.archive }.filter { it.arcid in ids }
+                com.lanraragi.reader.ui.scene.shelf.QueuePicker(context, viewLifecycleOwner).add(items) { multiSelectHelper?.exit() }
+            }
+        }
         bar.findViewById<View>(R.id.batch_tankoubon).visibility = View.GONE
         bar.findViewById<View>(R.id.batch_clear_new).visibility = View.GONE
         bar.findViewById<View>(R.id.batch_select_all)

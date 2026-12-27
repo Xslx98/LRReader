@@ -38,6 +38,7 @@ internal class DownloadSelectionHelper(private val callback: Callback) {
         val mRecyclerView: EasyRecyclerView?
         val mFabLayout: FabLayout?
         val actionFabDrawable: AddDeleteDrawable?
+        fun queueVisible(active: Boolean) {}
         val selection: SelectionModel
 
         /** The arcid of the row at adapter [position] (a page position), or null. */
@@ -133,6 +134,7 @@ internal class DownloadSelectionHelper(private val callback: Callback) {
     }
 
     private fun render(state: SelectionState) {
+        callback.queueVisible(state is SelectionState.Selecting)
         val active = state is SelectionState.Selecting
         if (active != shownActive) {
             shownActive = active

@@ -865,6 +865,14 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
         val ctx = ehContext ?: return
         val s = viewModel.state.value ?: return
         PopupMenu(ctx, anchor).apply {
+            menu.add(R.string.queue_add).setOnMenuItemClickListener {
+                val seed = TankSessionSeed(s.tankId, s.name, s.profileId, s.members.map {
+                    TankMemberSeed(it.arcid, it.title, it.pagecount)
+                })
+                val item = com.lanraragi.reader.reading.ReadingHistoryRecorder.tankEntry(seed, s.baseUrl.orEmpty())
+                com.lanraragi.reader.ui.scene.shelf.QueuePicker(ctx, viewLifecycleOwner).add(listOf(item.copy(progress = s.progress)))
+                true
+            }
             menu.add(R.string.tank_gaps).setOnMenuItemClickListener {
                 ViewModelProvider(this@TankDetailScene)[GapViewModel::class.java].open(s, viewModel.tanks)
                 true

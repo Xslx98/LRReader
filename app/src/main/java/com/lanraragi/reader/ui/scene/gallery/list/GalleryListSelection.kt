@@ -1,5 +1,6 @@
 package com.lanraragi.reader.ui.scene.gallery.list
 
+import com.lanraragi.reader.ui.scene.shelf.QueuePicker
 import com.lanraragi.reader.archive.BatchOp
 import android.app.Activity
 import android.view.View
@@ -61,6 +62,12 @@ object GalleryListSelection {
                 return scene.mHelper?.data.orEmpty()
                     .filter { it.arcid in checked && isSelectable(scene, it) }
                     .distinctBy { it.arcid }
+            }
+
+            override fun addToQueue() {
+                val owner = activeProfileId()
+                val items = selectedArchives().map { if (it.serverProfileId == 0L) it.copy(serverProfileId = owner) else it }
+                QueuePicker(scene.requireContext(), scene.viewLifecycleOwner).add(items) { exitSelection() }
             }
 
             override fun editTags() {

@@ -72,6 +72,7 @@ internal class GalleryBatchOpsHelper(
 
         /** The list shows tanks only: Download / Sort / Delete act on tanks. */
         fun isTankMode(): Boolean = false
+        fun addToQueue() {}
         fun editTags() {}
     }
 
@@ -303,6 +304,7 @@ internal class GalleryBatchOpsHelper(
 
     private fun showMore() {
         val menu = androidx.appcompat.widget.PopupMenu(bar.context, clearNewButton)
+        menu.menu.add(R.string.queue_add).setOnMenuItemClickListener { callback.addToQueue(); true }
         menu.menu.add(R.string.lrr_edit_tags).setOnMenuItemClickListener { callback.editTags(); true }
         if (!callback.isTankMode()) {
             menu.menu.add(R.string.batch_clear_new).setOnMenuItemClickListener { onClearNewClick(); true }
