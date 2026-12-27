@@ -1,11 +1,27 @@
 package com.lanraragi.reader.client.api
 
 import java.io.IOException
+import java.net.ProtocolException
+import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
+
+/**
+ * Read only a bounded preview, including chunked and transparently inflated
+ * responses. The caller owns the response. Keep cancellation wired through
+ * the blocking body read, after [await] has delivered the headers.
+ */
+internal suspend fun Call.previewBytes(response: Response, limit: Long): ByteArray =
+    suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { cancel() }
+        val body = response.body ?: throw LRREmptyBodyException()
+        if (body.contentType()?.subtype == "html") throw ProtocolException("HTML instead of an image")
+        if (body.contentLength() > limit || body.source().request(limit + 1)) throw LRRBodyTooLargeException(limit)
+        continuation.resume(body.bytes())
+    }
 
 /**
  * Suspends until the call completes, propagating coroutine cancellation to

@@ -18,9 +18,12 @@ import com.lanraragi.reader.awaitUntil
 import com.lanraragi.reader.tankoubon.TankCoverChoiceStore
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -93,6 +96,12 @@ class CoverCropFetcherTest {
     @Volatile
     private var pageDelayMs = 0L
 
+    @Volatile
+    private var pageReply: MockResponse? = null
+
+    @Volatile
+    private var pageGate: CountDownLatch? = null
+
     /** Closes of the wrapped fetch's thumbnail source (a disk snapshot or a response body in the app). */
     private val thumbCloses = AtomicInteger()
 
@@ -140,6 +149,8 @@ class CoverCropFetcherTest {
                     }
                     else -> {
                         pageGets.add(path)
+                        pageGate?.await(5, TimeUnit.SECONDS)
+                        pageReply?.let { return it }
                         if (pageStatus != 200) {
                             MockResponse().setResponseCode(pageStatus)
                         } else {
@@ -159,10 +170,10 @@ class CoverCropFetcherTest {
     }
 
     /** A fresh factory: nothing remembered in memory, the disk cache kept. */
-    private fun newProcess() {
+    private fun newProcess(limit: Long = page.size.toLong()) {
         factory = CoverCropFetcher.Factory(
             network,
-            CoverCropPages({ client }, { client }, crops, choices),
+            CoverCropPages({ client }, { client }, crops, choices, maxPageBytes = limit),
             Dispatchers.Default,
         )
     }
@@ -364,6 +375,46 @@ class CoverCropFetcherTest {
         assertEquals(DataSource.DISK, offline.dataSource)
         assertEquals(150, decode(bytesOf(offline)).height)
         assertEquals("a remembered place needs no tank call", 0, tankCalls())
+    }
+
+    @Test
+    fun aQueuedDuplicateReusesTheCropAndOtherPagesWaitForTheSlot() = runBlocking {
+        val gate = CountDownLatch(1)
+        pageGate = gate
+        fun start(id: String) = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+            fetchNow(server.url("/api/archives/$id/thumbnail").toString(), "key:$id")
+        }
+        val original = start(arcid)
+        awaitUntil(message = "missing original request") { pageGets.isNotEmpty() }
+        val duplicate = start(arcid)
+        val next = start(first)
+        val abandoned = start(second)
+        try {
+            abandoned.cancelAndJoin()
+            assertEquals(1, fileListCalls())
+        } finally {
+            gate.countDown()
+        }
+        bytesOf(original.await())
+        val cached = duplicate.await()
+        assertEquals(DataSource.DISK, cached.dataSource)
+        bytesOf(cached)
+        bytesOf(next.await())
+        assertEquals(listOf("/$arcid/p0.png", "/$first/p0.png"), pageGets.toList())
+    }
+
+    @Test
+    fun oversizedKnownAndChunkedPagesAndHtmlKeepTheOriginalThumbnail() {
+        newProcess(page.size - 1L)
+        assertArrayEquals(thumbnail, bytesOf(fetch()))
+        pageReply = MockResponse().setChunkedBody(Buffer().write(page), 23)
+        assertArrayEquals(thumbnail, bytesOf(fetch()))
+        newProcess()
+        pageReply = MockResponse().setHeader("Content-Type", "text/html").setBody(Buffer().write(page))
+        assertArrayEquals(thumbnail, bytesOf(fetch()))
+        pageReply = MockResponse().setHeader("Content-Type", "application/octet-stream").setChunkedBody(Buffer().write(page), 23)
+        assertEquals(150, decode(bytesOf(fetch())).height)
+        assertEquals(4, pageGets.size)
     }
 
     @Test

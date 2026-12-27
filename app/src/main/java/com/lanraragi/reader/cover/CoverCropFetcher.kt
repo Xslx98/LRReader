@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withPermit
 import okio.Buffer
 
 /**
@@ -78,9 +79,12 @@ class CoverCropFetcher(
     /** This cover's crop, cached or cut now; null (the thumbnail stays) on any failure. */
     private suspend fun cropOf(stampedKey: String): FetchResult? = try {
         val source = pages.resolve(target)
-        val crop = readCached(source.cacheKey) ?: cut(source)?.let { bytes ->
-            writeCached(source.cacheKey, bytes)
-            SourceFetchResult(ImageSource(Buffer().write(bytes), options.fileSystem), MIME_JPEG, DataSource.NETWORK)
+        val crop = pages.cropSlot.withPermit {
+            // Another cover may have populated this key while we waited.
+            readCached(source.cacheKey) ?: cut(source)?.let { bytes ->
+                writeCached(source.cacheKey, bytes)
+                SourceFetchResult(ImageSource(Buffer().write(bytes), options.fileSystem), MIME_JPEG, DataSource.NETWORK)
+            }
         }
         crop?.also { sources.put(stampedKey, source.cacheKey) }
     } catch (e: CancellationException) {
