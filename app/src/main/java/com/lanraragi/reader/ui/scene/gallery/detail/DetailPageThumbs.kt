@@ -109,7 +109,7 @@ class DetailPageThumbs(
             ServiceRegistry.coroutineModule.exceptionHandler
         ) {
             val arc = viewModel.archive.filterNotNull().first()
-            adapter?.submitArcid(arc.arcid)
+            adapter?.submitSource(arc.serverProfileId, arc.arcid)
             pageThumbsViewModel.start(arc.arcid, arc.serverProfileId)
         }
         // State machine drives top-level visibility: spinner vs empty

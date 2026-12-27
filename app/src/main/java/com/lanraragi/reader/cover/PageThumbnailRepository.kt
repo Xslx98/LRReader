@@ -105,18 +105,18 @@ object PageThumbnailRepository {
         load(PreviewKey(0, baseUrl, arcid, page, ""), null, null, 0)
 
     internal suspend fun load(
-        id: PreviewKey, file: File?, disk: PreviewDiskStore?, limit: Long,
+        id: PreviewKey, file: File?, disk: PreviewDiskStore?, limit: Long, offline: Boolean = false,
     ): Result<Bitmap> {
         val generation = PageThumbnailCache.epoch
         val epoch = disk?.epoch ?: 0
         PageThumbnailCache.get(id.memoryKey, id.page)?.let { return Result.success(it) }
-        val key = "$generation:$epoch:${id.memoryKey}:${id.page}"
+        val key = "$offline:$generation:$epoch:${id.memoryKey}:${id.page}"
         val entry = synchronized(inFlight) {
             val e = inFlight[key] ?: InFlight().also { created ->
                 created.deferred = ServiceRegistry.coroutineModule.ioScope.async(start = CoroutineStart.LAZY) {
                     try {
                         val result = try {
-                            resolve(id, file, disk, limit, epoch)
+                            resolve(id, file, disk, limit, epoch, offline)
                         } catch (e: OutOfMemoryError) {
                             Result.failure(e)
                         }
@@ -150,7 +150,7 @@ object PageThumbnailRepository {
     }
 
     private suspend fun resolve(
-        id: PreviewKey, file: File?, disk: PreviewDiskStore?, limit: Long, epoch: Long,
+        id: PreviewKey, file: File?, disk: PreviewDiskStore?, limit: Long, epoch: Long, offline: Boolean,
     ): Result<Bitmap> {
         val hit = semaphore.withPermit {
             PageThumbnailCache.get(id.memoryKey, id.page) ?: if (limit > 0L && disk != null) {
@@ -161,7 +161,7 @@ object PageThumbnailRepository {
         val local = file?.let { semaphore.withPermit { sample(it) } }
         val result = when {
             local != null -> Result.success(local)
-            id.source.isEmpty() -> Result.failure(IOException("No local preview available"))
+            offline || id.source.isEmpty() -> Result.failure(IOException("No local preview available"))
             else -> fetchWithBackoff(id.arcid, id.page, id.source)
         }
         if (result.isSuccess && limit > 0 && disk != null) {

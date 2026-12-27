@@ -10,7 +10,8 @@ import java.security.MessageDigest
 internal data class PreviewKey(
     val profile: Long, val source: String, val arcid: String, val page: Int, val revision: String,
 ) {
-    val memoryKey = "v1:$profile:${source.length}:$source:${arcid.length}:$arcid:$revision"
+    val prefix = "v1:$profile:${source.length}:$source:${arcid.length}:$arcid:"
+    val memoryKey = prefix + revision
     val fileName: String get() {
         val hash = MessageDigest.getInstance("SHA-256").digest("v1:$memoryKey:$page".toByteArray())
         return Base64.getUrlEncoder().withoutPadding().encodeToString(hash)

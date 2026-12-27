@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.cover.PageThumbnailCache
 import com.lanraragi.reader.cover.PreviewBook
+import kotlinx.coroutines.sync.withLock
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.reading.TankPageMap
 import com.lanraragi.reader.tankoubon.TankPageGridLayout
@@ -50,24 +51,30 @@ class TankPageThumbnailsViewModel(
     private val pageJobs = PageFetchJobs()
 
     /** Identity of the current source so a re-bind with the same members is a no-op. */
-    private var books = java.util.concurrent.ConcurrentHashMap<String, PreviewBook>()
+    private class MemberBooks {
+        val books = java.util.concurrent.ConcurrentHashMap<String, PreviewBook>()
+        val gates = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+    }
+    @Volatile private var books = MemberBooks()
 
     fun cached(global0: Int): android.graphics.Bitmap? {
         val (member, page) = locate(global0) ?: return null
-        return books[member.arcid]?.cached(page)
+        return books.books["${member.serverProfileId}:${member.arcid}"]?.cached(page)
     }
 
+    private var offline = false
     private var sourceKey: String? = null
 
     /** Publishes the grid for [newMembers] (server order) served from [newBaseUrl]. */
-    fun start(newMembers: List<Archive>, newBaseUrl: String) {
-        val key = newBaseUrl + "|" + newMembers.joinToString(",") { "${it.serverProfileId}:${it.arcid}:${it.pagecount}" }
+    fun start(newMembers: List<Archive>, newBaseUrl: String, localOnly: Boolean = false) {
+        val key = "$localOnly|$newBaseUrl|" + newMembers.joinToString(",") { "${it.serverProfileId}:${it.arcid}:${it.pagecount}" }
         if (key == sourceKey) return
         sourceKey = key
-        books = java.util.concurrent.ConcurrentHashMap()
+        books = MemberBooks()
         pageJobs.cancelAll()
         members = newMembers
         baseUrl = newBaseUrl
+        offline = localOnly
         pageMap = TankPageMap(newMembers.map { it.pagecount })
         _pageStates.value = emptyMap()
         _layout.value = TankPageGridLayout.build(newMembers.map { it.pagecount })
@@ -90,15 +97,16 @@ class TankPageThumbnailsViewModel(
 
         _pageStates.update { it + (global0 to PageState.Loading) }
         val target = books
+        val localOnly = offline
         val job = viewModelScope.launch(
             Dispatchers.IO + exceptionHandler,
             start = CoroutineStart.LAZY,
         ) {
-            val book = target.getOrPut(member.arcid) {
-                PreviewBook.local(member.serverProfileId, url, member.arcid)
-                    ?: PreviewBook(member.serverProfileId, url, member.arcid, member.pagecount)
+            val id = "${member.serverProfileId}:${member.arcid}"
+            val book = target.gates.getOrPut(id) { kotlinx.coroutines.sync.Mutex() }.withLock {
+                target.books.getOrPut(id) { PreviewBook.openMember(member, url, localOnly) }
             }
-            val result = book.fetch(page0)
+            val result = book.fetch(page0, localOnly)
             if (target !== books) return@launch
             _pageStates.update { current ->
                 if (result.isSuccess) current - global0 else current + (global0 to PageState.Failed)

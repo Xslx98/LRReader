@@ -665,7 +665,7 @@ class TankDetailScene : BaseScene(), View.OnClickListener, View.OnLongClickListe
     private fun bindPreviews(s: TankDetailState) {
         val previews = mPreviews ?: return
         previews.visibility = View.VISIBLE
-        pageThumbsViewModel.start(s.members, if (s.offline) "" else s.baseUrl.orEmpty())
+        pageThumbsViewModel.start(s.members, s.baseUrl.orEmpty(), s.offline)
     }
 
     private fun triggerInitialPagePrefetch(itemCount: Int) {

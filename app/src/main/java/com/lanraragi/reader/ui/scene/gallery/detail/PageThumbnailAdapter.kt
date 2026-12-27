@@ -68,7 +68,8 @@ internal class PageThumbnailAdapter(
      * cell so the new archive's bitmaps appear (or placeholders for
      * cells that have not been fetched yet).
      */
-    fun submitArcid(newArcid: String?) {
+    fun submitSource(profileId: Long, id: String) {
+        val newArcid = "$profileId:$id"
         if (arcid == newArcid) return
         arcid = newArcid
         if (pageCount > 0) {

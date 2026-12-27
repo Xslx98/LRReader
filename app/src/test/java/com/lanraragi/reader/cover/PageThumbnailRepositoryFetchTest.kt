@@ -110,7 +110,11 @@ class PageThumbnailRepositoryFetchTest {
         PageThumbnailCache.clearCache()
         read(key)
         assertEquals(1, requests.get())
-        read(key.copy(profile = 2))
+        val other = key.copy(profile = 2)
+        read(other)
+        PageThumbnailCache.invalidate(key)
+        assertEquals(null, PageThumbnailCache.get(key.memoryKey, 0))
+        org.junit.Assert.assertNotNull(PageThumbnailCache.get(other.memoryKey, 0))
         read(key.copy(revision = "r2"))
         assertEquals(3, requests.get())
         cache.clear()
@@ -129,6 +133,10 @@ class PageThumbnailRepositoryFetchTest {
             assertEquals(12, book.fetch(page).getOrThrow().height)
             assertEquals(8, book.cached(page)?.width)
         }
+        val reopened = PreviewBook(1, "", "book", 2, com.lanraragi.reader.storage.StorageFile(root))
+        assertSame(book.cached(0), reopened.cached(0))
+        root.resolve("0001.PNG").writeBytes(byteArrayOf(0))
+        assertEquals(null, reopened.fetch(0).getOrNull())
         assertEquals(0, requests.get())
     }
 

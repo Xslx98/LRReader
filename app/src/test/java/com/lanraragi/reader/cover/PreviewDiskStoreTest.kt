@@ -65,6 +65,13 @@ class PreviewDiskStoreTest {
     fun quotaDoesNotStealExistingFloors() {
         val mib = 1024L * 1024
         assertEquals(0L, CacheBudget.previewAllowance(128 * mib, 50 * mib))
+        for (quota in listOf(300, 500, 800)) {
+            val allowance = CacheBudget.previewAllowance(128 * mib, quota * mib, 80 * mib)
+            org.junit.Assert.assertTrue(allowance in 1..128 * mib)
+            val existing = listOf(500 to 64, 200 to 16, 80 to 32)
+                .sumOf { CacheBudget.scale(it.first * mib, it.second * mib, quota * mib) }
+            org.junit.Assert.assertTrue(existing + allowance <= quota * mib * 0.9)
+        }
         assertEquals(128 * mib, CacheBudget.previewAllowance(128 * mib, 0))
         assertEquals(0L, CacheBudget.previewAllowance(0, 2048 * mib))
         assertEquals(128 * mib, CacheBudget.previewAllowance(128 * mib, 2048 * mib))

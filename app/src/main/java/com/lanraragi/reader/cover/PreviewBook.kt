@@ -12,6 +12,7 @@ import com.lanraragi.reader.download.LocalArchiveVerifier
 import com.lanraragi.reader.storage.StorageFile
 import com.lanraragi.reader.util.CacheBudget
 import java.io.File
+import kotlinx.coroutines.launch
 import com.lanraragi.reader.download.PageOrder
 
 /** One source snapshot shared by the single-book and tank grids. Only cached() runs during binding. */
@@ -35,32 +36,61 @@ internal class PreviewBook(
 
     fun cached(page: Int) = PageThumbnailCache.get((keys[page] ?: base).memoryKey, page)
 
-    suspend fun fetch(page: Int): Result<android.graphics.Bitmap> {
+    suspend fun fetch(page: Int, offline: Boolean = false): Result<android.graphics.Bitmap> {
         val local = pageFile(page)
-        val key = if (local == null) base.copy(page = page) else {
-            base.copy(page = page, revision = "$revision:${local.name}:${local.length()}:${local.lastModified()}")
-        }
+        val key = keyFor(page, local)
         keys[page] = key
         val store = ServiceRegistry.previews
         val limit = store?.limit() ?: 0
-        return PageThumbnailRepository.load(key, local, store?.disk, limit)
+        val unavailable = offline || (store != null && !ServiceRegistry.networkModule.networkMonitor.isAvailable)
+        return PageThumbnailRepository.load(key, local, store?.disk, limit, unavailable)
     }
 
     // Workers keep extension case and use four digits. Older imports may have eight.
-    private val files by lazy {
-        directory?.file?.listFiles().orEmpty().mapNotNull { file ->
+    private fun index() = directory?.file?.listFiles().orEmpty().mapNotNull { file ->
             val ordinal = file.name.substringBefore('.').toIntOrNull()
             val supported = ".${file.extension.lowercase()}" in com.lanraragi.reader.util.ImageMagic.SUPPORTED_IMAGE_EXTENSIONS
             if (ordinal == null || ordinal !in 1..count || !supported) null else ordinal - 1 to file
         }.groupBy({ it.first }, { it.second })
+
+    private var files = index()
+    private var stamp = directory?.file?.lastModified()
+    init {
+        for (page in files.keys) keys[page] = keyFor(page, pageFile(page))
     }
 
+    private fun keyFor(page: Int, file: File?): PreviewKey = if (file == null) base.copy(page = page) else {
+        base.copy(page = page, revision = "$revision:${file.name}:${file.length()}:${file.lastModified()}")
+    }
+
+    @Synchronized
     private fun pageFile(page: Int): File? {
+        val changed = directory?.file?.lastModified()
+        if (changed != stamp) {
+            files = index()
+            stamp = changed
+            PageThumbnailCache.invalidate(base)
+        }
         val file = files[page]?.singleOrNull() ?: return null
         return file.takeUnless { DownloadPageRepair.isMarked(it) || java.nio.file.Files.isSymbolicLink(it.toPath()) }
     }
 
     companion object {
+
+        suspend fun openMember(
+            member: com.lanraragi.reader.domain.Archive, url: String, offline: Boolean,
+        ): PreviewBook {
+            val profile = member.serverProfileId
+            val id = member.arcid
+            local(profile, url, id)?.let { return it }
+            val pages = if (offline || profile <= 0L) null else {
+                com.lanraragi.reader.util.suspendRunCatching {
+                    val conn = com.lanraragi.reader.server.ServerConnections.forProfile(profile)
+                    if (conn.baseUrl == url) com.lanraragi.reader.archive.ArchivePageList.load(conn, id) else null
+                }.getOrNull()
+            }
+            return PreviewBook(profile, url, id, member.pagecount, pages = pages)
+        }
 
         suspend fun local(profile: Long, source: String, id: String): PreviewBook? {
             val registry = ServiceRegistry.previews ?: return null
@@ -73,8 +103,14 @@ internal class PreviewBook(
 internal class PreviewLibrary(private val app: Context) {
     val disk by lazy { PreviewDiskStore(app.cacheDir.resolve("page-previews")) }
 
+    private val tier by lazy {
+        com.lanraragi.reader.module.ClientModule.tieredDiskCacheSize(
+            com.lanraragi.framework.util.OSUtils.getTotalMemory(), com.lanraragi.reader.DeviceMemory.isLowRamDevice(),
+        )
+    }
+
     fun limit(request: Int = Settings.getIntFromStr("preview_cache_size", 128)) =
-        CacheBudget.previews(app, request.coerceIn(0, 512))
+        CacheBudget.previews(app, request.coerceIn(0, 512), tier)
 
     suspend fun local(profile: Long, source: String, id: String): PreviewBook? {
         val db = ServiceRegistry.dataModule.downloadDbRepository
@@ -87,6 +123,15 @@ internal class PreviewLibrary(private val app: Context) {
         if (count <= 0 || !dir.isDirectory || mismatch) return null
         if (profile != owner && !LocalArchiveVerifier.canShare(id, owner, count)) return null
         return PreviewBook(profile, source, id, count, dir)
+    }
+
+    fun update(size: Int?) = ServiceRegistry.coroutineModule.ioScope.launch {
+        try {
+            if (size == null) clear() else disk.resize(limit(size))
+        } catch (e: Exception) {
+            android.util.Log.e("PreviewLibrary", "Cannot update preview storage", e)
+            throw e
+        }
     }
 
     fun clear(profile: Long? = null) {

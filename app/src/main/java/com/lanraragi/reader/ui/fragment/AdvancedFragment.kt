@@ -57,11 +57,10 @@ class AdvancedFragment : BasePreferenceFragmentCompat(),
 
     private fun updatePreviews(size: Int?) {
         val library = ServiceRegistry.previews ?: return
-        viewLifecycleOwner.lifecycleScope.launch(ServiceRegistry.coroutineModule.exceptionHandler) {
-            kotlinx.coroutines.withContext(ServiceRegistry.coroutineModule.ioDispatcher) {
-                if (size == null) library.clear() else library.disk.resize(library.limit(size))
-            }
-            if (size == null) Toast.makeText(requireContext(), R.string.preview_cleared, Toast.LENGTH_SHORT).show()
+        val update = library.update(size)
+        if (size == null) viewLifecycleOwner.lifecycleScope.launch(ServiceRegistry.coroutineModule.exceptionHandler) {
+            update.join()
+            if (!update.isCancelled) Toast.makeText(requireContext(), R.string.preview_cleared, Toast.LENGTH_SHORT).show()
         }
     }
 
