@@ -998,4 +998,9 @@
     <string name="inspect_repaired">修復完了</string>
     <string name="inspect_repair_failed">修復未完了。配信元と空き容量を確認してください。</string>
     <string name="inspect_passed">チェックに合格したページ</string>
+    <string name="book_layout">この本</string>
+    <string name="book_defaults">全体設定</string>
+    <string name="book_inherited">既定</string>
+    <string name="book_reset">すべてリセット</string>
+    <string name="book_layout_failed">この本の設定を保存できませんでした</string>
 </resources>

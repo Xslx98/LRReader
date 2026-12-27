@@ -29,6 +29,8 @@ class ReaderTopBar(
     interface Callback {
         fun onTopBarBack()
         fun onTopBarSettings()
+        fun direction(): Int = ReadingSettings.getReadingDirection()
+        fun chooseDirection(value: Int) = ReadingSettings.putReadingDirection(value)
 
         /** A quick choice stored a new reading setting; apply the stored settings. */
         fun onTopBarSettingChanged()
@@ -49,8 +51,8 @@ class ReaderTopBar(
         root.findViewById<View>(R.id.reader_top_bar_settings).setOnClickListener { callback.onTopBarSettings() }
         shift.setOnClickListener { callback.onTopBarShiftPairing() }
         root.findViewById<View>(R.id.reader_top_bar_direction).setOnClickListener { anchor ->
-            showChoices(anchor, R.array.reading_direction_entries, ReadingSettings.getReadingDirection()) {
-                ReadingSettings.putReadingDirection(GalleryView.sanitizeLayoutMode(it))
+            showChoices(anchor, R.array.reading_direction_entries, callback.direction()) {
+                callback.chooseDirection(GalleryView.sanitizeLayoutMode(it))
             }
         }
         root.findViewById<View>(R.id.reader_top_bar_rotation).setOnClickListener { anchor ->
@@ -114,7 +116,7 @@ class ReaderTopBar(
         popup.menu.findItem(checked + 1)?.isChecked = true
         popup.setOnMenuItemClickListener { item ->
             val position = item.itemId - 1
-            if (position != checked) {
+            if (position != checked || entries == R.array.reading_direction_entries) {
                 store(position)
                 callback.onTopBarSettingChanged()
             }

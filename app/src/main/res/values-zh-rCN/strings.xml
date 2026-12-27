@@ -1085,4 +1085,9 @@
     <string name="inspect_repaired">修复完成</string>
     <string name="inspect_repair_failed">修复未完成，请检查来源和可用空间。</string>
     <string name="inspect_passed">通过检查的页面</string>
+    <string name="book_layout">本书设置</string>
+    <string name="book_defaults">全局设置</string>
+    <string name="book_inherited">跟随全局</string>
+    <string name="book_reset">全部重置</string>
+    <string name="book_layout_failed">无法保存本书设置</string>
 </resources>

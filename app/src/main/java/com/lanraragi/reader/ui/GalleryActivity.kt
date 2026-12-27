@@ -122,6 +122,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private var mSavedIndex = -1
     private val mReadingSession = ReadingSessionTracker()
 
+    private var bookSettings: com.lanraragi.reader.ui.reader.ReaderBookSettings? = null
     private val mPageHost = ReaderPageHost(this)
     private val mGalleryView: GalleryView?
         get() = mPageHost.galleryView
@@ -181,7 +182,6 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             mLaunch.archive = event.archive
             mLaunch.page = event.pagePosition
             buildProvider()
-            onCreateView(null)
         }
     }
 
@@ -261,8 +261,29 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         } else {
             onRestore(savedInstanceState)
         }
-        onCreateView(savedInstanceState)
         consumeStickyGalleryEvent()
+        val book = mLaunch.pairingKey()
+        val repo = if (book == null) null else ServiceRegistry.dataModule.bookPreferences
+        if (book == null || book.first <= 0 || repo == null) {
+            attachReader(savedInstanceState)
+        } else {
+            val key = com.lanraragi.reader.dao.BookKey(book.first, mLaunch.tankSeed != null, book.second)
+            val session = com.lanraragi.reader.ui.reader.ReaderBookSettings(key, repo, this, lifecycleScope)
+            bookSettings = session
+            lifecycleScope.launch {
+                session.load()
+                if (!isFinishing) {
+                    attachReader(savedInstanceState)
+                    if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) mPageHost.onResume()
+                }
+            }
+        }
+    }
+
+    private fun effective(base: ReaderLayout = ReaderLayout.defaults()) = bookSettings?.resolve(base) ?: base
+
+    private fun attachReader(savedInstanceState: Bundle?) {
+        onCreateView(savedInstanceState)
 
         // End-of-book continuation. The scrim only exists once onCreateView
         // reached setContentView(R.layout.activity_gallery) — it is absent on
@@ -304,7 +325,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             if (canFinish) finish()
             return
         }
-        val layout = ReaderLayout.defaults()
+        val layout = effective()
         galleryProvider.configureSampling(layout.sampling)
         galleryProvider.setStraightenSideways(layout.straighten)
         galleryProvider.start()
@@ -719,7 +740,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         if (mGalleryView == null) return
 
         mChrome.applySettings(screenRotation, keepScreenOn, showClock, showProgress, showBattery)
-        val layout = ReaderLayout.defaults().copy(direction = layoutMode, scale = scaleMode, start = startPosition)
+        val layout = effective(ReaderLayout.defaults().copy(direction = layoutMode, scale = scaleMode, start = startPosition))
         mPageHost.applySettings(mGalleryProvider, layout, showPageInterval)
 
         mChrome.setScreenLightness(customScreenLightness, screenLightness)
@@ -746,6 +767,14 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         showSettingsDialog()
     }
 
+    override fun direction() = effective().direction
+
+    override fun chooseDirection(value: Int) {
+        val book = bookSettings
+        if (book == null) ReadingSettings.putReadingDirection(value)
+        else book.save(mapOf(ReadingSettings.KEY_READING_DIRECTION to value))
+    }
+
     override fun onTopBarSettingChanged() = GalleryMenuHelper.applyStoredSettings(this)
 
     override fun onTopBarShiftPairing() = mPageHost.shiftPairing()
@@ -755,6 +784,12 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     private fun showSettingsDialog() {
+        val book = bookSettings
+        if (book == null) showGlobalSettings()
+        else book.show(::onTopBarSettingChanged, ::showGlobalSettings, mImageOps::applyImmersiveToDialog)
+    }
+
+    private fun showGlobalSettings() {
         mChrome.showSettingsDialog(this, mImageOps::applyImmersiveToDialog)
     }
 

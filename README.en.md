@@ -76,6 +76,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 ### Reading
 
+- Reading settings apply to the current archive or whole tank. Each option can follow the global default or pin a value. Open Global settings to edit the defaults.
 - **A fast reader**: GL rendering, on-demand decoding and smart preloading.
 - **Two-page reading**: show two pages side by side in the left-to-right and right-to-left page modes (set **Two-page reading** to Off, Landscape only or Always; off by default). Right-to-left puts the first page on the right, wide spreads take the full screen, and both pages zoom and pan together. You can keep the first page on its own, and fix off-by-one pairs with **Shift pairing by one** in the top bar; the app remembers that per archive (once for a whole tankoubon), so the book reopens with the same pairs.
 - **Split wide pages in portrait**: with **Split wide pages in portrait** on (off by default), a two-page scan read in portrait in the page modes shows as two full-screen halves, right half first for right-to-left reading (left half first otherwise), and the top bar reads "Page 105 / 200 · 1/2". Long-press a page for **Show whole page** or **Split page**; the choice is kept with the archive. Landscape, the long strip and two-page spreads show such pages whole.

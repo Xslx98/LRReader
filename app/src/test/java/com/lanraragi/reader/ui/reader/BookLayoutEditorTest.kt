@@ -1,0 +1,46 @@
+package com.lanraragi.reader.ui.reader
+
+import android.view.ContextThemeWrapper
+import android.widget.Spinner
+import androidx.appcompat.widget.SwitchCompat
+import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.R
+import com.lanraragi.reader.reading.ReaderLayout
+import com.lanraragi.reader.settings.ReadingSettings as Keys
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30], application = android.app.Application::class)
+class BookLayoutEditorTest {
+    private val context = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), R.style.AppTheme_Gallery)
+    private val defaults = ReaderLayout(1, 2, 0, 0, firstAlone = true, split = true, straighten = true)
+
+    @Test
+    fun onlyChosenControlsBecomeLocalAndSplitPreferenceSurvivesStrip() {
+        val changes = mutableListOf<Map<String, Int?>>()
+        val editor = BookLayoutEditor(context, defaults, emptyMap()) { changes.add(it) }
+        val direction = editor.view.findViewById<Spinner>(R.id.reading_direction)
+        val split = editor.view.findViewById<SwitchCompat>(R.id.split_wide_pages)
+        assertTrue(changes.isEmpty())
+        fun select(position: Int) {
+            direction.setSelection(position)
+            direction.onItemSelectedListener!!.onItemSelected(direction, null, position, position.toLong())
+        }
+        select(1)
+        assertEquals(mapOf(Keys.KEY_READING_DIRECTION to 1), changes.single())
+        select(2)
+        assertFalse(split.isEnabled)
+        assertTrue(split.isChecked)
+        select(3)
+        assertTrue(split.isEnabled)
+        assertEquals(mapOf(Keys.KEY_READING_DIRECTION to null), changes.last())
+        split.performClick()
+        assertEquals(mapOf(Keys.KEY_SPLIT_WIDE_PAGES to 0), changes.last())
+        editor.reset()
+        assertEquals(mapOf(Keys.KEY_SPLIT_WIDE_PAGES to null), changes.last())
+    }
+}
