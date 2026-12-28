@@ -146,6 +146,7 @@ open class GalleryListScene : BaseScene(),
     internal var batchOpsHelper: GalleryBatchOpsHelper? = null
 
     /** Scene root FrameLayout: hosts the merge animation's overlay flyers. */
+    private var directionCard: DirectionCard? = null
     internal var rootLayout: ViewGroup? = null
 
     /** True once onCreateView2 has created the list view. */
@@ -416,6 +417,7 @@ open class GalleryListScene : BaseScene(),
         }
         setNavCheckedItem(checkedItemId)
         mNavCheckedId = checkedItemId
+        if (checkedItemId != R.id.nav_homepage) directionCard?.refresh(false)
     }
 
     override fun onCreateView2(
@@ -572,6 +574,7 @@ open class GalleryListScene : BaseScene(),
         super.onDestroyView()
 
         cancelTankMerge()
+        directionCard = null
         rootLayout = null
         loadingSkeleton = null
         searchBarMover?.cancelAnimation()
@@ -631,6 +634,7 @@ open class GalleryListScene : BaseScene(),
 
     override fun onResume() {
         super.onResume()
+        directionCard?.refresh(mNavCheckedId == R.id.nav_homepage)
         // Re-sync the history snapshot: the active profile may have changed
         // while this scene was backgrounded.
         mHistoryStore?.refresh()
@@ -744,6 +748,15 @@ open class GalleryListScene : BaseScene(),
             // Time-to-fully-drawn = first list page landed. Idempotent: the
             // framework reports once per activity.
             activity?.reportFullyDrawn()
+            if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
+                val root = rootLayout as? android.widget.FrameLayout ?: return@collectFlow
+                root.post {
+                    if (isResumed && rootLayout === root && arguments?.getString(KEY_ACTION) == ACTION_HOMEPAGE) {
+                        if (directionCard == null) directionCard = DirectionCard(root)
+                        directionCard?.refresh(mNavCheckedId == R.id.nav_homepage)
+                    }
+                }
+            }
         }
     }
 
