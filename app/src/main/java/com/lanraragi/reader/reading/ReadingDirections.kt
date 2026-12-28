@@ -18,6 +18,13 @@ class ReadingDirections internal constructor(
     private val origin: (Long) -> String?,
     private val allowed: () -> Boolean,
 ) {
+    internal val rules = DirectionRuleIndex(db)
+
+    internal suspend fun clear() {
+        launch.invalidate()
+        store.clear()
+    }
+
     internal val store = DirectionStore(db)
     internal val probes = DirectionProbe(io, SystemClock::elapsedRealtime)
     internal val launch = DirectionLaunch(io, SystemClock::elapsedRealtime, ::evidence)
@@ -47,7 +54,7 @@ class ReadingDirections internal constructor(
                 store.read(source)?.result?.type
             }
         }
-        return if (valid(request)) DirectionEvidence(result) else DirectionEvidence()
+        return if (valid(request)) rules.input(request.key, result) else DirectionEvidence()
     }
 
     private fun valid(request: DirectionRequest) =

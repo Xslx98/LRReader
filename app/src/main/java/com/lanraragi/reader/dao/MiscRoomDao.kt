@@ -11,6 +11,9 @@ interface MiscRoomDao {
     @Query("UPDATE DIRECTION_STATE SET pending=:payload WHERE id=1")
     suspend fun pendingDirections(payload: String?)
 
+    @Query("SELECT * FROM DIRECTION_RULE WHERE profile=:profile")
+    suspend fun directionRules(profile: Long): List<DirectionRule>
+
     @Query("SELECT * FROM DIRECTION_RULE")
     suspend fun allDirectionRules(): List<DirectionRule>
 

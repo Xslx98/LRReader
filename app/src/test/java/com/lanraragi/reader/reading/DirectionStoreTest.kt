@@ -215,4 +215,42 @@ class DirectionStoreTest {
             inline.close()
         }
     }
+
+
+    @Test fun exactTagsAndVerifiedCategoriesStayIsolatedAcrossProfiles() = runBlocking {
+        val index = DirectionRuleIndex(db)
+        val category = com.lanraragi.reader.domain.Category("cat", "same", listOf("a"), null, false)
+        index.edit(home.id, false, " Format:test_label ", 1, null)
+        val duplicate = runCatching { index.edit(home.id, false, "format:test label", 2, null) }
+        assertTrue(duplicate.isFailure)
+        assertTrue(runCatching { index.edit(home.id, false, "artist:x", 2, null) }.isFailure)
+        index.edit(home.id, true, "cat", 2, null)
+        suspend fun pick(owner: Long = 1) = index.input(key.copy(profile = owner), null).run {
+            rules.match(categories, "format:test label")?.first
+        }
+        assertEquals(ComicType.ORDINARY, pick())
+        index.update(home.id, listOf(category)) { error("Static") }
+        assertEquals(ComicType.STRIP, pick())
+        assertNull(pick(2))
+        val isolated = index.input(key.copy(profile = 2), null)
+        assertEquals(DirectionSource.BUILT_IN, isolated.rules.match(isolated.categories, "format:long strip")?.second)
+        index.update(home.id, emptyList()) { error("Deleted") }
+        assertEquals(ComicType.ORDINARY, pick())
+        val tag = index.list(home.id).first { !it.category }
+        index.edit(home.id, false, tag.label, null, tag.edited)
+        assertNull(pick())
+        assertTrue(runCatching { index.edit(home.id, false, tag.label, 1, tag.edited) }.isFailure)
+    }
+
+    @Test fun dynamicGenerationSurvivesFailuresAndDoesNotSurviveCategoryReplacement() = runBlocking {
+        val index = DirectionRuleIndex(db)
+        val category = com.lanraragi.reader.domain.Category("cat", "same", emptyList(), "x", false)
+        index.edit(1, true, "cat", 2, null)
+        index.update(1, listOf(category)) { setOf("a", "b") }
+        assertTrue(runCatching { index.update(1, listOf(category)) { error("page 2 failed") } }.isFailure)
+        assertEquals(setOf("cat"), index.input(key, null).categories)
+        val other = com.lanraragi.reader.domain.Category("other", "same", emptyList(), "x", false)
+        index.update(1, listOf(other)) { error("No rule") }
+        assertTrue(index.input(key, null).categories.isEmpty())
+    }
 }
