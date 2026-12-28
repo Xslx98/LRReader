@@ -139,6 +139,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mReadingSession = ReadingSessionTracker()
 
     private var directionState: Bundle? = null
+    private var suggestion: com.lanraragi.reader.ui.reader.DirectionSuggestion? = null
     private var transientDirection: Int? = null
     private var bookSettings: com.lanraragi.reader.ui.reader.ReaderBookSettings? = null
     private val mPageHost = ReaderPageHost(this)
@@ -434,8 +435,18 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             ViewUtils.requireView(this, R.id.seek_bar) as ReversibleSeekBar,
             memberTitleAt,
         ) { point -> mPageHost.showPage(point.page0, point.fraction) }.also { it.restore(savedInstanceState) }
+        if (ReadingDirections.AVAILABLE) {
+            val chrome = mSliderController.onMenuVisibilityChanged
+            mSliderController.onMenuVisibilityChanged = { visible ->
+                if (!visible) suggestion?.hide()
+                chrome?.invoke(visible)
+            }
+        }
         mSliderController.onSeek = ::jumpToPage
-        mSliderController.onTrackingChanged = { tracking -> mReturn?.setTracking(tracking) }
+        mSliderController.onTrackingChanged = { tracking ->
+            if (tracking) suggestion?.hide()
+            mReturn?.setTracking(tracking)
+        }
 
         val size = galleryProvider.size()
         showSize(size)
@@ -528,6 +539,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     override fun onPause() {
+        suggestion?.hide()
         super.onPause()
         val provider = mGalleryProvider
         mPageHost.saveScrollFraction(provider)
@@ -607,6 +619,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
      * dialog's keyline padding (values-sw600dp) refreshes when it is reopened.
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
+        suggestion?.hide()
         super.onConfigurationChanged(newConfig)
         // The floating stamp card is anchored in screen pixels of the old layout.
         mStampsCoordinator.dismissCard()
@@ -680,11 +693,25 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     override fun onTapSliderArea() {
-        postNotify(NOTIFY_KEY_TAP_SLIDER_AREA, 0)
+        postNotify(NOTIFY_KEY_TAP_SLIDER_AREA, if (mGalleryView?.stableMenuTap == true) 1 else 0)
     }
 
     override fun onTapMenuArea() {
-        postNotify(NOTIFY_KEY_TAP_MENU_AREA, 0)
+        postNotify(NOTIFY_KEY_TAP_MENU_AREA, if (mGalleryView?.stableMenuTap == true) 1 else 0)
+    }
+
+    private fun toggleReaderMenu(stableTap: Boolean) {
+        val opening = !mSliderController.isMenuShown
+        mSliderController.toggleMenu()
+        val opened = opening && mSliderController.isMenuShown
+        if (!ReadingDirections.AVAILABLE || !stableTap || !opened) return
+        val busy = mInputHandler.isAutoTransferring || mContinuation?.isShowing == true || mStampsCoordinator.isPlacing
+        if (hasWindowFocus() && !busy && !com.lanraragi.reader.settings.AppLockGate.isLocked()) {
+            val book = bookSettings ?: return
+            val gallery = mGalleryView ?: return
+            if (suggestion == null) suggestion = com.lanraragi.reader.ui.reader.DirectionSuggestion(findViewById(R.id.main))
+            suggestion?.show(book, gallery, ::onTopBarSettingChanged)
+        }
     }
 
     override fun onTapErrorText(index: Int) {
@@ -848,6 +875,9 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     override fun direction() = effective().direction
 
+    override fun canFollow() = ReadingDirections.AVAILABLE && bookSettings != null
+    override fun followDirection() { bookSettings?.follow(::onTopBarSettingChanged) }
+
     override fun chooseDirection(value: Int) {
         val book = bookSettings
         if (book == null) {
@@ -861,6 +891,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     override fun onTopBarShiftPairing() = mPageHost.shiftPairing()
 
     override fun onTopBarPopup(open: Boolean) {
+        if (open) suggestion?.hide()
         if (open) mSliderController.holdAutoHide() else mSliderController.resumeAutoHide()
     }
 
@@ -932,7 +963,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                 // GalleryView still splits the centre column into a menu and
                 // a slider area; both halves (and the menu keys) toggle the
                 // one menu. The settings dialog opens from the top bar.
-                NOTIFY_KEY_TAP_MENU_AREA, NOTIFY_KEY_TAP_SLIDER_AREA -> mSliderController.toggleMenu()
+                NOTIFY_KEY_TAP_MENU_AREA, NOTIFY_KEY_TAP_SLIDER_AREA -> toggleReaderMenu(mValue == 1)
                 NOTIFY_KEY_TAP_ERROR_TEXT -> mGalleryProvider?.forceRequest(mValue)
                 NOTIFY_KEY_PAGE_TRANSFORMS -> mStampsCoordinator.onPageTransformsChanged()
             }

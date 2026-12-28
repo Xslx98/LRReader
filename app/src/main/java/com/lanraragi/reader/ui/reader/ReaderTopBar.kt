@@ -30,6 +30,8 @@ class ReaderTopBar(
         fun onTopBarBack()
         fun onTopBarSettings()
         fun direction(): Int = ReadingSettings.getReadingDirection()
+        fun canFollow(): Boolean = false
+        fun followDirection() = Unit
         fun chooseDirection(value: Int) = ReadingSettings.putReadingDirection(value)
 
         /** A quick choice stored a new reading setting; apply the stored settings. */
@@ -112,13 +114,18 @@ class ReaderTopBar(
         anchor.resources.getStringArray(entries).forEachIndexed { position, label ->
             popup.menu.add(Menu.NONE, position + 1, position, label)
         }
+        if (entries == R.array.reading_direction_entries && callback.canFollow()) {
+            popup.menu.add(Menu.NONE, 100, 99, R.string.book_inherited)
+        }
         popup.menu.setGroupCheckable(Menu.NONE, true, true)
         popup.menu.findItem(checked + 1)?.isChecked = true
         popup.setOnMenuItemClickListener { item ->
             val position = item.itemId - 1
             if (position != checked || entries == R.array.reading_direction_entries) {
-                store(position)
-                callback.onTopBarSettingChanged()
+                if (item.itemId == 100) callback.followDirection() else {
+                    store(position)
+                    callback.onTopBarSettingChanged()
+                }
             }
             true
         }
