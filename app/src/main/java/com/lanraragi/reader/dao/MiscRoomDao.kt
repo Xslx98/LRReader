@@ -8,6 +8,40 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface MiscRoomDao {
+    @Query("UPDATE DIRECTION_STATE SET pending=:payload WHERE id=1")
+    suspend fun pendingDirections(payload: String?)
+
+    @Query("SELECT * FROM DIRECTION_RULE")
+    suspend fun allDirectionRules(): List<DirectionRule>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putDirectionRules(changes: List<DirectionRule>)
+
+    @Query("SELECT * FROM DIRECTION_STATE WHERE id=1")
+    suspend fun directionState(): DirectionState
+
+    @Query("UPDATE DIRECTION_STATE SET epoch=epoch+1 WHERE id=1")
+    suspend fun fenceDirectionJobs()
+
+    @Query("SELECT * FROM DIRECTION_CACHE WHERE profile=:profile AND tank=:tank AND book=:book")
+    suspend fun directionCache(profile: Long, tank: Boolean, book: String): DirectionCache?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putDirectionCache(row: DirectionCache)
+
+    @Query("DELETE FROM DIRECTION_CACHE WHERE profile=:profile AND tank=:tank AND book=:book")
+    suspend fun removeDirectionCache(profile: Long, tank: Boolean, book: String)
+
+    @Query("DELETE FROM DIRECTION_CACHE")
+    suspend fun clearDirectionCache()
+
+    @Query("SELECT COUNT(*) FROM DIRECTION_CACHE")
+    suspend fun directionCount(): Int
+
+    // Replacements get a new rowid. Evict untrusted records first without relying on wall clock ordering.
+    @Query("DELETE FROM DIRECTION_CACHE WHERE rowid IN (SELECT rowid FROM DIRECTION_CACHE ORDER BY trusted>0, rowid LIMIT 128)")
+    suspend fun trimDirectionCache()
+
 
     @Query("SELECT * FROM BOOK_PREFERENCE WHERE profile=:profile AND tank=:tank AND book=:book")
     suspend fun bookFields(profile: Long, tank: Boolean, book: String): List<BookField>

@@ -97,6 +97,7 @@ fun inMemoryAppDatabase(
     inlineExecutors: Boolean = true,
     configure: RoomDatabase.Builder<AppDatabase>.() -> Unit = {},
 ): AppDatabase = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+    .addCallback(com.lanraragi.reader.dao.DirectionState)
     .allowMainThreadQueries()
     .apply {
         if (inlineExecutors) {

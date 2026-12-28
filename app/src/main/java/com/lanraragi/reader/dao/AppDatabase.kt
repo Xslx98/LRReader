@@ -46,13 +46,15 @@ import kotlinx.serialization.json.Json
         DailyReadingAggregate::class,
         TankDownloadGroup::class,
         BookField::class,
+        DirectionState::class, DirectionCache::class, DirectionRule::class,
         ShelfBook::class, ShelfHide::class, ReadingQueue::class, QueueItem::class
     ],
-    version = 37,
+    version = 38,
     exportSchema = true
 )
 @TypeConverters(DateConverter::class, DownloadStateConverter::class, DownloadFailureReasonConverter::class)
 abstract class AppDatabase : RoomDatabase() {
+    internal val directionReplay = kotlinx.coroutines.sync.Mutex()
 
     abstract fun shelfDao(): ShelfDao
     abstract fun downloadDao(): DownloadRoomDao
@@ -94,6 +96,8 @@ abstract class AppDatabase : RoomDatabase() {
                 .openHelperFactory(QuarantiningOpenHelperFactory())
                 .addCallback(DownloadArcidGuard)
                 .addCallback(ShelfStore)
+                .addCallback(DirectionState)
+                .addMigrations(MIGRATION_37_38)
                 .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
                 .build()
 
@@ -417,6 +421,28 @@ abstract class AppDatabase : RoomDatabase() {
         internal val MIGRATION_31_32 = object : Migration(31, 32) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `ARCHIVE_LOCAL_STATE` ADD COLUMN `DOWNLOAD_FAILURE_REASON` TEXT")
+            }
+        }
+
+        internal val MIGRATION_37_38 = object : Migration(37, 38) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val owner = "FOREIGN KEY(profile) REFERENCES SERVER_PROFILES(ID) ON DELETE CASCADE"
+                db.execSQL(
+                    """CREATE TABLE DIRECTION_STATE (id INTEGER NOT NULL PRIMARY KEY, fresh INTEGER NOT NULL,
+                        epoch INTEGER NOT NULL, pending TEXT)"""
+                )
+                db.execSQL("INSERT INTO DIRECTION_STATE VALUES (1,0,0,NULL)")
+                db.execSQL(
+                    """CREATE TABLE DIRECTION_CACHE (
+                        profile INTEGER NOT NULL, tank INTEGER NOT NULL, book TEXT NOT NULL, stamp TEXT NOT NULL,
+                        version INTEGER NOT NULL, total INTEGER NOT NULL, trusted INTEGER NOT NULL, updated INTEGER NOT NULL,
+                        samples BLOB NOT NULL, PRIMARY KEY(profile,tank,book), $owner)"""
+                )
+                db.execSQL(
+                    """CREATE TABLE DIRECTION_RULE (
+                        profile INTEGER NOT NULL, category INTEGER NOT NULL, label TEXT NOT NULL, kind INTEGER,
+                        edited INTEGER NOT NULL, verified INTEGER NOT NULL, PRIMARY KEY(profile,category,label), $owner)"""
+                )
             }
         }
 
