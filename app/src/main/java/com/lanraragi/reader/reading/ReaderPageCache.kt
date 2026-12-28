@@ -572,7 +572,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         val request = directions.request(
             key, book.archive, dir, token = book.token,
             deadline = book.deadline.takeIf { it != 0L } ?: (android.os.SystemClock.elapsedRealtime() + 100),
-            lookup = mapping.needsEvidence && (fields["comic_type"] ?: 0) == 0,
+            lookup = mapping.needsEvidence && BookChoice.from(fields) == BookChoice.AUTO,
         )
         val decision = directions.launch.decide(request, mapping, fields)
         return base.copy(direction = decision.direction).sampling

@@ -91,4 +91,22 @@ class DirectionLaunchTest {
             folder.delete()
         }
     }
+
+
+    @Test
+    fun queuedWorkerCannotOutliveAbsoluteDeadlineOrReviseTheFrozenDecision() = runTest {
+        val blocked = TestCoroutineScheduler()
+        val worker = CoroutineScope(StandardTestDispatcher(blocked))
+        val launch = DirectionLaunch(worker, { testScheduler.currentTime }) { DirectionEvidence(ComicType.STRIP) }
+        val request = DirectionRequest(key, 9, "host", null, null, deadline = 3)
+        try {
+            val choice = launch.decide(request, config, emptyMap())
+            assertEquals(3L, testScheduler.currentTime)
+            assertEquals(DirectionSource.FALLBACK, choice.source)
+            blocked.advanceUntilIdle()
+            assertEquals(choice, launch.decide(request, config, emptyMap()))
+        } finally {
+            worker.cancel()
+        }
+    }
 }

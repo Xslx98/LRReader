@@ -191,6 +191,12 @@ class DirectionStoreTest {
         assertEquals(1, reader(noTag.copy(token = 100), saved).resolve(base).direction)
         books.edit(key, mapOf("reading_direction" to 0))
         assertEquals(0, reader(request, saved).resolve(base).direction)
+        val pinned = reader(request, null)
+        assertEquals(0, pinned.resolve(base).direction)
+        pinned.applyFields(mapOf("reading_direction" to null))
+        books.edit(key, mapOf("reading_direction" to null))
+        assertEquals(2, pinned.resolve(base).direction)
+        assertEquals(2, reader(request, pinned.directionSession?.save()).resolve(base).direction)
     }
 
     @Test

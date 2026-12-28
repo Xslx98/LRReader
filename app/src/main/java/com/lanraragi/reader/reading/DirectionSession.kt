@@ -37,6 +37,11 @@ internal class DirectionSession(
         if (current == null) current = decision
     }
 
+    fun reselect(decision: DirectionDecision) {
+        current = decision
+        override = null
+    }
+
     fun choose(value: Int?) {
         override = value
     }
@@ -64,7 +69,7 @@ internal class DirectionSession(
         lookup: suspend () -> DirectionEvidence,
     ): DirectionDecision {
         val pin = fields[ReadingSettings.KEY_READING_DIRECTION]
-        val choice = BookChoice.entries.getOrNull(fields["comic_type"] ?: 0) ?: BookChoice.AUTO
+        val choice = BookChoice.from(fields)
         val early = mapping.resolve(pin, choice) { DirectionEvidence() }
         if (early.source != DirectionSource.FALLBACK || remaining <= 0L) return early
         val pending = io.async { suspendRunCatching { lookup() }.getOrNull() }

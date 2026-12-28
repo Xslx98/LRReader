@@ -4,8 +4,9 @@ import com.lanraragi.reader.dao.BookKey
 import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.settings.ReadingSettings
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
 
 internal data class DirectionRequest(
     val key: BookKey,
@@ -39,13 +40,13 @@ internal class DirectionLaunch(
     private val evidence: suspend (DirectionRequest) -> DirectionEvidence,
 ) {
     private class Entry(
-        val key: BookKey, val origin: String, val mapping: ComicDirection, val decision: Deferred<DirectionDecision>,
+        val key: BookKey, val origin: String, val mapping: ComicDirection, val decision: CompletableDeferred<DirectionDecision>,
     )
     private val recent = linkedMapOf<Long, Entry>()
 
     suspend fun decide(request: DirectionRequest, mapping: ComicDirection, fields: Map<String, Int>): DirectionDecision {
         val pin = fields[ReadingSettings.KEY_READING_DIRECTION]
-        val choice = BookChoice.entries.getOrNull(fields["comic_type"] ?: 0) ?: BookChoice.AUTO
+        val choice = BookChoice.from(fields)
         if (pin != null || !mapping.needsEvidence || choice != BookChoice.AUTO) {
             return mapping.resolve(pin, choice) { DirectionEvidence() }
         }
@@ -54,11 +55,16 @@ internal class DirectionLaunch(
             if (old != null && old.mapping == mapping) {
                 old.decision
             } else {
-                val next = io.async { automatic(request, mapping) }
+                val next = CompletableDeferred<DirectionDecision>()
+                io.launch { if (next.isActive) next.complete(automatic(request, mapping)) }
                 recent[request.token] = Entry(request.key, request.origin, mapping, next)
                 if (recent.size > 6) recent.remove(recent.keys.first())
                 next
             }
+        }
+        val budget = minOf(if (request.directory == null) 8L else 25L, request.deadline - clock())
+        if (!result.isCompleted && withTimeoutOrNull(budget) { result.await() } == null) {
+            result.complete(mapping.resolve { DirectionEvidence(tags = request.tags()) })
         }
         return result.await()
     }

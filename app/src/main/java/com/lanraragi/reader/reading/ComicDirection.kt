@@ -1,6 +1,12 @@
 package com.lanraragi.reader.reading
 
-enum class BookChoice { AUTO, ORDINARY, STRIP, BYPASS }
+enum class BookChoice {
+    AUTO, ORDINARY, STRIP, BYPASS;
+
+    companion object {
+        fun from(fields: Map<String, Int>) = entries.getOrNull(fields["comic_type"] ?: 0) ?: AUTO
+    }
+}
 enum class DirectionSource { PIN, MANUAL, GEOMETRY, CATEGORY, TAG, BUILT_IN, FALLBACK, DEFAULT }
 
 data class DirectionDecision(val direction: Int, val source: DirectionSource, val type: ComicType? = null)
