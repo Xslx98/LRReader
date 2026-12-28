@@ -1,0 +1,77 @@
+package com.lanraragi.reader.reading
+
+import android.os.Bundle
+import com.lanraragi.reader.dao.BookKey
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30], application = android.app.Application::class)
+class DirectionSessionTest {
+    private val key = BookKey(3, false, "id")
+    private val strip = DirectionDecision(2, DirectionSource.GEOMETRY, ComicType.STRIP)
+    private val normal = DirectionDecision(1, DirectionSource.FALLBACK)
+    private val config = ComicDirection(true, 0, 1, 2)
+
+    @Test
+    fun restoreIsBoundToAnIndependentLaunchOwnerAndKind() {
+        val state = DirectionSession(key, 45, "origin")
+        state.freeze(strip)
+        state.freeze(normal)
+        assertEquals(strip, state.current)
+        state.choose(0)
+        state.shown = true
+        state.muted = true
+        val saved = state.save()
+        val restored = DirectionSession(key, 45, "origin", saved)
+        assertEquals(strip, restored.current)
+        assertEquals(0, restored.direction)
+        assertTrue(restored.shown && restored.muted)
+        for (other in listOf(
+            DirectionSession(key.copy(tank = true), 45, "origin", saved),
+            DirectionSession(key.copy(profile = 2), 45, "origin", saved),
+            DirectionSession(key, 45, "other", saved),
+            DirectionSession(key, 46, "origin", saved),
+            DirectionSession(key, 0, "origin", saved),
+        )) {
+            assertNull(other.current)
+            assertNull(other.direction)
+            assertFalse(other.shown || other.muted)
+        }
+        restored.choose(null)
+        assertEquals(2, restored.direction)
+    }
+
+    @Test
+    fun pinnedManualDisabledAndEqualMappingsDoNotTouchEvidence() = runTest {
+        val launch = DirectionSession(key, 2, "host", Bundle())
+        suspend fun open(mapping: ComicDirection, fields: Map<String, Int>) =
+            launch.resolve(mapping, fields, 100, backgroundScope) { throw AssertionError("unexpected lookup") }
+        assertEquals(DirectionSource.PIN, open(config, mapOf("reading_direction" to 0)).source)
+        assertEquals(2, open(config, mapOf("comic_type" to 2)).direction)
+        assertEquals(1, open(config, mapOf("comic_type" to 3)).direction)
+        assertEquals(0, open(config.copy(enabled = false), emptyMap()).direction)
+        assertEquals(1, open(config.copy(strip = 1), emptyMap()).direction)
+    }
+
+    @Test
+    fun optionalIoCannotHoldTheLaunchPastItsRemainingBudget() = runTest {
+        val session = DirectionSession(key, 8, "origin")
+        val result = session.resolve(config, emptyMap(), 17, backgroundScope) {
+            withContext(NonCancellable) { delay(999) }
+            DirectionEvidence(ComicType.STRIP)
+        }
+        assertEquals(17L, testScheduler.currentTime)
+        assertEquals(normal, result)
+        val expired = session.resolve(config, emptyMap(), 0, backgroundScope) { throw AssertionError() }
+        assertEquals(normal, expired)
+        val hit = session.resolve(config, emptyMap(), 8, backgroundScope) { DirectionEvidence(ComicType.STRIP) }
+        assertEquals(strip, hit)
+    }
+}
