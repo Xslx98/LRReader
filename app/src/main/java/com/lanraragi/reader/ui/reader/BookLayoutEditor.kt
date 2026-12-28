@@ -1,6 +1,7 @@
 package com.lanraragi.reader.ui.reader
 
 import android.annotation.SuppressLint
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -21,7 +22,7 @@ import com.lanraragi.reader.settings.ReadingSettings as Keys
 /** The inherited entry has its own position, including when the user pins today's default. */
 internal class BookLayoutEditor(
     private val context: Context,
-    private val defaults: ReaderLayout,
+    private var defaults: ReaderLayout,
     overrides: Map<String, Int>,
     private val save: (Map<String, Int?>) -> Unit,
 ) {
@@ -48,15 +49,80 @@ internal class BookLayoutEditor(
     }
 
     fun reset() {
-        if (fields.isNotEmpty()) save(fields.mapValues { null })
-        fields.clear()
+        val reset = fields.filterKeys { !it.startsWith("comic_") }
+        if (reset.isNotEmpty()) save(reset.mapValues { null })
+        fields.keys.removeAll(reset.keys)
     }
+
+    fun directionControls(
+        info: () -> String, inherited: () -> Int,
+        detect: suspend () -> String, scope: kotlinx.coroutines.CoroutineScope,
+    ) {
+        val status = TextView(context)
+        val type = Spinner(context)
+        type.contentDescription = context.getString(R.string.direction_type)
+        val labels = intArrayOf(R.string.direction_auto, R.string.direction_ordinary,
+            R.string.direction_strip, R.string.direction_bypass).map(context::getString)
+        type.adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, labels)
+        type.setSelection(fields["comic_type"] ?: 0)
+        type.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (position == type.selectedItemPosition && position != (fields["comic_type"] ?: 0)) {
+                    edit("comic_type", position.takeIf { it != 0 })
+                }
+            }
+        }
+        val mute = SwitchCompat(context).apply {
+            setText(R.string.direction_mute)
+            isChecked = fields["comic_mute"] == 1
+            setOnCheckedChangeListener { _, checked -> edit("comic_mute", if (checked) 1 else 0) }
+        }
+        val retry = AppCompatButton(context)
+        var job: kotlinx.coroutines.Job? = null
+        retry.setText(R.string.direction_detect)
+        retry.setOnClickListener {
+            if (job?.isActive == true) job?.cancel()
+            else job = scope.launch {
+                retry.setText(android.R.string.cancel)
+                try {
+                    status.text = detect()
+                } finally {
+                    retry.setText(R.string.direction_detect)
+                }
+            }
+        }
+        val follow = AppCompatButton(context).apply {
+            setText(R.string.book_inherited)
+            setOnClickListener {
+                val spinner = view.findViewById<Spinner>(R.id.reading_direction)
+                spinner.setSelection(spinner.count - 1)
+                edit(Keys.KEY_READING_DIRECTION, null)
+            }
+        }
+        update = {
+            status.text = info()
+            if (Keys.KEY_READING_DIRECTION !in fields && defaults.direction != inherited()) {
+                defaults = defaults.copy(direction = inherited())
+                choice(R.id.reading_direction, Keys.KEY_READING_DIRECTION, defaults.direction)
+                updateAvailability()
+            }
+            follow.visibility = if (Keys.KEY_READING_DIRECTION in fields) View.VISIBLE else View.GONE
+        }
+        update()
+        listOf(status, type, follow, retry, mute).forEachIndexed { index, child -> container.addView(child, index) }
+    }
+
+    private var update: () -> Unit = {}
+
+    fun refreshDirection() = update()
 
     private fun edit(key: String, value: Int?) {
         if (fields[key] == value) return
         if (value == null) fields.remove(key) else fields[key] = value
         updateAvailability()
         save(mapOf(key to value))
+        update()
     }
 
     private fun updateAvailability() {
@@ -67,7 +133,9 @@ internal class BookLayoutEditor(
 
     private fun choice(id: Int, key: String, inherited: Int) {
         val spinner = view.findViewById<Spinner>(id)
-        val labels = List(spinner.count) { spinner.getItemAtPosition(it).toString() }
+        spinner.onItemSelectedListener = null
+        val labels = if (id == R.id.reading_direction) context.resources.getStringArray(R.array.reading_direction_entries).toList()
+        else List(spinner.count) { spinner.getItemAtPosition(it).toString() }
         val entry = context.getString(R.string.book_inherited) + " · " + labels[inherited]
         spinner.adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, labels + entry).also {
             it.setDropDownViewResource(androidx.appcompat.R.layout.support_simple_spinner_dropdown_item)

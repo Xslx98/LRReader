@@ -45,6 +45,13 @@ class ReadingDirections internal constructor(
 
     internal fun mapping() = ReadingSettings.directionMapping()
 
+    internal suspend fun redetect(request: DirectionRequest): DirectionEvidence = kotlinx.coroutines.withContext(
+        io.coroutineContext.minusKey(kotlinx.coroutines.Job),
+    ) {
+        val fresh = request.copy(deadline = SystemClock.elapsedRealtime() + 10000)
+        evidence(fresh).copy(tags = fresh.tags())
+    }
+
     internal suspend fun evidence(request: DirectionRequest): DirectionEvidence {
         if (!valid(request) || request.key.tank) return DirectionEvidence()
         val result = if (request.directory != null) local(request) else {

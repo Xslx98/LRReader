@@ -184,6 +184,11 @@ class DirectionStoreTest {
             }
         val first = reader(request, null)
         assertEquals(2, first.resolve(base).direction)
+        first.applyFields(mapOf("reading_direction" to 0, "comic_mute" to 1))
+        assertTrue(first.directionSession!!.muted)
+        first.applyFields(mapOf("reading_direction" to null, "comic_mute" to 0))
+        assertFalse(first.directionSession!!.muted)
+        assertEquals(2, first.resolve(base).direction)
         val saved = first.directionSession!!.save()
         val noTag = request.copy(archive = raw.copy(tags = emptyMap()))
         launch.invalidate()

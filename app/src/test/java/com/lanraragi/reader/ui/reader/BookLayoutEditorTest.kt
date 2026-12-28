@@ -24,6 +24,34 @@ class BookLayoutEditorTest {
     private val context = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), R.style.AppTheme_Gallery)
     private val defaults = ReaderLayout(1, 2, 0, 0, firstAlone = true, split = true, straighten = true)
 
+    @Test fun lateFollowRefreshesLabelsAndSplitAvailability() = kotlinx.coroutines.test.runTest {
+        val editor = BookLayoutEditor(context, defaults, emptyMap()) {}
+        var mapped = 1
+        editor.directionControls({ "label" }, { mapped }, { "" }, this)
+        val split = editor.view.findViewById<SwitchCompat>(R.id.split_wide_pages)
+        assertTrue(split.isEnabled)
+        mapped = 2
+        editor.refreshDirection()
+        assertFalse(split.isEnabled)
+        val spinner = editor.view.findViewById<Spinner>(R.id.reading_direction)
+        val label = context.resources.getStringArray(R.array.reading_direction_entries)[2]
+        assertTrue(spinner.selectedItem.toString().endsWith(label))
+        mapped = 1
+        editor.refreshDirection()
+        assertTrue(split.isEnabled)
+        assertEquals(4, spinner.count)
+    }
+
+    @Test fun resetNeverUnmutesOrChangesAnIndependentType() {
+        val changes = mutableListOf<Map<String, Int?>>()
+        val editor = BookLayoutEditor(context, defaults, mapOf(
+            "comic_mute" to 1, "comic_type" to 2, Keys.KEY_READING_DIRECTION to 0,
+        )) { changes.add(it) }
+        editor.reset()
+        assertEquals(setOf(Keys.KEY_READING_DIRECTION), changes.single().keys)
+        assertNull(changes.single()[Keys.KEY_READING_DIRECTION])
+    }
+
     @Test
     fun delayedLayoutAttachesOnceWhenVisibleOrNeverIfDestroyed() {
         for (visible in listOf(true, false)) {
