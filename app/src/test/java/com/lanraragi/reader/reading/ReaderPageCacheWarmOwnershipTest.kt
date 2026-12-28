@@ -56,4 +56,53 @@ class ReaderPageCacheWarmOwnershipTest {
         assertFalse(ReaderPageCache.hasWarmSlot("b".repeat(40), 3))
         assertFalse("a check must not consume or recycle the slot", image.isRecycled)
     }
+
+    private fun bitmap() = Image.create(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))!!
+
+    @Test
+    fun foreignOwnerReorderedPagesAndOtherMountCannotStealTheOnlySlot() = runBlocking {
+        val paths = arrayOf("p1", "p2", "p3", "p4")
+        val source = WarmSource.remote(3, "https://a/one/", paths)
+        val page = bitmap()
+        ReaderPageCache.storeDecodedSlotForTest(arcid, 3, page, source)
+        for (other in listOf(
+            WarmSource.remote(4, "https://a/one/", paths),
+            WarmSource.remote(3, "https://a/two/", paths),
+            WarmSource.remote(3, "https://a/one", paths.reversedArray()),
+        )) {
+            assertTrue(ReaderPageCache.consumeDecodedPage(arcid, 3, source = other) == null)
+            assertFalse(page.isRecycled)
+        }
+        val match = WarmSource.remote(3, "https://a/one", paths.copyOf())
+        assertTrue(page === ReaderPageCache.consumeDecodedPage(arcid, 3, source = match))
+        page.recycle()
+    }
+
+    @Test
+    fun finalClaimDiscardsIncompatibleSamplingWithoutPublishingIt() = runBlocking {
+        val page = bitmap()
+        val source = WarmSource.remote(3, "https://a", arrayOf("p"))
+        val split = com.lanraragi.framework.lib.image.ReaderSampling(com.lanraragi.framework.lib.image.PageFit.FIT_WIDTH, !page.readerSplitWide)
+        ReaderPageCache.storeDecodedSlotForTest(arcid, 3, page, source)
+        assertTrue(ReaderPageCache.consumeDecodedPage(arcid, 3, sampling = split, source = source) == null)
+        assertTrue(page.isRecycled)
+    }
+
+    @Test
+    fun unknownOrUnrelatedJobNeverConsumesProviderWaitBudget() = runBlocking {
+        val source = WarmSource.remote(3, "https://a", arrayOf("p"))
+        val page = bitmap()
+        val sample = com.lanraragi.framework.lib.image.ReaderSampling(com.lanraragi.framework.lib.image.PageFit.FIT_WIDTH, page.readerSplitWide)
+        page.recycle()
+        val warm = Job()
+        try {
+            ReaderPageCache.registerActiveWarmupForTest(arcid, warm)
+            withTimeout(500) { ReaderPageCache.consumeDecodedPage(arcid, 3, 5000, sample, source) }
+            ReaderPageCache.registerActiveWarmupForTest(arcid, warm, WarmTarget(source, 2, sample))
+            withTimeout(500) { ReaderPageCache.consumeDecodedPage(arcid, 3, 5000, sample, source) }
+            assertTrue(warm.isActive)
+        } finally {
+            warm.cancel()
+        }
+    }
 }

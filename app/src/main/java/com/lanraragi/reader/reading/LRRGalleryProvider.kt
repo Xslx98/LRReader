@@ -90,6 +90,9 @@ class LRRGalleryProvider(
     // The archive's page paths, published before markReady (the page count lives in [lifecycle]).
     private val pagePaths = AtomicReference<Array<String>?>(null)
 
+    internal override fun warmSource(page: Int) =
+        pagePaths.get()?.let { WarmSource.remote(progressProfileId, serverUrl, it) }
+
     // Provider-scoped so PRELOAD_PARALLELISM is a true global cap: several
     // pages bind near-simultaneously in scroll mode, and a per-invocation
     // semaphore would let each preloadPages batch independently admit
