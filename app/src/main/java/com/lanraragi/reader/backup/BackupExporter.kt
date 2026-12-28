@@ -125,7 +125,12 @@ class BackupExporter(
 ) {
 
     suspend fun collect(): LrrBackup = db.withTransaction {
+        val rules = db.miscDao().allDirectionRules()
+        val fields = db.miscDao().allBookFields()
+        val direction = DirectionBackup.export(settings)
         LrrBackup(
+            version = if (rules.isEmpty() && direction.isEmpty() && fields.none { it.field.startsWith("comic_") }) 2 else 3,
+            directionRules = rules.map { BackupDirectionRule(it.profile, it.category, it.label, it.kind, it.edited) },
             createdAt = clockSeconds(),
             appVersion = BuildConfig.VERSION_NAME,
             profiles = db.miscDao().getAllServerProfiles().map {
@@ -146,7 +151,7 @@ class BackupExporter(
                 l.label?.let { BackupLabel(it, l.time) }
             },
             shelves = db.miscDao().getAllServerProfiles().associate { it.id to exportShelf(db, it.id) },
-            bookFields = db.miscDao().allBookFields().map {
+            bookFields = fields.map {
                 BackupBookField(it.profile, it.tank, it.book, it.field, it.value, it.edited)
             },
             tankGroups = db.tankDownloadGroupDao().getAll().map {
@@ -165,8 +170,8 @@ class BackupExporter(
                 BackupDailyAggregate(it.epochDay, it.serverProfileId, it.pagesRead, it.completed)
             },
             readingProgress = exportReadingProgress(readingProgress),
-            settings = BackupSettings.export(settings),
-        )
+            settings = BackupSettings.export(settings) + direction,
+        ).also { if (it.version == 3) DirectionBackup.validate(it) }
     }
 
     companion object {

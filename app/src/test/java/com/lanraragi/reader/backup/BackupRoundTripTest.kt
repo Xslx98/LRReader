@@ -110,6 +110,94 @@ class BackupRoundTripTest {
     )
 
     @Test
+    fun v3RemapsRulesWithoutTrustingCategoryMembershipAndNeverUnmutes() {
+        val home = seedSource()
+        val from = com.lanraragi.reader.dao.BookKey(home, false, "same")
+        srcSettings.edit().putBoolean("direction_enabled", true).putBoolean("direction_muted", false)
+            .putInt("direction_strip", 2).putBoolean("direction_retired", true).commit()
+        dstSettings.edit().putBoolean("direction_muted", true).commit()
+        runBlocking {
+            val dao = source.miscDao()
+            val src = com.lanraragi.reader.dao.BookPreferences(dao)
+            src.edit(from, mapOf("comic_type" to 2, "comic_mute" to 0), 30)
+            dao.putDirectionRules(listOf(
+                com.lanraragi.reader.dao.DirectionRule(home, true, "42", 2, 100, true),
+                com.lanraragi.reader.dao.DirectionRule(home, false, "genre:webtoon", null, 120, false),
+            ))
+            val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+            assertEquals(3, backup.version)
+            target.miscDao().insertServerProfile(ServerProfile(name = "Other", url = "https://other.test"))
+            importer().restore(backup)
+            val local = target.miscDao().getAllServerProfiles().single { it.name == "Home" }.id
+            val key = from.copy(profile = local)
+            val dst = com.lanraragi.reader.dao.BookPreferences(target.miscDao())
+            dst.edit(key, mapOf("comic_mute" to 1), 20)
+            importer().restore(backup)
+            assertEquals(mapOf("comic_type" to 2, "comic_mute" to 1), dst.read(key))
+            val rules = target.miscDao().allDirectionRules()
+            assertEquals(2, rules.size)
+            assertTrue(rules.all { it.profile == local && !it.verified })
+            assertEquals(null, rules.single { !it.category }.kind)
+            assertTrue(dstSettings.getBoolean("direction_enabled", false))
+            assertTrue(dstSettings.getBoolean("direction_muted", false))
+            assertTrue(dstSettings.getBoolean("direction_retired", false))
+            assertEquals(2, dstSettings.getInt("direction_strip", -1))
+            assertEquals(null, target.miscDao().directionState().pending)
+        }
+    }
+
+    @Test
+    fun directionRecoveryReplaysAfterRoomCommitAndLegacyImportsDefaultOff() {
+        val id = seedSource()
+        srcSettings.edit().putBoolean("direction_enabled", true).putBoolean("direction_muted", true).commit()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes()))
+        runBlocking {
+            DirectionBackup.stage(target, backup, mapOf(id to id))
+            assertTrue(dstSettings.all.isEmpty())
+            assertEquals(2, DirectionBackup.finish(target, dstSettings))
+            assertTrue(dstSettings.getBoolean("direction_enabled", false))
+            assertTrue(dstSettings.getBoolean("direction_muted", false))
+            assertEquals(0, DirectionBackup.finish(target, dstSettings))
+            for (version in 1..2) {
+                val old = backup.copy(version = version, settings = emptyList())
+                importer().restore(old)
+                assertTrue(dstSettings.getBoolean("direction_enabled", false))
+                dstSettings.edit().remove("direction_enabled").commit()
+                importer().restore(old)
+                assertFalse(dstSettings.getBoolean("direction_enabled", true))
+                dstSettings.edit().putBoolean("direction_enabled", true).commit()
+            }
+        }
+    }
+
+    @Test
+    fun invalidDirectionBackupCannotPartiallyRestore() {
+        val home = seedSource()
+        val backup = BackupCodec.read(ByteArrayInputStream(backupBytes())).copy(version = 3)
+        val rule = BackupDirectionRule(home, false, "genre:webtoon", 2, 5)
+        val field = BackupBookField(home, false, "same", "comic_type", 1, 100)
+        val mapping = BackupSetting("direction_strip", "int", "0")
+        val invalid = listOf(
+            backup.copy(directionRules = listOf(rule, rule)),
+            backup.copy(directionRules = listOf(rule.copy(profile = 999))),
+            backup.copy(directionRules = listOf(rule.copy(label = "artist:webtoon"))),
+            backup.copy(directionRules = listOf(rule.copy(edited = Long.MAX_VALUE))),
+            backup.copy(directionRules = listOf(rule.copy(edited = Long.MAX_VALUE - 1))),
+            backup.copy(bookFields = listOf(field.copy(edited = Long.MAX_VALUE - 1))),
+            backup.copy(bookFields = listOf(field, field)),
+            backup.copy(bookFields = listOf(field.copy(value = 4))),
+            backup.copy(settings = listOf(mapping, mapping)),
+            backup.copy(settings = listOf(mapping.copy(value = "3"))),
+            backup.copy(settings = listOf(mapping.copy(type = "string"))),
+        )
+        for (bad in invalid) {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { importer().restore(bad) } }
+            assertTrue(runBlocking { target.miscDao().getAllServerProfiles().isEmpty() })
+            assertTrue(dstSettings.all.isEmpty())
+        }
+    }
+
+    @Test
     fun independentLayoutEditsAndResetsSurviveRemapAndRepeatRestore() {
         val home = seedSource()
         val key = com.lanraragi.reader.dao.BookKey(home, false, "same")
