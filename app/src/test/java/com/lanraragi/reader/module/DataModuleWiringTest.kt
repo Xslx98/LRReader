@@ -19,10 +19,10 @@ class DataModuleWiringTest {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val module = DataModule(context)
         val db = com.lanraragi.reader.dao.AppDatabase.getInstance(context)
+        val profile = com.lanraragi.reader.dao.ServerProfile(name = "test", url = "https://example.invalid/")
+        val owner = db.miscDao().insertServerProfile(profile)
         try {
-            val profile = com.lanraragi.reader.dao.ServerProfile(1, "test", "https://example.invalid/")
-            db.miscDao().insertServerProfile(profile)
-            val key = com.lanraragi.reader.dao.BookKey(1, false, "book")
+            val key = com.lanraragi.reader.dao.BookKey(owner, false, "book")
             val edit = mapOf("reading_direction" to 2)
             assertTrue(module.bookPreferences.edit(key, edit))
             org.junit.Assert.assertEquals(edit, module.bookPreferences.read(key))
@@ -34,7 +34,7 @@ class DataModuleWiringTest {
             module.clearArchiveDetailCache()
             org.junit.Assert.assertEquals(edit, module.bookPreferences.read(key))
         } finally {
-            db.close()
+            db.miscDao().deleteServerProfile(profile.copy(id = owner))
         }
     }
 
