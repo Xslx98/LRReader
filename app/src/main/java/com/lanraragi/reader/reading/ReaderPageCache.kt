@@ -367,12 +367,14 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     private var decodedSlot: DecodedSlot? = null
 
     /** Retain every live candidate until completion, including a compatible earlier detail warm. */
+    private val warmSequence = java.util.concurrent.atomic.AtomicLong()
     private class WarmJob(
         val job: Job,
         @Volatile var target: WarmTarget? = null,
         val owner: Long? = null,
         val url: String? = null,
     ) {
+        val order = warmSequence.incrementAndGet()
         val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
     }
     private val activeWarmups = ConcurrentHashMap<WarmJob, String>()
@@ -422,9 +424,10 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         // A slot already holding this page needs no wait for an in-flight warm.
         if (awaitInflightWarmMs > 0L && !hasWarmSlot(arcid, pageIndex, sampling, source)) {
-            val active = activeWarmups.entries.firstOrNull { (candidate, id) ->
+            // A retry can depend on an older job. Join the newest compatible candidate.
+            val active = activeWarmups.entries.asSequence().filter { (candidate, id) ->
                 id == arcid && (source == null || candidate.target?.matches(source, pageIndex, sampling) == true)
-            }?.key
+            }.maxByOrNull { it.key.order }?.key
             val warmJob: Job? = active?.ready
             if (warmJob != null && warmJob.isActive) {
                 Log.i(TAG, "[WARM] consume awaiting in-flight warm arcid=$arcid timeoutMs=$awaitInflightWarmMs")
