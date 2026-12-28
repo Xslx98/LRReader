@@ -48,6 +48,8 @@ internal const val DIAG_TAG = "Progress"
 
 abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes()) {
 
+    internal open fun warmSource(page: Int): WarmSource? = null
+
     @Volatile
     private var galleryViewAttached = CompletableDeferred<GalleryView>()
 
@@ -71,7 +73,7 @@ abstract class GalleryProvider2 : GalleryProvider(DeviceMemory.readerCacheBytes(
      * was refused; after stop() the page is taken and released (true).
      */
     protected suspend fun consumeWarmSlot(arcid: String, page: Int, label: String, logTag: String): Boolean {
-        val image = ReaderPageCache.consumeDecodedPage(arcid, page, PROVIDER_WARM_AWAIT_MS, sampling)
+        val image = ReaderPageCache.consumeDecodedPage(arcid, page, PROVIDER_WARM_AWAIT_MS, sampling, warmSource(page))
             ?: return false
         Log.i(logTag, "[PROGRESS] decoded slot HIT$label for page=$page")
         if (notifyPageSucceed(page, image)) return true

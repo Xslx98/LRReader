@@ -41,6 +41,21 @@ class DataModule(private val context: Context) : IDataModule, Cacheable {
         com.lanraragi.reader.dao.BookPreferences(AppDatabase.getInstance(context).miscDao())
     }
 
+    private val directions by lazy {
+        com.lanraragi.reader.reading.ReadingDirections(
+            AppDatabase.getInstance(context), ServiceRegistry.coroutineModule.ioScope,
+            { id -> profileLookupCache.snapshot.value?.let { profileLookupCache.findById(id)?.url.orEmpty() } },
+            {
+                androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState
+                    .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
+                    context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == false
+            },
+        )
+    }
+
+    override val readingDirections
+        get() = if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) directions else null
+
     override val profileRepository: ProfileRepository by lazy {
         ProfileRepository(AppDatabase.getInstance(context).miscDao())
     }

@@ -6,6 +6,7 @@ import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import com.lanraragi.reader.ServiceRegistry
+import com.lanraragi.reader.domain.Archive
 import com.lanraragi.reader.module.Cacheable
 import com.lanraragi.framework.lib.image.Image
 import com.lanraragi.reader.storage.StorageFile
@@ -26,8 +27,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import okhttp3.Call
@@ -351,9 +352,11 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         val pageIndex: Int,
         val image: Image,
         val expiresAt: Long,
+        val source: WarmSource?,
     )
 
     private val slotLock = Any()
+    private val decoder = kotlinx.coroutines.sync.Mutex()
 
     /**
      * Single-entry cross-session decoded-page slot. Producer side is
@@ -363,15 +366,25 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
      */
     private var decodedSlot: DecodedSlot? = null
 
-    /**
-     * In-flight warm jobs keyed by arcid. Lets consumers briefly
-     * await a same-arcid warm that started just before they did
-     * (the openHelper trigger fires ~70-150ms before the provider's
-     * own consumeDecodedPage call, racing the warm's store). One
-     * entry per arcid; entries auto-remove themselves on completion
-     * via [Job.invokeOnCompletion].
-     */
-    private val activeWarmups: ConcurrentHashMap<String, Job> = ConcurrentHashMap()
+    /** Retain every live candidate until completion, including a compatible earlier detail warm. */
+    private val warmSequence = java.util.concurrent.atomic.AtomicLong()
+    private class WarmJob(
+        val job: Job,
+        @Volatile var target: WarmTarget? = null,
+        val owner: Long? = null,
+        val url: String? = null,
+    ) {
+        val order = warmSequence.incrementAndGet()
+        val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+    }
+    private val activeWarmups = ConcurrentHashMap<WarmJob, String>()
+
+    private fun previousWarm(id: String, owner: Long?, url: String?) = activeWarmups.entries
+        .firstOrNull { (warm, book) ->
+            val sameOwner = owner == null || warm.owner == owner && warm.url == url
+            book == id && warm.job.isActive && sameOwner
+        }?.key
+    @Volatile private var generation = 0L
 
     /**
      * Atomically take ownership of a previously-warmed decoded
@@ -406,10 +419,16 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         pageIndex: Int,
         awaitInflightWarmMs: Long = 0L,
         sampling: com.lanraragi.framework.lib.image.ReaderSampling? = null,
+        source: WarmSource? = null,
     ): Image? {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         // A slot already holding this page needs no wait for an in-flight warm.
-        if (awaitInflightWarmMs > 0L && !hasWarmSlot(arcid, pageIndex, sampling)) {
-            val warmJob = activeWarmups[arcid]
+        if (awaitInflightWarmMs > 0L && !hasWarmSlot(arcid, pageIndex, sampling, source)) {
+            // A retry can depend on an older job. Join the newest compatible candidate.
+            val active = activeWarmups.entries.asSequence().filter { (candidate, id) ->
+                id == arcid && (source == null || candidate.target?.matches(source, pageIndex, sampling) == true)
+            }.maxByOrNull { it.key.order }?.key
+            val warmJob: Job? = active?.ready
             if (warmJob != null && warmJob.isActive) {
                 Log.i(TAG, "[WARM] consume awaiting in-flight warm arcid=$arcid timeoutMs=$awaitInflightWarmMs")
                 val waitStart = System.currentTimeMillis()
@@ -437,12 +456,18 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                 decodedSlot = null
                 return null
             }
-            if (slot.arcid != arcid || slot.pageIndex != pageIndex) {
+            val ownerMismatch = source != null && !source.matches(slot.source)
+            if (slot.arcid != arcid || slot.pageIndex != pageIndex || ownerMismatch) {
                 Log.i(
                     TAG,
                     "[WARM] consume MISS mismatch want=($arcid,$pageIndex) " +
                         "have=(${slot.arcid},${slot.pageIndex})"
                 )
+                return null
+            }
+            if (!slot.fits(sampling)) {
+                slot.image.recycle()
+                decodedSlot = null
                 return null
             }
             val ageMs = System.currentTimeMillis() - (slot.expiresAt - DECODED_SLOT_TTL_MS)
@@ -453,12 +478,13 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     }
 
     /** True when the slot holds an unexpired decode of [arcid]:[pageIndex]. */
-    fun hasWarmSlot(
+    internal fun hasWarmSlot(
         arcid: String, pageIndex: Int, sampling: com.lanraragi.framework.lib.image.ReaderSampling? = null,
+        source: WarmSource? = null,
     ): Boolean = synchronized(slotLock) {
         val slot = decodedSlot
         slot != null && slot.arcid == arcid && slot.pageIndex == pageIndex &&
-            (sampling == null || slot.image.readerFit == sampling.fit && slot.image.readerSplitWide == sampling.splitWide) &&
+            (source == null || source.matches(slot.source)) && slot.fits(sampling) &&
             System.currentTimeMillis() <= slot.expiresAt
     }
 
@@ -477,24 +503,32 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     }
 
     @androidx.annotation.VisibleForTesting
-    internal fun storeDecodedSlotForTest(arcid: String, pageIndex: Int, image: Image) =
-        storeDecodedSlot(arcid, pageIndex, image)
+    internal fun storeDecodedSlotForTest(arcid: String, pageIndex: Int, image: Image, source: WarmSource? = null) =
+        storeDecodedSlot(arcid, pageIndex, image, source, generation)
 
     @androidx.annotation.VisibleForTesting
-    internal fun registerActiveWarmupForTest(arcid: String, job: Job) = registerActiveWarmup(arcid, job)
+    internal fun registerActiveWarmupForTest(arcid: String, job: Job, target: WarmTarget? = null) =
+        registerActiveWarmup(arcid, WarmJob(job, target))
+
+    private fun DecodedSlot.fits(mode: com.lanraragi.framework.lib.image.ReaderSampling?) =
+        mode == null || image.readerFit == mode.fit && image.readerSplitWide == mode.splitWide
 
     /**
      * Park [image] for [arcid]:[pageIndex]. Replaces (and recycles)
      * any previously-stored slot — there is intentionally only one
      * slot to bound memory.
      */
-    private fun storeDecodedSlot(arcid: String, pageIndex: Int, image: Image) {
+    private fun storeDecodedSlot(arcid: String, pageIndex: Int, image: Image, source: WarmSource?, epoch: Long) {
         synchronized(slotLock) {
+            if (epoch != generation) {
+                image.recycle()
+                return
+            }
             val replaced = decodedSlot != null
             decodedSlot?.image?.recycle()
             decodedSlot = DecodedSlot(
                 arcid, pageIndex, image,
-                System.currentTimeMillis() + DECODED_SLOT_TTL_MS,
+                System.currentTimeMillis() + DECODED_SLOT_TTL_MS, source,
             )
             Log.i(TAG, "[WARM] store arcid=$arcid page=$pageIndex replaced=$replaced ttlMs=$DECODED_SLOT_TTL_MS")
         }
@@ -508,6 +542,8 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
      */
     override fun clearCache() {
         synchronized(slotLock) {
+            generation++
+            activeWarmups.clear()
             decodedSlot?.image?.recycle()
             decodedSlot = null
         }
@@ -518,11 +554,31 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
 
     // Resolve on the warm job, before taking a decoder permit. The provider still
     // validates the eventual slot against edits and rotations made during launch.
-    private suspend fun warmSampling(profile: Long?, arcid: String): com.lanraragi.framework.lib.image.ReaderSampling? {
+    class WarmBook internal constructor(
+        val archive: Archive, val token: Long = System.nanoTime(),
+        val deadline: Long = 0L,
+    )
+
+    private suspend fun warmSampling(
+        profile: Long?, arcid: String, book: WarmBook?, dir: String?,
+    ): com.lanraragi.framework.lib.image.ReaderSampling? {
         val owner = profile?.let { LocalReadingProgress.sourceProfile(it) } ?: return null
         val preferences = ServiceRegistry.dataModule.bookPreferences ?: return null
-        val fields = preferences.read(com.lanraragi.reader.dao.BookKey(owner, false, arcid))
-        return ReaderLayout.defaults().resolve(fields).sampling
+        val key = com.lanraragi.reader.dao.BookKey(owner, false, arcid)
+        val fields = preferences.read(key)
+        val base = ReaderLayout.defaults().resolve(fields)
+        val directions = ServiceRegistry.dataModule.readingDirections
+        val pinned = com.lanraragi.reader.settings.ReadingSettings.KEY_READING_DIRECTION in fields
+        if (pinned || book == null || directions == null) return base.sampling
+        val mapping = directions.mapping()
+        if (!mapping.enabled) return base.sampling
+        val request = directions.request(
+            key, book.archive, dir, token = book.token,
+            deadline = book.deadline.takeIf { it != 0L } ?: (android.os.SystemClock.elapsedRealtime() + 100),
+            lookup = mapping.needsEvidence && BookChoice.from(fields) == BookChoice.AUTO,
+        )
+        val decision = directions.launch.decide(request, mapping, fields)
+        return base.copy(direction = decision.direction).sampling
     }
 
     // ---- Directory-source warmup ----
@@ -555,17 +611,19 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         dir: StorageFile,
         startPageOverride: Int = -1,
         profile: Long? = null,
+        book: WarmBook? = null,
     ): Job {
-        val previous = activeWarmups[arcId]?.takeIf { it.isActive }
+        val epoch = generation
+        val previous = previousWarm(arcId, profile, dir.file.absolutePath)
+        lateinit var warm: WarmJob
         // CoroutineStart.LAZY so we can publish the Job into
         // activeWarmups *before* it begins running — otherwise a
         // provider racing the launch could observe activeWarmups[arcId]
         // == null and miss the await window.
         val job = ServiceRegistry.coroutineModule.ioScope.launch(start = CoroutineStart.LAZY) {
-            val startMs = System.currentTimeMillis()
             Log.i(TAG, "[WARM] warmDir begin arcid=$arcId")
             try {
-                previous?.join()
+                previous?.job?.join()
                 val files = runInterruptible(Dispatchers.IO) {
                     DirImageFiles.listSorted(dir)
                 }
@@ -593,31 +651,17 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     return@launch
                 }
                 val (publishPage, filePos) = target
-                val sampling = warmSampling(profile, arcId)
-                if (hasWarmSlot(arcId, publishPage, sampling)) {
-                    Log.i(TAG, "[WARM] warmDir slot already warm arcid=$arcId page=$publishPage")
-                    return@launch
-                }
-                val image = withContext(
-                    ServiceRegistry.coroutineModule.decoderDispatcher
-                ) {
+                val sampling = warmSampling(profile, arcId, book, dir.file.absolutePath)
+                val source = profile?.let { WarmSource.local(LocalReadingProgress.sourceProfile(it), files[filePos]) }
+                decodeWarm(arcId, warm, WarmTarget(source, publishPage, sampling), epoch) {
                     DirImageFiles.decode(context.applicationContext, files[filePos], sampling = sampling)
-                }
-                if (image != null) {
-                    storeDecodedSlot(arcId, publishPage, image)
-                    Log.i(
-                        TAG,
-                        "[WARM] warmDir done arcid=$arcId page=$publishPage " +
-                            "elapsedMs=${System.currentTimeMillis() - startMs}"
-                    )
-                } else {
-                    Log.i(TAG, "[WARM] warmDir decode null arcid=$arcId page=$publishPage")
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "[WARM] warmDir failed for $arcId: ${e.message}")
             }
         }
-        registerActiveWarmup(arcId, job)
+        warm = WarmJob(job, owner = profile, url = dir.file.absolutePath)
+        registerActiveWarmup(arcId, warm)
         job.start()
         return job
     }
@@ -644,14 +688,17 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         serverUrl: String,
         centerPage: Int,
         profile: Long? = null,
+        book: WarmBook? = null,
     ): Job {
-        val previous = activeWarmups[arcId]?.takeIf { it.isActive }
+        val epoch = generation
+        val previous = previousWarm(arcId, profile, serverUrl)
+        lateinit var warm: WarmJob
         // CoroutineStart.LAZY so the Job is registered in
         // activeWarmups before it begins running. See [warmDir] for
         // the same pattern.
         val job = ServiceRegistry.coroutineModule.ioScope.launch(start = CoroutineStart.LAZY) {
             try {
-                previous?.join()
+                previous?.job?.join()
                 val appContext = context.applicationContext
                 ensureCacheDir(appContext, arcId)
 
@@ -679,35 +726,11 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     // reader will display first, and decoding its neighbours
                     // would bloat memory before they're actually visible.
                     if (!fetched || pageIndex != centerPage) continue
-                    val sampling = warmSampling(profile, arcId)
-                    if (hasWarmSlot(arcId, centerPage, sampling)) {
-                        Log.i(TAG, "[WARM] preloadForDetail slot already warm arcid=$arcId page=$centerPage")
-                    } else {
-                        val decodeStart = System.currentTimeMillis()
-                        try {
-                            val decoded = withContext(
-                                ServiceRegistry.coroutineModule.decoderDispatcher
-                            ) {
-                                FileInputStream(cacheFile).use { fis ->
-                                    Image.decode(fis, false, sampling)
-                                }
-                            }
-                            if (decoded != null) {
-                                storeDecodedSlot(arcId, centerPage, decoded)
-                                Log.i(
-                                    TAG,
-                                    "[WARM] preloadForDetail done arcid=$arcId page=$centerPage " +
-                                        "decodeMs=${System.currentTimeMillis() - decodeStart}"
-                                )
-                            } else {
-                                Log.i(TAG, "[WARM] preloadForDetail decode null arcid=$arcId page=$centerPage")
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "[WARM] preloadForDetail decode-warm $centerPage failed: ${e.message}")
-                        }
-                    }
+                    val sampling = warmSampling(profile, arcId, book, null)
+                    val source = profile?.let { WarmSource.remote(LocalReadingProgress.sourceProfile(it), serverUrl, pages) }
+                    decodeWarm(arcId, warm, WarmTarget(source, centerPage, sampling), epoch) {
+                        FileInputStream(cacheFile).use { Image.decode(it, false, sampling) }
+                    }.join()
                 }
 
                 ensureActive()
@@ -718,9 +741,34 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                 Log.d(TAG, "Detail preload failed for $arcId: ${e.message}")
             }
         }
-        registerActiveWarmup(arcId, job)
+        warm = WarmJob(job, owner = profile, url = serverUrl)
+        registerActiveWarmup(arcId, warm)
         job.start()
         return job
+    }
+
+    /** Serialize only speculative decodes. A required page load never acquires this permit. */
+    private fun CoroutineScope.decodeWarm(
+        id: String, warm: WarmJob, target: WarmTarget, epoch: Long, decode: () -> Image?,
+    ): Job {
+        warm.target = target
+        return launch(ServiceRegistry.coroutineModule.decoderDispatcher) {
+            try {
+                decoder.withLock {
+                    if (epoch != generation || hasWarmSlot(id, target.page, target.sampling, target.source)) return@withLock
+                    val image = decode() ?: return@withLock
+                    val valid = target.sampling?.let { image.readerFit == it.fit && image.readerSplitWide == it.splitWide }
+                    if (valid == false || !warm.job.isActive) image.recycle()
+                    else storeDecodedSlot(id, target.page, image, target.source, epoch)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "[WARM] Optional page decode failed", e)
+            } finally {
+                warm.ready.complete(Unit)
+            }
+        }
     }
 
     private fun CoroutineScope.fetchDetailPage(
@@ -742,15 +790,11 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
         }
     }
 
-    /**
-     * Publish a warm-up [Job] under [arcid] in [activeWarmups] so
-     * concurrent consumers can briefly await its completion. The job
-     * removes itself on finish (or cancel) — using `remove(key,
-     * value)` so a later same-arcid warm that replaced this entry
-     * isn't blown away.
-     */
-    private fun registerActiveWarmup(arcid: String, job: Job) {
-        activeWarmups[arcid] = job
-        job.invokeOnCompletion { activeWarmups.remove(arcid, job) }
+    private fun registerActiveWarmup(arcid: String, warm: WarmJob) {
+        activeWarmups[warm] = arcid
+        warm.job.invokeOnCompletion {
+            warm.ready.complete(Unit)
+            activeWarmups.remove(warm)
+        }
     }
 }

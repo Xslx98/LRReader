@@ -408,7 +408,7 @@ class DirGalleryProvider : GalleryProvider2 {
                 // instead of a loading placeholder. Index-matched: a
                 // non-matching slot is left intact, at most one of the
                 // two consumes hits.
-                consumeWarmSlot(arcId, resolvedPage, " (post-resolve)", TAG)
+                if (fileAt(resolvedPage) != null) consumeWarmSlot(arcId, resolvedPage, " (post-resolve)", TAG)
                 jumpToRestoredPage(resolvedPage, saved.fractionOn(resolvedPage))
             } else {
                 // No saved fraction and no server progress.
@@ -566,7 +566,8 @@ class DirGalleryProvider : GalleryProvider2 {
             // numeric naming a partial download has fewer files than
             // pages, and a file-count clamp would shift the consume
             // index off the page the warm published (RD-2 consume side).
-            consumeWarmSlot(targetArcid, restore.entryPage.coerceIn(0, pageCount - 1), "", TAG)
+            val page = restore.entryPage.coerceIn(0, pageCount - 1)
+            if (fileAt(page) != null) consumeWarmSlot(targetArcid, page, "", TAG)
         }
     }
 
@@ -628,6 +629,8 @@ class DirGalleryProvider : GalleryProvider2 {
     }
 
     // ── Decode pipeline ──────────────────────────────────────────────
+
+    internal override fun warmSource(page: Int) = fileAt(page)?.let { WarmSource.local(progressProfileId, it) }
 
     /**
      * Resolve the file backing a 0-indexed page. With numeric naming the

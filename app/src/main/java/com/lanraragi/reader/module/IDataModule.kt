@@ -19,6 +19,9 @@ import com.lanraragi.reader.domain.FavoriteState
  * in-memory stubs and fake download managers.
  */
 interface IDataModule {
+    val readingDirections: com.lanraragi.reader.reading.ReadingDirections?
+        get() = null
+
     val bookPreferences: com.lanraragi.reader.dao.BookPreferences?
         get() = null
 

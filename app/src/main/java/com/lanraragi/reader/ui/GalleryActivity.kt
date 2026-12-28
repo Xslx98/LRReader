@@ -38,6 +38,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.settings.AppearanceSettings
 import com.lanraragi.reader.settings.GuideSettings
 import com.lanraragi.reader.reading.ReaderLayout
+import com.lanraragi.reader.reading.ReadingDirections
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.event.AppEventBus
 import com.lanraragi.reader.domain.Archive
@@ -137,6 +138,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private var mSavedIndex = -1
     private val mReadingSession = ReadingSessionTracker()
 
+    private var directionState: Bundle? = null
+    private var transientDirection: Int? = null
     private var bookSettings: com.lanraragi.reader.ui.reader.ReaderBookSettings? = null
     private val mPageHost = ReaderPageHost(this)
     private val mGalleryView: GalleryView?
@@ -239,6 +242,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         mLaunch.save(outState)
+        outState.putLong(ReadingDirections.TOKEN, intent.getLongExtra(ReadingDirections.TOKEN, 0L))
+        (bookSettings?.directionSession?.save() ?: directionState)?.let { outState.putBundle(ReadingDirections.STATE, it) }
         outState.putInt(KEY_CURRENT_INDEX, readPage.takeIf { it >= 0 } ?: mLaunch.page)
         outState.putString(KEY_PENDING_SAVE_FILE, mImageOps.pendingSaveFileName)
         mReturn?.save(outState)
@@ -267,11 +272,14 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             mChrome.showSystemBarsLeftByFullscreen()
         }
         // Read before super.onCreate, which may hand off to the lock screen.
+        intent?.let { ReadingDirections.restoreToken(it, savedInstanceState) }
+        directionState = savedInstanceState?.getBundle(ReadingDirections.STATE) ?: intent?.getBundleExtra(ReadingDirections.STATE)
         mSavedIndex = savedInstanceState?.getInt(KEY_CURRENT_INDEX, -1) ?: -1
         super.onCreate(savedInstanceState)
         // Locked: BaseActivity handed off to the lock screen (this intent is
         // stashed to resume after unlock). Build nothing.
         if (isFinishing) return
+        intent?.let { ReadingDirections.mark(it) }
         onBackPressedDispatcher.addCallback(this, backCallback)
         // StrictMode policies are installed app-wide (debug only) in
         // LRReaderApplication. The block that used to sit here installed an EMPTY
@@ -293,6 +301,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         val book = mLaunch.pairingKey()
         val repo = if (book == null) null else ServiceRegistry.dataModule.bookPreferences
         if (book == null || book.first <= 0 || repo == null) {
+            transientDirection = ReadingDirections.transientValue(intent, directionState)
             attachReader(savedInstanceState)
         } else {
             val key = com.lanraragi.reader.dao.BookKey(book.first, mLaunch.tankSeed != null, book.second)
@@ -300,6 +309,17 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             bookSettings = session
             lifecycleScope.launch {
                 session.load()
+                ServiceRegistry.dataModule.readingDirections?.let { directions ->
+                    val mapping = directions.mapping()
+                    if (!mapping.enabled) return@let
+                    val request = directions.request(
+                        key, mLaunch.archive, mLaunch.filename, mLaunch.tankSeed,
+                        intent.getLongExtra(ReadingDirections.TOKEN, 0L),
+                        intent.getLongExtra(ReadingDirections.DEADLINE, 0L),
+                        lookup = session.needsEvidence(mapping),
+                    )
+                    session.bindDirection(request, directions.launch, mapping, directionState)
+                }
                 lifecycle.attachVisibleReader { resumed ->
                     if (!isFinishing) {
                         attachReader(savedInstanceState)
@@ -310,7 +330,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         }
     }
 
-    private fun effective(base: ReaderLayout = ReaderLayout.defaults()) = bookSettings?.resolve(base) ?: base
+    private fun effective(base: ReaderLayout = ReaderLayout.defaults()) =
+        bookSettings?.resolve(base) ?: transientDirection?.let { base.copy(direction = it) } ?: base
 
     private fun attachReader(savedInstanceState: Bundle?) {
         onCreateView(savedInstanceState)
@@ -547,7 +568,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         } else {
             mSavedIndex.takeIf { it >= 0 } ?: original.getIntExtra(KEY_PAGE, -1)
         }
-        return ReaderLaunch.resumeIntent(this, original, currentPage)
+        return ReaderLaunch.resumeIntent(this, original, currentPage).also { resumed ->
+            val saved = bookSettings?.directionSession?.save() ?: directionState
+            if (saved != null) resumed.putExtra(ReadingDirections.STATE, saved)
+            else if (resumed.hasExtra(ReadingDirections.TOKEN)) resumed.removeExtra(ReadingDirections.DEADLINE)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -797,6 +822,14 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         refreshStampsVisibility()
     }
 
+    override fun onGlobalDirectionChanged() {
+        if (bookSettings == null) {
+            transientDirection = null
+            directionState = null
+            intent.removeExtra(ReadingDirections.STATE)
+        }
+    }
+
     override fun onReadingFullscreenChanged() {
         // The fullscreen window flags and ImmersiveSystemUi are set up in
         // onCreate only. An explicit recreate() is not suppressed by the
@@ -817,8 +850,10 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     override fun chooseDirection(value: Int) {
         val book = bookSettings
-        if (book == null) ReadingSettings.putReadingDirection(value)
-        else book.save(mapOf(ReadingSettings.KEY_READING_DIRECTION to value))
+        if (book == null) {
+            transientDirection = value
+            directionState = ReadingDirections.transientState(intent, value)
+        } else book.save(mapOf(ReadingSettings.KEY_READING_DIRECTION to value))
     }
 
     override fun onTopBarSettingChanged() = GalleryMenuHelper.applyStoredSettings(this)

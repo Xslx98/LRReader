@@ -8,7 +8,14 @@ import androidx.appcompat.app.AlertDialog
 import com.lanraragi.reader.R
 import com.lanraragi.reader.dao.BookKey
 import com.lanraragi.reader.dao.BookPreferences
+import com.lanraragi.reader.reading.DirectionEvidence
+import com.lanraragi.reader.settings.ReadingSettings
+import com.lanraragi.reader.reading.BookChoice
 import com.lanraragi.reader.reading.ReaderLayout
+import com.lanraragi.reader.reading.ComicDirection
+import com.lanraragi.reader.reading.DirectionLaunch
+import com.lanraragi.reader.reading.DirectionRequest
+import com.lanraragi.reader.reading.DirectionSession
 import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -21,7 +28,28 @@ internal class ReaderBookSettings(
     private val scope: CoroutineScope,
 ) {
     private val fields = mutableMapOf<String, Int>()
-    fun resolve(base: ReaderLayout) = base.resolve(fields)
+    private var launchInput: DirectionRequest? = null
+    private var launchMapping: ComicDirection? = null
+    var directionSession: DirectionSession? = null
+        private set
+    fun resolve(base: ReaderLayout): ReaderLayout {
+        val direction = directionSession?.direction
+        return (if (direction == null) base else base.copy(direction = direction)).resolve(fields)
+    }
+
+    fun needsEvidence(mapping: ComicDirection) = mapping.needsEvidence &&
+        com.lanraragi.reader.settings.ReadingSettings.KEY_READING_DIRECTION !in fields && BookChoice.from(fields) == BookChoice.AUTO
+
+    suspend fun bindDirection(
+        request: DirectionRequest, launch: DirectionLaunch, mapping: ComicDirection, saved: android.os.Bundle?,
+    ) {
+        if (request.key != key || !mapping.enabled) return
+        val state = DirectionSession(key, request.token, request.origin, saved)
+        if (state.current == null) state.freeze(launch.decide(request, mapping, fields))
+        launchInput = request
+        launchMapping = mapping
+        directionSession = state
+    }
 
     suspend fun load() {
         suspendRunCatching { repository.read(key) }
@@ -29,10 +57,21 @@ internal class ReaderBookSettings(
             .onFailure { android.util.Log.e("ReaderBookSettings", "Cannot read book layout", it) }
     }
 
-    fun save(values: Map<String, Int?>) {
+    internal fun applyFields(values: Map<String, Int?>) {
         for ((field, value) in values) {
             if (value == null) fields.remove(field) else fields[field] = value
         }
+        if (ReadingSettings.KEY_READING_DIRECTION in values || "comic_type" in values) {
+            launchMapping?.let { mapping ->
+                directionSession?.reselect(mapping.resolve(fields[ReadingSettings.KEY_READING_DIRECTION], BookChoice.from(fields)) {
+                    DirectionEvidence(tags = launchInput?.tags().orEmpty())
+                })
+            }
+        }
+    }
+
+    fun save(values: Map<String, Int?>) {
+        applyFields(values)
         val result = repository.enqueue(key, values)
         scope.launch {
             if (!result.await()) Toast.makeText(context, R.string.book_layout_failed, Toast.LENGTH_LONG).show()

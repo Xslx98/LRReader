@@ -39,6 +39,18 @@ object ReadingSettings {
     fun getReadingDirection(): Int = cachedReadingDirection
 
     @JvmStatic
+    fun autoDirection() = Settings.getBoolean("direction_enabled", false)
+
+    internal fun directionMapping(): com.lanraragi.reader.reading.ComicDirection {
+        val legacy = getReadingDirection()
+        return com.lanraragi.reader.reading.ComicDirection(
+            autoDirection(), legacy,
+            Settings.getInt("direction_ordinary", legacy), Settings.getInt("direction_strip", 2),
+            Settings.getInt("direction_fallback", -1).takeIf { it in 0..2 },
+        )
+    }
+
+    @JvmStatic
     fun putReadingDirection(value: Int) {
         Settings.putIntToStr(KEY_READING_DIRECTION, value)
         cachedReadingDirection = GalleryView.sanitizeLayoutMode(value)

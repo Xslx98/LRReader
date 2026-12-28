@@ -127,12 +127,20 @@
 # evidence storage and backup v3 vs original 21100, local signed arm64:
 # APK +16384 B, estimated download +9749 B, DEX +17192 B, refs +36.
 # Use existing headroom first. Add 15640 / 9120 / 15840 B and 28 refs.
+# 2026-12-28 (2.11 automatic direction R4, owner-approved). Launch and
+# warm-slot ownership vs R3 signed arm64: APK +16384 B (alignment),
+# estimated download +2848 B, DEX +5064 B and references +27.
+# Add 16384 / 2816 / 5376 B and 28 refs. Resources and lib unchanged.
+# R4 review follow-up: restore anonymous direction across process death
+# and release deleted pins. Final measured download 2738571 B, DEX
+# 4186728 B and 27499 refs. Add 1408 / 2304 B and 16 refs only.
+# Final retry ordering: DEX 4187236 (+508 B), add 256 B after headroom.
 tolerance.percent 1.5
-apk.file        5587968
-apk.download    2694144
-dex             4117504
+apk.file        5604352
+apk.download    2698368
+dex             4125440
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   27052
+dex.method_refs   27096
