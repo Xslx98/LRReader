@@ -22,7 +22,20 @@ internal class DirectionCard(private val root: FrameLayout) {
     private val defaults = DirectionDefaults(Settings.getPreferences())
     private var panel: LinearLayout? = null
 
+    private var onHome = false
+    private val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+        if (focused) refresh(onHome)
+    }
+
+    init { root.viewTreeObserver.addOnWindowFocusChangeListener(focus) }
+
+    fun destroy() {
+        if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
+        hide()
+    }
+
     fun refresh(home: Boolean) {
+        onHome = home
         val safe = home && root.isShown && root.hasWindowFocus() && !AppLockGate.isLocked() &&
             ServerSession.getActiveProfileId() > 0 && AppModule.bootProfileLoadError.value == null &&
             AppModule.databaseResetNotice.value == null
@@ -41,7 +54,10 @@ internal class DirectionCard(private val root: FrameLayout) {
     }
 
     private fun inset(height: Int) {
-        val list = root.findViewById<View>(R.id.content_layout)
+        for (id in intArrayOf(R.id.content_layout, R.id.fab_layout)) inset(root.findViewById(id), height)
+    }
+
+    private fun inset(list: View, height: Int) {
         val params = list.layoutParams as FrameLayout.LayoutParams
         if (params.bottomMargin != height) {
             params.bottomMargin = height
@@ -72,6 +88,6 @@ internal class DirectionCard(private val root: FrameLayout) {
         action(R.string.direction_retire) { defaults.retire() }
         card.addView(HorizontalScrollView(context).apply { addView(buttons) })
         card.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> if (view === panel) inset(view.height) }
-        root.addView(card, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        root.addView(card, root.indexOfChild(root.findViewById(R.id.search_layout)), FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 }

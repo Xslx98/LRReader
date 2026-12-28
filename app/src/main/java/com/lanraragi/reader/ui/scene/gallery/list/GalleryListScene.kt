@@ -509,6 +509,7 @@ open class GalleryListScene : BaseScene(),
         stateHelper?.render(viewModel.searchChrome.value, false)
         collectFlow(viewLifecycleOwner, viewModel.searchChrome) {
             stateHelper?.render(it, true)
+            refreshDirectionCard()
             renderSearchOverflow(it)
         }
 
@@ -574,6 +575,7 @@ open class GalleryListScene : BaseScene(),
         super.onDestroyView()
 
         cancelTankMerge()
+        directionCard?.destroy()
         directionCard = null
         rootLayout = null
         loadingSkeleton = null
@@ -632,9 +634,14 @@ open class GalleryListScene : BaseScene(),
         return mDrawerHelper?.onCreateDrawerView(inflater, container, savedInstanceState)
     }
 
+    internal fun refreshDirectionCard() {
+        val home = mNavCheckedId == R.id.nav_homepage && viewModel.searchChrome.value == SearchChrome.Normal
+        directionCard?.refresh(home && multiSelectHelper?.isActive != true && isResumed)
+    }
+
     override fun onResume() {
         super.onResume()
-        directionCard?.refresh(mNavCheckedId == R.id.nav_homepage)
+        refreshDirectionCard()
         // Re-sync the history snapshot: the active profile may have changed
         // while this scene was backgrounded.
         mHistoryStore?.refresh()
@@ -751,9 +758,9 @@ open class GalleryListScene : BaseScene(),
             if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
                 val root = rootLayout as? android.widget.FrameLayout ?: return@collectFlow
                 root.post {
-                    if (isResumed && rootLayout === root && arguments?.getString(KEY_ACTION) == ACTION_HOMEPAGE) {
+                    if (rootLayout === root && !isTankMode) {
                         if (directionCard == null) directionCard = DirectionCard(root)
-                        directionCard?.refresh(mNavCheckedId == R.id.nav_homepage)
+                        refreshDirectionCard()
                     }
                 }
             }
