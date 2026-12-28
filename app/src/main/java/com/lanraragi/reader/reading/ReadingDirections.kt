@@ -2,7 +2,6 @@ package com.lanraragi.reader.reading
 
 import android.os.SystemClock
 import android.content.Intent
-import com.lanraragi.reader.Settings
 import com.lanraragi.reader.client.api.LrrFileListCache
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.settings.ReadingSettings
@@ -37,15 +36,7 @@ class ReadingDirections internal constructor(
         return DirectionRequest(key, token, url.orEmpty(), archive, directory, tank, deadline)
     }
 
-    internal fun mapping(): ComicDirection {
-        val legacy = ReadingSettings.getReadingDirection()
-        val prefs = Settings.getPreferences()
-        return ComicDirection(
-            prefs.getBoolean("direction_enabled", false), legacy,
-            prefs.getInt("direction_ordinary", legacy), prefs.getInt("direction_strip", 2),
-            prefs.getInt("direction_fallback", -1).takeIf { it in 0..2 },
-        )
-    }
+    internal fun mapping() = ReadingSettings.directionMapping()
 
     internal suspend fun evidence(request: DirectionRequest): DirectionEvidence {
         if (!valid(request) || request.key.tank) return DirectionEvidence()
@@ -87,8 +78,26 @@ class ReadingDirections internal constructor(
         internal const val STATE = "direction_session"
         internal const val DEADLINE = "direction_deadline"
 
+        internal fun restoreToken(intent: Intent, saved: android.os.Bundle?) {
+            val token = saved?.getLong(TOKEN) ?: 0L
+            if (token != 0L && intent.getLongExtra(TOKEN, 0L) == 0L) intent.putExtra(TOKEN, token)
+        }
+
+        internal fun transientState(intent: Intent, direction: Int): android.os.Bundle {
+            ensureMarker(intent, SystemClock.elapsedRealtime())
+            return android.os.Bundle().apply {
+                putLong(TOKEN, intent.getLongExtra(TOKEN, 0))
+                putInt("transient", direction)
+            }
+        }
+
+        internal fun transientValue(intent: Intent, state: android.os.Bundle?): Int? {
+            val token = intent.getLongExtra(TOKEN, 0)
+            return state?.getInt("transient", -1)?.takeIf { it in 0..2 && token != 0L && token == state.getLong(TOKEN) }
+        }
+
         internal fun mark(intent: Intent, started: Long = SystemClock.elapsedRealtime()) {
-            if (AVAILABLE && Settings.getBoolean("direction_enabled", false)) {
+            if (AVAILABLE && ReadingSettings.autoDirection()) {
                 ensureMarker(intent, started)
             }
         }

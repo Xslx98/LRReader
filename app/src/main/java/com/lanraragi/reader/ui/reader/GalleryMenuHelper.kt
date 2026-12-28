@@ -41,6 +41,8 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
 
     /** Callback for applying settings changes that require Activity-level access. */
     interface SettingsCallback {
+        fun onGlobalDirectionChanged() = Unit
+
         fun onSettingsApplied(
             screenRotation: Int, layoutMode: Int, scaleMode: Int,
             startPosition: Int, keepScreenOn: Boolean,
@@ -292,6 +294,7 @@ class GalleryMenuHelper @SuppressLint("InflateParams") constructor(
 
         // Persist all settings
         ReadingSettings.putScreenRotation(screenRotation)
+        if (layoutMode != ReadingSettings.getReadingDirection()) mCallback?.onGlobalDirectionChanged()
         ReadingSettings.putReadingDirection(layoutMode)
         ReadingSettings.putPageScaling(scaleMode)
         ReadingSettings.putStartPosition(startPosition)

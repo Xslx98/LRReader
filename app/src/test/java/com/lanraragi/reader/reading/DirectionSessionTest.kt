@@ -96,4 +96,20 @@ class DirectionSessionTest {
         assertEquals(0L, ReaderPageCache.WarmBook(archive).deadline)
         assertEquals(82L, ReaderPageCache.WarmBook(archive, 1, 82).deadline)
     }
+
+
+    @Test fun anonymousSelectionSurvivesOnlyItsOwnLaunch() {
+        val intent = android.content.Intent()
+        val state = ReadingDirections.transientState(intent, 2)
+        assertEquals(2, ReadingDirections.transientValue(intent, Bundle(state)))
+        val original = android.content.Intent()
+        assertNull(ReadingDirections.transientValue(original, state))
+        val restored = Bundle().apply { putLong(ReadingDirections.TOKEN, intent.getLongExtra(ReadingDirections.TOKEN, 0)) }
+        ReadingDirections.restoreToken(original, restored)
+        assertEquals(2, ReadingDirections.transientValue(original, state))
+        original.putExtra(ReadingDirections.TOKEN, 33L)
+        ReadingDirections.restoreToken(original, restored)
+        assertEquals(33L, original.getLongExtra(ReadingDirections.TOKEN, 0))
+        assertNull(ReadingDirections.transientValue(intent, state.apply { putInt("transient", -1) }))
+    }
 }
