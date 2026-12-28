@@ -13,7 +13,7 @@ import kotlinx.coroutines.ensureActive
 /** Immutable membership snapshots. Never use a name as an identifier. */
 internal class DirectionRuleIndex(private val db: AppDatabase) {
     private val dao = db.miscDao()
-    private class Members(val ids: Set<String>)
+    private class Members(val name: String?, val ids: Set<String>)
     private val snapshots = java.util.concurrent.ConcurrentHashMap<Long, Map<String, Members>>()
 
     suspend fun list(profile: Long) = dao.directionRules(profile).filter { it.kind != null }
@@ -31,6 +31,8 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
             dao.putDirectionRules(listOf(DirectionRule(profile, category, label, kind, edited, verified)))
         }
     }
+
+    fun name(profile: Long, id: String) = snapshots[profile]?.get(id)?.name
 
     fun size(profile: Long, id: String) = snapshots[profile]?.get(id)?.ids?.size
 
@@ -57,7 +59,7 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
         for (row in wanted) {
             val item = categories.singleOrNull { it.id == row.label } ?: continue
             val ids = if (item.isDynamic()) fetch(row.label) else item.archives.toSet()
-            next[row.label] = Members(ids)
+            next[row.label] = Members(item.name, ids)
         }
         currentCoroutineContext().ensureActive()
         db.withTransaction {

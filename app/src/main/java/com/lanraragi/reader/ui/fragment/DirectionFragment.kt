@@ -20,6 +20,10 @@ class DirectionFragment : BasePreferenceFragmentCompat() {
     private val defaults get() = DirectionDefaults(prefs)
     private val labels get() = resources.getStringArray(R.array.reading_direction_entries)
     private var dialog: AlertDialog? = null
+        set(value) {
+            field?.dismiss()
+            field = value
+        }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) = render()
 

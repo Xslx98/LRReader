@@ -22,6 +22,10 @@ class DirectionRulesFragment : BasePreferenceFragmentCompat() {
     private var categories = emptyList<Category>()
     private var refresh: Job? = null
     private var dialog: AlertDialog? = null
+        set(value) {
+            field?.dismiss()
+            field = value
+        }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
@@ -50,7 +54,7 @@ class DirectionRulesFragment : BasePreferenceFragmentCompat() {
             screen.action(R.string.direction_category) { sync(it, true) }
             screen.action(R.string.refresh) { sync(it, false) }
             for (row in rows) {
-                val name = categories.find { it.id == row.label }?.name ?: row.label
+                val name = categories.find { it.id == row.label }?.name ?: rules.name(conn.profileId, row.label) ?: row.label
                 val size = if (row.category) rules.size(conn.profileId, row.label) else null
                 val item = screen.action(if (row.category) R.string.direction_category else R.string.direction_tag) {
                     choose(row.category, row.label, row)
@@ -74,7 +78,7 @@ class DirectionRulesFragment : BasePreferenceFragmentCompat() {
             item.setTitle(android.R.string.cancel)
             try {
                 categories = suspendRunCatching { requireNotNull(index).refresh(conn, !select) }
-                    .getOrElse { failed(); return@launch }
+                    .getOrElse { failed(R.string.download_state_failed); return@launch }
                 render()
                 if (select) {
                     val labels = categories.map { it.name ?: it.id.orEmpty() }.toTypedArray()
@@ -100,17 +104,22 @@ class DirectionRulesFragment : BasePreferenceFragmentCompat() {
         if (previous != null) options.add(getString(R.string.lrr_category_action_delete))
         dialog = AlertDialog.Builder(requireContext()).setTitle(label)
             .setItems(options.toTypedArray()) { _, i ->
-                viewLifecycleOwner.lifecycleScope.launch {
+                refresh?.cancel()
+                refresh = viewLifecycleOwner.lifecycleScope.launch {
                     suspendRunCatching {
                         check(conn == ServerConnections.active())
                         val rules = requireNotNull(index)
                         rules.edit(conn.profileId, category, label, (i + 1).takeIf { it <= 2 }, previous?.edited)
-                        if (category && i != 2) rules.refresh(conn, true)
-                    }.onFailure { failed() }
+                    }.getOrElse { failed(); return@launch }
                     render()
+                    if (category && i != 2) {
+                        suspendRunCatching { index?.refresh(conn, true) }
+                            .onFailure { failed(R.string.download_state_failed) }
+                        render()
+                    }
                 }
             }.show()
     }
 
-    private fun failed() = Toast.makeText(requireContext(), R.string.direction_invalid, Toast.LENGTH_SHORT).show()
+    private fun failed(message: Int = R.string.direction_invalid) = Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
 }
