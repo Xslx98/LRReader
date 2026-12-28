@@ -14,15 +14,20 @@ import okhttp3.Response
 internal class HeaderResponse<T>(val code: Int, val value: T?, val consumed: Int)
 
 /** Derived once per source client. Retain the profile auth, trust and cleartext checks. */
-internal class LRRPageHeaderApi(client: OkHttpClient, private val io: CoroutineDispatcher = Dispatchers.IO) {
-    private val transport = client.newBuilder().cache(null)
-        .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
-        .authenticator(Authenticator.NONE).callTimeout(3, TimeUnit.SECONDS)
-        .addNetworkInterceptor { chain ->
-            val response = chain.proceed(chain.request())
-            // OkHttp can replay 503 Retry-After: 0 even with connection retries disabled.
-            if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
-        }.build()
+internal object LRRPageHeaderApi {
+    const val LIMIT = 32 * 1024
+    private val range = Regex("bytes 0-([0-9]{1,5})/([0-9]{1,19})")
+
+    class Transport(client: OkHttpClient) {
+        val http = client.newBuilder().cache(null)
+            .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
+            .authenticator(Authenticator.NONE).callTimeout(3, TimeUnit.SECONDS)
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                // OkHttp can replay 503 Retry-After: 0 even with connection retries disabled.
+                if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
+            }.build()
+    }
 
     private fun request(base: String, id: String, path: String): Request {
         val mount = parseBaseUrl(base)
@@ -36,13 +41,16 @@ internal class LRRPageHeaderApi(client: OkHttpClient, private val io: CoroutineD
         if (credentials || !listedPage || badPath) {
             throw IOException("Invalid page probe target")
         }
-        return Request.Builder().url(url).header("Range", "bytes=0-32767")
+        return Request.Builder().url(url).header("Range", "bytes=0-${LIMIT - 1}")
             .header("Accept-Encoding", "identity").header("Cache-Control", "no-store").build()
     }
 
-    suspend fun <T> read(base: String, id: String, path: String, consume: (InputStream) -> T): HeaderResponse<T> =
+    suspend fun <T> read(
+        client: Transport, base: String, id: String, path: String, io: CoroutineDispatcher = Dispatchers.IO,
+        consume: (InputStream) -> T,
+    ): HeaderResponse<T> =
         withContext(io) {
-            val call = transport.newCall(request(base, id, path))
+            val call = client.http.newCall(request(base, id, path))
             call.awaitBody { response ->
                 val length = response.allowedLength()
                 val body = response.body
@@ -81,10 +89,5 @@ internal class LRRPageHeaderApi(client: OkHttpClient, private val io: CoroutineD
             if (count == limit) return -1
             return stream.read(buffer, offset, minOf(length, limit - count)).also { if (it > 0) count += it }
         }
-    }
-
-    private companion object {
-        const val LIMIT = 32768
-        val range = Regex("bytes 0-([0-9]{1,5})/([0-9]{1,19})")
     }
 }

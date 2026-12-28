@@ -72,4 +72,15 @@ class PageHeaderTest {
         assertEquals(BodyPage(1, 512, 4096), PageHeader.read(1, bytes("ffd8 ffff" + scan).inputStream()))
         assertNull(PageHeader.read(1, (bytes("ffd8") + ByteArray(32768) { -1 }).inputStream()))
     }
+
+    @Test
+    fun contradictoryOrientationsAndImpossibleBitmapHeadersAreRejected() {
+        val exif = little.replace("0100 1201", "0200 1201") +
+            "0100 0000 1201 0300 01000000 0600 0000 00000000"
+        assertNull(PageHeader.read(0, bytes(start.replace("0022", "002e") + exif + scan).inputStream()))
+        val bmp = "424d 36008000 00000000 36000000 28000000 00020000 00f0ffff 0100 1800"
+        for (bad in listOf(bmp.replace("36008000", "10000000"), bmp.replace("1800", "ffff"))) {
+            assertNull(PageHeader.read(0, (bytes(bad) + ByteArray(24)).inputStream()))
+        }
+    }
 }

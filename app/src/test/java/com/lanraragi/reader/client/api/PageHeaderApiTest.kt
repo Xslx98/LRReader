@@ -19,7 +19,7 @@ class PageHeaderApiTest {
     private val id = "1".repeat(40)
     private val path = "/api/archives/$id/page?path=10%20a.jpg"
     private val base get() = mock.url("/books").toString()
-    private val api = LRRPageHeaderApi(OkHttpClient.Builder().addNetworkInterceptor {
+    private val client = LRRPageHeaderApi.Transport(OkHttpClient.Builder().addNetworkInterceptor {
         it.proceed(it.request().newBuilder().header("Authorization", "fixture").build())
     }.build())
 
@@ -33,14 +33,14 @@ class PageHeaderApiTest {
     fun partialAndIgnoredRangesNeverConsumeMoreThanTheCap() = runBlocking {
         mock.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-2/30").setBody("abc"))
         mock.enqueue(MockResponse().setBody("b".repeat(65536)))
-        val partial = api.read(base, id, path) { it.readBytes().decodeToString() }
+        val partial = LRRPageHeaderApi.read(client, base, id, path) { it.readBytes().decodeToString() }
         assertEquals("abc", partial.value)
         val request = mock.takeRequest()
         assertEquals("/books$path", request.path)
         assertEquals("bytes=0-32767", request.getHeader("Range"))
         assertEquals("identity", request.getHeader("Accept-Encoding"))
         assertEquals("fixture", request.getHeader("Authorization"))
-        val full = api.read(base, id, path) { it.readBytes().size }
+        val full = LRRPageHeaderApi.read(client, base, id, path) { it.readBytes().size }
         assertEquals(32768, full.value)
         assertEquals(200, full.code)
     }
@@ -53,7 +53,7 @@ class PageHeaderApiTest {
             path.substringBefore('?'), "$path&path=x", "$path#x", path.replace("10%20a.jpg", "..%2Fname"),
         )
         for (url in paths) {
-            assertThrows(IOException::class.java) { runBlocking { api.read(base, id, url) { it.read() } } }
+            assertThrows(IOException::class.java) { runBlocking { LRRPageHeaderApi.read(client, base, id, url) { it.read() } } }
         }
         assertEquals(0, mock.requestCount)
     }
@@ -74,7 +74,7 @@ class PageHeaderApiTest {
         )
         for (response in responses) mock.enqueue(response.setBody("bad"))
         repeat(responses.size) {
-            val result = api.read(base, id, path) { fail("Unexpected body") }
+            val result = LRRPageHeaderApi.read(client, base, id, path) { fail("Unexpected body") }
             assertNull(result.value)
         }
         assertEquals(responses.size, mock.requestCount)
@@ -86,7 +86,7 @@ class PageHeaderApiTest {
         mock.enqueue(MockResponse().setBody("abc").setBodyDelay(2500, TimeUnit.MILLISECONDS))
         val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
         val job = launch(Dispatchers.IO) {
-            api.read(base, id, path) {
+            LRRPageHeaderApi.read(client, base, id, path) {
                 entered.complete(Unit)
                 it.read()
             }

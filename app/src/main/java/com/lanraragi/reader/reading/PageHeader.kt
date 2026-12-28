@@ -42,16 +42,15 @@ internal class PageHeader private constructor(private val index: Int, private va
         if (offset !in 8..tiff.limit() - 2) return 0
         val count = tiff.getShort(offset).toInt() and 65535
         if (offset + 6 + count * 12 > tiff.limit()) return 0
-        var value = 1
+        var value: Int? = null
         for (i in 0 until count) {
             val pos = offset + 2 + 12 * i
             if (tiff.getShort(pos).toInt() == 0x112) {
-                val valid = tiff.getShort(pos + 2).toInt() == 3 && tiff.getInt(pos + 4) == 1
+                val valid = value == null && tiff.getShort(pos + 2).toInt() == 3 && tiff.getInt(pos + 4) == 1
                 value = if (valid) tiff.getShort(pos + 8).toInt() else 0
-                break
             }
         }
-        return value
+        return value ?: 1
     }
 
     private var rotation: Int? = null
@@ -142,7 +141,8 @@ internal class PageHeader private constructor(private val index: Int, private va
 
     private fun bmp(): BodyPage? {
         if (!fill(54) || little(14) != 40) return null
-        return if (le(26) == 1 && little(10) >= 54) page(little(18), kotlin.math.abs(little(22))) else null
+        if (le(28) !in setOf(1, 4, 8, 16, 24, 32) || little(10) !in 54 until little(2)) return null
+        return if (le(26) == 1) page(little(18), kotlin.math.abs(little(22))) else null
     }
 
     private fun parse(): BodyPage? {
@@ -158,7 +158,7 @@ internal class PageHeader private constructor(private val index: Int, private va
     }
 
     companion object {
-        const val LIMIT = 32 * 1024
+        const val LIMIT = com.lanraragi.reader.client.api.LRRPageHeaderApi.LIMIT
 
         fun read(index: Int, input: InputStream): BodyPage? = PageHeader(index, input).parse()
     }
