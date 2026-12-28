@@ -21,8 +21,10 @@ internal data class ProbeKey(val source: DirectionSourceKey, val server: ProbeSe
 
 /** Owns only optional work. The scope lives on IO, independently of the caller and of required page loads. */
 internal class DirectionProbe(private val scope: CoroutineScope, private val clock: () -> Long) {
-    private class Flight(val work: Deferred<List<BodyPage>>) {
-        var readers = 0
+    private class Flight {
+        val readers = java.util.concurrent.CopyOnWriteArrayList<() -> Boolean>()
+        lateinit var work: Deferred<List<BodyPage>>
+        fun allowed() = readers.any { it() }
     }
 
     private data class Attempt(val key: ProbeKey, val retry: Boolean, val mode: Int)
@@ -32,30 +34,36 @@ internal class DirectionProbe(private val scope: CoroutineScope, private val clo
     private val network = Semaphore(2)
     private val disk = Semaphore(2)
 
-    private suspend fun join(key: ProbeKey, retry: Boolean, mode: Int, work: suspend () -> List<BodyPage>): List<BodyPage> {
+    private suspend fun join(
+        key: ProbeKey, retry: Boolean, mode: Int, eligible: () -> Boolean,
+        work: suspend (Flight) -> List<BodyPage>,
+    ): List<BodyPage> {
         val attempt = Attempt(key, retry, mode)
         val flight = synchronized(flights) {
             if (!retry && attempt !in flights && clock() < (cooldown[key] ?: 0)) return emptyList()
             flights.getOrPut(attempt) {
                 val previous = flights.filterKeys { it.key == key }.values.map { it.work }
-                Flight(scope.async(start = CoroutineStart.LAZY) {
+                val next = Flight()
+                next.work = scope.async(start = CoroutineStart.LAZY) {
                     try {
                         // An explicit retry is its own attempt, serialized behind any older request.
                         previous.forEach { it.join() }
-                        work()
+                        work(next)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (ignored: Exception) {
                         emptyList()
                     }
-                })
-            }.also { it.readers++ }
+                }
+                next
+            }.also { it.readers.add(eligible) }
         }
         return try {
             flight.work.await()
         } finally {
             val last = synchronized(flights) {
-                --flight.readers == 0 && flights[attempt] === flight && flights.remove(attempt) != null
+                flight.readers.remove(eligible)
+                flight.readers.isEmpty() && flights.remove(attempt, flight)
             }
             if (last) flight.work.cancel()
         }
@@ -91,8 +99,8 @@ internal class DirectionProbe(private val scope: CoroutineScope, private val clo
         val server = key.server ?: return emptyList()
         if (server.profile != key.source.key.profile || key.source.key.tank) return emptyList()
         if (!retry) delay(150 - (clock() - visibleSince))
-        fun permitted() = health.allowed(server) && access().permits(mode)
-        return join(key, retry, mode) {
+        return join(key, retry, mode, { access().permits(mode) }) { flight ->
+            fun permitted() = health.allowed(server) && flight.allowed()
             withTimeoutOrNull(if (retry) 10_000L else 4_000L) {
                 sample(key, known, retry) { index ->
                     network.withPermit {
@@ -139,10 +147,10 @@ internal class DirectionProbe(private val scope: CoroutineScope, private val clo
         read: suspend (Int) -> BodyPage?,
     ): List<BodyPage> = withTimeoutOrNull(remainingMillis) {
         require(key.server == null)
-        join(key, retry, -1) {
+        join(key, retry, -1, allowed) { flight ->
             disk.withPermit {
                 sample(key, known, retry) { index ->
-                    if (allowed()) {
+                    if (flight.allowed()) {
                         throttle(key, false)
                         read(index)
                     } else null

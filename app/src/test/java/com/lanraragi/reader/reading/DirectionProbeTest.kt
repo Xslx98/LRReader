@@ -232,4 +232,34 @@ class DirectionProbeTest {
         assertEquals(listOf(50, 25), retry.map { it.index })
         assertEquals(3, first.await().size)
     }
+
+    @Test
+    fun firstSubscriberLeavingDoesNotRevokeTheOthersPermission() = runTest {
+        val probe = scheduler()
+        var visible = true
+        val a = async {
+            probe.detail(key, 0, 0, emptyList(), { ready.copy(foreground = visible) }) {
+                delay(200)
+                tall(it)
+            }
+        }
+        val b = async { probe.detail(key, 0, 0, emptyList(), { ready }) { tall(it) } }
+        advanceTimeBy(160)
+        visible = false
+        a.cancelAndJoin()
+        assertEquals(2, b.await().size)
+    }
+
+    @Test
+    fun purgingAnOwnerCancelsOnlyItsOperationsAndResetsCooldown() = runTest {
+        val probe = scheduler()
+        val active = async { probe.detail(key, 0, 0, emptyList(), { ready }) { awaitCancellation() } }
+        advanceTimeBy(160)
+        probe.purge(2)
+        assertTrue(active.isActive)
+        probe.purge(1)
+        active.join()
+        assertTrue(active.isCancelled)
+        assertEquals(2, probe.detail(key, 0, 0, emptyList(), { ready }) { tall(it) }.size)
+    }
 }
