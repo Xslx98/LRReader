@@ -34,6 +34,9 @@ class SettingsActivity : BaseActivity() {
 
         /** The fragment and title of the screen [name]d by [KEY_INITIAL_SCREEN], or null. */
         internal fun initialScreen(name: String?): Pair<Fragment, Int>? = when (name) {
+            "direction" -> if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
+                com.lanraragi.reader.ui.fragment.DirectionFragment() to R.string.settings_read_reading_direction
+            } else null
             SCREEN_APPEARANCE -> AppearanceFragment() to R.string.settings_eh
             else -> null
         }

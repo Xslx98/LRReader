@@ -33,6 +33,22 @@ class ReadFragment : BasePreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.read_settings)
 
+        if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
+            val old = requireNotNull(findPreference<Preference>(ReadingSettings.KEY_READING_DIRECTION))
+            val group = requireNotNull(old.parent)
+            group.removePreference(old)
+            group.addPreference(Preference(requireContext()).apply {
+                order = old.order
+                title = old.title
+                isIconSpaceReserved = false
+                setOnPreferenceClickListener {
+                    parentFragmentManager.beginTransaction().replace(R.id.settings, DirectionFragment())
+                        .addToBackStack(null).commit()
+                    true
+                }
+            })
+        }
+
         val context = requireContext()
         findPreference<SeekBarPreference>(ReadingSettings.KEY_START_TRANSFER_TIME)?.valueFormatter =
             { ReaderSliderValues.transferTime(context, it) }

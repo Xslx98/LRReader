@@ -71,6 +71,15 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
         }
     }
 
+    suspend fun refresh(conn: ServerConnection, sync: Boolean): List<Category> {
+        fun valid() = conn == com.lanraragi.reader.server.ServerConnections.active()
+        check(valid())
+        val categories = requireNotNull(com.lanraragi.reader.category.CategoryLibraryService({ conn }).load())
+        check(valid())
+        if (sync) update(conn.profileId, categories) { pages(conn, it, ::valid) }
+        return categories
+    }
+
     suspend fun pages(conn: ServerConnection, id: String, permitted: () -> Boolean): Set<String> {
         val ids = mutableSetOf<String>()
         var total: Int? = null
