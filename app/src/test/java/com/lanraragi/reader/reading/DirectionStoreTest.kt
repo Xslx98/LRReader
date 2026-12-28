@@ -131,4 +131,13 @@ class DirectionStoreTest {
         assertTrue(store.publish(renewed, pages.take(1)))
         assertTrue(store.publish(first, pages.takeLast(1)))
     }
+
+    @Test
+    fun refreshingAnOldLeaseDoesNotCancelUnrelatedNewWorkAfterRestore() = runBlocking {
+        store.begin(source)
+        db.miscDao().fenceDirectionJobs()
+        val fresh = store.begin(source.copy(key = key.copy(book = "new")))
+        store.begin(source)
+        assertTrue(store.publish(fresh, pages))
+    }
 }

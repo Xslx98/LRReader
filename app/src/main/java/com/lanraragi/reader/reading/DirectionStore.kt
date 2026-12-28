@@ -44,7 +44,6 @@ internal class DirectionStore(private val db: AppDatabase) {
             previous.latest = maxOf(previous.latest, source.captured)
             return@withTransaction previous
         }
-        if (previous != null && previous.epoch != epoch) active.clear()
         val lease = DirectionLease(source, epoch)
         if (previous == null || previous.epoch != epoch || source.captured > previous.latest) {
             active.remove(key)
