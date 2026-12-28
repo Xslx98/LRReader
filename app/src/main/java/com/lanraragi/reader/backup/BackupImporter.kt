@@ -124,8 +124,8 @@ class BackupImporter(
             val count = BackupSettings.apply(settings, backup.settings)
             result.copy(settingsApplied = count + DirectionBackup.finish(db, settings))
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-            // All post-commit work is synchronous. An
-            // Error counts too: the rows are committed whatever went wrong.
+            // Even cancellation during pending preference replay cannot undo the database commit.
+            // Report the committed state so the restore UI reloads rather than claiming nothing changed.
             throw CommittedRestoreException(result, e)
         }
     }

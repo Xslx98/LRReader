@@ -55,8 +55,8 @@ internal object DirectionBackup {
             require(item.type == BackupSettings.TYPE_BOOLEAN && item.value.toBooleanStrictOrNull() != null)
         } else {
             require(item.key in numbers && item.type == BackupSettings.TYPE_INT)
-            val min = if (item.key == "direction_fallback") -1 else 0
-            require(item.value.toIntOrNull() in min..2)
+            val follow = item.key == "direction_fallback" && item.value == "-1"
+            require(follow || (item.value.length == 1 && item.value[0] in '0'..'2'))
         }
     }
 

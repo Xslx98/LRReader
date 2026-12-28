@@ -189,6 +189,7 @@ class BackupRoundTripTest {
             backup.copy(settings = listOf(mapping, mapping)),
             backup.copy(settings = listOf(mapping.copy(value = "3"))),
             backup.copy(settings = listOf(mapping.copy(type = "string"))),
+            backup.copy(settings = listOf(mapping.copy(value = "0".repeat(100_000) + "2"))),
         )
         for (bad in invalid) {
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { importer().restore(bad) } }
