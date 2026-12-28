@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.lanraragi.reader.dao.BookKey
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.util.suspendRunCatching
@@ -44,6 +45,32 @@ internal class DirectionSession(
 
     fun choose(value: Int?) {
         override = value
+    }
+
+    fun offer(
+        mapping: ComicDirection, trusted: ComicType?, fields: Map<String, Int>,
+        prefs: android.content.SharedPreferences, manualAndIdle: Boolean,
+    ): Int? {
+        val quiet = shown || muted || fields["comic_mute"] == 1 || prefs.getBoolean("direction_muted", false)
+        val automatic = mapping.needsEvidence && ReadingSettings.KEY_READING_DIRECTION !in fields &&
+            BookChoice.from(fields) == BookChoice.AUTO
+        val eligible = manualAndIdle && automatic && !quiet
+        if (!eligible || trusted == null) return null
+        val target = mapping.resolve { DirectionEvidence(trusted) }.direction
+        val stamp = "direction_seen/$identity"
+        val fingerprint = trusted.ordinal * 9 + (direction ?: 0) * 3 + target
+        if (direction == null || target == direction || prefs.getInt(stamp, -1) == fingerprint) return null
+        prefs.edit {
+            if (!prefs.contains(stamp)) {
+                val slot = prefs.getInt("direction_next", 0)
+                val name = "direction_slot/$slot"
+                prefs.getString(name, null)?.takeIf { it.startsWith("direction_seen/") }?.let(::remove)
+                putString(name, stamp).putInt("direction_next", (slot + 1) % 4096)
+            }
+            putInt(stamp, fingerprint)
+        }
+        shown = true
+        return target
     }
 
     fun save() = Bundle().apply {
