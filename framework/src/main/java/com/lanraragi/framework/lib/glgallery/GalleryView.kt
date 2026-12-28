@@ -865,6 +865,11 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
             page.isError &&
             page.isUnderInfo(x - page.bounds().left, y - page.bounds().top)
 
+    /** True only inside the render-thread callback of a settled, unsplit manual tap. */
+    var stableMenuTap = false
+        private set
+    private var moving = false
+
     private fun onSingleTapConfirmedInternal(x: Float, y: Float) {
         val layoutManager = this.layoutManager
         if (layoutManager == null || !layoutManager.isTapOrPressEnable) {
@@ -882,13 +887,26 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
         if (page != null) {
             listener?.onTapErrorText(page.index)
         } else if (sliderArea.contains(x.toInt(), y.toInt())) {
-            listener?.onTapSliderArea()
+            notifyMenuTap(layoutManager, true)
         } else if (menuArea.contains(x.toInt(), y.toInt())) {
-            listener?.onTapMenuArea()
+            notifyMenuTap(layoutManager, false)
         } else if (leftArea.contains(x.toInt(), y.toInt())) {
             pageLeftInternal()
         } else if (rightArea.contains(x.toInt(), y.toInt())) {
             pageRightInternal()
+        }
+    }
+
+    private fun notifyMenuTap(manager: LayoutManager, slider: Boolean) {
+        val single = manager.currentHalf == HALF_WHOLE && manager.currentLastIndex == manager.getCurrentIndex()
+        val idle = !moving && !gesture.blocksTaps && manager.getCurrentIndex() >= 0
+        val zoomed = if (manager is ScrollLayoutManager) manager.zoomed
+        else manager.findPageByIndex(manager.getCurrentIndex())?.imageView?.zoomed != false
+        stableMenuTap = idle && single && !zoomed
+        try {
+            if (slider) listener?.onTapSliderArea() else listener?.onTapMenuArea()
+        } finally {
+            stableMenuTap = false
         }
     }
 
@@ -1197,7 +1215,8 @@ class GalleryView private constructor(build: Builder) : GLView(), GestureRecogni
 
         val time = AnimationTime.get()
         val animatingLayoutManager = this.layoutManager
-        if (animatingLayoutManager != null && animatingLayoutManager.onUpdateAnimation(time)) {
+        moving = animatingLayoutManager != null && animatingLayoutManager.onUpdateAnimation(time)
+        if (moving) {
             invalidate()
         }
 

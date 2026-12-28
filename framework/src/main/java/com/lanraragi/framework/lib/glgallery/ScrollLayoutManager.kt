@@ -46,6 +46,7 @@ internal class ScrollLayoutManager(
     private val pages = ArrayDeque<GalleryPageView>()
     private val tempPages = ArrayDeque<GalleryPageView>()
 
+    internal val zoomed get() = scale > 1.001f
     private var scale = 0.5f
     private var offsetX = 0
     private var offsetY = 0
