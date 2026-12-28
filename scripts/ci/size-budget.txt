@@ -123,12 +123,16 @@
 # APK 5560013 -> 5654538, download 2676209 -> 2724232, dex 4079680 ->
 # 4162004, refs 27122 -> 27419. Add only 90 KiB APK, 46 KiB download,
 # 78 KiB dex and 288 refs. Res 1379239 and lib 6296 still fit.
+# 2026-12-28 (2.11 automatic direction R2, owner-approved). Schema 38,
+# evidence storage and backup v3 vs original 21100, local signed arm64:
+# APK +16384 B, estimated download +9749 B, DEX +17192 B, refs +36.
+# Use existing headroom first. Add 15640 / 9120 / 15840 B and 28 refs.
 tolerance.percent 1.5
-apk.file        5572328
-apk.download    2685024
-dex             4101664
+apk.file        5587968
+apk.download    2694144
+dex             4117504
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   27024
+dex.method_refs   27052
