@@ -134,10 +134,11 @@
 # R4 review follow-up: restore anonymous direction across process death
 # and release deleted pins. Final measured download 2738571 B, DEX
 # 4186728 B and 27499 refs. Add 1408 / 2304 B and 16 refs only.
+# Final retry ordering: DEX 4187236 (+508 B), add 256 B after headroom.
 tolerance.percent 1.5
 apk.file        5604352
 apk.download    2698368
-dex             4125184
+dex             4125440
 lib                6400
 res             1398576
 assets            14512
