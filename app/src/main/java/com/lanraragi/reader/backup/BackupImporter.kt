@@ -68,12 +68,22 @@ class BackupImporter(
             val incoming = com.lanraragi.reader.dao.BookField(profile, row.tank, row.book, row.field, row.value, row.edited)
             incoming.validate()
             val key = com.lanraragi.reader.dao.BookKey(profile, row.tank, row.book) to row.field
-            if (incoming.supersedes(local[key])) incoming.also { local[key] = it } else null
+            val old = local[key]
+            val selected = when {
+                row.field == "comic_mute" && old?.value == 1 -> null
+                row.field == "comic_mute" && incoming.value == 1 && old != null ->
+                    com.lanraragi.reader.dao.BookField(profile, row.tank, row.book, row.field, 1, maxOf(old.edited, incoming.edited))
+                incoming.supersedes(old) -> incoming
+                else -> null
+            }
+            selected?.also { local[key] = it }
         }
         dao.putBookFields(changes)
     }
 
     private suspend fun restoreLocked(backup: LrrBackup): Result {
+        DirectionBackup.validate(backup)
+        DirectionBackup.finish(db, settings)
         // Disk scan first, outside the transaction.
         val roots = listOfNotNull(currentRootUri()) + backup.archives.mapNotNull { it.downloadRootUri }
         val onDisk = relinker.index(roots)
@@ -81,6 +91,7 @@ class BackupImporter(
         val relinkedIds = mutableMapOf<String, Long>()
         val (result, ids, addedIds) = db.withTransaction {
             val (profileIds, addedIds) = restoreProfiles(backup.profiles)
+            DirectionBackup.stage(db, backup, profileIds)
             val ids = withLegacyRows(profileIds, backup.profiles)
             val archives = restoreArchives(backup.archives, ids, onDisk, relinkedIds)
             if (backup.version >= 2 && backup.bookFields.isNotEmpty()) restoreBookFields(backup.bookFields, profileIds)
@@ -110,10 +121,11 @@ class BackupImporter(
         return try {
             remapMarkers(backup, ids, onDisk, relinkedIds)
             mergeReadingProgress(backup.readingProgress, ids, legacyOwner)
-            result.copy(settingsApplied = BackupSettings.apply(settings, backup.settings))
+            val count = BackupSettings.apply(settings, backup.settings)
+            result.copy(settingsApplied = count + DirectionBackup.finish(db, settings))
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-            // All post-commit work is synchronous. An
-            // Error counts too: the rows are committed whatever went wrong.
+            // Even cancellation during pending preference replay cannot undo the database commit.
+            // Report the committed state so the restore UI reloads rather than claiming nothing changed.
             throw CommittedRestoreException(result, e)
         }
     }

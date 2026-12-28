@@ -34,7 +34,10 @@ object ComicGeometry {
 
     /** Previous evidence must belong to this content generation and classifier version. */
     fun update(total: Int, pages: List<BodyPage>, previous: GeometryResult?): GeometryResult {
-        val body = ComicSamples.retain(total, pages)
+        return updateRetained(total, ComicSamples.retain(total, pages), previous)
+    }
+
+    internal fun updateRetained(total: Int, body: List<BodyPage>, previous: GeometryResult?): GeometryResult {
         val next = evaluate(total, body)
         if (previous?.type == null || next.type == previous.type) return next
         if (next.count < 4 || next.count < previous.count) return previous

@@ -25,6 +25,8 @@ class BookField(
 ) {
     fun validate() {
         val range = when (field) {
+            "comic_type" -> 0..3
+            "comic_mute" -> 0..1
             Keys.KEY_READING_DIRECTION, Keys.KEY_SPREAD_READING -> 0..2
             Keys.KEY_PAGE_SCALING, Keys.KEY_START_POSITION -> 0..4
             Keys.KEY_SPLIT_WIDE_PAGES, Keys.KEY_SPREAD_FIRST_PAGE_ALONE, Keys.KEY_STRAIGHTEN_SIDEWAYS -> 0..1

@@ -19,6 +19,7 @@ data class LrrBackup(
     val downloadLabels: List<BackupLabel> = emptyList(),
     val shelves: Map<Long, BackupShelf> = emptyMap(),
     val bookFields: List<BackupBookField> = emptyList(),
+    val directionRules: List<BackupDirectionRule> = emptyList(),
     val tankGroups: List<BackupTankGroup> = emptyList(),
     val quickSearches: List<BackupQuickSearch> = emptyList(),
     val searchHistory: List<BackupSearchHistory> = emptyList(),
@@ -28,9 +29,14 @@ data class LrrBackup(
 ) {
     companion object {
         const val FORMAT = "lrreader-backup"
-        const val VERSION = 2
+        const val VERSION = 3
     }
 }
+
+@Serializable
+data class BackupDirectionRule(
+    val profile: Long, val category: Boolean, val label: String, val kind: Int?, val edited: Long,
+)
 
 @Serializable
 data class BackupProfile(

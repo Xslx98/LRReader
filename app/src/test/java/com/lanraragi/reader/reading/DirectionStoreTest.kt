@@ -1,0 +1,143 @@
+package com.lanraragi.reader.reading
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.lanraragi.reader.dao.AppDatabase
+import com.lanraragi.reader.dao.BookKey
+import com.lanraragi.reader.dao.ServerProfile
+import com.lanraragi.reader.inMemoryAppDatabase
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class DirectionStoreTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var db: AppDatabase
+    private lateinit var store: DirectionStore
+    private val home = ServerProfile(1, "Home", "https://home/")
+    private val key = BookKey(1, false, "a")
+    private val source = DirectionSourceKey(key, "origin-generation", 100)
+    private val pages = listOf(BodyPage(25, 900, 4500), BodyPage(50, 900, 3150))
+
+    @Before
+    fun setUp() {
+        db = inMemoryAppDatabase(context, inlineExecutors = false)
+        store = DirectionStore(db)
+        runBlocking {
+            db.miscDao().insertServerProfile(home)
+            db.miscDao().insertServerProfile(home.copy(id = 2, url = "https://work/"))
+        }
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    @Test
+    fun onlyMatchingSourceCanReadAndDelayedWritersCannotRepopulateClearedData() = runBlocking {
+        val token = store.begin(source)
+        assertTrue(store.publish(token, pages.take(1)))
+        assertTrue(store.publish(token, pages.takeLast(1)))
+        assertEquals(ComicType.STRIP, store.read(source)?.result?.type)
+        assertNull(store.read(source.copy(key = key.copy(profile = 2))))
+        assertNull(store.read(source.copy(key = key.copy(tank = true))))
+        assertNull(store.read(source.copy(total = 101)))
+        assertNull(store.read(source.copy(stamp = "other")))
+        store.clear()
+        assertNull(store.read(source))
+        assertFalse(store.publish(token, pages))
+    }
+
+    @Test
+    fun contentReplacementAndDeletionFenceOldJobs() = runBlocking {
+        val token = store.begin(source)
+        assertTrue(store.publish(token, pages))
+        val next = source.copy(stamp = "new")
+        val replacement = store.begin(next)
+        assertFalse(store.publish(token, pages))
+        assertTrue(store.publish(replacement, pages))
+        assertFalse(store.publish(replacement, emptyList()))
+        assertEquals(2, store.read(next)?.pages?.size)
+        store.remove(key)
+        assertFalse(store.publish(replacement, pages))
+        val again = store.begin(next)
+        db.miscDao().deleteServerProfile(home)
+        assertFalse(store.publish(again, pages))
+        assertNull(store.read(next))
+    }
+
+    @Test
+    fun evidenceIsBoundedAndOlderScoringVersionsAreRecomputed() = runBlocking {
+        val token = store.begin(source)
+        val all = (0..99).map { BodyPage(it, 1000, 4500) }
+        assertTrue(store.publish(token, all))
+        assertEquals(12, store.read(source)?.pages?.size)
+        val raw = db.openHelper.writableDatabase
+        raw.execSQL("UPDATE DIRECTION_CACHE SET version=0, trusted=1")
+        assertEquals(ComicType.STRIP, store.read(source)?.result?.type)
+        raw.execSQL("UPDATE DIRECTION_CACHE SET samples=X'11'")
+        assertNull(store.read(source))
+        assertTrue(store.publish(token, pages))
+        assertFalse(store.publish(token, pages))
+        raw.execSQL(
+            """WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<19999)
+               INSERT INTO DIRECTION_CACHE SELECT 1,0,'temp'||x,'old',1,10,0,x,X'00' FROM n"""
+        )
+        val next = store.begin(source.copy(key = key.copy(book = "next")))
+        assertTrue(store.publish(next, pages))
+        assertTrue(db.miscDao().directionCount() in 19872..20000)
+        assertEquals(ComicType.STRIP, store.read(source)?.result?.type)
+    }
+
+    @Test
+    fun delayedBeginDoesNotEraseCurrentSourceOrInvalidateAnotherBook() = runBlocking {
+        val other = store.begin(source.copy(key = key.copy(book = "b")))
+        val old = store.begin(source)
+        assertEquals(0, db.miscDao().directionCount())
+        assertTrue(store.publish(old, pages))
+        val changed = source.copy(stamp = "new")
+        val replacement = store.begin(changed)
+        assertTrue(store.publish(replacement, pages))
+        val stale = store.begin(source)
+        assertFalse(store.publish(stale, pages))
+        assertEquals(ComicType.STRIP, store.read(changed)?.result?.type)
+        store.remove(key)
+        assertTrue(store.publish(other, pages))
+    }
+
+    @Test
+    fun capturesOfSuccessiveRevisionsAlwaysAdvance() {
+        var prior = source
+        repeat(10000) {
+            val next = source.copy(stamp = "revision-$it")
+            assertTrue(next.captured > prior.captured)
+            prior = next
+        }
+    }
+
+    @Test
+    fun renewedSourceWinsOverAnOlderDelayedChange() = runBlocking {
+        val first = store.begin(source)
+        val intermediate = source.copy(stamp = "intermediate")
+        val renewed = store.begin(source.copy())
+        val delayed = store.begin(intermediate)
+        assertFalse(store.publish(delayed, pages))
+        assertTrue(store.publish(renewed, pages.take(1)))
+        assertTrue(store.publish(first, pages.takeLast(1)))
+    }
+
+    @Test
+    fun refreshingAnOldLeaseDoesNotCancelUnrelatedNewWorkAfterRestore() = runBlocking {
+        store.begin(source)
+        db.miscDao().fenceDirectionJobs()
+        val fresh = store.begin(source.copy(key = key.copy(book = "new")))
+        store.begin(source)
+        assertTrue(store.publish(fresh, pages))
+    }
+}

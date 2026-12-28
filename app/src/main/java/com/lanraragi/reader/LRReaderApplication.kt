@@ -308,6 +308,12 @@ class LRReaderApplication : SceneApplication() {
             // The query above opened the database; a corrupt file was moved
             // aside silently on the way. Tell the user once (REL-02).
             publishDatabaseResetNotice()
+            com.lanraragi.reader.util.suspendRunCatching {
+                val db = com.lanraragi.reader.dao.AppDatabase.getInstance(this@LRReaderApplication)
+                if (db.miscDao().directionState().pending != null) {
+                    com.lanraragi.reader.backup.DirectionBackup.finish(db, Settings.getPreferences())
+                }
+            }.onFailure { Log.e(TAG, "Could not resume direction restore", it) }
         }
     }
 
