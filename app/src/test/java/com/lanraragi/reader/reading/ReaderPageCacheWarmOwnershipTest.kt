@@ -105,4 +105,27 @@ class ReaderPageCacheWarmOwnershipTest {
             warm.cancel()
         }
     }
+
+    @Test
+    fun unrelatedWarmJobDoesNotHideACompatibleTarget() = runBlocking {
+        val home = WarmSource.remote(1, "https://home", arrayOf("p"))
+        val other = WarmSource.remote(2, "https://work", arrayOf("p"))
+        val mode = com.lanraragi.framework.lib.image.ReaderSampling(com.lanraragi.framework.lib.image.PageFit.FIT_WIDTH, false)
+        val warm = Job()
+        val foreign = Job()
+        try {
+            ReaderPageCache.registerActiveWarmupForTest(arcid, warm, WarmTarget(home, 3, mode))
+            ReaderPageCache.registerActiveWarmupForTest(arcid, foreign, WarmTarget(other, 3, mode))
+            val request = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                ReaderPageCache.consumeDecodedPage(arcid, 3, 5000, mode, home)
+            }
+            assertTrue(request.isActive)
+            warm.complete()
+            withTimeout(500) { request.join() }
+            assertTrue(foreign.isActive)
+        } finally {
+            warm.cancel()
+            foreign.cancel()
+        }
+    }
 }

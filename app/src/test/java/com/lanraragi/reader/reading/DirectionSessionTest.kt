@@ -74,4 +74,26 @@ class DirectionSessionTest {
         val hit = session.resolve(config, emptyMap(), 8, backgroundScope) { DirectionEvidence(ComicType.STRIP) }
         assertEquals(strip, hit)
     }
+
+    @Test
+    fun missingLaunchMarkerIsFilledOnceAndOnlyPreBindUnlockGetsAFreshDeadline() {
+        val intent = android.content.Intent()
+        ReadingDirections.ensureMarker(intent, 30)
+        val token = intent.getLongExtra(ReadingDirections.TOKEN, 0)
+        assertNotEquals(0L, token)
+        assertEquals(130L, intent.getLongExtra(ReadingDirections.DEADLINE, 0))
+        ReadingDirections.ensureMarker(intent, 200)
+        assertEquals(130L, intent.getLongExtra(ReadingDirections.DEADLINE, 0))
+        intent.removeExtra(ReadingDirections.DEADLINE)
+        ReadingDirections.ensureMarker(intent, 500)
+        assertEquals(600L, intent.getLongExtra(ReadingDirections.DEADLINE, 0))
+        assertEquals(token, intent.getLongExtra(ReadingDirections.TOKEN, 0))
+    }
+
+    @Test
+    fun onlyDetailPredictionsStartTheirOwnBudgetAtSampling() {
+        val archive = com.lanraragi.reader.testArchive("a")
+        assertEquals(0L, ReaderPageCache.WarmBook(archive).deadline)
+        assertEquals(82L, ReaderPageCache.WarmBook(archive, 1, 82).deadline)
+    }
 }

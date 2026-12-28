@@ -7,6 +7,7 @@ import com.lanraragi.reader.BuildConfig
 import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.reading.DownloadDirResolver
 import com.lanraragi.reader.reading.ReaderPageCache
+import com.lanraragi.reader.reading.ReadingDirections
 import com.lanraragi.reader.reading.ReadingProgressReconciler
 import com.lanraragi.reader.reading.TankLaunch
 import com.lanraragi.reader.storage.StorageFile
@@ -54,7 +55,7 @@ object GalleryOpenHelper {
         startPage: Int = -1,
         knownComplete: Boolean? = null,
     ): Intent = buildReadIntentInternal(
-        context, enrichProgressSnapshot(archive), startPage, knownComplete
+        context, android.os.SystemClock.elapsedRealtime(), enrichProgressSnapshot(archive), startPage, knownComplete
     )
 
     /**
@@ -98,17 +99,24 @@ object GalleryOpenHelper {
         startGlobalPage: Int = -1,
     ): Intent = Intent(context, GalleryActivity::class.java).apply {
         action = GalleryActivity.ACTION_TANK
+        ReadingDirections.mark(this)
         putExtra(GalleryActivity.KEY_TANK_SEED, seed)
         if (startGlobalPage >= 0) putExtra(GalleryActivity.KEY_PAGE, startGlobalPage)
     }
 
     private suspend fun buildReadIntentInternal(
         context: Context,
+        started: Long,
         archive: Archive,
         startPage: Int,
         knownComplete: Boolean?,
     ): Intent {
         val intent = Intent(context, GalleryActivity::class.java)
+        ReadingDirections.mark(intent, started)
+        val token = intent.getLongExtra(ReadingDirections.TOKEN, 0L)
+        val book = if (token == 0L) null else ReaderPageCache.WarmBook(
+            archive, token, intent.getLongExtra(ReadingDirections.DEADLINE, 0L),
+        )
 
         // Check if local downloaded files exist AND are complete. A partial
         // copy (download paused / failed / in progress) routes to streaming
@@ -147,7 +155,7 @@ object GalleryOpenHelper {
                         archive.serverProfileId,
                     )
                 }
-                ReaderPageCache.warmDir(context, archive.arcid, storage, warmPage, archive.serverProfileId)
+                ReaderPageCache.warmDir(context, archive.arcid, storage, warmPage, archive.serverProfileId, book)
             }
         } else {
             // No local files, or an incomplete local copy with network up —
@@ -201,7 +209,9 @@ object GalleryOpenHelper {
                     )
                 }
                 if (BuildConfig.DEBUG) Log.i(TAG, "[WARM] openHelper LRR trigger arcid=${archive.arcid} page=$warmupPage")
-                ReaderPageCache.preloadForDetail(context, archive.arcid, serverUrl, warmupPage, archive.serverProfileId)
+                ReaderPageCache.preloadForDetail(
+                    context, archive.arcid, serverUrl, warmupPage, archive.serverProfileId, book,
+                )
             }
         }
 

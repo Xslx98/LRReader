@@ -9,6 +9,10 @@ import com.lanraragi.reader.R
 import com.lanraragi.reader.dao.BookKey
 import com.lanraragi.reader.dao.BookPreferences
 import com.lanraragi.reader.reading.ReaderLayout
+import com.lanraragi.reader.reading.ComicDirection
+import com.lanraragi.reader.reading.DirectionLaunch
+import com.lanraragi.reader.reading.DirectionRequest
+import com.lanraragi.reader.reading.DirectionSession
 import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -21,7 +25,24 @@ internal class ReaderBookSettings(
     private val scope: CoroutineScope,
 ) {
     private val fields = mutableMapOf<String, Int>()
-    fun resolve(base: ReaderLayout) = base.resolve(fields)
+    var directionSession: DirectionSession? = null
+        private set
+    fun resolve(base: ReaderLayout): ReaderLayout {
+        val direction = directionSession?.direction
+        return (if (direction == null) base else base.copy(direction = direction)).resolve(fields)
+    }
+
+    fun needsEvidence(mapping: ComicDirection) = mapping.needsEvidence &&
+        com.lanraragi.reader.settings.ReadingSettings.KEY_READING_DIRECTION !in fields && (fields["comic_type"] ?: 0) == 0
+
+    suspend fun bindDirection(
+        request: DirectionRequest, launch: DirectionLaunch, mapping: ComicDirection, saved: android.os.Bundle?,
+    ) {
+        if (request.key != key || !mapping.enabled) return
+        val state = DirectionSession(key, request.token, request.origin, saved)
+        if (state.current == null) state.freeze(launch.decide(request, mapping, fields))
+        directionSession = state
+    }
 
     suspend fun load() {
         suspendRunCatching { repository.read(key) }

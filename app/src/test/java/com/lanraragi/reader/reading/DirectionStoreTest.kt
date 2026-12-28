@@ -140,4 +140,73 @@ class DirectionStoreTest {
         store.begin(source)
         assertTrue(store.publish(fresh, pages))
     }
+
+    @Test
+    fun localLaunchUsesVerifiedBodiesAndOnlineNeverExtractsFiles() = runBlocking {
+        val folder = org.junit.rules.TemporaryFolder()
+        folder.create()
+        val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+        try {
+            val gif = "GIF89a".toByteArray() + byteArrayOf(100, 0, -12, 1, 0, 0, 0)
+            repeat(9) { folder.newFile("000${it + 1}.gif").writeBytes(gif) }
+            val directions = ReadingDirections(db, io, { home.url }, { true })
+            val book = DirectionRequest(key, 1, home.url, com.lanraragi.reader.testArchive("a", pagecount = 9), folder.root.path)
+            assertEquals(ComicType.STRIP, directions.evidence(book).geometry)
+            val remote = book.copy(directory = null)
+            assertNull(directions.evidence(remote).geometry)
+            val names = Array(9) { "page$it" }
+            com.lanraragi.reader.client.api.LrrFileListCache.put(home.url, key.book, names)
+            val online = DirectionInputs.remote(key, home.url, 0, names)
+            // Include a body observation past the five-page introduction guard.
+            assertTrue(store.publish(store.begin(online), listOf(BodyPage(2, 2, 8), BodyPage(6, 2, 8))))
+            assertEquals(ComicType.STRIP, store.read(online)?.result?.type)
+            assertEquals(ComicType.STRIP, directions.evidence(remote).geometry)
+            assertNull(directions.evidence(remote.copy(origin = "https://changed")).geometry)
+        } finally {
+            io.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+            folder.delete()
+        }
+    }
+
+    @Test
+    fun bookBindingRestoresTheOriginalChoiceAndRejectsUnrelatedState() = runBlocking {
+        val books = com.lanraragi.reader.dao.BookPreferences(db.miscDao())
+        val base = ReaderLayout(1, 0, 0, 0, false, false, false)
+        val auto = ComicDirection(true, 1, 1, 2)
+        val launch = DirectionLaunch(this, { 0L }) { DirectionEvidence() }
+        val raw = com.lanraragi.reader.testArchive("a", tags = mapOf("misc" to listOf("webtoon")))
+        val request = DirectionRequest(key, 99, "home", raw, null)
+        val scope = this
+        suspend fun reader(open: DirectionRequest, saved: android.os.Bundle?) =
+            com.lanraragi.reader.ui.reader.ReaderBookSettings(key, books, context, scope).apply {
+                load()
+                bindDirection(open, launch, auto, saved)
+            }
+        val first = reader(request, null)
+        assertEquals(2, first.resolve(base).direction)
+        val saved = first.directionSession!!.save()
+        val noTag = request.copy(archive = raw.copy(tags = emptyMap()))
+        launch.invalidate()
+        assertEquals(2, reader(noTag, saved).resolve(base).direction)
+        assertEquals(1, reader(noTag.copy(token = 100), saved).resolve(base).direction)
+        books.edit(key, mapOf("reading_direction" to 0))
+        assertEquals(0, reader(request, saved).resolve(base).direction)
+    }
+
+    @Test
+    fun coldProfileCanRecoverItsOriginButMissingOwnersAndExpiredLookupsCannot() = kotlinx.coroutines.test.runTest {
+        // Virtual time makes the 8 ms deadline independent of CI load.
+        val inline = inMemoryAppDatabase(context)
+        try {
+            inline.miscDao().insertServerProfile(home)
+            val directions = ReadingDirections(inline, this, { null }, { false })
+            assertEquals(home.url, directions.request(key, null, null).origin)
+            assertTrue(directions.request(key, null, null, lookup = false).origin.isEmpty())
+            assertTrue(directions.request(key, null, null, deadline = 0).origin.isEmpty())
+            val deleted = ReadingDirections(inline, this, { "" }, { false })
+            assertTrue(deleted.request(key, null, null).origin.isEmpty())
+        } finally {
+            inline.close()
+        }
+    }
 }

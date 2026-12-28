@@ -61,4 +61,34 @@ class DirectionLaunchTest {
         assertEquals(0, launch.decide(request, config, mapOf("reading_direction" to 0)).direction)
         assertEquals(1, launch.decide(request, config, mapOf("comic_type" to 3)).direction)
     }
+
+    @Test
+    fun remoteStampTracksOriginOrderAndRevisionWithoutRetainingPaths() {
+        val list = arrayOf("inside/00", "inside/01", "inside/02")
+        val first = DirectionInputs.remote(key, "https://home", 8, list)
+        assertEquals(first, DirectionInputs.remote(key, "https://home/", 8, list.copyOf()))
+        assertNotEquals(first, DirectionInputs.remote(key, "https://home", 8, list.reversedArray()))
+        assertNotEquals(first, DirectionInputs.remote(key, "https://other", 8, list))
+        assertNotEquals(first, DirectionInputs.remote(key, "https://home", 9, list))
+        assertFalse(first.stamp.contains("inside"))
+    }
+
+    @Test
+    fun localNumericGapsAndRepairedContentsUseDifferentGenerations() {
+        val folder = org.junit.rules.TemporaryFolder()
+        folder.create()
+        try {
+            val a = folder.newFile("0001.png")
+            val b = folder.newFile("0003.png")
+            val files = arrayOf(a, b).map { com.lanraragi.reader.storage.StorageFile(it) }.toTypedArray()
+            val first = DirectionInputs.local(key, "host", 3, files, 9)
+            assertNull(first.file(1))
+            assertEquals("0003.png", first.file(2)?.name)
+            assertEquals(9, first.source.total)
+            b.writeText("repaired")
+            assertNotEquals(first.source, DirectionInputs.local(key, "host", 3, files, 9).source)
+        } finally {
+            folder.delete()
+        }
+    }
 }

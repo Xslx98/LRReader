@@ -468,6 +468,7 @@ class GalleryDetailViewModel(
             context, arcId, archive.progress, archive.lastreadtime, archive.serverProfileId
         )
 
+        val book = if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) ReaderPageCache.WarmBook(archive) else null
         detailPreloadJob = viewModelScope.launch {
             // Resolve the local download directory (DB lookup) off the
             // main thread before deciding which warmup path to use.
@@ -483,7 +484,9 @@ class GalleryDetailViewModel(
                     )
                 }
                 val storage = com.lanraragi.reader.storage.StorageFile(dir)
-                ReaderPageCache.joinOwned(ReaderPageCache.warmDir(context, arcId, storage, startPage, archive.serverProfileId))
+                ReaderPageCache.joinOwned(
+                    ReaderPageCache.warmDir(context, arcId, storage, startPage, archive.serverProfileId, book)
+                )
                 return@launch
             }
             val serverUrl = try {
@@ -500,7 +503,9 @@ class GalleryDetailViewModel(
                     "[WARM] detailVM LRR trigger arcid=$arcId page=$startPage"
                 )
             }
-            ReaderPageCache.joinOwned(ReaderPageCache.preloadForDetail(context, arcId, serverUrl, startPage, archive.serverProfileId))
+            ReaderPageCache.joinOwned(
+                ReaderPageCache.preloadForDetail(context, arcId, serverUrl, startPage, archive.serverProfileId, book)
+            )
         }
     }
 
