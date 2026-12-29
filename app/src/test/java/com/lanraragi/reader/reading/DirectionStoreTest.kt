@@ -152,6 +152,11 @@ class DirectionStoreTest {
             val directions = ReadingDirections(db, io, { home.url }, { true })
             val book = DirectionRequest(key, 1, home.url, com.lanraragi.reader.testArchive("a", pagecount = 9), folder.root.path)
             assertEquals(ComicType.STRIP, directions.evidence(book).geometry)
+            val files = DirImageFiles.listSorted(com.lanraragi.reader.storage.StorageFile(folder.root))!!
+            val local = DirectionInputs.local(key, home.url, 0, files, 9)
+            store.remove(key)
+            assertEquals(ComicType.STRIP, directions.redetect(book.copy(origin = "")).geometry)
+            assertNotNull(store.read(local.source))
             val remote = book.copy(directory = null)
             assertNull(directions.evidence(remote).geometry)
             val names = Array(9) { "page$it" }
@@ -212,8 +217,9 @@ class DirectionStoreTest {
             inline.miscDao().insertServerProfile(home)
             val directions = ReadingDirections(inline, this, { null }, { false })
             assertEquals(home.url, directions.request(key, null, null).origin)
-            assertTrue(directions.request(key, null, null, lookup = false).origin.isEmpty())
+            assertTrue(directions.request(key, null, null, lookup = ReadingDirections.Lookup.SKIP).origin.isEmpty())
             assertTrue(directions.request(key, null, null, deadline = 0).origin.isEmpty())
+            assertEquals(home.url, directions.request(key, null, null, deadline = 0, lookup = ReadingDirections.Lookup.RESTORE).origin)
             val deleted = ReadingDirections(inline, this, { "" }, { false })
             assertTrue(deleted.request(key, null, null).origin.isEmpty())
         } finally {
@@ -251,9 +257,15 @@ class DirectionStoreTest {
         val index = DirectionRuleIndex(db)
         val category = com.lanraragi.reader.domain.Category("cat", "same", emptyList(), "x", false)
         index.edit(1, true, "cat", 2, null)
-        index.update(1, listOf(category)) { setOf("a", "b") }
+        val removed = com.lanraragi.reader.domain.Category("deleted", "old", listOf("a"), null, false)
+        index.edit(1, true, "deleted", 1, null)
+        index.update(1, listOf(category, removed)) { setOf("a", "b") }
+        assertEquals(setOf("cat", "deleted"), index.input(key, null).categories)
         assertTrue(runCatching { index.update(1, listOf(category)) { error("page 2 failed") } }.isFailure)
         assertEquals(setOf("cat"), index.input(key, null).categories)
+        index.forget(1)
+        index.update(1, listOf(category)) { index.forget(1); setOf("a") }
+        assertNull(index.size(1, "cat"))
         val other = com.lanraragi.reader.domain.Category("other", "same", emptyList(), "x", false)
         index.update(1, listOf(other)) { error("No rule") }
         assertTrue(index.input(key, null).categories.isEmpty())

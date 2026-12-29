@@ -29,15 +29,17 @@ class ReadingDirections internal constructor(
     internal val probes = DirectionProbe(io, SystemClock::elapsedRealtime)
     internal val launch = DirectionLaunch(io, SystemClock::elapsedRealtime, ::evidence)
 
+    internal enum class Lookup { SKIP, LAUNCH, RESTORE }
+
     internal suspend fun request(
         key: com.lanraragi.reader.dao.BookKey, archive: com.lanraragi.reader.domain.Archive?,
         directory: String?, tank: TankSessionSeed? = null, token: Long = System.nanoTime(),
         deadline: Long = SystemClock.elapsedRealtime() + 100,
-        lookup: Boolean = true,
+        lookup: Lookup = Lookup.LAUNCH,
     ): DirectionRequest {
-        val known = if (lookup) origin(key.profile) else null
-        val remaining = minOf(8, deadline - SystemClock.elapsedRealtime())
-        val url = if (known != null || !lookup) known else {
+        val known = if (lookup != Lookup.SKIP) origin(key.profile) else null
+        val remaining = if (lookup == Lookup.RESTORE) 8L else minOf(8, deadline - SystemClock.elapsedRealtime())
+        val url = if (known != null || lookup == Lookup.SKIP) known else {
             kotlinx.coroutines.withTimeoutOrNull(remaining) { db.miscDao().findProfileById(key.profile)?.url }
         }
         return DirectionRequest(key, token, url.orEmpty(), archive, directory, tank, deadline)
@@ -48,8 +50,12 @@ class ReadingDirections internal constructor(
     internal suspend fun redetect(request: DirectionRequest): DirectionEvidence = kotlinx.coroutines.withContext(
         io.coroutineContext.minusKey(kotlinx.coroutines.Job),
     ) {
-        val fresh = request.copy(deadline = SystemClock.elapsedRealtime() + 10000)
-        evidence(fresh).copy(tags = fresh.tags())
+        val refreshed = if (request.origin.isEmpty()) db.miscDao().findProfileById(request.key.profile)?.url else request.origin
+        val fresh = request.copy(origin = refreshed.orEmpty(), deadline = SystemClock.elapsedRealtime() + 10000)
+        val input = if (fresh.directory != null && valid(fresh)) {
+            rules.input(request.key, local(fresh, true))
+        } else evidence(fresh)
+        input.copy(tags = fresh.tags())
     }
 
     internal suspend fun evidence(request: DirectionRequest): DirectionEvidence {
@@ -67,21 +73,23 @@ class ReadingDirections internal constructor(
     private fun valid(request: DirectionRequest) =
         request.origin.isNotEmpty() && (origin(request.key.profile) ?: request.origin) == request.origin
 
-    private suspend fun local(request: DirectionRequest): ComicType? {
+    private suspend fun local(request: DirectionRequest, retry: Boolean = false): ComicType? {
         val dir = StorageFile(File(requireNotNull(request.directory)))
         val files = DirImageFiles.listSorted(dir)
         if (files.isNullOrEmpty()) return null
         currentCoroutineContext().ensureActive()
         val input = DirectionInputs.local(request.key, request.origin, 0, files, request.archive?.pagecount ?: 0)
         val known = store.read(input.source)
-        if (known?.result?.type != null || !allowed()) return known?.result?.type
+        if ((!retry && known?.result?.type != null) || !allowed()) return known?.result?.type
         val lease = store.begin(input.source)
         val pages = probes.local(
             ProbeKey(input.source, null, 0), request.deadline - SystemClock.elapsedRealtime(), known?.pages.orEmpty(),
-            { valid(request) && allowed() },
+            { valid(request) && allowed() }, retry,
         ) { index -> input.file(index)?.openInputStream()?.use { PageHeader.read(index, it) } }
         currentCoroutineContext().ensureActive()
-        if (pages.isNotEmpty() && valid(request)) store.publish(lease, pages)
+        val replace = retry && ComicGeometry.classify(input.source.total, pages).type != null
+        if (pages.isNotEmpty() && valid(request)) store.publish(lease, pages, replace)
+        if (replace) return ComicGeometry.classify(input.source.total, pages).type
         return ComicGeometry.update(input.source.total, known?.pages.orEmpty() + pages, known?.result).type
     }
 
