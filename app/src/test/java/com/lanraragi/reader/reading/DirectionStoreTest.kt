@@ -321,4 +321,21 @@ class DirectionStoreTest {
             folder.delete()
         }
     }
+
+
+    @Test fun skippedDynamicRefreshKeepsMembershipWhileStaticMembershipChanges() = runBlocking {
+        val index = DirectionRuleIndex(db)
+        val dynamic = com.lanraragi.reader.domain.Category("d", "name", emptyList(), "x", false)
+        val manual = com.lanraragi.reader.domain.Category("m", "name", listOf("a"), null, false)
+        index.edit(1, true, "d", 2, null)
+        index.edit(1, true, "m", 1, null)
+        index.update(1, listOf(dynamic)) { setOf("a") }
+        index.update(1, listOf(dynamic, manual)) { null }
+        assertEquals(setOf("d", "m"), index.input(key, null).categories)
+        assertTrue(ReadingDirections.nearEnd(79, 100))
+        assertTrue(ReadingDirections.nearEnd(5, 11))
+        assertFalse(ReadingDirections.nearEnd(78, 100))
+        assertFalse(ReadingDirections.nearEnd(-1, 1))
+        assertFalse(ReadingDirections.nearEnd(0, 0))
+    }
 }

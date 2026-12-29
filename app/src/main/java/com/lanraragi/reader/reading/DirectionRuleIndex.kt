@@ -56,7 +56,7 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
         Unit
     }
 
-    suspend fun update(profile: Long, categories: List<Category>, fetch: suspend (String) -> Set<String>) {
+    suspend fun update(profile: Long, categories: List<Category>, fetch: suspend (String) -> Set<String>?) {
         val generation = generations.get()
         val wanted = list(profile).filter { it.category }
         val activeIds = categories.mapNotNullTo(hashSetOf()) { it.id }
@@ -68,7 +68,8 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
         for (row in wanted) {
             val item = categories.singleOrNull { it.id == row.label } ?: continue
             val ids = if (item.isDynamic()) fetch(row.label) else item.archives.toSet()
-            next[row.label] = Members(item.name, ids)
+            val current = ids ?: previous?.get(row.label)?.ids
+            if (current != null) next[row.label] = Members(item.name, current)
         }
         currentCoroutineContext().ensureActive()
         db.withTransaction {
@@ -82,6 +83,27 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
             if (dao.findProfileById(profile) != null) synchronized(snapshots) {
                 if (generations.get() == generation) snapshots[profile] = next
             }
+        }
+    }
+
+    suspend fun received(conn: ServerConnection, categories: List<Category>, unmetered: () -> Boolean) {
+        val profile = conn.profileId
+        if (list(profile).none { it.category }) return
+        val prefs = com.lanraragi.reader.Settings.getPreferences()
+        val marker = "direction_sync/$profile"
+        val now = System.currentTimeMillis()
+        fun current() = conn == com.lanraragi.reader.server.ServerConnections.active()
+        if (!current()) return
+        var claimed = false
+        update(profile, categories) { id ->
+            fun valid() = current() && unmetered()
+            if (!claimed && valid()) synchronized(prefs) {
+                if (now - prefs.getLong(marker, 0L) >= 86400000L) {
+                    prefs.edit().putLong(marker, now).apply()
+                    claimed = true
+                }
+            }
+            if (claimed) pages(conn, id, ::valid) else null
         }
     }
 

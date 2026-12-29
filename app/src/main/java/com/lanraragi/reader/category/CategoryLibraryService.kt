@@ -33,7 +33,9 @@ class CategoryLibraryService(
     /** Named categories of the active server, pinned first; null when no server is configured. */
     suspend fun load(): List<Category>? {
         val conn = connection() ?: return null
-        return pinnedFirst(LRRCategoryApi.getCategories(conn.client, conn.baseUrl).map { it.toCategory() })
+        val categories = pinnedFirst(LRRCategoryApi.getCategories(conn.client, conn.baseUrl).map { it.toCategory() })
+        if (this === default) ServiceRegistry.dataModule.readingDirections?.categories(conn, categories)
+        return categories
     }
 
     /** Creates a category; false when no server is configured (nothing was sent). */

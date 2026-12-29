@@ -17,6 +17,8 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import com.lanraragi.reader.util.suspendRunCatching
 
 /** Owned by DataModule. The reader never waits for a network operation. */
 class ReadingDirections internal constructor(
@@ -27,6 +29,33 @@ class ReadingDirections internal constructor(
     private val revision: (Long) -> Long = { 0 },
 ) {
     internal val rules = DirectionRuleIndex(db)
+
+    internal fun categories(
+        conn: com.lanraragi.reader.server.ServerConnection, items: List<com.lanraragi.reader.domain.Category>,
+    ) {
+        if (!mapping().needsEvidence) return
+        io.launch {
+            suspendRunCatching {
+                rules.received(conn, items) {
+                    policy != 2 && allowed() && !ForegroundReading.isActive &&
+                        ProbeAccess.current(Settings.getContext(), true, !ServiceRegistry.dataModule.downloadManager.isIdle).permits(0)
+                }
+            }
+        }
+    }
+
+    /** A single optional local pass, never a shelf open or an online metadata fetch. */
+    internal suspend fun queued(cursor: com.lanraragi.reader.dao.QueueCursor) {
+        if (!allowed() || !mapping().needsEvidence) return
+        val module = ServiceRegistry.dataModule
+        val shelf = module.historyRepository.shelf
+        val row = shelf.resolve(cursor)?.next ?: return
+        if (row.finished || com.lanraragi.reader.client.api.isTankoubonId(row.book)) return
+        val key = BookKey(cursor.profile, false, row.book)
+        if (!automatic(key)) return
+        val dir = DownloadDirResolver.localDownloadDir(Settings.getContext(), row.archive) ?: return
+        if (shelf.resolve(cursor)?.next?.book == row.book) evidence(request(key, row.archive, dir.absolutePath))
+    }
 
     internal suspend fun clear() {
         launch.invalidate()
@@ -120,13 +149,17 @@ class ReadingDirections internal constructor(
         return ProbeAccess.current(Settings.getContext(), active, !ServiceRegistry.dataModule.downloadManager.isIdle)
     }
 
+    private suspend fun automatic(key: BookKey): Boolean {
+        val fields = ServiceRegistry.dataModule.bookPreferences?.read(key) ?: return false
+        return ReadingSettings.KEY_READING_DIRECTION !in fields && BookChoice.from(fields) == BookChoice.AUTO
+    }
+
     internal suspend fun detail(book: ReaderPageCache.WarmBook, paths: Array<String>, center: Int) {
         val archive = book.archive
         if (ForegroundReading.isActive || book.deadline != 0L || archive.serverProfileId <= 0) return
         if (!mapping().needsEvidence || !allowed()) return
         val key = BookKey(archive.serverProfileId, false, archive.arcid)
-        val fields = ServiceRegistry.dataModule.bookPreferences?.read(key) ?: return
-        if (ReadingSettings.KEY_READING_DIRECTION in fields || BookChoice.from(fields) != BookChoice.AUTO) return
+        if (!automatic(key)) return
         val open = request(key, archive, null)
         if (!valid(open) || LrrFileListCache.get(open.origin, key.book) !== paths) return
         remote(open, paths, book.visibleSince, false, ReaderPageCache.detailPages(center, paths.size).toSet())
@@ -195,6 +228,9 @@ class ReadingDirections internal constructor(
     }
 
     companion object {
+        internal fun nearEnd(page: Int, count: Int) = page in 0 until count &&
+            (count - page - 1 <= 5 || (page + 1L) * 5 >= count * 4L)
+
         internal const val AVAILABLE = true
         internal const val TOKEN = "direction_token"
         internal const val STATE = "direction_session"

@@ -120,9 +120,22 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val mLaunch = ReaderLaunch()
+    private var precheck: kotlinx.coroutines.Job? = null
+    private var trackingSlider = false
+
+    private fun approachingEnd(page: Int) {
+        val cursor = mLaunch.cursor ?: return
+        if (trackingSlider || precheck != null || !ReadingDirections.nearEnd(page, mGalleryProvider?.size() ?: 0)) return
+        val module = ServiceRegistry.coroutineModule
+        precheck = lifecycleScope.launch(module.ioDispatcher) {
+            com.lanraragi.reader.util.suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.queued(cursor) }
+        }
+    }
+
     private val movement = com.lanraragi.reader.reading.ShelfMovement(
         mainHandler, { com.lanraragi.reader.dao.ShelfStore.eventTime() },
     ) { page, fraction, at ->
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) approachingEnd(page)
         com.lanraragi.reader.reading.ReadingHistoryRecorder.default.moved(
             mLaunch.archive, mLaunch.tankSeed, mGalleryProvider?.size() ?: 0, page, fraction, at,
         )
@@ -466,7 +479,11 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         }
         mSliderController.onSeek = ::jumpToPage
         mSliderController.onTrackingChanged = { tracking ->
-            if (tracking) suggestion?.hide()
+            trackingSlider = tracking
+            if (tracking) {
+                precheck?.cancel()
+                suggestion?.hide()
+            }
             mReturn?.setTracking(tracking)
         }
 
@@ -561,6 +578,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     override fun onPause() {
+        precheck?.cancel()
         suggestion?.hide()
         super.onPause()
         val provider = mGalleryProvider
