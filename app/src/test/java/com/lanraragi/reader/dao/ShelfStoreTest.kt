@@ -33,6 +33,17 @@ class ShelfStoreTest {
     fun close() = db.close()
 
     @Test
+    fun precheckCanContinueAfterAnEntireBatchOfFinishedBooks() = runTest {
+        val later = ShelfStore.LATER
+        val items = (0..33).map { book("book$it") }
+        shelf.add(1, later, items)
+        for (item in items.subList(1, 33)) shelf.move(item, 9, shelf.tick())
+        val cursor = QueueCursor(1L, later, "book0", false)
+        assertEquals("book33", shelf.nextCandidate(cursor)?.book)
+        assertEquals("book1", shelf.nextCandidate(QueueCursor(1L, later, "book0", true))?.book)
+    }
+
+    @Test
     fun precheckSeesOnlyFollowingLiveBooksInCurrentOrderAndProfile() = runTest {
         val later = ShelfStore.LATER
         shelf.add(1, later, listOf(book("a"), book("b"), book("c")))

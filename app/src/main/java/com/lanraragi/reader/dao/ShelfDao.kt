@@ -61,9 +61,9 @@ interface ShelfDao {
         """SELECT b.* FROM QUEUE_ITEM q JOIN QUEUE_ITEM a ON q.profile=a.profile AND q.queueId=a.queueId
         JOIN SHELF_BOOK b ON q.profile=b.profile AND q.book=b.book
         WHERE a.profile=:profile AND a.queueId=:queue AND a.book=:book AND a.position>=0 AND q.position>a.position
-        ORDER BY q.position, q.book LIMIT 32"""
+        ORDER BY q.position, q.book LIMIT 32 OFFSET :offset"""
     )
-    suspend fun following(profile: Long, queue: String, book: String): List<ShelfBook>
+    fun following(profile: Long, queue: String, book: String, offset: Int = 0): List<ShelfBook>
 
     @Query("SELECT * FROM SHELF_BOOK WHERE profile=:profile AND book=:id")
     fun book(profile: Long, id: String): ShelfBook?

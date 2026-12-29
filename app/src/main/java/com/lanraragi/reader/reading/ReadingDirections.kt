@@ -52,7 +52,7 @@ class ReadingDirections internal constructor(
     internal suspend fun queued(cursor: com.lanraragi.reader.dao.QueueCursor) {
         if (!allowed() || !mapping().needsEvidence) return
         db.invalidationTracker.createFlow("QUEUE_ITEM", "READING_QUEUE", "SHELF_BOOK").map {
-            db.shelfDao().following(cursor.profile, cursor.queue, cursor.book).firstOrNull { !it.finished }
+            ServiceRegistry.dataModule.historyRepository.shelf.nextCandidate(cursor)
         }.distinctUntilChangedBy { it?.book }.collectLatest { row ->
             if (row == null) return@collectLatest
             val key = BookKey(cursor.profile, false, row.book)
