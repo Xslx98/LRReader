@@ -376,6 +376,11 @@ class DirectionStoreTest {
         assertTrue(original.input(key, null).categories.isEmpty())
         assertTrue(index().input(key, null).categories.isEmpty())
         owner = "source"
+        val late = owner
+        owner = "third"
+        original.update(1, listOf(category), late) { error("stale response") }
+        assertTrue(original.input(key, null).categories.isEmpty())
+        owner = "source"
         original.forget(1)
         assertTrue(index().input(key, null).categories.isEmpty())
         cache.edit().clear().commit()

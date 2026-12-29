@@ -14,7 +14,7 @@ import kotlinx.coroutines.ensureActive
 /** Immutable membership snapshots. Never use a name as an identifier. */
 internal class DirectionRuleIndex(
     private val db: AppDatabase,
-    private val owner: (Long) -> String? = { "memory" },
+    val owner: (Long) -> String? = { "memory" },
     private val cache: (Long) -> android.content.SharedPreferences? = { null },
 ) {
     private val dao = db.miscDao()
@@ -24,6 +24,8 @@ internal class DirectionRuleIndex(
 
     private val sources = java.util.concurrent.ConcurrentHashMap<Long, String>()
     private val sync = kotlinx.coroutines.sync.Mutex()
+
+    private fun configured(rows: List<DirectionRule>) = rows.filter { it.category }.associateBy { it.label }
 
     suspend fun list(profile: Long): List<DirectionRule> {
         val rows = dao.directionRules(profile).filter { it.kind != null }
@@ -81,7 +83,9 @@ internal class DirectionRuleIndex(
         val tags = mutableMapOf<String, ComicType>()
         val rows = list(key.profile)
         val source = owner(key.profile)
-        val members = snapshots[key.profile]?.takeIf { source != null && sources[key.profile] == source }
+        val members = synchronized(snapshots) {
+            snapshots[key.profile]?.takeIf { source != null && sources[key.profile] == source }
+        }
         for (row in rows) {
             val type = if (row.kind == 2) ComicType.STRIP else ComicType.ORDINARY
             if (!row.category) tags[row.label] = type
@@ -99,6 +103,7 @@ internal class DirectionRuleIndex(
     }
 
     private fun prune(profile: Long, source: String, categories: List<Category>) = synchronized(snapshots) {
+        if (sources[profile] != source) return@synchronized null
         val active = categories.mapNotNullTo(hashSetOf()) { it.id }
         val old = snapshots[profile]
         old?.filterKeys { it in active }?.also {
@@ -107,14 +112,20 @@ internal class DirectionRuleIndex(
         }
     }
 
-    suspend fun update(profile: Long, categories: List<Category>, fetch: suspend (String) -> Set<String>?) = sync.withLock {
-        val source = owner(profile) ?: return@withLock
+    private fun unchanged(rows: Map<String, DirectionRule>, wanted: Map<String, DirectionRule>) =
+        rows.size == wanted.size && rows.all { (id, row) -> wanted[id]?.edited == row.edited }
+
+    suspend fun update(
+        profile: Long, categories: List<Category>, source: String? = owner(profile), fetch: suspend (String) -> Set<String>?,
+    ) = sync.withLock {
+        if (source == null || source != owner(profile)) return@withLock
         val generation = generations.get()
-        val wanted = list(profile).filter { it.category }
+        val wanted = configured(list(profile))
         val previous = prune(profile, source, categories)
+        fun stale() = generations.get() != generation || snapshots[profile] !== previous || source != owner(profile)
         val next = mutableMapOf<String, Members>()
         val epoch = dao.directionState().epoch
-        for (row in wanted) {
+        for (row in wanted.values) {
             val item = categories.singleOrNull { it.id == row.label } ?: continue
             val ids = if (item.isDynamic()) fetch(row.label) else item.archives.toSet()
             val current = ids ?: previous?.get(row.label)?.ids
@@ -122,15 +133,14 @@ internal class DirectionRuleIndex(
         }
         currentCoroutineContext().ensureActive()
         db.withTransaction {
-            val stale = generations.get() != generation || snapshots[profile] !== previous
-            if (stale || source != owner(profile) || dao.directionState().epoch != epoch) return@withTransaction
-            val rows = list(profile).filter { it.category }
-            if (rows.associate { it.label to it.edited } != wanted.associate { it.label to it.edited }) return@withTransaction
-            dao.putDirectionRules(rows.map {
+            if (stale() || dao.directionState().epoch != epoch) return@withTransaction
+            val rows = configured(list(profile))
+            if (!unchanged(rows, wanted)) return@withTransaction
+            dao.putDirectionRules(rows.values.map {
                 DirectionRule(profile, true, it.label, it.kind, it.edited, it.label in next)
             })
             if (dao.findProfileById(profile) != null) synchronized(snapshots) {
-                if (generations.get() == generation) snapshots[profile] = next
+                if (!stale() && sources[profile] == source) snapshots[profile] = next
             }
         }
         synchronized(snapshots) {
@@ -138,18 +148,17 @@ internal class DirectionRuleIndex(
         }
     }
 
-    suspend fun received(conn: ServerConnection, categories: List<Category>, unmetered: () -> Boolean) {
+    suspend fun received(conn: ServerConnection, source: String, categories: List<Category>, unmetered: () -> Boolean) {
         val profile = conn.profileId
         if (list(profile).none { it.category }) return
         val prefs = com.lanraragi.reader.Settings.getPreferences()
         val marker = "direction_sync/$profile"
         val identity = "direction_owner/$profile"
-        val source = owner(profile) ?: return
         val now = System.currentTimeMillis()
-        fun current() = conn == com.lanraragi.reader.server.ServerConnections.active()
+        fun current() = source == owner(profile) && conn == com.lanraragi.reader.server.ServerConnections.active()
         if (!current()) return
         var claimed = false
-        update(profile, categories) { id ->
+        update(profile, categories, source) { id ->
             fun valid() = current() && unmetered()
             if (!claimed && valid()) synchronized(prefs) {
                 if (prefs.getString(identity, null) != source || now - prefs.getLong(marker, 0L) >= 86400000L) {
@@ -162,11 +171,12 @@ internal class DirectionRuleIndex(
     }
 
     suspend fun refresh(conn: ServerConnection, sync: Boolean): List<Category> {
-        fun valid() = conn == com.lanraragi.reader.server.ServerConnections.active()
+        val source = owner(conn.profileId)
+        fun valid() = source == owner(conn.profileId) && conn == com.lanraragi.reader.server.ServerConnections.active()
         check(valid())
         val categories = requireNotNull(com.lanraragi.reader.category.CategoryLibraryService({ conn }).load())
         check(valid())
-        if (sync) update(conn.profileId, categories) { pages(conn, it, ::valid) }
+        if (sync) update(conn.profileId, categories, source) { pages(conn, it, ::valid) }
         return categories
     }
 

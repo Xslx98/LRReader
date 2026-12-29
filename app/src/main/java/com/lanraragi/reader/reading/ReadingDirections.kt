@@ -35,12 +35,12 @@ class ReadingDirections internal constructor(
     }, cache)
 
     internal fun categories(
-        conn: com.lanraragi.reader.server.ServerConnection, items: List<com.lanraragi.reader.domain.Category>,
+        conn: com.lanraragi.reader.server.ServerConnection, source: String, items: List<com.lanraragi.reader.domain.Category>,
     ) {
         if (!mapping().needsEvidence) return
         io.launch {
             suspendRunCatching {
-                rules.received(conn, items) {
+                rules.received(conn, source, items) {
                     policy != 2 && allowed() && !ForegroundReading.isActive &&
                         ProbeAccess.current(Settings.getContext(), true, !ServiceRegistry.dataModule.downloadManager.isIdle).permits(0)
                 }
