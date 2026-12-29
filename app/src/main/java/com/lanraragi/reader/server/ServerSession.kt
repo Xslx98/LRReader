@@ -141,9 +141,12 @@ object ServerSession {
         val prefKey = profileApiKey(profileId)
         // Store empty string (not remove) so markReauthIfProfilesUnprotected can
         // distinguish "intentionally no key" from "key lost due to KeyStore failure".
-        if (prefs.getString(prefKey, null) != apiKey.orEmpty()) rotate(profileId)
-        prefs.edit { putString(prefKey, apiKey ?: "") }
-        store.profileKeyCache[profileId] = apiKey.orEmpty()
+        synchronized(store.profileKeyCache) {
+            val changed = prefs.getString(prefKey, null) != apiKey.orEmpty()
+            prefs.edit { putString(prefKey, apiKey.orEmpty()) }
+            store.profileKeyCache[profileId] = apiKey.orEmpty()
+            if (changed) rotate(profileId)
+        }
         if (cache()?.activeServer?.value?.id == profileId) store.keyRevision.incrementAndGet()
     }
 
@@ -156,9 +159,11 @@ object ServerSession {
         // Keystore unavailable: return null WITHOUT caching, so a later
         // recovered store serves real keys instead of a poisoned miss.
         val prefs = store.prefs ?: return null
-        val key = prefs.getString(profileApiKey(profileId), null)
-        store.profileKeyCache[profileId] = key.orEmpty()
-        return key?.ifEmpty { null }
+        return synchronized(store.profileKeyCache) {
+            val key = prefs.getString(profileApiKey(profileId), null)
+            store.profileKeyCache[profileId] = key.orEmpty()
+            key?.ifEmpty { null }
+        }
     }
 
     /** Remove the stored API key for a profile (e.g., when the profile is deleted). */
@@ -166,9 +171,11 @@ object ServerSession {
     @Throws(LRRSecureStorageUnavailableException::class)
     fun clearApiKeyForProfile(profileId: Long) {
         val prefs = store.requireSecurePrefs("clearApiKeyForProfile")
-        rotate(profileId)
-        prefs.edit { remove(profileApiKey(profileId)) }
-        store.profileKeyCache.remove(profileId)
+        synchronized(store.profileKeyCache) {
+            prefs.edit { remove(profileApiKey(profileId)) }
+            store.profileKeyCache.remove(profileId)
+            rotate(profileId)
+        }
         if (cache()?.activeServer?.value?.id == profileId) store.keyRevision.incrementAndGet()
     }
 }
