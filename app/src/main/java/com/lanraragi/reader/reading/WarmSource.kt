@@ -10,16 +10,19 @@ class WarmSource private constructor(
     private val paths: Array<String>?,
     private val modified: Long,
     private val size: Long,
+    private val revision: Long = com.lanraragi.reader.server.ServerSession.accountRevision(owner),
 ) {
-    private val revision = com.lanraragi.reader.server.ServerSession.accountRevision(owner)
+    fun current() = revision == com.lanraragi.reader.server.ServerSession.accountRevision(owner)
 
-    fun matches(other: WarmSource?) = other != null && owner == other.owner && origin == other.origin &&
+    fun matches(other: WarmSource?) = other != null && current() && owner == other.owner && origin == other.origin &&
         revision == other.revision && modified == other.modified && size == other.size &&
              (paths === other.paths || paths.contentEquals(other.paths))
 
     internal companion object {
-        fun remote(owner: Long, url: String, paths: Array<String>) =
-            WarmSource(owner, url.trimEnd('/'), paths, 0, 0)
+        fun remote(
+            owner: Long, url: String, paths: Array<String>,
+            revision: Long = com.lanraragi.reader.server.ServerSession.accountRevision(owner),
+        ) = WarmSource(owner, url.trimEnd('/'), paths, 0, 0, revision)
 
         fun local(owner: Long, file: StorageFile) =
             WarmSource(owner, file.file.absolutePath, null, file.file.lastModified(), file.length())

@@ -520,7 +520,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
      */
     private fun storeDecodedSlot(arcid: String, pageIndex: Int, image: Image, source: WarmSource?, epoch: Long) {
         synchronized(slotLock) {
-            if (epoch != generation) {
+            if (epoch != generation || source?.current() == false) {
                 image.recycle()
                 return
             }
@@ -738,7 +738,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     // would bloat memory before they're actually visible.
                     if (!fetched || pageIndex != centerPage) continue
                     val sampling = warmSampling(profile, arcId, book, null)
-                    val source = profile?.let { WarmSource.remote(LocalReadingProgress.sourceProfile(it), serverUrl, pages) }
+                    val source = profile?.let { WarmSource.remote(owner, serverUrl, pages, revision) }
                     decodeWarm(arcId, warm, WarmTarget(source, centerPage, sampling), epoch) {
                         FileInputStream(cacheFile).use { Image.decode(it, false, sampling) }
                     }.join()

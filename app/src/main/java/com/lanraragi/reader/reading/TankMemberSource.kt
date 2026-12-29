@@ -110,6 +110,7 @@ internal class LrrTankMemberSource(
     private val listClient: OkHttpClient,
     /** Non-null in hybrid mode; exposed for routing tests. */
     val store: HybridPageStore? = null,
+    private val profile: Long = 0L,
 ) : TankMemberSource {
 
     private val appContext = context.applicationContext
@@ -125,7 +126,8 @@ internal class LrrTankMemberSource(
     /** Per-page fetch mutexes and the in-flight calls cancelPage / cancelAll sever. */
     private val jobs = PageJobs()
 
-    private val cacheDir: File by lazy { ReaderPageCache.ensureCacheDir(appContext, arcid) }
+    private val revision = com.lanraragi.reader.server.ServerSession.accountRevision(profile)
+    private var cacheDir = ReaderPageCache.getCacheDir(appContext, arcid)
 
     /** Hybrid mode: the download dir is created (with `.nomedia`) once, before the first write. */
     private val storeDirReady: Boolean by lazy { store?.ensureDir(); true }
@@ -139,11 +141,16 @@ internal class LrrTankMemberSource(
         paths?.let { return it.size }
         listMutex.withLock {
             paths?.let { return it.size }
-            val fetched = LrrFileListCache.get(serverUrl, arcid) ?: run {
+            val scoped = LrrFileListCache.scope(arcid, profile, revision)
+            val fetched = LrrFileListCache.get(serverUrl, scoped) ?: run {
                 val fromServer = LRRArchiveApi.getFileList(listClient, serverUrl, arcid)
-                LrrFileListCache.put(serverUrl, arcid, fromServer)
+                LrrFileListCache.put(serverUrl, scoped, fromServer)
                 fromServer
             }
+            check(revision == com.lanraragi.reader.server.ServerSession.accountRevision(profile))
+            val id = DirectionInputs.cacheId(profile, serverUrl, arcid, revision, fetched)
+            cacheDir = ReaderPageCache.ensureCacheDir(appContext, id)
+            store?.bindWarmDirectory(cacheDir)
             paths = fetched
             return fetched.size
         }

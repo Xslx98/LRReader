@@ -110,7 +110,7 @@ class LRRGalleryProvider(
     private val pagePaths = AtomicReference<Array<String>?>(null)
 
     internal override fun warmSource(page: Int) =
-        pagePaths.get()?.let { WarmSource.remote(progressProfileId, serverUrl, it) }
+        pagePaths.get()?.let { WarmSource.remote(progressProfileId, serverUrl, it, revision) }
 
     // Provider-scoped so PRELOAD_PARALLELISM is a true global cap: several
     // pages bind near-simultaneously in scroll mode, and a per-invocation
@@ -336,6 +336,7 @@ class LRRGalleryProvider(
             notifyDataChanged()
             return null
         }
+        check(revision == com.lanraragi.reader.server.ServerSession.accountRevision(progressProfileId))
         val cacheId = DirectionInputs.cacheId(progressProfileId, serverUrl, arcId, revision, pages)
         cacheDir = ReaderPageCache.ensureCacheDir(context, cacheId)
         store = downloadDir?.let {

@@ -351,4 +351,13 @@ class DirectionStoreTest {
         assertEquals(listOf(25, 75, 2), ComicSamples.targets(100, emptySet(), 3, setOf(50)))
         assertTrue(ComicSamples.targets(4, emptySet(), 3, setOf(1, 2)).isEmpty())
     }
+
+
+    @Test fun warmedBytesCannotOutliveTheirCredentialGeneration() {
+        val paths = arrayOf("a", "b")
+        val before = WarmSource.remote(1, home.url, paths, 7L)
+        val after = WarmSource.remote(1, home.url, paths, 8L)
+        assertFalse(before.matches(after))
+        assertFalse(before.current())
+    }
 }
