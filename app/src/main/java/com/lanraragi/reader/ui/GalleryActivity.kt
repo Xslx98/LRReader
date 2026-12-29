@@ -336,11 +336,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                         key, mLaunch.archive, mLaunch.filename, mLaunch.tankSeed,
                         intent.getLongExtra(ReadingDirections.TOKEN, 0L),
                         intent.getLongExtra(ReadingDirections.DEADLINE, 0L),
-                        lookup = when {
-                            directionState != null -> ReadingDirections.Lookup.RESTORE
-                            !session.needsEvidence(mapping) -> ReadingDirections.Lookup.SKIP
-                            else -> ReadingDirections.Lookup.LAUNCH
-                        },
+                        lookup = session.lookup(mapping, directionState),
                     )
                     session.bindDirection(request, directions.launch, mapping, directionState)
                     observePages(directions, request, session)

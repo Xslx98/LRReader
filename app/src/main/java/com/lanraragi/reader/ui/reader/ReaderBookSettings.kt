@@ -16,6 +16,7 @@ import com.lanraragi.reader.reading.ComicDirection
 import com.lanraragi.reader.reading.DirectionLaunch
 import com.lanraragi.reader.reading.DirectionRequest
 import com.lanraragi.reader.reading.DirectionSession
+import com.lanraragi.reader.reading.ReadingDirections.Lookup
 import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -49,6 +50,13 @@ internal class ReaderBookSettings(
 
     fun needsEvidence(mapping: ComicDirection) = mapping.needsEvidence &&
         com.lanraragi.reader.settings.ReadingSettings.KEY_READING_DIRECTION !in fields && BookChoice.from(fields) == BookChoice.AUTO
+
+    fun lookup(mapping: ComicDirection, saved: android.os.Bundle?) = when {
+        saved?.getString("origin") == "" -> Lookup.SKIP
+        saved != null -> Lookup.RESTORE
+        needsEvidence(mapping) -> Lookup.LAUNCH
+        else -> Lookup.SKIP
+    }
 
     suspend fun bindDirection(
         request: DirectionRequest, launch: DirectionLaunch, mapping: ComicDirection, saved: android.os.Bundle?,
