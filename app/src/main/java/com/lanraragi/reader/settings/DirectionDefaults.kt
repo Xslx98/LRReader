@@ -9,6 +9,17 @@ internal class DirectionDefaults(private val prefs: SharedPreferences) {
         val session = System.nanoTime()
         private var previous: Int? = null
 
+        fun purge(prefs: SharedPreferences, profile: Long) {
+            val prefix = "direction_seen/$profile/"
+            val entries = prefs.all
+            prefs.edit {
+                for ((key, value) in entries) {
+                    val pointer = key.startsWith("direction_slot/") && value is String && value.startsWith(prefix)
+                    if (pointer || key.startsWith(prefix)) remove(key)
+                }
+            }
+        }
+
         fun snapshot(prefs: SharedPreferences) {
             if (previous == null && prefs.contains(ReadingSettings.KEY_READING_DIRECTION)) {
                 previous = com.lanraragi.reader.Settings.getIntFromStr(ReadingSettings.KEY_READING_DIRECTION, 1).coerceIn(0, 2)

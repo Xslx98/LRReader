@@ -25,6 +25,7 @@ internal class DirectionSession(
         private set
     var shown = state.getBoolean("shown")
     var muted = state.getBoolean("muted")
+    private var offered = ComicType.entries.getOrNull(state.getInt("offered", -1))
     private var override = state.getInt("selection", -1).takeIf { it in 0..2 }
     val direction get() = override ?: current?.direction
 
@@ -45,6 +46,11 @@ internal class DirectionSession(
 
     fun choose(value: Int?) {
         override = value
+    }
+
+    fun display(): DirectionDecision? {
+        val selected = override ?: return current
+        return DirectionDecision(selected, DirectionSource.GEOMETRY, offered)
     }
 
     fun offer(
@@ -69,6 +75,7 @@ internal class DirectionSession(
             }
             putInt(stamp, fingerprint)
         }
+        offered = trusted
         shown = true
         return target
     }
@@ -80,6 +87,7 @@ internal class DirectionSession(
         putBoolean("shown", shown)
         putBoolean("muted", muted)
         putInt("selection", override ?: -1)
+        putInt("offered", offered?.ordinal ?: -1)
         current?.let {
             putInt("direction", it.direction)
             putInt("source", it.source.ordinal)

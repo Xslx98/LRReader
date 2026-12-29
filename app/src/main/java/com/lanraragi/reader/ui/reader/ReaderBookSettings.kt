@@ -151,7 +151,7 @@ internal class ReaderBookSettings(
         val result = suspendRunCatching { directions.redetect(request) }.getOrNull() ?: return describe(null)
         observed = result
         val predicted = directions.mapping().resolve { result }
-        return describe(predicted) + "\n" + describe(directionSession?.current)
+        return describe(predicted) + "\n" + describe(directionSession?.display())
     }
 
     fun show(apply: () -> Unit, global: (() -> Unit)?, decorate: (AlertDialog) -> Unit) {
@@ -168,7 +168,10 @@ internal class ReaderBookSettings(
         val lifetime = if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE && directionSession != null) {
             val job = kotlinx.coroutines.SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
             CoroutineScope(scope.coroutineContext + job).also {
-                editor.directionControls({ describe(directionSession?.current) }, { resolve(base).direction }, ::detect, it)
+                editor.directionControls(
+                    { describe(directionSession?.display()) },
+                    { resolve(base).direction }, ::detect, it,
+                )
             }
         } else null
         if (global != null) builder.setNegativeButton(R.string.book_defaults) { _, _ -> global() }
