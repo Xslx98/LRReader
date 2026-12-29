@@ -103,7 +103,7 @@ class LRRGalleryProvider(
                 if (shouldObserve() && com.lanraragi.reader.settings.ReadingSettings.directionMapping().needsEvidence) {
                     collector.page(paths, index, getCacheFile(index), serverUrl, revision)
                 }
-            }
+            }.onFailure { Log.w(TAG, "Direction sample unavailable") }
         }
     }
 

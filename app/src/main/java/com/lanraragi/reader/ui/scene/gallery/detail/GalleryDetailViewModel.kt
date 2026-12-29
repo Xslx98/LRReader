@@ -471,7 +471,8 @@ class GalleryDetailViewModel(
         detailPreloadJob = viewModelScope.launch {
             val book = ReaderPageCache.WarmBook(archive) { warm, paths ->
                 launch(Dispatchers.IO) {
-                    suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.detail(warm, paths, startPage) }
+                    suspendRunCatching { data().readingDirections?.detail(warm, paths, startPage) }
+                        .onFailure { android.util.Log.w(TAG, "Direction probe unavailable") }
                 }
             }
             // Resolve the local download directory (DB lookup) off the
