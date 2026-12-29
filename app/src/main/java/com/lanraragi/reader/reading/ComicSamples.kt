@@ -24,9 +24,15 @@ object ComicSamples {
         }
     }
 
-    fun targets(total: Int, known: Set<Int>, budget: Int): List<Int> {
+    internal fun region(total: Int, index: Int): Int? = when {
+        total == 1 && index == 0 -> 0
+        index in 1 until total - 1 -> Regions(total).slot(index)
+        else -> null
+    }
+
+    fun targets(total: Int, known: Set<Int>, budget: Int, pending: Set<Int> = emptySet()): List<Int> {
         if (total <= 0 || total == 2 || budget <= 0) return emptyList()
-        if (total == 1) return listOf(0).filterNot { it in known }
+        if (total == 1) return listOf(0).filterNot { it in known || it in pending }
         val regions = Regions(total)
         val used = BooleanArray(LIMIT)
         for (page in known) if (page in 1 until total - 1) used[regions.slot(page)] = true
@@ -34,7 +40,7 @@ object ComicSamples {
         fun offer(index: Int) {
             val page = index.coerceIn(1, total - 2)
             val slot = regions.slot(page)
-            if (!used[slot] && positions.size < budget) {
+            if (page !in pending && !used[slot] && positions.size < budget) {
                 positions.add(page)
                 used[slot] = true
             }
@@ -69,6 +75,12 @@ object ComicSamples {
             total / 2, total / 4, (total * 3L / 4).toInt() -> -1
             else -> abs(index - regions.centre(regions.slot(index)))
         }
-        return compareValuesBy(page, old, { rank(it.index) }, { it.index }, { -it.width }, { -it.height }) < 0
+        val rankOrder = rank(page.index).compareTo(rank(old.index))
+        return when {
+            rankOrder != 0 -> rankOrder < 0
+            page.index != old.index -> page.index < old.index
+            page.width != old.width -> page.width > old.width
+            else -> page.height > old.height
+        }
     }
 }

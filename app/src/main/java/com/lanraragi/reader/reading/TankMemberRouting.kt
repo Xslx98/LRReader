@@ -46,7 +46,7 @@ internal object TankMemberRouting {
                 onRepairRequested = { DownloadPageRepair.requeueIfFinished(member.arcid) },
             )
         }
-        return LrrTankMemberSource(context, member.arcid, serverUrl, pageClient, listClient, store)
+        return LrrTankMemberSource(context, member.arcid, serverUrl, pageClient, listClient, store, profileId)
     }
 
     /** Dir source for a complete copy, or offline for a partial one (missing pages = errors); else null. */

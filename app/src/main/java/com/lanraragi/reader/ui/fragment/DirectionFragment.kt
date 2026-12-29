@@ -67,7 +67,9 @@ class DirectionFragment : BasePreferenceFragmentCompat() {
             screen.action(R.string.direction_clear) { row ->
                 viewLifecycleOwner.lifecycleScope.launch {
                     row.isEnabled = false
-                    val result = suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.clear() }
+                    val result = kotlinx.coroutines.withContext(ServiceRegistry.coroutineModule.ioDispatcher) {
+                        suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.clear() }
+                    }
                     row.setSummary(if (result.isSuccess) R.string.tank_op_done else R.string.download_state_failed)
                     row.isEnabled = true
                 }

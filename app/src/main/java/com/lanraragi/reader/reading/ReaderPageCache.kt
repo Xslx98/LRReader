@@ -520,7 +520,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
      */
     private fun storeDecodedSlot(arcid: String, pageIndex: Int, image: Image, source: WarmSource?, epoch: Long) {
         synchronized(slotLock) {
-            if (epoch != generation) {
+            if (epoch != generation || source?.current() == false) {
                 image.recycle()
                 return
             }
@@ -557,6 +557,8 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     class WarmBook internal constructor(
         val archive: Archive, val token: Long = System.nanoTime(),
         val deadline: Long = 0L,
+        val visibleSince: Long = android.os.SystemClock.elapsedRealtime(),
+        val delivered: ((WarmBook, Array<String>) -> Unit)? = null,
     )
 
     private suspend fun warmSampling(
@@ -702,17 +704,24 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
             try {
                 previous?.job?.join()
                 val appContext = context.applicationContext
-                ensureCacheDir(appContext, arcId)
+                val owner = profile?.let(LocalReadingProgress::sourceProfile) ?: 0L
+                val revision = com.lanraragi.reader.server.ServerSession.accountRevision(owner)
+                val scoped = LrrFileListCache.scope(arcId, owner, revision)
+                if (owner <= 0) ensureCacheDir(appContext, arcId)
 
                 val client = ServiceRegistry.networkModule.longReadClient
                 // Reuse the file list cache so a re-entry to the same detail
                 // page within the cache TTL avoids the /files round-trip.
-                val pages = LrrFileListCache.get(serverUrl, arcId) ?: run {
+                val pages = LrrFileListCache.get(serverUrl, scoped) ?: run {
                     val fetched = LRRArchiveApi.getFileList(client, serverUrl, arcId)
-                    LrrFileListCache.put(serverUrl, arcId, fetched)
+                    LrrFileListCache.put(serverUrl, scoped, fetched)
                     fetched
                 }
                 if (pages.isEmpty()) return@launch
+                if (revision != com.lanraragi.reader.server.ServerSession.accountRevision(owner)) return@launch
+                val cacheId = DirectionInputs.cacheId(owner, serverUrl, arcId, revision, pages)
+                if (owner > 0) ensureCacheDir(appContext, cacheId)
+                book?.delivered?.invoke(book, pages)
 
                 // Shared page-streaming client (no call cap, no HTTP cache) — see
                 // INetworkModule.pageStreamClient for the rationale.
@@ -721,7 +730,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                 for (pageIndex in detailPages(centerPage, pages.size)) {
                     // Left the detail page: stop between pages too (audit C18).
                     ensureActive()
-                    val cacheFile = getCacheFile(appContext, arcId, pageIndex)
+                    val cacheFile = getCacheFile(appContext, cacheId, pageIndex)
                     val fetched = fetchDetailPage(pageClient, serverUrl, pages[pageIndex], cacheFile, pageIndex)
 
                     // Decode-warm the *center* page only: it's the one the
@@ -729,7 +738,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     // would bloat memory before they're actually visible.
                     if (!fetched || pageIndex != centerPage) continue
                     val sampling = warmSampling(profile, arcId, book, null)
-                    val source = profile?.let { WarmSource.remote(LocalReadingProgress.sourceProfile(it), serverUrl, pages) }
+                    val source = profile?.let { WarmSource.remote(owner, serverUrl, pages, revision) }
                     decodeWarm(arcId, warm, WarmTarget(source, centerPage, sampling), epoch) {
                         FileInputStream(cacheFile).use { Image.decode(it, false, sampling) }
                     }.join()

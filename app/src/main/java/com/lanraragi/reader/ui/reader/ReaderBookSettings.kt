@@ -16,6 +16,7 @@ import com.lanraragi.reader.reading.ComicDirection
 import com.lanraragi.reader.reading.DirectionLaunch
 import com.lanraragi.reader.reading.DirectionRequest
 import com.lanraragi.reader.reading.DirectionSession
+import com.lanraragi.reader.reading.ReadingDirections.Lookup
 import com.lanraragi.reader.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -33,6 +34,8 @@ internal class ReaderBookSettings(
     private val scope: CoroutineScope,
 ) {
     private val fields = mutableMapOf<String, Int>()
+    @Volatile var collectPages = false
+        private set
     private var launchInput: DirectionRequest? = null
     private var automatic: DirectionDecision? = null
     private var revision = 0L
@@ -48,13 +51,21 @@ internal class ReaderBookSettings(
     fun needsEvidence(mapping: ComicDirection) = mapping.needsEvidence &&
         com.lanraragi.reader.settings.ReadingSettings.KEY_READING_DIRECTION !in fields && BookChoice.from(fields) == BookChoice.AUTO
 
+    fun lookup(mapping: ComicDirection, saved: android.os.Bundle?) = when {
+        saved?.getString("origin") == "" -> Lookup.SKIP
+        saved != null -> Lookup.RESTORE
+        needsEvidence(mapping) -> Lookup.LAUNCH
+        else -> Lookup.SKIP
+    }
+
     suspend fun bindDirection(
         request: DirectionRequest, launch: DirectionLaunch, mapping: ComicDirection, saved: android.os.Bundle?,
     ) {
         if (request.key != key || !mapping.enabled) return
         val state = DirectionSession(key, request.token, request.origin, saved)
         if (state.current == null) state.freeze(launch.decide(request, mapping, fields))
-        if (needsEvidence(mapping)) automatic = state.current
+        collectPages = needsEvidence(mapping)
+        if (collectPages) automatic = state.current
         launchInput = request
         launchMapping = mapping
         directionSession = state
@@ -73,7 +84,8 @@ internal class ReaderBookSettings(
         if ("comic_mute" in values) directionSession?.muted = fields["comic_mute"] == 1
         if (ReadingSettings.KEY_READING_DIRECTION in values || "comic_type" in values) {
             launchMapping?.let { mapping ->
-                val inherited = if (needsEvidence(mapping) && observed == null) automatic else null
+                collectPages = needsEvidence(mapping)
+                val inherited = if (collectPages && observed == null) automatic else null
                 val next = inherited ?: mapping.resolve(fields[ReadingSettings.KEY_READING_DIRECTION], BookChoice.from(fields)) {
                     observed ?: DirectionEvidence(tags = launchInput?.tags().orEmpty())
                 }

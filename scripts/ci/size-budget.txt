@@ -139,12 +139,17 @@
 # localized labels and manual tap state vs R4, signed arm64: APK +7140 B,
 # download +2295 B, DEX +6068 B, refs +37. Add 6144 / 2048 / 6144 B
 # and 40 refs after headroom. Resources 1386390 B still fit.
+# 2026-12-28 (2.11 direction R6, owner-approved). Activate the classifier,
+# header parser, rules, scoped caches, queue/tank integration and controls.
+# Signed arm64 vs R5: 5799530 (+105084), download 2800511 (+59746),
+# DEX 4292884 (+99672), refs 27873 (+333). After existing headroom add
+# 101 / 58 / 96 KiB and 328 refs. Resources and native code still fit.
 tolerance.percent 1.5
-apk.file        5610496
-apk.download    2700416
-dex             4131584
+apk.file        5713920
+apk.download    2759808
+dex             4229888
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   27136
+dex.method_refs   27464

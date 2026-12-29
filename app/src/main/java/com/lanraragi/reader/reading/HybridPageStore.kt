@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal class HybridPageStore(
     val downloadDir: File,
-    private val warmDir: File,
+    @Volatile private var warmDir: File,
     private val durable: DurablePageWrite = DurablePageWrite.Production,
     private val onRepairRequested: () -> Unit = {},
 ) {
@@ -121,6 +121,8 @@ internal class HybridPageStore(
      * free-space floor or the page is over the size cap (the caller then
      * fetches, which reports the condition).
      */
+    fun bindWarmDirectory(directory: File) { warmDir = directory }
+
     fun adoptWarmCachedPage(index: Int, target: File): Boolean {
         val before = VerifiedReplacement.stamp(target)
         val warm = File(warmDir, "page_$index")

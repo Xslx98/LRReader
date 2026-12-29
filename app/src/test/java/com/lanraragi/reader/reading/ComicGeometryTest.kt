@@ -65,4 +65,22 @@ class ComicGeometryTest {
         assertEquals(GeometryConfidence.AMBIGUOUS, read(9000, 1400).confidence)
         assertEquals(GeometryConfidence.CLEAR, read(3000, 3200).confidence)
     }
+
+
+    @Test fun distributedInteriorSamplesKeepPortraitOnlyBooksUnknownAndMapIndependentStrips() {
+        val mapping = ComicDirection(true, 0, 0, 2)
+        for (total in listOf(40, 97, 200)) {
+            fun classify(vararg heights: Int): DirectionDecision {
+                val indices = ComicSamples.targets(total, emptySet(), 3)
+                val pages = heights.mapIndexed { i, h -> BodyPage(indices[i], 1000, h) }
+                val type = ComicGeometry.classify(total, pages).type
+                return mapping.resolve { DirectionEvidence(geometry = type) }
+            }
+            assertEquals(DirectionSource.FALLBACK, classify(1414, 1580, 1500).source)
+            assertEquals(0, classify(1414, 1580, 1500).direction)
+            assertEquals(DirectionSource.GEOMETRY, classify(3600, 5700).source)
+            assertEquals(2, classify(5700, 6100).direction)
+            assertEquals(2, classify(10000, 12000).direction)
+        }
+    }
 }

@@ -13,6 +13,8 @@ internal class DirectionDefaults(private val prefs: SharedPreferences) {
             val prefix = "direction_seen/$profile/"
             val entries = prefs.all
             prefs.edit {
+                remove("direction_sync/$profile")
+                remove("direction_owner/$profile")
                 for ((key, value) in entries) {
                     val pointer = key.startsWith("direction_slot/") && value is String && value.startsWith(prefix)
                     if (pointer || key.startsWith(prefix)) remove(key)

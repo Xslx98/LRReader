@@ -8,7 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
-internal data class DirectionRequest(
+internal class DirectionRequest(
     val key: BookKey,
     val token: Long,
     val origin: String,
@@ -16,7 +16,19 @@ internal data class DirectionRequest(
     val directory: String?,
     val tank: TankSessionSeed? = null,
     val deadline: Long = Long.MAX_VALUE,
+    val revision: Long = 0,
 ) {
+    // A refreshed request may update metadata but cannot change the owning book.
+    fun copy(
+        origin: String = this.origin, token: Long = this.token, archive: Archive? = this.archive,
+        directory: String? = this.directory, tank: TankSessionSeed? = this.tank,
+        deadline: Long = this.deadline, revision: Long = this.revision,
+    ) = DirectionRequest(key, token, origin, archive, directory, tank, deadline, revision)
+
+    fun paths() = com.lanraragi.reader.client.api.LrrFileListCache.run {
+        get(origin, scope(key.book, key.profile, revision))
+    }
+
     /** Preserve namespace boundaries even for a hostile or malformed single value. */
     fun tags(): String = buildString {
         for ((ns, entries) in archive?.tags.orEmpty()) {
@@ -40,7 +52,8 @@ internal class DirectionLaunch(
     private val evidence: suspend (DirectionRequest) -> DirectionEvidence,
 ) {
     private class Entry(
-        val key: BookKey, val origin: String, val mapping: ComicDirection, val decision: CompletableDeferred<DirectionDecision>,
+        val key: BookKey, val origin: String, val revision: Long,
+        val mapping: ComicDirection, val decision: CompletableDeferred<DirectionDecision>,
     )
     private val recent = linkedMapOf<Long, Entry>()
 
@@ -51,13 +64,18 @@ internal class DirectionLaunch(
             return mapping.resolve(pin, choice) { DirectionEvidence() }
         }
         val result = synchronized(recent) {
-            val old = recent[request.token]?.takeIf { it.key == request.key && it.origin == request.origin }
+            val old = recent[request.token]?.takeIf {
+                it.key == request.key && it.origin == request.origin && it.revision == request.revision
+            }
             if (old != null && old.mapping == mapping) {
                 old.decision
             } else {
                 val next = CompletableDeferred<DirectionDecision>()
-                io.launch { if (next.isActive) next.complete(automatic(request, mapping)) }
-                recent[request.token] = Entry(request.key, request.origin, mapping, next)
+                val task = io.launch {
+                    if (next.isActive && request.deadline > clock()) next.complete(automatic(request, mapping))
+                }
+                next.invokeOnCompletion { task.cancel() }
+                recent[request.token] = Entry(request.key, request.origin, request.revision, mapping, next)
                 if (recent.size > 6) recent.remove(recent.keys.first())
                 next
             }
@@ -70,16 +88,8 @@ internal class DirectionLaunch(
     }
 
     private suspend fun automatic(request: DirectionRequest, mapping: ComicDirection): DirectionDecision {
-        val session = DirectionSession(request.key, request.token, request.origin)
-        val cap = if (request.directory == null) 8L else 25L
-        val remaining = minOf(cap, request.deadline - clock())
-        val result = session.resolve(mapping, emptyMap(), remaining, io) {
-            val input = evidence(request)
-            if (input.geometry == null) input.copy(tags = request.tags()) else input
-        }
-        return if (result.source == DirectionSource.FALLBACK) {
-            mapping.resolve { DirectionEvidence(tags = request.tags()) }
-        } else result
+        val input = com.lanraragi.reader.util.suspendRunCatching { evidence(request) }.getOrNull() ?: DirectionEvidence()
+        return mapping.resolve { if (input.geometry == null) input.withTags(request.tags()) else input }
     }
 
     fun invalidate() = synchronized(recent) { recent.clear() }

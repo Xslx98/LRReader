@@ -120,9 +120,28 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val mLaunch = ReaderLaunch()
+    private var precheck: kotlinx.coroutines.Job? = null
+    private var trackingSlider = false
+
+    private fun approachingEnd(page: Int) {
+        val cursor = mLaunch.cursor ?: return
+        if (trackingSlider || !ReadingDirections.nearEnd(page, mGalleryProvider?.size() ?: 0)) {
+            precheck?.cancel()
+            precheck = null
+            return
+        }
+        if (precheck?.isActive == true) return
+        val module = ServiceRegistry.coroutineModule
+        precheck = lifecycleScope.launch(module.ioDispatcher) {
+            com.lanraragi.reader.util.suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.queued(cursor) }
+                .onFailure { android.util.Log.w("Directions", "Queue precheck failed") }
+        }
+    }
+
     private val movement = com.lanraragi.reader.reading.ShelfMovement(
         mainHandler, { com.lanraragi.reader.dao.ShelfStore.eventTime() },
     ) { page, fraction, at ->
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) approachingEnd(page)
         com.lanraragi.reader.reading.ReadingHistoryRecorder.default.moved(
             mLaunch.archive, mLaunch.tankSeed, mGalleryProvider?.size() ?: 0, page, fraction, at,
         )
@@ -317,18 +336,33 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                         key, mLaunch.archive, mLaunch.filename, mLaunch.tankSeed,
                         intent.getLongExtra(ReadingDirections.TOKEN, 0L),
                         intent.getLongExtra(ReadingDirections.DEADLINE, 0L),
-                        lookup = when {
-                            !session.needsEvidence(mapping) -> ReadingDirections.Lookup.SKIP
-                            directionState != null -> ReadingDirections.Lookup.RESTORE
-                            else -> ReadingDirections.Lookup.LAUNCH
-                        },
+                        lookup = session.lookup(mapping, directionState),
                     )
                     session.bindDirection(request, directions.launch, mapping, directionState)
+                    observePages(directions, request, session)
                 }
                 lifecycle.attachVisibleReader { resumed ->
                     if (!isFinishing) {
                         attachReader(savedInstanceState)
                         if (resumed) mPageHost.onResume()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observePages(
+        directions: ReadingDirections,
+        request: com.lanraragi.reader.reading.DirectionRequest,
+        session: com.lanraragi.reader.ui.reader.ReaderBookSettings,
+    ) {
+        val provider = mGalleryProvider as? LRRGalleryProvider
+        if (provider != null) {
+            provider.shouldObserve = { session.collectPages }
+            provider.evidence = directions.Natural(request) { type ->
+                mainHandler.post {
+                    if (mGalleryProvider === provider && !isFinishing) {
+                        session.learned(com.lanraragi.reader.reading.DirectionEvidence(type))
                     }
                 }
             }
@@ -448,7 +482,12 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         }
         mSliderController.onSeek = ::jumpToPage
         mSliderController.onTrackingChanged = { tracking ->
-            if (tracking) suggestion?.hide()
+            trackingSlider = tracking
+            if (tracking) {
+                precheck?.cancel()
+                precheck = null
+                suggestion?.hide()
+            }
             mReturn?.setTracking(tracking)
         }
 
@@ -543,6 +582,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
     }
 
     override fun onPause() {
+        precheck?.cancel()
+        precheck = null
         suggestion?.hide()
         super.onPause()
         val provider = mGalleryProvider

@@ -17,7 +17,10 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal data class ProbeKey(val source: DirectionSourceKey, val server: ProbeServer?, val revision: Long)
+internal data class ProbeKey(val source: DirectionSourceKey, val server: ProbeServer?, val revision: Long) {
+    // Scheduling hints must not partition cooldowns or duplicate flights.
+    var pending: Set<Int> = emptySet()
+}
 
 /** Owns only optional work. The scope lives on IO, independently of the caller and of required page loads. */
 internal class DirectionProbe(private val scope: CoroutineScope, private val clock: () -> Long) {
@@ -169,7 +172,7 @@ internal class DirectionProbe(private val scope: CoroutineScope, private val clo
         val local = key.server == null
         val pages = mutableListOf<BodyPage>()
         val base = if (retry) emptyList() else known
-        val targets = ComicSamples.targets(total, base.mapTo(mutableSetOf()) { it.index }, if (local) 12 else 3)
+        val targets = ComicSamples.targets(total, base.mapTo(mutableSetOf()) { it.index }, if (local) 12 else 3, key.pending)
         try {
             for ((attempt, index) in targets.withIndex()) {
                 currentCoroutineContext().ensureActive()

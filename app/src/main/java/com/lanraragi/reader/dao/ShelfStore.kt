@@ -40,6 +40,17 @@ internal class ShelfStore(private val db: AppDatabase) {
         }
     }
 
+    @androidx.annotation.WorkerThread
+    fun nextCandidate(cursor: QueueCursor): ShelfBook? {
+        var offset = 0
+        do {
+            val rows = dao.following(cursor.profile, cursor.queue, cursor.book, offset)
+            for (row in rows) if (cursor.replay || !row.finished) return row
+            offset += rows.size
+        } while (rows.size == 32)
+        return null
+    }
+
     suspend fun resolve(cursor: QueueCursor, skip: Set<String> = emptySet()) =
         db.withTransaction { snapshot(cursor.profile).step(cursor, skip) }
 

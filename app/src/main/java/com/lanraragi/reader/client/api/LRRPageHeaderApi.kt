@@ -47,7 +47,7 @@ internal object LRRPageHeaderApi {
 
     suspend fun <T> read(
         client: Transport, base: String, id: String, path: String, io: CoroutineDispatcher = Dispatchers.IO,
-        consume: (InputStream) -> T,
+        consume: (InputStream) -> T?,
     ): HeaderResponse<T> =
         withContext(io) {
             val call = client.http.newCall(request(base, id, path))

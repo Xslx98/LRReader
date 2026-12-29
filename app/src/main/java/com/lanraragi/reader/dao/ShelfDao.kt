@@ -57,6 +57,14 @@ interface ShelfDao {
     @Query("SELECT * FROM SHELF_BOOK WHERE profile=:profile ORDER BY activity DESC, book")
     fun books(profile: Long): List<ShelfBook>
 
+    @Query(
+        """SELECT b.* FROM QUEUE_ITEM q JOIN QUEUE_ITEM a ON q.profile=a.profile AND q.queueId=a.queueId
+        JOIN SHELF_BOOK b ON q.profile=b.profile AND q.book=b.book
+        WHERE a.profile=:profile AND a.queueId=:queue AND a.book=:book AND a.position>=0 AND q.position>a.position
+        ORDER BY q.position, q.book LIMIT 32 OFFSET :offset"""
+    )
+    fun following(profile: Long, queue: String, book: String, offset: Int = 0): List<ShelfBook>
+
     @Query("SELECT * FROM SHELF_BOOK WHERE profile=:profile AND book=:id")
     fun book(profile: Long, id: String): ShelfBook?
 

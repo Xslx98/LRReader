@@ -14,9 +14,11 @@ object ArchivePageList {
      * then cached; a failed fetch throws and caches nothing.
      */
     suspend fun load(conn: ServerConnection, arcid: String): Array<String> {
-        val cached = LrrFileListCache.get(conn.baseUrl, arcid)
+        val revision = com.lanraragi.reader.server.ServerSession.accountRevision(conn.profileId)
+        val scoped = LrrFileListCache.scope(arcid, conn.profileId, revision)
+        val cached = LrrFileListCache.get(conn.baseUrl, scoped)
         return cached ?: LRRArchiveApi.getFileList(conn.client, conn.baseUrl, arcid).also {
-            LrrFileListCache.put(conn.baseUrl, arcid, it)
+            LrrFileListCache.put(conn.baseUrl, scoped, it)
         }
     }
 }

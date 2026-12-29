@@ -12,12 +12,14 @@ enum class DirectionSource { PIN, MANUAL, GEOMETRY, CATEGORY, TAG, BUILT_IN, FAL
 data class DirectionDecision(val direction: Int, val source: DirectionSource, val type: ComicType? = null)
 
 /** Inputs already restricted to the current server and book generation. */
-data class DirectionEvidence(
+class DirectionEvidence(
     val geometry: ComicType? = null,
     val rules: DirectionRules = DirectionRules(),
     val categories: Set<String> = emptySet(),
     val tags: String = "",
-)
+) {
+    fun withTags(value: String) = DirectionEvidence(geometry, rules, categories, value)
+}
 
 data class ComicDirection(
     val enabled: Boolean,
@@ -53,7 +55,7 @@ data class ComicDirection(
     }
 }
 
-data class DirectionRules(
+class DirectionRules(
     val categories: Map<String, ComicType> = emptyMap(),
     val tags: Map<String, ComicType> = emptyMap(),
 ) {

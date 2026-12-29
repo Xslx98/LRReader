@@ -14,10 +14,18 @@ internal class DirectionInputs private constructor(
     fun file(index: Int) = if (positions == null) files.getOrNull(index) else positions[index]?.let(files::get)
 
     companion object {
+        fun owner(origin: String, revision: Long) = digest("owner", origin, revision).digest().toHexLower()
+
+        fun cacheId(profile: Long, origin: String, id: String, revision: Long, paths: Array<String>): String {
+            if (profile <= 0 || id.isBlank() || paths.isEmpty()) return id
+            return remote(BookKey(profile, false, id), origin, revision, paths).cacheId()
+        }
+
         fun remote(key: BookKey, origin: String, revision: Long, paths: Array<String>): DirectionSourceKey {
             val hash = digest("remote", origin, revision)
+            hash.field(key.book)
             for (path in paths) hash.field(path)
-            return DirectionSourceKey(key, hash.digest().toHexLower(), paths.size)
+            return DirectionSourceKey(key, owner(origin, revision) + "r" + hash.digest().toHexLower(), paths.size)
         }
 
         fun local(key: BookKey, origin: String, revision: Long, files: Array<StorageFile>, expected: Int): DirectionInputs {
@@ -35,7 +43,7 @@ internal class DirectionInputs private constructor(
                 val file = files[pos].file
                 hash.field("${file.length()}/${file.lastModified()}")
             }
-            val source = DirectionSourceKey(key, hash.digest().toHexLower(), total)
+            val source = DirectionSourceKey(key, owner(origin, revision) + hash.digest().toHexLower(), total)
             return DirectionInputs(source, files, positions)
         }
 

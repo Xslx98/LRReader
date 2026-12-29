@@ -28,7 +28,8 @@ internal class PreviewBook(
         val dir = directory.file
         "local:${dir.absolutePath}:${dir.lastModified()}"
     } else {
-        val list = pages ?: LrrFileListCache.get(source, id)
+        val epoch = com.lanraragi.reader.server.ServerSession.accountRevision(profile)
+        val list = pages ?: LrrFileListCache.get(source, LrrFileListCache.scope(id, profile, epoch))
         list?.let { PageOrder.fingerprint(it) ?: it.contentHashCode().toString() } ?: "count:$count"
     }
     private val base = PreviewKey(profile, source, id, 0, revision)

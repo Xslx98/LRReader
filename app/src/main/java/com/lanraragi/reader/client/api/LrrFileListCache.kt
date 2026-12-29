@@ -41,6 +41,9 @@ import android.util.LruCache
  */
 object LrrFileListCache {
 
+    internal fun scope(id: String, profile: Long, revision: Long) =
+        if (profile > 0) "$profile:$revision:$id" else id
+
     /** TTL for cached entries. */
     private const val TTL_MS: Long = 30 * 60 * 1000L // 30 minutes
 
