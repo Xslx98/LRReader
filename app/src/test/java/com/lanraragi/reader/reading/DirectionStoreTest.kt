@@ -375,6 +375,9 @@ class DirectionStoreTest {
         owner = "next"
         assertTrue(original.input(key, null).categories.isEmpty())
         assertTrue(index().input(key, null).categories.isEmpty())
+        owner = "source"
+        original.forget(1)
+        assertTrue(index().input(key, null).categories.isEmpty())
         cache.edit().clear().commit()
         Unit
     }

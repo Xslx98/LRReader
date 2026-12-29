@@ -14,7 +14,7 @@ import kotlinx.coroutines.ensureActive
 /** Immutable membership snapshots. Never use a name as an identifier. */
 internal class DirectionRuleIndex(
     private val db: AppDatabase,
-    private val owner: (Long) -> String = { "" },
+    private val owner: (Long) -> String? = { "memory" },
     private val cache: (Long) -> android.content.SharedPreferences? = { null },
 ) {
     private val dao = db.miscDao()
@@ -32,7 +32,7 @@ internal class DirectionRuleIndex(
     }
 
     private fun restore(profile: Long, rows: List<DirectionRule>) {
-        val source = owner(profile)
+        val source = owner(profile) ?: return
         if (sources[profile] == source) return
         val prefs = cache(profile)
         val members = mutableMapOf<String, Members>()
@@ -80,7 +80,8 @@ internal class DirectionRuleIndex(
         val categories = mutableMapOf<String, ComicType>()
         val tags = mutableMapOf<String, ComicType>()
         val rows = list(key.profile)
-        val members = snapshots[key.profile]
+        val source = owner(key.profile)
+        val members = snapshots[key.profile]?.takeIf { source != null && sources[key.profile] == source }
         for (row in rows) {
             val type = if (row.kind == 2) ComicType.STRIP else ComicType.ORDINARY
             if (!row.category) tags[row.label] = type
@@ -91,22 +92,26 @@ internal class DirectionRuleIndex(
 
     fun forget(profile: Long) = synchronized(snapshots) {
         generations.incrementAndGet()
+        cache(profile)?.edit()?.clear()?.apply()
         sources.remove(profile)
         snapshots.remove(profile)
         Unit
     }
 
+    private fun prune(profile: Long, source: String, categories: List<Category>) = synchronized(snapshots) {
+        val active = categories.mapNotNullTo(hashSetOf()) { it.id }
+        val old = snapshots[profile]
+        old?.filterKeys { it in active }?.also {
+            snapshots[profile] = it
+            if (it.size < old.size) persist(profile, source, it)
+        }
+    }
+
     suspend fun update(profile: Long, categories: List<Category>, fetch: suspend (String) -> Set<String>?) = sync.withLock {
-        val source = owner(profile)
+        val source = owner(profile) ?: return@withLock
         val generation = generations.get()
         val wanted = list(profile).filter { it.category }
-        val activeIds = categories.mapNotNullTo(hashSetOf()) { it.id }
-        val previous = synchronized(snapshots) {
-            snapshots[profile]?.filterKeys { it in activeIds }?.also { snapshots[profile] = it }
-        }
-        if (previous != null && previous.size < wanted.size && generations.get() == generation) {
-            persist(profile, source, previous)
-        }
+        val previous = prune(profile, source, categories)
         val next = mutableMapOf<String, Members>()
         val epoch = dao.directionState().epoch
         for (row in wanted) {
@@ -128,7 +133,9 @@ internal class DirectionRuleIndex(
                 if (generations.get() == generation) snapshots[profile] = next
             }
         }
-        if (snapshots[profile] === next) persist(profile, source, next)
+        synchronized(snapshots) {
+            if (snapshots[profile] === next) persist(profile, source, next)
+        }
     }
 
     suspend fun received(conn: ServerConnection, categories: List<Category>, unmetered: () -> Boolean) {
@@ -137,7 +144,7 @@ internal class DirectionRuleIndex(
         val prefs = com.lanraragi.reader.Settings.getPreferences()
         val marker = "direction_sync/$profile"
         val identity = "direction_owner/$profile"
-        val source = owner(profile)
+        val source = owner(profile) ?: return
         val now = System.currentTimeMillis()
         fun current() = conn == com.lanraragi.reader.server.ServerConnections.active()
         if (!current()) return

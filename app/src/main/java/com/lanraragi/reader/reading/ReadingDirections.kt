@@ -17,6 +17,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import com.lanraragi.reader.util.suspendRunCatching
 
 /** Owned by DataModule. The reader never waits for a network operation. */
@@ -28,7 +30,9 @@ class ReadingDirections internal constructor(
     private val revision: (Long) -> Long = { 0 },
     cache: (Long) -> android.content.SharedPreferences? = { null },
 ) {
-    internal val rules = DirectionRuleIndex(db, { DirectionInputs.owner(origin(it).orEmpty(), revision(it)) }, cache)
+    internal val rules = DirectionRuleIndex(db, { id ->
+        origin(id)?.takeIf(String::isNotEmpty)?.let { DirectionInputs.owner(it, revision(id)) }
+    }, cache)
 
     internal fun categories(
         conn: com.lanraragi.reader.server.ServerConnection, items: List<com.lanraragi.reader.domain.Category>,
@@ -47,9 +51,10 @@ class ReadingDirections internal constructor(
     /** A single optional local pass, never a shelf open or an online metadata fetch. */
     internal suspend fun queued(cursor: com.lanraragi.reader.dao.QueueCursor) {
         if (!allowed() || !mapping().needsEvidence) return
-        db.invalidationTracker.createFlow("QUEUE_ITEM", "READING_QUEUE").collectLatest {
-            val row = db.shelfDao().following(cursor.profile, cursor.queue, cursor.book).firstOrNull { !it.finished }
-                ?: return@collectLatest
+        db.invalidationTracker.createFlow("QUEUE_ITEM", "READING_QUEUE", "SHELF_BOOK").map {
+            db.shelfDao().following(cursor.profile, cursor.queue, cursor.book).firstOrNull { !it.finished }
+        }.distinctUntilChangedBy { it?.book }.collectLatest { row ->
+            if (row == null) return@collectLatest
             val key = BookKey(cursor.profile, false, row.book)
             if (com.lanraragi.reader.client.api.isTankoubonId(row.book) || !automatic(key)) return@collectLatest
             val dir = DownloadDirResolver.localDownloadDir(Settings.getContext(), row.archive) ?: return@collectLatest
@@ -60,6 +65,7 @@ class ReadingDirections internal constructor(
     internal suspend fun clear() {
         launch.invalidate()
         store.clear()
+        for (profile in db.miscDao().getAllServerProfiles()) rules.forget(profile.id)
     }
 
     internal val store = DirectionStore(db)
@@ -228,7 +234,7 @@ class ReadingDirections internal constructor(
         ) = lock.withLock {
             val open = resolved(url, epoch) ?: return@withLock
             val key = open.key
-            if (!valid(open) || !allowed()) return@withLock
+            if (!valid(open)) return@withLock
             val region = ComicSamples.region(paths.size, index) ?: return@withLock
             if (order != null && order !== paths) return@withLock
             if (order == null) {
