@@ -14,6 +14,7 @@ import kotlinx.coroutines.ensureActive
 internal class DirectionRuleIndex(private val db: AppDatabase) {
     private val dao = db.miscDao()
     private class Members(val name: String?, val ids: Set<String>)
+    private val generations = java.util.concurrent.atomic.AtomicLong()
     private val snapshots = java.util.concurrent.ConcurrentHashMap<Long, Map<String, Members>>()
 
     suspend fun list(profile: Long) = dao.directionRules(profile).filter { it.kind != null }
@@ -49,11 +50,19 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
         return DirectionEvidence(null, DirectionRules(categories, tags), categories.keys)
     }
 
-    fun forget(profile: Long) { snapshots.remove(profile) }
+    fun forget(profile: Long) = synchronized(snapshots) {
+        generations.incrementAndGet()
+        snapshots.remove(profile)
+        Unit
+    }
 
     suspend fun update(profile: Long, categories: List<Category>, fetch: suspend (String) -> Set<String>) {
+        val generation = generations.get()
         val wanted = list(profile).filter { it.category }
-        val previous = snapshots[profile]
+        val activeIds = categories.mapNotNullTo(hashSetOf()) { it.id }
+        val previous = synchronized(snapshots) {
+            snapshots[profile]?.filterKeys { it in activeIds }?.also { snapshots[profile] = it }
+        }
         val next = mutableMapOf<String, Members>()
         val epoch = dao.directionState().epoch
         for (row in wanted) {
@@ -63,13 +72,16 @@ internal class DirectionRuleIndex(private val db: AppDatabase) {
         }
         currentCoroutineContext().ensureActive()
         db.withTransaction {
-            if (dao.directionState().epoch != epoch || snapshots[profile] !== previous) return@withTransaction
+            val stale = generations.get() != generation || snapshots[profile] !== previous
+            if (stale || dao.directionState().epoch != epoch) return@withTransaction
             val rows = list(profile).filter { it.category }
             if (rows.associate { it.label to it.edited } != wanted.associate { it.label to it.edited }) return@withTransaction
             dao.putDirectionRules(rows.map {
                 DirectionRule(profile, true, it.label, it.kind, it.edited, it.label in next)
             })
-            snapshots[profile] = next
+            if (dao.findProfileById(profile) != null) synchronized(snapshots) {
+                if (generations.get() == generation) snapshots[profile] = next
+            }
         }
     }
 

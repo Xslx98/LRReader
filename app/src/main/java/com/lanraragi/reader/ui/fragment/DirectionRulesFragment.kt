@@ -4,23 +4,15 @@ import android.os.Bundle
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.lifecycleScope
-import androidx.preference.Preference
+import com.lanraragi.reader.ui.collectFlow
+import androidx.lifecycle.ViewModelProvider
 import com.lanraragi.reader.R
-import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.dao.DirectionRule
-import com.lanraragi.reader.domain.Category
-import com.lanraragi.reader.server.ServerConnections
 import com.lanraragi.reader.ui.SettingsActivity
-import com.lanraragi.reader.util.suspendRunCatching
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 class DirectionRulesFragment : BasePreferenceFragmentCompat() {
-    private val owner by lazy { ServerConnections.active() }
-    private val index get() = ServiceRegistry.dataModule.readingDirections?.rules
-    private var categories = emptyList<Category>()
-    private var refresh: Job? = null
+    private var displayed: DirectionRulesViewModel.Screen? = null
+    private lateinit var model: DirectionRulesViewModel
     private var dialog: AlertDialog? = null
         set(value) {
             field?.dismiss()
@@ -34,60 +26,62 @@ class DirectionRulesFragment : BasePreferenceFragmentCompat() {
     override fun onResume() {
         super.onResume()
         (activity as SettingsActivity).setSettingsTitle(R.string.direction_rules)
-        render()
+    }
+
+    override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        if (!com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) return
+        model = ViewModelProvider(this)[DirectionRulesViewModel::class.java]
+        collectFlow(viewLifecycleOwner, model.state, ::render)
     }
 
     override fun onDestroyView() {
-        dialog?.dismiss()
+        displayed = null
         dialog = null
-        refresh?.cancel()
         super.onDestroyView()
     }
 
-    private fun render() {
-        val conn = owner ?: return
-        val rules = index ?: return
-        viewLifecycleOwner.lifecycleScope.launch {
-            val rows = suspendRunCatching { rules.list(conn.profileId) }.getOrElse { failed(); return@launch }
-            val screen = preferenceManager.createPreferenceScreen(requireContext())
-            screen.action(R.string.direction_tag) { tag() }.summary = conn.baseUrl
-            screen.action(R.string.direction_category) { sync(it, true) }
-            screen.action(R.string.refresh) { sync(it, false) }
-            for (row in rows) {
-                val name = categories.find { it.id == row.label }?.name ?: rules.name(conn.profileId, row.label) ?: row.label
-                val size = if (row.category) rules.size(conn.profileId, row.label) else null
-                val item = screen.action(if (row.category) R.string.direction_category else R.string.direction_tag) {
-                    choose(row.category, row.label, row)
-                }
-                item.summary = listOfNotNull(if (row.category) name else row.label,
-                    getString(if (row.kind == 2) R.string.direction_strip else R.string.direction_ordinary),
-                    if (row.category) size?.toString() ?: "—" else null).joinToString(" · ")
-            }
+    private fun render(state: DirectionRulesViewModel.Screen) {
+        val last = displayed
+        displayed = state
+        val same = last?.let { it.owner == state.owner && it.rows === state.rows && it.busy == state.busy } == true
+        if (same && state.error == null && state.picker == null) return
+        val screen = preferenceManager.createPreferenceScreen(requireContext())
+        val conn = state.owner
+        if (conn == null) {
+            dialog = null
+            state.error?.let { Toast.makeText(requireContext(), it, Toast.LENGTH_SHORT).show() }
             preferenceScreen = screen
+            return
+        }
+        screen.action(R.string.direction_tag) { tag() }.apply { summary = conn.baseUrl; isEnabled = !state.busy }
+        screen.action(R.string.direction_category) { model.sync(true) }.isEnabled = !state.busy
+        screen.action(if (state.busy) android.R.string.cancel else R.string.refresh) { model.sync(false) }
+        rows(screen, state, conn.profileId)
+        preferenceScreen = screen
+        feedback(state)
+    }
+
+    private fun rows(screen: androidx.preference.PreferenceScreen, state: DirectionRulesViewModel.Screen, id: Long) {
+        for (row in state.rows) {
+            val name = if (row.category) model.label(id, row) else row.label
+            val size = if (row.category) model.size(id, row) else null
+            val item = screen.action(if (row.category) R.string.direction_category else R.string.direction_tag) {
+                choose(row.category, row.label, row)
+            }
+            item.isEnabled = !state.busy
+            item.summary = listOfNotNull(name, getString(if (row.kind == 2) R.string.direction_strip else R.string.direction_ordinary),
+                if (row.category) size?.toString() ?: "—" else null).joinToString(" · ")
         }
     }
 
-    private fun sync(item: Preference, select: Boolean) {
-        val conn = owner ?: return
-        if (refresh?.isActive == true) {
-            refresh?.cancel()
-            return
-        }
-        refresh = viewLifecycleOwner.lifecycleScope.launch {
-            val title = item.title
-            item.setTitle(android.R.string.cancel)
-            try {
-                categories = suspendRunCatching { requireNotNull(index).refresh(conn, !select) }
-                    .getOrElse { failed(R.string.download_state_failed); return@launch }
-                render()
-                if (select) {
-                    val labels = categories.map { it.name ?: it.id.orEmpty() }.toTypedArray()
-                    dialog = AlertDialog.Builder(requireContext()).setTitle(R.string.direction_category)
-                        .setItems(labels) { _, i -> categories[i].id?.let { choose(true, it, null) } }.show()
-                }
-            } finally {
-                item.title = title
-            }
+    private fun feedback(state: DirectionRulesViewModel.Screen) {
+        state.error?.let { Toast.makeText(requireContext(), it, Toast.LENGTH_SHORT).show(); model.consumed() }
+        state.picker?.let { categories ->
+            val labels = categories.map { it.name ?: it.id.orEmpty() }.toTypedArray()
+            dialog = AlertDialog.Builder(requireContext()).setTitle(R.string.direction_category)
+                .setItems(labels) { _, i -> categories[i].id?.let { choose(true, it, null) } }.show()
+            model.consumed()
         }
     }
 
@@ -99,27 +93,12 @@ class DirectionRulesFragment : BasePreferenceFragmentCompat() {
     }
 
     private fun choose(category: Boolean, label: String, previous: DirectionRule?) {
-        val conn = owner ?: return
+        val conn = model.state.value.owner ?: return
         val options = mutableListOf(getString(R.string.direction_ordinary), getString(R.string.direction_strip))
         if (previous != null) options.add(getString(R.string.lrr_category_action_delete))
         dialog = AlertDialog.Builder(requireContext()).setTitle(label)
             .setItems(options.toTypedArray()) { _, i ->
-                refresh?.cancel()
-                refresh = viewLifecycleOwner.lifecycleScope.launch {
-                    suspendRunCatching {
-                        check(conn == ServerConnections.active())
-                        val rules = requireNotNull(index)
-                        rules.edit(conn.profileId, category, label, (i + 1).takeIf { it <= 2 }, previous?.edited)
-                    }.getOrElse { failed(); return@launch }
-                    render()
-                    if (category && i != 2) {
-                        suspendRunCatching { index?.refresh(conn, true) }
-                            .onFailure { failed(R.string.download_state_failed) }
-                        render()
-                    }
-                }
+                model.choose(conn, category, label, previous, (i + 1).takeIf { it <= 2 })
             }.show()
     }
-
-    private fun failed(message: Int = R.string.direction_invalid) = Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
 }
