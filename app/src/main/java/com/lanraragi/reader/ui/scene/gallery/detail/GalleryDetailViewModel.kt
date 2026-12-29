@@ -468,8 +468,12 @@ class GalleryDetailViewModel(
             context, arcId, archive.progress, archive.lastreadtime, archive.serverProfileId
         )
 
-        val book = if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) ReaderPageCache.WarmBook(archive) else null
         detailPreloadJob = viewModelScope.launch {
+            val book = ReaderPageCache.WarmBook(archive) { warm, paths ->
+                launch(Dispatchers.IO) {
+                    suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.detail(warm, paths, startPage) }
+                }
+            }
             // Resolve the local download directory (DB lookup) off the
             // main thread before deciding which warmup path to use.
             val dir = withContext(Dispatchers.IO) {

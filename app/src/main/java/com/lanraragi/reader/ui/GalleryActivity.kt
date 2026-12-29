@@ -324,11 +324,29 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                         },
                     )
                     session.bindDirection(request, directions.launch, mapping, directionState)
+                    observePages(directions, request, session)
                 }
                 lifecycle.attachVisibleReader { resumed ->
                     if (!isFinishing) {
                         attachReader(savedInstanceState)
                         if (resumed) mPageHost.onResume()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observePages(
+        directions: ReadingDirections,
+        request: com.lanraragi.reader.reading.DirectionRequest,
+        session: com.lanraragi.reader.ui.reader.ReaderBookSettings,
+    ) {
+        val provider = mGalleryProvider as? LRRGalleryProvider
+        if (provider != null && session.needsEvidence(directions.mapping())) {
+            provider.evidence = directions.Natural(request) { type ->
+                mainHandler.post {
+                    if (mGalleryProvider === provider && !isFinishing) {
+                        session.learned(com.lanraragi.reader.reading.DirectionEvidence(type))
                     }
                 }
             }

@@ -312,6 +312,7 @@ class DirectionStoreTest {
             val reordered = paths.reversedArray()
             natural.page(reordered, 80, file)
             assertNull(registry.store.read(DirectionInputs.remote(key, home.url, 0, reordered)))
+            assertEquals(ComicType.STRIP, registry.evidence(open).geometry)
             registry.clear()
             for (i in 51..59) natural.page(paths, i, file)
             assertNull(registry.store.read(source))

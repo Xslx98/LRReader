@@ -88,6 +88,20 @@ class LRRGalleryProvider(
     private val serverUrlDeferred = CompletableDeferred<String?>()
 
     // The archive's page paths, published before markReady (the page count lives in [lifecycle]).
+    internal var evidence: ReadingDirections.Natural? = null
+
+    private fun observe(index: Int) {
+        val collector = evidence ?: return
+        val paths = pagePaths.get() ?: return
+        providerScope?.launch {
+            com.lanraragi.reader.util.suspendRunCatching {
+                if (com.lanraragi.reader.settings.ReadingSettings.directionMapping().needsEvidence) {
+                    collector.page(paths, index, getCacheFile(index))
+                }
+            }
+        }
+    }
+
     private val pagePaths = AtomicReference<Array<String>?>(null)
 
     internal override fun warmSource(page: Int) =
@@ -705,6 +719,7 @@ class LRRGalleryProvider(
                 // a quiet cancel, so a page bound meanwhile asks again.
                 throw PageCancelledException(IOException("page fit changed"))
             }
+            else observe(index)
             is PageLoadResult.Failed -> notifyPageFailed(index, result.failure.message(context))
         }
     }
@@ -725,13 +740,17 @@ class LRRGalleryProvider(
                 val preloadIndex = currentIndex + i
                 if (preloadIndex >= paths.size) break
                 val cached = getCacheFile(preloadIndex)
-                if (LocalPage.probe(cached)) continue
+                if (LocalPage.probe(cached)) {
+                    observe(preloadIndex)
+                    continue
+                }
 
                 launch {
                     preloadSemaphore.acquire()
                     try {
                         if (!isStopped) {
                             downloadPageToCache(preloadIndex)
+                            observe(preloadIndex)
                             aspectProbe.probe(preloadIndex, openPageOnDisk)
                             Log.d(TAG, "Preloaded page $preloadIndex")
                         }

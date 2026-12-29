@@ -557,6 +557,8 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
     class WarmBook internal constructor(
         val archive: Archive, val token: Long = System.nanoTime(),
         val deadline: Long = 0L,
+        val visibleSince: Long = android.os.SystemClock.elapsedRealtime(),
+        val delivered: ((WarmBook, Array<String>) -> Unit)? = null,
     )
 
     private suspend fun warmSampling(
@@ -713,6 +715,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                     fetched
                 }
                 if (pages.isEmpty()) return@launch
+                book?.delivered?.invoke(book, pages)
 
                 // Shared page-streaming client (no call cap, no HTTP cache) — see
                 // INetworkModule.pageStreamClient for the rationale.

@@ -36,6 +36,14 @@ internal class DirectionStore(private val db: AppDatabase) {
     suspend fun read(source: DirectionSourceKey): DirectionSnapshot? =
         cached(source.key)?.takeIf { it.matches(source) }?.snapshot()
 
+    suspend fun recent(request: DirectionRequest): ComicType? {
+        val row = cached(request.key) ?: return null
+        val count = request.archive?.pagecount ?: 0
+        if (count > 0 && row.total != count || System.currentTimeMillis() - row.updated !in 0L..1800000L) return null
+        if (!row.stamp.startsWith(DirectionInputs.owner(request.origin, request.revision) + "r")) return null
+        return row.snapshot()?.result?.type
+    }
+
     suspend fun members(request: DirectionRequest): ComicType? {
         val key = request.key
         val tank = request.tank ?: return null

@@ -19,7 +19,7 @@ internal class DirectionInputs private constructor(
         fun remote(key: BookKey, origin: String, revision: Long, paths: Array<String>): DirectionSourceKey {
             val hash = digest("remote", origin, revision)
             for (path in paths) hash.field(path)
-            return DirectionSourceKey(key, owner(origin, revision) + hash.digest().toHexLower(), paths.size)
+            return DirectionSourceKey(key, owner(origin, revision) + "r" + hash.digest().toHexLower(), paths.size)
         }
 
         fun local(key: BookKey, origin: String, revision: Long, files: Array<StorageFile>, expected: Int): DirectionInputs {
