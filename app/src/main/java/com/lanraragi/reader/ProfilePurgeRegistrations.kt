@@ -38,6 +38,14 @@ object ProfilePurgeRegistrations {
                 app.getSharedPreferences("shelf", 0).edit().remove(it.id.toString())
                     .remove("queue.${it.id}").remove("grid.${it.id}").apply()
             },
+            ProfilePurgeListener { profile ->
+                ServiceRegistry.dataModule.readingDirections?.let {
+                    com.lanraragi.reader.settings.DirectionDefaults.purge(Settings.getPreferences(), profile.id)
+                    it.rules.forget(profile.id)
+                    it.probes.purge(profile.id)
+                    it.launch.invalidate()
+                }
+            },
             ProfilePurgeListener { TankProgress.removeProfile(app, it.id) },
             ProfilePurgeListener { LocalReadingProgress.removeProfile(app, it.id) },
             ProfilePurgeListener { ChapterStore.of(app).removeProfile(it.id) },

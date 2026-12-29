@@ -238,10 +238,13 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         viewport.layout(width, height)
         viewport.dst(spreadSide, dstRect)
         spreadVersion = viewport.version
+        initialScale = scale
         scaleOffsetDirty = false
         positionInRootDirty = true
     }
 
+    private var initialScale = 1f
+    internal val zoomed get() = kotlin.math.abs(scale - initialScale) > 0.001f
     private var scaleOffsetDirty = true
     private var positionInRootDirty = true
 
@@ -550,6 +553,7 @@ internal class ImageView : GLView(), ImageTexture.Callback, PanTarget {
         // adjust position
         adjustPosition()
 
+        initialScale = scale
         scaleOffsetDirty = false
         positionInRootDirty = true
     }

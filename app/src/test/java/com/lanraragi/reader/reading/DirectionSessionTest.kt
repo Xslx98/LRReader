@@ -112,4 +112,45 @@ class DirectionSessionTest {
         assertEquals(33L, original.getLongExtra(ReadingDirections.TOKEN, 0))
         assertNull(ReadingDirections.transientValue(intent, state.apply { putInt("transient", -1) }))
     }
+
+
+    @Test fun equalMappedDirectionsKeepTheAcceptedType() {
+        val prefs = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("equal", 0)
+        val session = DirectionSession(key, 11, "home")
+        session.freeze(normal)
+        val mapping = config.copy(ordinary = 2, fallback = 1)
+        session.choose(session.offer(mapping, ComicType.ORDINARY, emptyMap(), prefs, true))
+        assertEquals(ComicType.ORDINARY, DirectionSession(key, 11, "home", session.save()).display()?.type)
+    }
+
+    @Test fun suggestionsAreExplicitOnceAndNeverReplaceTheFrozenDecision() {
+        val owner = org.robolectric.RuntimeEnvironment.getApplication()
+        val prefs = owner.getSharedPreferences("offers", 0)
+        val session = DirectionSession(key, 234, "url")
+        session.freeze(normal)
+        assertNull(session.offer(config, ComicType.STRIP, emptyMap(), prefs, false))
+        for (blocked in listOf(mapOf("comic_type" to 3), mapOf("reading_direction" to 1), mapOf("comic_mute" to 1))) {
+            assertNull(session.offer(config, ComicType.STRIP, blocked, prefs, true))
+        }
+        assertNull(session.offer(config, ComicType.ORDINARY, emptyMap(), prefs, true))
+        assertEquals(2, session.offer(config, ComicType.STRIP, emptyMap(), prefs, true))
+        assertEquals(1, session.direction)
+        session.choose(2)
+        assertEquals(strip, session.display())
+        assertEquals(strip, DirectionSession(key, 234, "url", session.save()).display())
+        assertEquals(2, session.direction)
+        session.choose(null)
+        assertEquals(normal, session.display())
+        assertEquals(1, session.direction)
+        val reopened = DirectionSession(key, 456, "url").apply { freeze(normal) }
+        assertNull(reopened.offer(config, ComicType.STRIP, emptyMap(), prefs, true))
+        val other = DirectionSession(key.copy(profile = 4), 567, "url").apply { freeze(normal) }
+        prefs.edit().putBoolean("direction_muted", true).apply()
+        assertNull(other.offer(config, ComicType.STRIP, emptyMap(), prefs, true))
+        prefs.edit().putBoolean("direction_muted", false).apply()
+        assertEquals(2, other.offer(config, ComicType.STRIP, emptyMap(), prefs, true))
+        com.lanraragi.reader.settings.DirectionDefaults.purge(prefs, key.profile)
+        assertFalse(prefs.all.toString().contains("direction_seen/3/"))
+        assertTrue(prefs.all.toString().contains("direction_seen/4/"))
+    }
 }

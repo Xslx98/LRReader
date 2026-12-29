@@ -135,12 +135,16 @@
 # and release deleted pins. Final measured download 2738571 B, DEX
 # 4186728 B and 27499 refs. Add 1408 / 2304 B and 16 refs only.
 # Final retry ordering: DEX 4187236 (+508 B), add 256 B after headroom.
+# 2026-12-28 (2.11 direction R5, approved measured increments). Controls,
+# localized labels and manual tap state vs R4, signed arm64: APK +7140 B,
+# download +2295 B, DEX +6068 B, refs +37. Add 6144 / 2048 / 6144 B
+# and 40 refs after headroom. Resources 1386390 B still fit.
 tolerance.percent 1.5
-apk.file        5604352
-apk.download    2698368
-dex             4125440
+apk.file        5610496
+apk.download    2700416
+dex             4131584
 lib                6400
 res             1398576
 assets            14512
 other              3600
-dex.method_refs   27096
+dex.method_refs   27136

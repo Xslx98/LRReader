@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.lanraragi.reader.dao.BookKey
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.util.suspendRunCatching
@@ -24,6 +25,7 @@ internal class DirectionSession(
         private set
     var shown = state.getBoolean("shown")
     var muted = state.getBoolean("muted")
+    private var offered = ComicType.entries.getOrNull(state.getInt("offered", -1))
     private var override = state.getInt("selection", -1).takeIf { it in 0..2 }
     val direction get() = override ?: current?.direction
 
@@ -46,6 +48,38 @@ internal class DirectionSession(
         override = value
     }
 
+    fun display(): DirectionDecision? {
+        val selected = override ?: return current
+        return DirectionDecision(selected, DirectionSource.GEOMETRY, offered)
+    }
+
+    fun offer(
+        mapping: ComicDirection, trusted: ComicType?, fields: Map<String, Int>,
+        prefs: android.content.SharedPreferences, manualAndIdle: Boolean,
+    ): Int? {
+        val quiet = shown || muted || fields["comic_mute"] == 1 || prefs.getBoolean("direction_muted", false)
+        val automatic = mapping.needsEvidence && ReadingSettings.KEY_READING_DIRECTION !in fields &&
+            BookChoice.from(fields) == BookChoice.AUTO
+        val eligible = manualAndIdle && automatic && !quiet
+        if (!eligible || trusted == null) return null
+        val target = mapping.resolve { DirectionEvidence(trusted) }.direction
+        val stamp = "direction_seen/$identity"
+        val fingerprint = trusted.ordinal * 9 + (direction ?: 0) * 3 + target
+        if (direction == null || target == direction || prefs.getInt(stamp, -1) == fingerprint) return null
+        prefs.edit {
+            if (!prefs.contains(stamp)) {
+                val slot = prefs.getInt("direction_next", 0)
+                val name = "direction_slot/$slot"
+                prefs.getString(name, null)?.takeIf { it.startsWith("direction_seen/") }?.let(::remove)
+                putString(name, stamp).putInt("direction_next", (slot + 1) % 4096)
+            }
+            putInt(stamp, fingerprint)
+        }
+        offered = trusted
+        shown = true
+        return target
+    }
+
     fun save() = Bundle().apply {
         putLong("token", token)
         putString("origin", origin)
@@ -53,6 +87,7 @@ internal class DirectionSession(
         putBoolean("shown", shown)
         putBoolean("muted", muted)
         putInt("selection", override ?: -1)
+        putInt("offered", offered?.ordinal ?: -1)
         current?.let {
             putInt("direction", it.direction)
             putInt("source", it.source.ordinal)

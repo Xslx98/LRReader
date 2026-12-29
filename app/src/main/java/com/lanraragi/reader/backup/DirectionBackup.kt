@@ -89,11 +89,16 @@ internal object DirectionBackup {
         val payload = dao.directionState().pending ?: return@withLock 0
         val editor = settings.edit()
         val entries = if (payload == "legacy") {
-            if (!settings.contains("direction_enabled")) editor.putBoolean("direction_enabled", false)
+            if (!settings.contains("direction_enabled") || !settings.getBoolean("direction_explicit", false)) {
+                editor.putBoolean("direction_enabled", false)
+                val legacy = settings.getString("reading_direction", null)?.toIntOrNull()
+                if (legacy != null && legacy in 0..2) editor.putInt("direction_ordinary", legacy)
+            }
             emptyList()
         } else Json.decodeFromString<List<BackupSetting>>(payload)
         for (item in entries) {
             checkSetting(item)
+            if (item.key == "direction_enabled") editor.putBoolean("direction_explicit", true)
             if (item.key in flags) {
                 val preserve = item.key != "direction_enabled" && settings.getBoolean(item.key, false)
                 editor.putBoolean(item.key, preserve || item.value.toBooleanStrict())

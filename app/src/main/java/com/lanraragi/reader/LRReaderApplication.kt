@@ -310,8 +310,12 @@ class LRReaderApplication : SceneApplication() {
             publishDatabaseResetNotice()
             com.lanraragi.reader.util.suspendRunCatching {
                 val db = com.lanraragi.reader.dao.AppDatabase.getInstance(this@LRReaderApplication)
-                if (db.miscDao().directionState().pending != null) {
+                val state = db.miscDao().directionState()
+                if (state.pending != null) {
                     com.lanraragi.reader.backup.DirectionBackup.finish(db, Settings.getPreferences())
+                }
+                if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
+                    com.lanraragi.reader.settings.DirectionDefaults.boot(this@LRReaderApplication, state.fresh, Settings.getPreferences())
                 }
             }.onFailure { Log.e(TAG, "Could not resume direction restore", it) }
         }

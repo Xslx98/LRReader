@@ -46,6 +46,7 @@ internal class DetailActionHandler(
     private val lifecycleOwner: LifecycleOwner,
 ) {
 
+    private var layoutDialog: AlertDialog? = null
     private var popupMenu: PopupMenu? = null
 
     // View references set by the scene after creation
@@ -102,6 +103,12 @@ internal class DetailActionHandler(
         val popup = PopupMenu(context, otherActions!!, Gravity.TOP)
         popupMenu = popup
         popup.menuInflater.inflate(R.menu.scene_gallery_detail, popup.menu)
+        if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
+            popup.menu.add(R.string.book_layout).setOnMenuItemClickListener {
+                editLayout(context)
+                true
+            }
+        }
         popup.menu.add(R.string.queue_add).setOnMenuItemClickListener {
             viewModel.getEffectiveArchive()?.let {
                 val source = it.copy(serverProfileId = viewModel.getSourceProfileId())
@@ -135,6 +142,35 @@ internal class DetailActionHandler(
                 }
             }
             true
+        }
+    }
+
+    private fun editLayout(context: Context) {
+        val archive = viewModel.getEffectiveArchive() ?: return
+        val tank = scene.activity2?.let { TankSessionRouter.tankLaunchFor(it, archive.arcid)?.seed }
+        val profile = tank?.profileId ?: viewModel.getSourceProfileId()
+        if (profile <= 0) return
+        val key = com.lanraragi.reader.dao.BookKey(profile, tank != null, tank?.tankId ?: archive.arcid)
+        val data = ServiceRegistry.dataModule
+        val repo = data.bookPreferences ?: return
+        val scope = lifecycleOwner.lifecycleScope
+        scope.launch {
+            val book = com.lanraragi.reader.ui.reader.ReaderBookSettings(key, repo, context, scope)
+            book.load()
+            data.readingDirections?.let {
+                val mapping = it.mapping()
+                if (mapping.enabled) {
+                    val dir = if (tank == null) withContext(Dispatchers.IO) {
+                        GalleryOpenHelper.getLocalDownloadDir(context, archive)?.absolutePath
+                    } else null
+                    val request = it.request(key, archive.takeIf { tank == null }, dir, tank)
+                    book.bindDirection(request, it.launch, mapping, null)
+                }
+            }
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                layoutDialog?.dismiss()
+                book.show({}, null) { layoutDialog = it }
+            }
         }
     }
 
@@ -278,6 +314,8 @@ internal class DetailActionHandler(
     var onFavoriteChanged: ((arcid: String) -> Unit)? = null
 
     fun destroy() {
+        layoutDialog?.dismiss()
+        layoutDialog = null
         popupMenu = null
         otherActions = null
         download = null

@@ -146,6 +146,7 @@ open class GalleryListScene : BaseScene(),
     internal var batchOpsHelper: GalleryBatchOpsHelper? = null
 
     /** Scene root FrameLayout: hosts the merge animation's overlay flyers. */
+    private var directionCard: DirectionCard? = null
     internal var rootLayout: ViewGroup? = null
 
     /** True once onCreateView2 has created the list view. */
@@ -416,6 +417,7 @@ open class GalleryListScene : BaseScene(),
         }
         setNavCheckedItem(checkedItemId)
         mNavCheckedId = checkedItemId
+        if (checkedItemId != R.id.nav_homepage) directionCard?.refresh(false)
     }
 
     override fun onCreateView2(
@@ -507,6 +509,7 @@ open class GalleryListScene : BaseScene(),
         stateHelper?.render(viewModel.searchChrome.value, false)
         collectFlow(viewLifecycleOwner, viewModel.searchChrome) {
             stateHelper?.render(it, true)
+            refreshDirectionCard()
             renderSearchOverflow(it)
         }
 
@@ -572,6 +575,8 @@ open class GalleryListScene : BaseScene(),
         super.onDestroyView()
 
         cancelTankMerge()
+        directionCard?.destroy()
+        directionCard = null
         rootLayout = null
         loadingSkeleton = null
         searchBarMover?.cancelAnimation()
@@ -629,8 +634,14 @@ open class GalleryListScene : BaseScene(),
         return mDrawerHelper?.onCreateDrawerView(inflater, container, savedInstanceState)
     }
 
+    internal fun refreshDirectionCard() {
+        val home = mNavCheckedId == R.id.nav_homepage && viewModel.searchChrome.value == SearchChrome.Normal
+        directionCard?.refresh(home && multiSelectHelper?.isActive != true && isResumed)
+    }
+
     override fun onResume() {
         super.onResume()
+        refreshDirectionCard()
         // Re-sync the history snapshot: the active profile may have changed
         // while this scene was backgrounded.
         mHistoryStore?.refresh()
@@ -744,6 +755,15 @@ open class GalleryListScene : BaseScene(),
             // Time-to-fully-drawn = first list page landed. Idempotent: the
             // framework reports once per activity.
             activity?.reportFullyDrawn()
+            if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
+                val root = rootLayout as? android.widget.FrameLayout ?: return@collectFlow
+                root.post {
+                    if (rootLayout === root && !isTankMode) {
+                        if (directionCard == null) directionCard = DirectionCard(root)
+                        refreshDirectionCard()
+                    }
+                }
+            }
         }
     }
 

@@ -110,6 +110,7 @@ object GalleryListSelection {
             },
             onModeChanged = { active ->
                 scene.batchOpsHelper?.onModeChanged(active)
+                scene.refreshDirectionCard()
                 // A sideways swipe near an edge selects rows, never opens a drawer.
                 scene.setDrawersLocked(active)
             },

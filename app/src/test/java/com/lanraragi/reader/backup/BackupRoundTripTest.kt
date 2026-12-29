@@ -109,6 +109,20 @@ class BackupRoundTripTest {
         currentRootUri = { "file:///new" },
     )
 
+    @Test fun freshAutoDefaultYieldsToImportedLegacyDirection() = runBlocking {
+        val defaults = com.lanraragi.reader.settings.DirectionDefaults(dstSettings)
+        defaults.initialize(true, true, 1)
+        dstSettings.edit().putString("reading_direction", "0").apply()
+        target.miscDao().pendingDirections("legacy")
+        DirectionBackup.finish(target, dstSettings)
+        assertFalse(dstSettings.getBoolean("direction_enabled", true))
+        assertEquals(0, dstSettings.getInt("direction_ordinary", -1))
+        defaults.choose(true)
+        target.miscDao().pendingDirections("legacy")
+        DirectionBackup.finish(target, dstSettings)
+        assertTrue(dstSettings.getBoolean("direction_enabled", false))
+    }
+
     @Test
     fun v3RemapsRulesWithoutTrustingCategoryMembershipAndNeverUnmutes() {
         val home = seedSource()

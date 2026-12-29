@@ -36,6 +36,9 @@ object Settings {
     fun initialize(context: Context) {
         sContext = context.applicationContext
         sSettingsPre = PreferenceManager.getDefaultSharedPreferences(sContext)
+        if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) {
+            com.lanraragi.reader.settings.DirectionDefaults.snapshot(sSettingsPre)
+        }
         com.lanraragi.reader.settings.DownloadSettings.initialize(sContext)
         AppearanceSettings.migrateLegacyTheme()
         if (AppearanceSettings.isThemeAutoSwitchAvailable()) {

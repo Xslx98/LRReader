@@ -53,13 +53,13 @@ internal class DirectionStore(private val db: AppDatabase) {
         lease
     }
 
-    suspend fun publish(lease: DirectionLease, observations: List<BodyPage>): Boolean = db.withTransaction {
+    suspend fun publish(lease: DirectionLease, observations: List<BodyPage>, replace: Boolean = false): Boolean = db.withTransaction {
         val source = lease.source
         val key = source.key
         if (active[key] !== lease || dao.directionState().epoch != lease.epoch) return@withTransaction false
         if (dao.findProfileById(key.profile) == null) return@withTransaction false
         val row = cached(key)
-        val prior = row?.takeIf { it.matches(source) }?.snapshot()
+        val prior = row?.takeIf { !replace && it.matches(source) }?.snapshot()
         val merged = ComicSamples.retain(source.total, prior?.pages.orEmpty() + observations)
         if (merged.isEmpty() || (merged == prior?.pages && row?.version == ComicGeometry.VERSION)) return@withTransaction false
         if (row == null && dao.directionCount() >= 20_000) dao.trimDirectionCache()
