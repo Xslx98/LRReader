@@ -42,7 +42,7 @@ class ReadingDirections internal constructor(
             suspendRunCatching {
                 rules.received(conn, source, items) {
                     policy != 2 && allowed() && !ForegroundReading.isActive &&
-                        ProbeAccess.current(Settings.getContext(), true, !ServiceRegistry.dataModule.downloadManager.isIdle).permits(0)
+                        ProbeAccess.current(Settings.getContext(), true, downloadsActive()).permits(0)
                 }
             }.onFailure { android.util.Log.w("Directions", "Category refresh failed") }
         }
@@ -70,7 +70,7 @@ class ReadingDirections internal constructor(
 
     internal val store = DirectionStore(db)
     internal val probes = DirectionProbe(io, SystemClock::elapsedRealtime)
-    internal val launch = DirectionLaunch(io, SystemClock::elapsedRealtime, ::evidence)
+    internal val launch = DirectionLaunch(io, SystemClock::elapsedRealtime) { evidence(it) }
 
     internal enum class Lookup { SKIP, LAUNCH, RESTORE }
 
@@ -97,21 +97,16 @@ class ReadingDirections internal constructor(
         val fresh = request.copy(
             origin = refreshed.orEmpty(), deadline = SystemClock.elapsedRealtime() + 10000, revision = revision(request.key.profile),
         )
-        val input = if (fresh.directory != null && valid(fresh)) {
-            rules.input(request.key, local(fresh, true))
-        } else if (!fresh.key.tank && valid(fresh)) {
-            val paths = fresh.paths()
-            if (paths.isNullOrEmpty()) evidence(fresh)
-            else rules.input(fresh.key, remote(fresh, paths, 0L, true, emptySet()))
-        } else evidence(fresh)
-        input.copy(tags = fresh.tags())
+        evidence(fresh, true).withTags(fresh.tags())
     }
 
-    internal suspend fun evidence(request: DirectionRequest): DirectionEvidence {
+    internal suspend fun evidence(request: DirectionRequest, retry: Boolean = false): DirectionEvidence {
         if (!valid(request)) return DirectionEvidence()
-        val result = if (request.key.tank) store.members(request) else if (request.directory != null) local(request) else {
+        val result = if (request.key.tank) store.members(request) else if (request.directory != null) local(request, retry) else {
             val paths = request.paths()
-            if (paths.isNullOrEmpty()) store.recent(request) else {
+            if (paths.isNullOrEmpty()) store.recent(request)
+            else if (retry) remote(request, paths, 0L, true, emptySet())
+            else {
                 val source = DirectionInputs.remote(request.key, request.origin, request.revision, paths)
                 store.read(source)?.result?.type
             }
@@ -123,24 +118,41 @@ class ReadingDirections internal constructor(
         request.origin.isNotEmpty() && request.revision == revision(request.key.profile) &&
             (origin(request.key.profile) ?: request.origin) == request.origin
 
-    private suspend fun local(request: DirectionRequest, retry: Boolean = false): ComicType? {
-        val dir = StorageFile(File(requireNotNull(request.directory)))
-        val files = DirImageFiles.listSorted(dir)
+    private fun localInputs(request: DirectionRequest, context: kotlin.coroutines.CoroutineContext): DirectionInputs? {
+        val files = DirImageFiles.listSorted(StorageFile(File(requireNotNull(request.directory))))
         if (files.isNullOrEmpty()) return null
+        context.ensureActive()
+        return DirectionInputs.local(request.key, request.origin, request.revision, files, request.archive?.pagecount ?: 0)
+    }
+
+    private suspend fun local(
+        request: DirectionRequest, retry: Boolean, cached: DirectionSourceKey? = null,
+    ): ComicType? {
+        val input = if (cached == null) localInputs(request, currentCoroutineContext()) ?: return null else null
         currentCoroutineContext().ensureActive()
-        val input = DirectionInputs.local(request.key, request.origin, request.revision, files, request.archive?.pagecount ?: 0)
-        val known = store.read(input.source)
+        val source = cached ?: requireNotNull(input).source
+        // Cached remote pages are an explicit retry only. Inconclusive samples must fall through to HTTP.
+        val known = if (cached == null) store.read(source) else null
         if ((!retry && known?.result?.type != null) || !allowed()) return known?.result?.type
-        val lease = store.begin(input.source)
+        val lease = store.begin(source)
+        val budget = if (cached != null) 500L else request.deadline - SystemClock.elapsedRealtime()
         val pages = probes.local(
-            ProbeKey(input.source, null, 0), request.deadline - SystemClock.elapsedRealtime(), known?.pages.orEmpty(),
-            { valid(request) && allowed() }, retry,
-        ) { index -> input.file(index)?.openInputStream()?.use { PageHeader.read(index, it) } }
+            ProbeKey(source, null, lease.epoch), budget, known?.pages.orEmpty(), { valid(request) && allowed() }, retry,
+        ) { index -> readHeader(input, source, index) }
         currentCoroutineContext().ensureActive()
-        val replace = retry && ComicGeometry.classify(input.source.total, pages).type != null
-        if (pages.isNotEmpty() && valid(request)) store.publish(lease, pages, replace)
-        if (replace) return ComicGeometry.classify(input.source.total, pages).type
-        return ComicGeometry.update(input.source.total, known?.pages.orEmpty() + pages, known?.result).type
+        val fresh = if (retry) ComicGeometry.classify(source.total, pages).type else null
+        if (cached != null && fresh == null) return null
+        val published = pages.isNotEmpty() && valid(request) && store.publish(lease, pages, fresh != null)
+        if (cached != null && !published) return null
+        return fresh ?: ComicGeometry.update(source.total, known?.pages.orEmpty() + pages, known?.result).type
+    }
+
+    private fun readHeader(input: DirectionInputs?, source: DirectionSourceKey, index: Int): BodyPage? {
+        val stream = if (input != null) input.file(index)?.openInputStream() else {
+            val file = ReaderPageCache.getCacheFile(Settings.getContext(), source.cacheId(), index)
+            if (LocalPage.probe(file)) file.inputStream() else null
+        }
+        return stream?.use { PageHeader.read(index, it) }
     }
 
     private val commits = setOf(1, 2, 3, 5, 8, 12)
@@ -151,10 +163,13 @@ class ReadingDirections internal constructor(
 
     private val policy get() = DirectionDefaults(Settings.getPreferences()).policy
 
-    private fun access(request: DirectionRequest, mode: Int): ProbeAccess {
+    // Probes run on IO. DownloadScheduler.isIdle belongs to the main thread.
+    private fun downloadsActive() = ServiceRegistry.dataModule.downloadManager.progressTracker.progressFlow.value.isNotEmpty()
+
+    private fun access(request: DirectionRequest, mode: Int, retry: Boolean): ProbeAccess {
         val active = allowed() && valid(request) && mapping().needsEvidence && mode == policy &&
             com.lanraragi.reader.server.ServerSession.getActiveProfileId() == request.key.profile
-        return ProbeAccess.current(Settings.getContext(), active, !ServiceRegistry.dataModule.downloadManager.isIdle)
+        return ProbeAccess.current(Settings.getContext(), active, downloadsActive() || (!retry && ForegroundReading.isActive))
     }
 
     private suspend fun automatic(key: BookKey): Boolean {
@@ -173,16 +188,6 @@ class ReadingDirections internal constructor(
         remote(open, paths, book.visibleSince, false, ReaderPageCache.detailPages(center, paths.size).toSet())
     }
 
-    private suspend fun cachedPages(open: DirectionRequest, source: DirectionSourceKey): ComicType? {
-        val lease = store.begin(source)
-        val pages = probes.local(ProbeKey(source, null, lease.epoch), 500, emptyList(), { valid(open) && allowed() }, true) { i ->
-            val file = ReaderPageCache.getCacheFile(Settings.getContext(), source.cacheId(), i)
-            if (LocalPage.probe(file)) file.inputStream().use { PageHeader.read(i, it) } else null
-        }
-        val type = ComicGeometry.classify(source.total, pages).type ?: return null
-        return if (valid(open) && store.publish(lease, pages, true)) type else null
-    }
-
     private suspend fun remote(
         open: DirectionRequest, paths: Array<String>, since: Long, retry: Boolean, pending: Set<Int>,
     ): ComicType? {
@@ -192,15 +197,15 @@ class ReadingDirections internal constructor(
         val mode = policy
         if (!retry && known?.result?.type != null) return known.result.type
         if (retry && allowed()) {
-            val local = cachedPages(open, source)
+            val local = local(open, true, source)
             if (local != null) return local
         }
-        if (!access(open, mode).permits(mode)) return known?.result?.type
+        if (!access(open, mode, retry).permits(mode)) return known?.result?.type
         val lease = store.begin(source)
         val server = ProbeServer(key.profile, open.revision)
         val pages = probes.detail(
             ProbeKey(source, server, lease.epoch).also { it.pending = pending }, since, mode, known?.pages.orEmpty(),
-            { access(open, mode).let { if (!retry && ForegroundReading.isActive) it.copy(busy = true) else it } },
+            { access(open, mode, retry) },
             retry,
         ) { index ->
             LRRPageHeaderApi.read(transport, open.origin, key.book, paths[index]) { PageHeader.read(index, it) }
