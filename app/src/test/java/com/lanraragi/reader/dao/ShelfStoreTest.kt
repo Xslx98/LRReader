@@ -33,6 +33,19 @@ class ShelfStoreTest {
     fun close() = db.close()
 
     @Test
+    fun precheckSeesOnlyFollowingLiveBooksInCurrentOrderAndProfile() = runTest {
+        val later = ShelfStore.LATER
+        shelf.add(1, later, listOf(book("a"), book("b"), book("c")))
+        val dao = db.shelfDao()
+        assertEquals(listOf("b", "c"), dao.following(1, later, "a").map { it.book })
+        shelf.reorder(1, later, listOf("b", "a", "c"))
+        assertEquals(listOf("c"), dao.following(1, later, "a").map { it.book })
+        assertTrue(dao.following(2, later, "a").isEmpty())
+        shelf.remove(1, later, setOf("c"))
+        assertTrue(dao.following(1, later, "a").isEmpty())
+    }
+
+    @Test
     fun resumeStartsAtLatestUnfinishedAndReplayAlwaysUsesFirst() = runTest {
         val later = ShelfStore.LATER
         val items = listOf(book("a"), book("b"), book("c"))

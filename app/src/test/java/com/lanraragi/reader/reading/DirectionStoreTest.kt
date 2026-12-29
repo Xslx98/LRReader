@@ -360,4 +360,22 @@ class DirectionStoreTest {
         assertFalse(before.matches(after))
         assertFalse(before.current())
     }
+
+
+    @Test fun verifiedMembershipSurvivesRecreationButNotAccountChanges() = runBlocking {
+        val cache = context.getSharedPreferences("index-test", 0)
+        cache.edit().clear().commit()
+        var owner = "source"
+        fun index() = DirectionRuleIndex(db, { owner }, { cache })
+        val original = index()
+        val category = com.lanraragi.reader.domain.Category("d", "catalog", emptyList(), "x", false)
+        original.edit(1, true, "d", 2, null)
+        original.update(1, listOf(category)) { setOf(key.book) }
+        assertEquals(setOf("d"), index().input(key, null).categories)
+        owner = "next"
+        assertTrue(original.input(key, null).categories.isEmpty())
+        assertTrue(index().input(key, null).categories.isEmpty())
+        cache.edit().clear().commit()
+        Unit
+    }
 }

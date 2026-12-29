@@ -51,6 +51,7 @@ class DataModule(private val context: Context) : IDataModule, Cacheable {
                     context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == false
             },
             com.lanraragi.reader.server.ServerSession::accountRevision,
+            { id -> context.getSharedPreferences("direction_index_$id", 0) },
         )
     }
 

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import com.lanraragi.reader.util.suspendRunCatching
 
 /** Owned by DataModule. The reader never waits for a network operation. */
@@ -25,8 +26,9 @@ class ReadingDirections internal constructor(
     private val origin: (Long) -> String?,
     private val allowed: () -> Boolean,
     private val revision: (Long) -> Long = { 0 },
+    cache: (Long) -> android.content.SharedPreferences? = { null },
 ) {
-    internal val rules = DirectionRuleIndex(db)
+    internal val rules = DirectionRuleIndex(db, { DirectionInputs.owner(origin(it).orEmpty(), revision(it)) }, cache)
 
     internal fun categories(
         conn: com.lanraragi.reader.server.ServerConnection, items: List<com.lanraragi.reader.domain.Category>,
@@ -38,21 +40,21 @@ class ReadingDirections internal constructor(
                     policy != 2 && allowed() && !ForegroundReading.isActive &&
                         ProbeAccess.current(Settings.getContext(), true, !ServiceRegistry.dataModule.downloadManager.isIdle).permits(0)
                 }
-            }
+            }.onFailure { android.util.Log.w("Directions", "Category refresh failed") }
         }
     }
 
     /** A single optional local pass, never a shelf open or an online metadata fetch. */
     internal suspend fun queued(cursor: com.lanraragi.reader.dao.QueueCursor) {
         if (!allowed() || !mapping().needsEvidence) return
-        val module = ServiceRegistry.dataModule
-        val shelf = module.historyRepository.shelf
-        val row = shelf.resolve(cursor)?.next ?: return
-        if (row.finished || com.lanraragi.reader.client.api.isTankoubonId(row.book)) return
-        val key = BookKey(cursor.profile, false, row.book)
-        if (!automatic(key)) return
-        val dir = DownloadDirResolver.localDownloadDir(Settings.getContext(), row.archive) ?: return
-        if (shelf.resolve(cursor)?.next?.book == row.book) evidence(request(key, row.archive, dir.absolutePath))
+        db.invalidationTracker.createFlow("QUEUE_ITEM", "READING_QUEUE").collectLatest {
+            val row = db.shelfDao().following(cursor.profile, cursor.queue, cursor.book).firstOrNull { !it.finished }
+                ?: return@collectLatest
+            val key = BookKey(cursor.profile, false, row.book)
+            if (com.lanraragi.reader.client.api.isTankoubonId(row.book) || !automatic(key)) return@collectLatest
+            val dir = DownloadDirResolver.localDownloadDir(Settings.getContext(), row.archive) ?: return@collectLatest
+            if (allowed() && mapping().needsEvidence) evidence(request(key, row.archive, dir.absolutePath))
+        }
     }
 
     internal suspend fun clear() {

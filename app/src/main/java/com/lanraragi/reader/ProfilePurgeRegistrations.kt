@@ -42,6 +42,7 @@ object ProfilePurgeRegistrations {
                 ServiceRegistry.dataModule.readingDirections?.let {
                     com.lanraragi.reader.settings.DirectionDefaults.purge(Settings.getPreferences(), profile.id)
                     it.rules.forget(profile.id)
+                    app.deleteSharedPreferences("direction_index_${profile.id}")
                     it.probes.purge(profile.id)
                     it.launch.invalidate()
                 }

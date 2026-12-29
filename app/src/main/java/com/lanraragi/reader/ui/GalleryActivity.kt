@@ -125,10 +125,16 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     private fun approachingEnd(page: Int) {
         val cursor = mLaunch.cursor ?: return
-        if (trackingSlider || precheck != null || !ReadingDirections.nearEnd(page, mGalleryProvider?.size() ?: 0)) return
+        if (trackingSlider || !ReadingDirections.nearEnd(page, mGalleryProvider?.size() ?: 0)) {
+            precheck?.cancel()
+            precheck = null
+            return
+        }
+        if (precheck != null) return
         val module = ServiceRegistry.coroutineModule
         precheck = lifecycleScope.launch(module.ioDispatcher) {
             com.lanraragi.reader.util.suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.queued(cursor) }
+                .onFailure { android.util.Log.w("Directions", "Queue precheck failed") }
         }
     }
 
@@ -483,6 +489,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             trackingSlider = tracking
             if (tracking) {
                 precheck?.cancel()
+                precheck = null
                 suggestion?.hide()
             }
             mReturn?.setTracking(tracking)
@@ -580,6 +587,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
 
     override fun onPause() {
         precheck?.cancel()
+        precheck = null
         suggestion?.hide()
         super.onPause()
         val provider = mGalleryProvider
