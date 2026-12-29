@@ -130,7 +130,7 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
             precheck = null
             return
         }
-        if (precheck != null) return
+        if (precheck?.isActive == true) return
         val module = ServiceRegistry.coroutineModule
         precheck = lifecycleScope.launch(module.ioDispatcher) {
             com.lanraragi.reader.util.suspendRunCatching { ServiceRegistry.dataModule.readingDirections?.queued(cursor) }
@@ -337,8 +337,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
                         intent.getLongExtra(ReadingDirections.TOKEN, 0L),
                         intent.getLongExtra(ReadingDirections.DEADLINE, 0L),
                         lookup = when {
-                            !session.needsEvidence(mapping) -> ReadingDirections.Lookup.SKIP
                             directionState != null -> ReadingDirections.Lookup.RESTORE
+                            !session.needsEvidence(mapping) -> ReadingDirections.Lookup.SKIP
                             else -> ReadingDirections.Lookup.LAUNCH
                         },
                     )

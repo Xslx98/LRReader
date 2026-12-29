@@ -64,7 +64,10 @@ internal class DirectionLaunch(
                 old.decision
             } else {
                 val next = CompletableDeferred<DirectionDecision>()
-                io.launch { if (next.isActive) next.complete(automatic(request, mapping)) }
+                val task = io.launch {
+                    if (next.isActive && request.deadline > clock()) next.complete(automatic(request, mapping))
+                }
+                next.invokeOnCompletion { task.cancel() }
                 recent[request.token] = Entry(request.key, request.origin, request.revision, mapping, next)
                 if (recent.size > 6) recent.remove(recent.keys.first())
                 next
@@ -78,16 +81,8 @@ internal class DirectionLaunch(
     }
 
     private suspend fun automatic(request: DirectionRequest, mapping: ComicDirection): DirectionDecision {
-        val session = DirectionSession(request.key, request.token, request.origin)
-        val cap = if (request.directory == null) 8L else 25L
-        val remaining = minOf(cap, request.deadline - clock())
-        val result = session.resolve(mapping, emptyMap(), remaining, io) {
-            val input = evidence(request)
-            if (input.geometry == null) input.copy(tags = request.tags()) else input
-        }
-        return if (result.source == DirectionSource.FALLBACK) {
-            mapping.resolve { DirectionEvidence(tags = request.tags()) }
-        } else result
+        val input = com.lanraragi.reader.util.suspendRunCatching { evidence(request) }.getOrNull() ?: DirectionEvidence()
+        return mapping.resolve { if (input.geometry == null) input.copy(tags = request.tags()) else input }
     }
 
     fun invalidate() = synchronized(recent) { recent.clear() }
