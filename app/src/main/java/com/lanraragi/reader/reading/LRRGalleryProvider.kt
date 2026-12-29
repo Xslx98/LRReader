@@ -134,7 +134,7 @@ class LRRGalleryProvider(
     override suspend fun progressServerUrl(): String? = serverUrlDeferred.await()
 
     // Cache directory for downloaded pages
-    private lateinit var cacheDir: File
+    @Volatile private lateinit var cacheDir: File
 
     // Hybrid mode only: the download directory as the page store (null = plain streaming)
     private var store: HybridPageStore? = null

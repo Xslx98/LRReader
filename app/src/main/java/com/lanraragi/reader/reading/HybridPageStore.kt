@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal class HybridPageStore(
     val downloadDir: File,
-    private var warmDir: File,
+    @Volatile private var warmDir: File,
     private val durable: DurablePageWrite = DurablePageWrite.Production,
     private val onRepairRequested: () -> Unit = {},
 ) {

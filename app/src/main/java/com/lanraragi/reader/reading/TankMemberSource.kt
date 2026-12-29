@@ -127,7 +127,7 @@ internal class LrrTankMemberSource(
     private val jobs = PageJobs()
 
     private val revision = com.lanraragi.reader.server.ServerSession.accountRevision(profile)
-    private var cacheDir = ReaderPageCache.getCacheDir(appContext, arcid)
+    @Volatile private var cacheDir = ReaderPageCache.getCacheDir(appContext, arcid)
 
     /** Hybrid mode: the download dir is created (with `.nomedia`) once, before the first write. */
     private val storeDirReady: Boolean by lazy { store?.ensureDir(); true }
@@ -147,7 +147,7 @@ internal class LrrTankMemberSource(
                 LrrFileListCache.put(serverUrl, scoped, fromServer)
                 fromServer
             }
-            check(revision == com.lanraragi.reader.server.ServerSession.accountRevision(profile))
+            if (revision != com.lanraragi.reader.server.ServerSession.accountRevision(profile)) throw IOException("Source changed")
             val id = DirectionInputs.cacheId(profile, serverUrl, arcid, revision, fetched)
             cacheDir = ReaderPageCache.ensureCacheDir(appContext, id)
             store?.bindWarmDirectory(cacheDir)
