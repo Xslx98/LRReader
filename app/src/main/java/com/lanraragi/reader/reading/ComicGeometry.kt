@@ -69,18 +69,19 @@ object ComicGeometry {
         return GeometryResult(type, body.size, confidence)
     }
 
+    // Retained slots are in ascending page order. Filtering preserves that order.
     private fun distributed(total: Int, pages: List<BodyPage>): Boolean {
         if (pages.size < 2) return false
-        val last = pages.maxOf { it.index }
+        val last = pages.last().index
         val beyondIntro = total <= 6 || last >= maxOf(5, total / 4)
-        return beyondIntro && last - pages.minOf { it.index } >= maxOf(1, total / 8)
+        return beyondIntro && last - pages.first().index >= maxOf(1, total / 8)
     }
 
     private fun paginated(total: Int, body: List<BodyPage>): Boolean {
         val spreads = body.filter { it.band == AspectBand.LANDSCAPE }
         if (!distributed(total, spreads) || body.any { it.band > AspectBand.PORTRAIT }) return false
-        val first = spreads.minOf { it.index }
-        val last = spreads.maxOf { it.index }
+        val first = spreads.first().index
+        val last = spreads.last().index
         return body.any { it.index in first..last && it.band == AspectBand.PORTRAIT }
     }
 }

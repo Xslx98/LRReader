@@ -75,6 +75,12 @@ object ComicSamples {
             total / 2, total / 4, (total * 3L / 4).toInt() -> -1
             else -> abs(index - regions.centre(regions.slot(index)))
         }
-        return compareValuesBy(page, old, { rank(it.index) }, { it.index }, { -it.width }, { -it.height }) < 0
+        val rankOrder = rank(page.index).compareTo(rank(old.index))
+        return when {
+            rankOrder != 0 -> rankOrder < 0
+            page.index != old.index -> page.index < old.index
+            page.width != old.width -> page.width > old.width
+            else -> page.height > old.height
+        }
     }
 }
