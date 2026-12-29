@@ -30,9 +30,9 @@ object ComicSamples {
         else -> null
     }
 
-    fun targets(total: Int, known: Set<Int>, budget: Int): List<Int> {
+    fun targets(total: Int, known: Set<Int>, budget: Int, pending: Set<Int> = emptySet()): List<Int> {
         if (total <= 0 || total == 2 || budget <= 0) return emptyList()
-        if (total == 1) return listOf(0).filterNot { it in known }
+        if (total == 1) return listOf(0).filterNot { it in known || it in pending }
         val regions = Regions(total)
         val used = BooleanArray(LIMIT)
         for (page in known) if (page in 1 until total - 1) used[regions.slot(page)] = true
@@ -40,7 +40,7 @@ object ComicSamples {
         fun offer(index: Int) {
             val page = index.coerceIn(1, total - 2)
             val slot = regions.slot(page)
-            if (!used[slot] && positions.size < budget) {
+            if (page !in pending && !used[slot] && positions.size < budget) {
                 positions.add(page)
                 used[slot] = true
             }

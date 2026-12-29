@@ -7,9 +7,7 @@ import com.lanraragi.reader.ServiceRegistry
 import com.lanraragi.reader.Settings
 import com.lanraragi.reader.settings.DirectionDefaults
 import com.lanraragi.reader.dao.BookKey
-import com.lanraragi.reader.client.api.HeaderResponse
 import com.lanraragi.reader.client.api.LRRPageHeaderApi
-import com.lanraragi.reader.client.api.LrrFileListCache
 import com.lanraragi.reader.dao.AppDatabase
 import com.lanraragi.reader.settings.ReadingSettings
 import com.lanraragi.reader.storage.StorageFile
@@ -88,11 +86,13 @@ class ReadingDirections internal constructor(
         io.coroutineContext.minusKey(kotlinx.coroutines.Job),
     ) {
         val refreshed = if (request.origin.isEmpty()) db.miscDao().findProfileById(request.key.profile)?.url else request.origin
-        val fresh = request.copy(origin = refreshed.orEmpty(), deadline = SystemClock.elapsedRealtime() + 10000)
+        val fresh = request.copy(
+            origin = refreshed.orEmpty(), deadline = SystemClock.elapsedRealtime() + 10000, revision = revision(request.key.profile),
+        )
         val input = if (fresh.directory != null && valid(fresh)) {
             rules.input(request.key, local(fresh, true))
         } else if (!fresh.key.tank && valid(fresh)) {
-            val paths = LrrFileListCache.get(fresh.origin, fresh.key.book)
+            val paths = fresh.paths()
             if (paths.isNullOrEmpty()) evidence(fresh)
             else rules.input(fresh.key, remote(fresh, paths, 0L, true, emptySet()))
         } else evidence(fresh)
@@ -102,7 +102,7 @@ class ReadingDirections internal constructor(
     internal suspend fun evidence(request: DirectionRequest): DirectionEvidence {
         if (!valid(request)) return DirectionEvidence()
         val result = if (request.key.tank) store.members(request) else if (request.directory != null) local(request) else {
-            val paths = LrrFileListCache.get(request.origin, request.key.book)
+            val paths = request.paths()
             if (paths.isNullOrEmpty()) store.recent(request) else {
                 val source = DirectionInputs.remote(request.key, request.origin, request.revision, paths)
                 store.read(source)?.result?.type
@@ -161,8 +161,18 @@ class ReadingDirections internal constructor(
         val key = BookKey(archive.serverProfileId, false, archive.arcid)
         if (!automatic(key)) return
         val open = request(key, archive, null)
-        if (!valid(open) || LrrFileListCache.get(open.origin, key.book) !== paths) return
+        if (!valid(open) || open.paths() !== paths) return
         remote(open, paths, book.visibleSince, false, ReaderPageCache.detailPages(center, paths.size).toSet())
+    }
+
+    private suspend fun cachedPages(open: DirectionRequest, source: DirectionSourceKey): ComicType? {
+        val lease = store.begin(source)
+        val pages = probes.local(ProbeKey(source, null, lease.epoch), 500, emptyList(), { valid(open) && allowed() }, true) { i ->
+            val file = ReaderPageCache.getCacheFile(Settings.getContext(), source.cacheId(), i)
+            if (LocalPage.probe(file)) file.inputStream().use { PageHeader.read(i, it) } else null
+        }
+        val type = ComicGeometry.classify(source.total, pages).type ?: return null
+        return if (valid(open) && store.publish(lease, pages, true)) type else null
     }
 
     private suspend fun remote(
@@ -172,21 +182,23 @@ class ReadingDirections internal constructor(
         val source = DirectionInputs.remote(key, open.origin, open.revision, paths)
         val known = store.read(source)
         val mode = policy
-        if ((!retry && known?.result?.type != null) || !access(open, mode).permits(mode)) return known?.result?.type
+        if (!retry && known?.result?.type != null) return known.result.type
+        if (retry && allowed()) {
+            val local = cachedPages(open, source)
+            if (local != null) return local
+        }
+        if (!access(open, mode).permits(mode)) return known?.result?.type
         val lease = store.begin(source)
         val server = ProbeServer(key.profile, open.revision)
         val pages = probes.detail(
-            ProbeKey(source, server, lease.epoch), since, mode, known?.pages.orEmpty(),
-            { access(open, mode).let { if (!retry && ForegroundReading.isActive) it.copy(busy = true) else it } }, retry) { index ->
-            val file = ReaderPageCache.getCacheFile(Settings.getContext(), key.book, index)
-            when {
-                file.isFile -> HeaderResponse(206, file.inputStream().use { PageHeader.read(index, it) }, 0)
-                index in pending -> HeaderResponse(204, null, 0)
-                else -> LRRPageHeaderApi.read(transport, open.origin, key.book, paths[index]) { PageHeader.read(index, it) }
-            }
+            ProbeKey(source, server, lease.epoch).also { it.pending = pending }, since, mode, known?.pages.orEmpty(),
+            { access(open, mode).let { if (!retry && ForegroundReading.isActive) it.copy(busy = true) else it } },
+            retry,
+        ) { index ->
+            LRRPageHeaderApi.read(transport, open.origin, key.book, paths[index]) { PageHeader.read(index, it) }
         }
         currentCoroutineContext().ensureActive()
-        if (pages.isNotEmpty() && valid(open) && LrrFileListCache.get(open.origin, key.book) === paths) {
+        if (pages.isNotEmpty() && valid(open) && open.paths() === paths) {
             val replace = retry && ComicGeometry.classify(paths.size, pages).type != null
             store.publish(lease, pages, replace)
         }
@@ -204,24 +216,31 @@ class ReadingDirections internal constructor(
         private var order: Array<String>? = null
         private val lock = kotlinx.coroutines.sync.Mutex()
 
-        suspend fun page(paths: Array<String>, index: Int, file: File) = lock.withLock {
+        private fun resolved(url: String, epoch: Long): DirectionRequest? {
+            if (epoch != open.revision || url != open.origin && open.origin.isNotEmpty()) return null
+            return if (open.origin.isEmpty()) open.copy(origin = url) else open
+        }
+
+        suspend fun page(
+            paths: Array<String>, index: Int, file: File, url: String = open.origin, epoch: Long = open.revision,
+        ) = lock.withLock {
+            val open = resolved(url, epoch) ?: return@withLock
             val key = open.key
             if (!valid(open) || !allowed()) return@withLock
             val region = ComicSamples.region(paths.size, index) ?: return@withLock
             if (order != null && order !== paths) return@withLock
             if (order == null) {
                 order = paths
-                seen.clear()
-                samples.clear()
                 lease = store.begin(DirectionInputs.remote(key, open.origin, open.revision, paths))
             }
-            if (seen.size >= ComicSamples.LIMIT || region in seen || !file.isFile) return@withLock
+            if (region in seen || !file.isFile) return@withLock
             val page = file.inputStream().use { PageHeader.read(index, it) } ?: return@withLock
             seen.add(region)
             samples.add(page)
             val token = lease ?: return@withLock
             if (samples.size !in commits && samples.size < paths.size - 2) return@withLock
-            if (valid(open) && store.publish(token, samples)) {
+            if (valid(open)) {
+                store.publish(token, samples)
                 store.read(token.source)?.result?.type?.let { learned(it) }
             }
         }

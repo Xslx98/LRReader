@@ -18,6 +18,10 @@ internal data class DirectionRequest(
     val deadline: Long = Long.MAX_VALUE,
     val revision: Long = 0,
 ) {
+    fun paths() = com.lanraragi.reader.client.api.LrrFileListCache.run {
+        get(origin, scope(key.book, key.profile, revision))
+    }
+
     /** Preserve namespace boundaries even for a hostile or malformed single value. */
     fun tags(): String = buildString {
         for ((ns, entries) in archive?.tags.orEmpty()) {

@@ -160,7 +160,7 @@ class DirectionStoreTest {
             val remote = book.copy(directory = null)
             assertNull(directions.evidence(remote).geometry)
             val names = Array(9) { "page$it" }
-            com.lanraragi.reader.client.api.LrrFileListCache.put(home.url, key.book, names)
+            com.lanraragi.reader.client.api.LrrFileListCache.put(home.url, "1:0:${key.book}", names)
             val online = DirectionInputs.remote(key, home.url, 0, names)
             // Include a body observation past the five-page introduction guard.
             assertTrue(store.publish(store.begin(online), listOf(BodyPage(2, 2, 8), BodyPage(6, 2, 8))))
@@ -337,5 +337,18 @@ class DirectionStoreTest {
         assertFalse(ReadingDirections.nearEnd(78, 100))
         assertFalse(ReadingDirections.nearEnd(-1, 1))
         assertFalse(ReadingDirections.nearEnd(0, 0))
+    }
+
+
+    @Test fun pageSourcesCannotBorrowBytesAcrossProfilesOrdersOrAccounts() {
+        val paths = arrayOf("a", "b")
+        fun id(profile: Long, pages: Array<String>, version: Long = 0) =
+            DirectionInputs.cacheId(profile, home.url, key.book, version, pages)
+        assertEquals(id(1, paths), id(1, paths.copyOf()))
+        org.junit.Assert.assertNotEquals(id(1, paths), id(2, paths))
+        org.junit.Assert.assertNotEquals(id(1, paths), id(1, paths.reversedArray()))
+        org.junit.Assert.assertNotEquals(id(1, paths), id(1, paths, 1))
+        assertEquals(listOf(25, 75, 2), ComicSamples.targets(100, emptySet(), 3, setOf(50)))
+        assertTrue(ComicSamples.targets(4, emptySet(), 3, setOf(1, 2)).isEmpty())
     }
 }

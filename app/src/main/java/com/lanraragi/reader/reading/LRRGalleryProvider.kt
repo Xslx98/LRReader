@@ -88,15 +88,20 @@ class LRRGalleryProvider(
     private val serverUrlDeferred = CompletableDeferred<String?>()
 
     // The archive's page paths, published before markReady (the page count lives in [lifecycle]).
-    internal var evidence: ReadingDirections.Natural? = null
+    private val revision = com.lanraragi.reader.server.ServerSession.accountRevision(progressProfileId)
+    private val scoped = LrrFileListCache.scope(arcId, progressProfileId, revision)
+
+    internal var shouldObserve: () -> Boolean = { false }
+    @Volatile internal var evidence: ReadingDirections.Natural? = null
 
     private fun observe(index: Int) {
         val collector = evidence ?: return
+        if (!shouldObserve()) return
         val paths = pagePaths.get() ?: return
         providerScope?.launch {
             com.lanraragi.reader.util.suspendRunCatching {
-                if (com.lanraragi.reader.settings.ReadingSettings.directionMapping().needsEvidence) {
-                    collector.page(paths, index, getCacheFile(index))
+                if (shouldObserve() && com.lanraragi.reader.settings.ReadingSettings.directionMapping().needsEvidence) {
+                    collector.page(paths, index, getCacheFile(index), serverUrl, revision)
                 }
             }
         }
@@ -182,9 +187,7 @@ class LRRGalleryProvider(
         // .nomedia markers and LRU access stamp are created first thing on
         // IO below, before any page can be requested.
         cacheDir = ReaderPageCache.getCacheDir(context, arcId)
-        store = downloadDir?.let {
-            HybridPageStore(it, cacheDir, onRepairRequested = { DownloadPageRepair.requeueIfFinished(arcId) })
-        }
+
 
         // Shared page-streaming client (no call cap, no HTTP cache) — see
         // INetworkModule.pageStreamClient for the rationale.
@@ -192,8 +195,6 @@ class LRRGalleryProvider(
 
         // Load page list and metadata on background threads
         providerScope?.launch {
-            ReaderPageCache.ensureCacheDir(context, arcId)
-            store?.ensureDir()
             try {
                 // Wait for the source-profile URL before any fetch. Unlike
                 // the Dir provider (whose file list is local and resolves in
@@ -228,6 +229,7 @@ class LRRGalleryProvider(
                 val finalPage = restoreProgress(pages, fractionDeferred, metadataDeferred)
 
                 // Start preloading from resolved page
+                observe(finalPage)
                 preloadPages(finalPage)
             } catch (e: CancellationException) {
                 // stop() mid-start: the reader is closing, nothing to report.
@@ -282,9 +284,9 @@ class LRRGalleryProvider(
     // cancellation race here.
     private suspend fun loadPageList(client: OkHttpClient): Array<String>? =
         try {
-            LrrFileListCache.get(serverUrl, arcId) ?: run {
+            LrrFileListCache.get(serverUrl, scoped) ?: run {
                 val fetched = LRRArchiveApi.getFileList(client, serverUrl, arcId)
-                LrrFileListCache.put(serverUrl, arcId, fetched)
+                LrrFileListCache.put(serverUrl, scoped, fetched)
                 fetched
             }
         } catch (e: CancellationException) {
@@ -334,6 +336,12 @@ class LRRGalleryProvider(
             notifyDataChanged()
             return null
         }
+        val cacheId = DirectionInputs.cacheId(progressProfileId, serverUrl, arcId, revision, pages)
+        cacheDir = ReaderPageCache.ensureCacheDir(context, cacheId)
+        store = downloadDir?.let {
+            HybridPageStore(it, cacheDir, onRepairRequested = { DownloadPageRepair.requeueIfFinished(arcId) })
+        }
+        store?.ensureDir()
         pagePaths.set(pages)
         markReady(pages.size)
         Log.d(TAG, "Extracted ${pages.size} pages for $arcId")

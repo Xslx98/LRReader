@@ -704,17 +704,23 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
             try {
                 previous?.job?.join()
                 val appContext = context.applicationContext
-                ensureCacheDir(appContext, arcId)
+                val owner = profile?.let(LocalReadingProgress::sourceProfile) ?: 0L
+                val revision = com.lanraragi.reader.server.ServerSession.accountRevision(owner)
+                val scoped = LrrFileListCache.scope(arcId, owner, revision)
+                if (owner <= 0) ensureCacheDir(appContext, arcId)
 
                 val client = ServiceRegistry.networkModule.longReadClient
                 // Reuse the file list cache so a re-entry to the same detail
                 // page within the cache TTL avoids the /files round-trip.
-                val pages = LrrFileListCache.get(serverUrl, arcId) ?: run {
+                val pages = LrrFileListCache.get(serverUrl, scoped) ?: run {
                     val fetched = LRRArchiveApi.getFileList(client, serverUrl, arcId)
-                    LrrFileListCache.put(serverUrl, arcId, fetched)
+                    LrrFileListCache.put(serverUrl, scoped, fetched)
                     fetched
                 }
                 if (pages.isEmpty()) return@launch
+                if (revision != com.lanraragi.reader.server.ServerSession.accountRevision(owner)) return@launch
+                val cacheId = DirectionInputs.cacheId(owner, serverUrl, arcId, revision, pages)
+                if (owner > 0) ensureCacheDir(appContext, cacheId)
                 book?.delivered?.invoke(book, pages)
 
                 // Shared page-streaming client (no call cap, no HTTP cache) — see
@@ -724,7 +730,7 @@ object ReaderPageCache : Cacheable, com.lanraragi.framework.util.MemoryTrimmable
                 for (pageIndex in detailPages(centerPage, pages.size)) {
                     // Left the detail page: stop between pages too (audit C18).
                     ensureActive()
-                    val cacheFile = getCacheFile(appContext, arcId, pageIndex)
+                    val cacheFile = getCacheFile(appContext, cacheId, pageIndex)
                     val fetched = fetchDetailPage(pageClient, serverUrl, pages[pageIndex], cacheFile, pageIndex)
 
                     // Decode-warm the *center* page only: it's the one the

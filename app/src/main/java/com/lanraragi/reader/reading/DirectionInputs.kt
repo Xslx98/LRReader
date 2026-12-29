@@ -16,8 +16,14 @@ internal class DirectionInputs private constructor(
     companion object {
         fun owner(origin: String, revision: Long) = digest("owner", origin, revision).digest().toHexLower()
 
+        fun cacheId(profile: Long, origin: String, id: String, revision: Long, paths: Array<String>): String {
+            if (profile <= 0 || id.isBlank() || paths.isEmpty()) return id
+            return remote(BookKey(profile, false, id), origin, revision, paths).cacheId()
+        }
+
         fun remote(key: BookKey, origin: String, revision: Long, paths: Array<String>): DirectionSourceKey {
             val hash = digest("remote", origin, revision)
+            hash.field(key.book)
             for (path in paths) hash.field(path)
             return DirectionSourceKey(key, owner(origin, revision) + "r" + hash.digest().toHexLower(), paths.size)
         }

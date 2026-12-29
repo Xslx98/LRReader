@@ -355,7 +355,8 @@ class GalleryActivity : BaseActivity(), GalleryView.Listener,
         session: com.lanraragi.reader.ui.reader.ReaderBookSettings,
     ) {
         val provider = mGalleryProvider as? LRRGalleryProvider
-        if (provider != null && session.needsEvidence(directions.mapping())) {
+        if (provider != null) {
+            provider.shouldObserve = { session.collectPages }
             provider.evidence = directions.Natural(request) { type ->
                 mainHandler.post {
                     if (mGalleryProvider === provider && !isFinishing) {

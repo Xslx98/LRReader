@@ -11,6 +11,8 @@ internal data class DirectionSourceKey(val key: BookKey, val stamp: String, val 
     // Capture synchronously when the source is resolved, before scheduling any work.
     val captured = order.incrementAndGet()
 
+    fun cacheId() = "${key.profile}-${stamp.takeLast(40)}"
+
     private companion object {
         val order = java.util.concurrent.atomic.AtomicLong()
     }
