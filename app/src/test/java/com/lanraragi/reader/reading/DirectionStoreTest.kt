@@ -270,4 +270,54 @@ class DirectionStoreTest {
         index.update(1, listOf(other)) { error("No rule") }
         assertTrue(index.input(key, null).categories.isEmpty())
     }
+
+
+    @Test fun memberVotesAreDistinctVerifiedCurrentAndAtLeastThreeQuarters() = runBlocking {
+        val seed = TankSessionSeed("t", "", home.id, listOf("a", "a", "b", "c", "d").map { TankMemberSeed(it, "", 100) })
+        val tank = BookKey(home.id, true, "t")
+        val registry = ReadingDirections(db, this, { home.url }, { true })
+        val open = DirectionRequest(tank, 50, home.url, null, null, seed)
+        suspend fun vote(id: String, pages: List<BodyPage>) {
+            val source = DirectionInputs.remote(key.copy(book = id), home.url, 0, Array(100) { "p$it" })
+            assertTrue(store.publish(store.begin(source), pages))
+        }
+        vote("a", pages)
+        assertNull(registry.evidence(open).geometry)
+        vote("b", pages)
+        assertEquals(ComicType.STRIP, registry.evidence(open).geometry)
+        assertNull(registry.evidence(open.copy(origin = "changed")).geometry)
+        val ordinary = (1..11).map { BodyPage(it * 8, 900, if (it % 3 == 0) 600 else 1200) }
+        vote("c", ordinary)
+        assertNull(registry.evidence(open).geometry)
+        vote("d", pages)
+        assertEquals(ComicType.STRIP, registry.evidence(open).geometry)
+        val replacement = TankSessionSeed("t", "", home.id, listOf(TankMemberSeed("a", "", 99)))
+        assertNull(registry.evidence(open.copy(tank = replacement)).geometry)
+    }
+    @Test fun naturalReadsAreBoundToOneOrderedListAndCannotReviveClearedEvidence() = runBlocking {
+        val folder = org.junit.rules.TemporaryFolder()
+        folder.create()
+        try {
+            val file = folder.newFile("page.gif")
+            file.writeBytes("GIF89a".toByteArray() + byteArrayOf(100, 0, -12, 1, 0, 0, 0))
+            val registry = ReadingDirections(db, this, { home.url }, { true })
+            val open = DirectionRequest(key, 1, home.url, null, null)
+            val paths = Array(100) { "p$it" }
+            val natural = registry.Natural(open)
+            val source = DirectionInputs.remote(key, home.url, 0, paths)
+            for (i in listOf(0, 25, 25, 50)) natural.page(paths, i, file)
+            assertEquals(ComicType.STRIP, registry.store.read(source)?.result?.type)
+            val changed = ReadingDirections(db, this, { home.url }, { true }, { 1L })
+            assertNull(changed.evidence(open).geometry)
+            val reordered = paths.reversedArray()
+            natural.page(reordered, 80, file)
+            assertNull(registry.store.read(DirectionInputs.remote(key, home.url, 0, reordered)))
+            registry.clear()
+            for (i in 51..59) natural.page(paths, i, file)
+            assertNull(registry.store.read(source))
+            assertNull(registry.store.read(DirectionInputs.remote(key, home.url, 1, paths)))
+        } finally {
+            folder.delete()
+        }
+    }
 }

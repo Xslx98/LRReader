@@ -26,6 +26,9 @@ interface MiscRoomDao {
     @Query("UPDATE DIRECTION_STATE SET epoch=epoch+1 WHERE id=1")
     suspend fun fenceDirectionJobs()
 
+    @Query("SELECT * FROM DIRECTION_CACHE WHERE profile=:profile AND tank=0 AND book IN (:ids)")
+    suspend fun memberGeometry(profile: Long, ids: List<String>): List<DirectionCache>
+
     @Query("SELECT * FROM DIRECTION_CACHE WHERE profile=:profile AND tank=:tank AND book=:book")
     suspend fun directionCache(profile: Long, tank: Boolean, book: String): DirectionCache?
 

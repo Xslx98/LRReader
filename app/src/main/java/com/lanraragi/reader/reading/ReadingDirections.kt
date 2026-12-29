@@ -1,6 +1,7 @@
 package com.lanraragi.reader.reading
 
 import android.os.SystemClock
+import kotlinx.coroutines.sync.withLock
 import android.content.Intent
 import com.lanraragi.reader.client.api.LrrFileListCache
 import com.lanraragi.reader.dao.AppDatabase
@@ -17,6 +18,7 @@ class ReadingDirections internal constructor(
     private val io: CoroutineScope,
     private val origin: (Long) -> String?,
     private val allowed: () -> Boolean,
+    private val revision: (Long) -> Long = { 0 },
 ) {
     internal val rules = DirectionRuleIndex(db)
 
@@ -42,7 +44,7 @@ class ReadingDirections internal constructor(
         val url = if (known != null || lookup == Lookup.SKIP) known else {
             kotlinx.coroutines.withTimeoutOrNull(remaining) { db.miscDao().findProfileById(key.profile)?.url }
         }
-        return DirectionRequest(key, token, url.orEmpty(), archive, directory, tank, deadline)
+        return DirectionRequest(key, token, url.orEmpty(), archive, directory, tank, deadline, revision(key.profile))
     }
 
     internal fun mapping() = ReadingSettings.directionMapping()
@@ -59,11 +61,11 @@ class ReadingDirections internal constructor(
     }
 
     internal suspend fun evidence(request: DirectionRequest): DirectionEvidence {
-        if (!valid(request) || request.key.tank) return DirectionEvidence()
-        val result = if (request.directory != null) local(request) else {
+        if (!valid(request)) return DirectionEvidence()
+        val result = if (request.key.tank) store.members(request) else if (request.directory != null) local(request) else {
             val paths = LrrFileListCache.get(request.origin, request.key.book)
             if (paths.isNullOrEmpty()) null else {
-                val source = DirectionInputs.remote(request.key, request.origin, 0, paths)
+                val source = DirectionInputs.remote(request.key, request.origin, request.revision, paths)
                 store.read(source)?.result?.type
             }
         }
@@ -71,14 +73,15 @@ class ReadingDirections internal constructor(
     }
 
     private fun valid(request: DirectionRequest) =
-        request.origin.isNotEmpty() && (origin(request.key.profile) ?: request.origin) == request.origin
+        request.origin.isNotEmpty() && request.revision == revision(request.key.profile) &&
+            (origin(request.key.profile) ?: request.origin) == request.origin
 
     private suspend fun local(request: DirectionRequest, retry: Boolean = false): ComicType? {
         val dir = StorageFile(File(requireNotNull(request.directory)))
         val files = DirImageFiles.listSorted(dir)
         if (files.isNullOrEmpty()) return null
         currentCoroutineContext().ensureActive()
-        val input = DirectionInputs.local(request.key, request.origin, 0, files, request.archive?.pagecount ?: 0)
+        val input = DirectionInputs.local(request.key, request.origin, request.revision, files, request.archive?.pagecount ?: 0)
         val known = store.read(input.source)
         if ((!retry && known?.result?.type != null) || !allowed()) return known?.result?.type
         val lease = store.begin(input.source)
@@ -91,6 +94,43 @@ class ReadingDirections internal constructor(
         if (pages.isNotEmpty() && valid(request)) store.publish(lease, pages, replace)
         if (replace) return ComicGeometry.classify(input.source.total, pages).type
         return ComicGeometry.update(input.source.total, known?.pages.orEmpty() + pages, known?.result).type
+    }
+
+    private val commits = setOf(1, 2, 3, 5, 8, 12)
+
+    internal val updates = kotlinx.coroutines.flow.MutableSharedFlow<Pair<DirectionSourceKey, ComicType>>(
+        extraBufferCapacity = 16, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+    )
+
+    /** One short-lived collector per visible book. Only headers from files the reader already obtained. */
+    internal inner class Natural(private val open: DirectionRequest) {
+        private val seen = mutableSetOf<Int>()
+        private val samples = ArrayList<BodyPage>()
+        private var lease: DirectionLease? = null
+        private var order: Array<String>? = null
+        private val lock = kotlinx.coroutines.sync.Mutex()
+
+        suspend fun page(paths: Array<String>, index: Int, file: File) = lock.withLock {
+            val key = open.key
+            if (!valid(open) || !allowed()) return@withLock
+            val region = ComicSamples.region(paths.size, index) ?: return@withLock
+            if (order != null && order !== paths) return@withLock
+            if (order == null) {
+                order = paths
+                seen.clear()
+                samples.clear()
+                lease = store.begin(DirectionInputs.remote(key, open.origin, open.revision, paths))
+            }
+            if (seen.size >= ComicSamples.LIMIT || region in seen || !file.isFile) return@withLock
+            val page = file.inputStream().use { PageHeader.read(index, it) } ?: return@withLock
+            seen.add(region)
+            samples.add(page)
+            val token = lease ?: return@withLock
+            if (samples.size !in commits && samples.size < paths.size - 2) return@withLock
+            if (valid(open) && store.publish(token, samples)) {
+                store.read(token.source)?.result?.type?.let { updates.tryEmit(token.source to it) }
+            }
+        }
     }
 
     companion object {

@@ -16,6 +16,7 @@ internal data class DirectionRequest(
     val directory: String?,
     val tank: TankSessionSeed? = null,
     val deadline: Long = Long.MAX_VALUE,
+    val revision: Long = 0,
 ) {
     /** Preserve namespace boundaries even for a hostile or malformed single value. */
     fun tags(): String = buildString {
@@ -40,7 +41,8 @@ internal class DirectionLaunch(
     private val evidence: suspend (DirectionRequest) -> DirectionEvidence,
 ) {
     private class Entry(
-        val key: BookKey, val origin: String, val mapping: ComicDirection, val decision: CompletableDeferred<DirectionDecision>,
+        val key: BookKey, val origin: String, val revision: Long,
+        val mapping: ComicDirection, val decision: CompletableDeferred<DirectionDecision>,
     )
     private val recent = linkedMapOf<Long, Entry>()
 
@@ -51,13 +53,15 @@ internal class DirectionLaunch(
             return mapping.resolve(pin, choice) { DirectionEvidence() }
         }
         val result = synchronized(recent) {
-            val old = recent[request.token]?.takeIf { it.key == request.key && it.origin == request.origin }
+            val old = recent[request.token]?.takeIf {
+                it.key == request.key && it.origin == request.origin && it.revision == request.revision
+            }
             if (old != null && old.mapping == mapping) {
                 old.decision
             } else {
                 val next = CompletableDeferred<DirectionDecision>()
                 io.launch { if (next.isActive) next.complete(automatic(request, mapping)) }
-                recent[request.token] = Entry(request.key, request.origin, mapping, next)
+                recent[request.token] = Entry(request.key, request.origin, request.revision, mapping, next)
                 if (recent.size > 6) recent.remove(recent.keys.first())
                 next
             }

@@ -11,8 +11,11 @@ class WarmSource private constructor(
     private val modified: Long,
     private val size: Long,
 ) {
+    private val revision = com.lanraragi.reader.server.ServerSession.accountRevision(owner)
+
     fun matches(other: WarmSource?) = other != null && owner == other.owner && origin == other.origin &&
-        modified == other.modified && size == other.size && (paths === other.paths || paths.contentEquals(other.paths))
+        revision == other.revision && modified == other.modified && size == other.size &&
+             (paths === other.paths || paths.contentEquals(other.paths))
 
     internal companion object {
         fun remote(owner: Long, url: String, paths: Array<String>) =

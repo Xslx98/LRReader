@@ -15,6 +15,12 @@ object ServerSession {
 
     private val store get() = SecureCredentialStore
 
+    internal fun accountRevision(id: Long) = store.fastPlainPrefs()?.getLong("source_epoch/$id", 0L) ?: 0L
+
+    private fun rotate(id: Long) {
+        store.fastPlainPrefs()?.edit { putLong("source_epoch/$id", accountRevision(id) + 1) }
+    }
+
     /** The process's profile cache, or null while the app is still booting (or in a test without one). */
     private fun cache(): ProfileLookupCache? =
         runCatching { ServiceRegistry.dataModule.profileLookupCache }.getOrNull()
@@ -135,6 +141,7 @@ object ServerSession {
         val prefKey = profileApiKey(profileId)
         // Store empty string (not remove) so markReauthIfProfilesUnprotected can
         // distinguish "intentionally no key" from "key lost due to KeyStore failure".
+        if (prefs.getString(prefKey, null) != apiKey.orEmpty()) rotate(profileId)
         prefs.edit { putString(prefKey, apiKey ?: "") }
         store.profileKeyCache[profileId] = apiKey.orEmpty()
         if (cache()?.activeServer?.value?.id == profileId) store.keyRevision.incrementAndGet()
@@ -159,6 +166,7 @@ object ServerSession {
     @Throws(LRRSecureStorageUnavailableException::class)
     fun clearApiKeyForProfile(profileId: Long) {
         val prefs = store.requireSecurePrefs("clearApiKeyForProfile")
+        rotate(profileId)
         prefs.edit { remove(profileApiKey(profileId)) }
         store.profileKeyCache.remove(profileId)
         if (cache()?.activeServer?.value?.id == profileId) store.keyRevision.incrementAndGet()

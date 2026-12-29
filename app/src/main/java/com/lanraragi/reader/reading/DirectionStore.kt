@@ -36,6 +36,32 @@ internal class DirectionStore(private val db: AppDatabase) {
     suspend fun read(source: DirectionSourceKey): DirectionSnapshot? =
         cached(source.key)?.takeIf { it.matches(source) }?.snapshot()
 
+    suspend fun members(request: DirectionRequest): ComicType? {
+        val key = request.key
+        val tank = request.tank ?: return null
+        if (tank.profileId != key.profile || tank.tankId != key.book) return null
+        val counts = tank.members.associate { it.arcid to it.pagecount }
+        val owner = DirectionInputs.owner(request.origin, request.revision)
+        var strips = 0
+        var ordinary = 0
+        for (ids in counts.keys.chunked(250)) {
+            for (row in dao.memberGeometry(key.profile, ids)) {
+                if (counts[row.book] != row.total || !row.stamp.startsWith(owner)) continue
+                when (row.snapshot()?.result?.type) {
+                    ComicType.STRIP -> strips++
+                    ComicType.ORDINARY -> ordinary++
+                    null -> Unit
+                }
+            }
+        }
+        if (strips + ordinary < minOf(2, counts.size)) return null
+        return when {
+            strips > 0 && strips >= ordinary * 3 -> ComicType.STRIP
+            ordinary > 0 && ordinary >= strips * 3 -> ComicType.ORDINARY
+            else -> null
+        }
+    }
+
     suspend fun begin(source: DirectionSourceKey): DirectionLease = db.withTransaction {
         val key = source.key
         val previous = active[key]
@@ -61,7 +87,7 @@ internal class DirectionStore(private val db: AppDatabase) {
         val row = cached(key)
         val prior = row?.takeIf { !replace && it.matches(source) }?.snapshot()
         val merged = ComicSamples.retain(source.total, prior?.pages.orEmpty() + observations)
-        if (merged.isEmpty() || (merged == prior?.pages && row?.version == ComicGeometry.VERSION)) return@withTransaction false
+        if (merged.isEmpty() || (merged == prior?.pages && row.version == ComicGeometry.VERSION)) return@withTransaction false
         if (row == null && dao.directionCount() >= 20_000) dao.trimDirectionCache()
         val decision = ComicGeometry.updateRetained(source.total, merged, prior?.result)
         dao.putDirectionCache(source.row(merged, decision))

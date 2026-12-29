@@ -24,6 +24,12 @@ object ComicSamples {
         }
     }
 
+    internal fun region(total: Int, index: Int): Int? = when {
+        total == 1 && index == 0 -> 0
+        index in 1 until total - 1 -> Regions(total).slot(index)
+        else -> null
+    }
+
     fun targets(total: Int, known: Set<Int>, budget: Int): List<Int> {
         if (total <= 0 || total == 2 || budget <= 0) return emptyList()
         if (total == 1) return listOf(0).filterNot { it in known }
