@@ -77,6 +77,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 
 ### Reading
 
+- **Automatic direction**. In Settings → Read → Reading direction, choose separate modes for standard manga, long strips and unknown books. Fresh installs enable this by default. Upgrades retain the previous direction. Book pins and manual types take priority, followed by reliable page dimensions, category rules and tags. Extra checks use unmetered networks by default and can be disabled. Direction stays fixed while reading. Opening the toolbar manually can show an undoable suggestion. Mute suggestions for one book or all books.
 - Reading settings apply to the current archive or whole tank. Each option can follow the global default or pin a value. Open Global settings to edit the defaults.
 - **A fast reader**: GL rendering, on-demand decoding and smart preloading.
 - **Two-page reading**: show two pages side by side in the left-to-right and right-to-left page modes (set **Two-page reading** to Off, Landscape only or Always; off by default). Right-to-left puts the first page on the right, wide spreads take the full screen, and both pages zoom and pan together. You can keep the first page on its own, and fix off-by-one pairs with **Shift pairing by one** in the top bar; the app remembers that per archive (once for a whole tankoubon), so the book reopens with the same pairs.
@@ -130,7 +131,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Categories**: browse, create and edit LANraragi categories.
 - **Upload**: upload archives from your phone, or have the server download one from a URL, with live progress.
 - **Remote delete**: delete archives on the server, with an optional 3-second countdown to prevent accidental deletion.
-- **Backup and restore**: export your server list (without API keys), history, favorites, reading progress, shelf, reading queues and settings to a file. Exports run one at a time and need temporary space for the backup. Both export and restore have a 128 MiB limit. If an export fails, discard the empty or incomplete file. Restoring merges with what's already on the device and re-links downloads whose files are still there. Newer shelf activity, queue edits and explicit removals survive repeated restores. You can restore v1 backups. New v2 exports require 2.11.0 or later. Tankoubons with the same ID on different servers keep separate groups and can reuse downloaded files.
+- **Backup and restore**: export your server list (without API keys), history, favorites, reading progress, shelf, reading queues and settings to a file. Exports run one at a time and need temporary space for the backup. Both export and restore have a 128 MiB limit. If an export fails, discard the empty or incomplete file. Restoring merges with what's already on the device and re-links downloads whose files are still there. Newer shelf activity, queue edits and explicit removals survive repeated restores. Imports support v1, v2 and v3. New v3 exports include manual types, rules and mute settings. Older builds cannot import them. Detection caches stay on the device. Tankoubons with the same ID on different servers keep separate groups and can reuse downloaded files.
 
 ### Security and privacy
 
