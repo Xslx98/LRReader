@@ -27,26 +27,33 @@ interface MiscRoomDao {
     suspend fun fenceDirectionJobs()
 
     @Query("SELECT * FROM DIRECTION_CACHE WHERE profile=:profile AND tank=0 AND book IN (:ids)")
-    suspend fun memberGeometry(profile: Long, ids: List<String>): List<DirectionCache>
+    @androidx.annotation.WorkerThread
+    fun memberGeometry(profile: Long, ids: List<String>): List<DirectionCache>
 
     @Query("SELECT * FROM DIRECTION_CACHE WHERE profile=:profile AND tank=:tank AND book=:book")
-    suspend fun directionCache(profile: Long, tank: Boolean, book: String): DirectionCache?
+    @androidx.annotation.WorkerThread
+    fun directionCache(profile: Long, tank: Boolean, book: String): DirectionCache?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun putDirectionCache(row: DirectionCache)
+    @androidx.annotation.WorkerThread
+    fun putDirectionCache(row: DirectionCache)
 
     @Query("DELETE FROM DIRECTION_CACHE WHERE profile=:profile AND tank=:tank AND book=:book")
-    suspend fun removeDirectionCache(profile: Long, tank: Boolean, book: String)
+    @androidx.annotation.WorkerThread
+    fun removeDirectionCache(profile: Long, tank: Boolean, book: String)
 
     @Query("DELETE FROM DIRECTION_CACHE")
-    suspend fun clearDirectionCache()
+    @androidx.annotation.WorkerThread
+    fun clearDirectionCache()
 
     @Query("SELECT COUNT(*) FROM DIRECTION_CACHE")
-    suspend fun directionCount(): Int
+    @androidx.annotation.WorkerThread
+    fun directionCount(): Int
 
     // Replacements get a new rowid. Evict untrusted records first without relying on wall clock ordering.
     @Query("DELETE FROM DIRECTION_CACHE WHERE rowid IN (SELECT rowid FROM DIRECTION_CACHE ORDER BY trusted>0, rowid LIMIT 128)")
-    suspend fun trimDirectionCache()
+    @androidx.annotation.WorkerThread
+    fun trimDirectionCache()
 
 
     @Query("SELECT * FROM BOOK_PREFERENCE WHERE profile=:profile AND tank=:tank AND book=:book")
