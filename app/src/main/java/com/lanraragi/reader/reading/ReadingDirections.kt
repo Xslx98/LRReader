@@ -63,14 +63,17 @@ class ReadingDirections internal constructor(
     }
 
     internal suspend fun clear() {
-        launch.invalidate()
         store.clear()
+        launch.invalidate()
         for (profile in db.miscDao().getAllServerProfiles()) rules.forget(profile.id)
     }
 
     internal val store = DirectionStore(db)
-    internal val probes = DirectionProbe(io, SystemClock::elapsedRealtime)
-    internal val launch = DirectionLaunch(io, SystemClock::elapsedRealtime) { evidence(it) }
+    private val clock = SystemClock::elapsedRealtime
+    internal val probes = DirectionProbe(io, clock)
+    internal val launch = DirectionLaunch(io, clock, {
+        if (valid(it)) store.trusted(it) else null
+    }) { evidence(it) }
 
     internal enum class Lookup { SKIP, LAUNCH, RESTORE }
 
@@ -102,13 +105,14 @@ class ReadingDirections internal constructor(
 
     internal suspend fun evidence(request: DirectionRequest, retry: Boolean = false): DirectionEvidence {
         if (!valid(request)) return DirectionEvidence()
-        val result = if (request.key.tank) store.members(request) else if (request.directory != null) local(request, retry) else {
+        val result = if (request.key.tank) store.members(request, currentCoroutineContext())
+        else if (request.directory != null) local(request, retry) else {
             val paths = request.paths()
-            if (paths.isNullOrEmpty()) store.recent(request)
+            if (paths.isNullOrEmpty()) store.recent(request)?.result?.type
             else if (retry) remote(request, paths, 0L, true, emptySet())
             else {
                 val source = DirectionInputs.remote(request.key, request.origin, request.revision, paths)
-                store.read(source)?.result?.type
+                store.read(source, paths)?.result?.type
             }
         }
         return if (valid(request)) rules.input(request.key, result) else DirectionEvidence()
@@ -155,8 +159,6 @@ class ReadingDirections internal constructor(
         return stream?.use { PageHeader.read(index, it) }
     }
 
-    private val commits = setOf(1, 2, 3, 5, 8, 12)
-
     private val transport by lazy {
         LRRPageHeaderApi.Transport(ServiceRegistry.networkModule.pageStreamClient)
     }
@@ -193,7 +195,7 @@ class ReadingDirections internal constructor(
     ): ComicType? {
         val key = open.key
         val source = DirectionInputs.remote(key, open.origin, open.revision, paths)
-        val known = store.read(source)
+        val known = store.read(source, paths)
         val mode = policy
         if (!retry && known?.result?.type != null) return known.result.type
         if (retry && allowed()) {
@@ -215,7 +217,7 @@ class ReadingDirections internal constructor(
             val replace = retry && ComicGeometry.classify(paths.size, pages).type != null
             store.publish(lease, pages, replace)
         }
-        return store.read(source)?.result?.type
+        return store.read(source, paths)?.result?.type
     }
 
     /** One short-lived collector per visible book. Only headers from files the reader already obtained. */
@@ -223,11 +225,19 @@ class ReadingDirections internal constructor(
         private val open: DirectionRequest,
         private val learned: (ComicType) -> Unit = {},
     ) {
-        private val seen = mutableSetOf<Int>()
+        private val seen = BooleanArray(ComicSamples.LIMIT)
         private val samples = ArrayList<BodyPage>()
+        private var saved: DirectionSnapshot? = null
         private var lease: DirectionLease? = null
         private var order: Array<String>? = null
         private val lock = kotlinx.coroutines.sync.Mutex()
+
+        // A decisive sample can land between checkpoints, including votes from a previous session.
+        private fun shouldSave(total: Int) = when (samples.size) {
+            1, 2, 3, 5, 8, ComicSamples.LIMIT -> true
+            else -> samples.size >= total - 2 || saved?.result?.type == null &&
+                ComicGeometry.classify(total, saved?.pages.orEmpty() + samples).type != null
+        }
 
         private fun resolved(url: String, epoch: Long): DirectionRequest? {
             if (epoch != open.revision || url != open.origin && open.origin.isNotEmpty()) return null
@@ -246,15 +256,16 @@ class ReadingDirections internal constructor(
                 order = paths
                 lease = store.begin(DirectionInputs.remote(key, open.origin, open.revision, paths))
             }
-            if (region in seen || !file.isFile) return@withLock
+            if (seen[region] || !file.isFile) return@withLock
             val page = file.inputStream().use { PageHeader.read(index, it) } ?: return@withLock
-            seen.add(region)
+            seen[region] = true
             samples.add(page)
             val token = lease ?: return@withLock
-            if (samples.size !in commits && samples.size < paths.size - 2) return@withLock
+            if (!shouldSave(paths.size)) return@withLock
             if (valid(open)) {
                 store.publish(token, samples)
-                store.read(token.source)?.result?.type?.let { learned(it) }
+                saved = store.read(token.source, paths)
+                saved?.result?.type?.let { learned(it) }
             }
         }
     }

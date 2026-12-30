@@ -33,8 +33,18 @@ class DataModuleWiringTest {
             org.junit.Assert.assertSame(module.historyRepository, module.historyRepository)
             val directions = requireNotNull(module.readingDirections)
             org.junit.Assert.assertSame(directions, module.readingDirections)
-            val lease = directions.store.begin(com.lanraragi.reader.reading.DirectionSourceKey(key, "test", 1))
+            val paths = arrayOf("page")
+            val origin = profile.url
+            val cache = com.lanraragi.reader.client.api.LrrFileListCache
+            cache.put(origin, cache.scope(key.book, owner, 0), paths)
+            val request = com.lanraragi.reader.reading.DirectionRequest(key, 1, origin, null, null)
+            val source = com.lanraragi.reader.reading.DirectionInputs.remote(key, origin, 0, paths)
+            val lease = directions.store.begin(source)
             assertTrue(directions.store.publish(lease, listOf(com.lanraragi.reader.reading.BodyPage(0, 100, 1000))))
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { directions.store.read(source, paths) }
+            org.junit.Assert.assertNotNull(directions.store.trusted(request))
+            module.clearCache()
+            org.junit.Assert.assertNull(directions.store.trusted(request))
             module.clearArchiveDetailCache()
             org.junit.Assert.assertEquals(edit, module.bookPreferences.read(key))
         } finally {

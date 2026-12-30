@@ -44,6 +44,7 @@ object ProfilePurgeRegistrations {
                     it.rules.forget(profile.id)
                     app.deleteSharedPreferences("direction_index_${profile.id}")
                     it.probes.purge(profile.id)
+                    it.store.invalidate()
                     it.launch.invalidate()
                 }
             },

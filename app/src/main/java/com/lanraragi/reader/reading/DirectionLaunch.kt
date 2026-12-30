@@ -49,6 +49,7 @@ internal class DirectionRequest(
 internal class DirectionLaunch(
     private val io: CoroutineScope,
     private val clock: () -> Long,
+    private val trusted: (DirectionRequest) -> ComicType? = { null },
     private val evidence: suspend (DirectionRequest) -> DirectionEvidence,
 ) {
     private class Entry(
@@ -71,10 +72,17 @@ internal class DirectionLaunch(
                 old.decision
             } else {
                 val next = CompletableDeferred<DirectionDecision>()
-                val task = io.launch {
-                    if (next.isActive && request.deadline > clock()) next.complete(automatic(request, mapping))
+                val type = trusted(request)
+                if (type != null) {
+                    next.complete(mapping.resolve { DirectionEvidence(type) })
+                } else {
+                    val task = io.launch {
+                        if (!next.isActive || request.deadline <= clock()) return@launch
+                        val input = com.lanraragi.reader.util.suspendRunCatching { evidence(request) }.getOrNull()
+                        next.complete(resolve(request, mapping, input))
+                    }
+                    next.invokeOnCompletion { task.cancel() }
                 }
-                next.invokeOnCompletion { task.cancel() }
                 recent[request.token] = Entry(request.key, request.origin, request.revision, mapping, next)
                 if (recent.size > 6) recent.remove(recent.keys.first())
                 next
@@ -82,15 +90,13 @@ internal class DirectionLaunch(
         }
         val budget = minOf(if (request.directory == null) 8L else 25L, request.deadline - clock())
         if (!result.isCompleted && withTimeoutOrNull(budget) { result.await() } == null) {
-            result.complete(mapping.resolve { DirectionEvidence(tags = request.tags()) })
+            result.complete(resolve(request, mapping, null))
         }
         return result.await()
     }
 
-    private suspend fun automatic(request: DirectionRequest, mapping: ComicDirection): DirectionDecision {
-        val input = com.lanraragi.reader.util.suspendRunCatching { evidence(request) }.getOrNull() ?: DirectionEvidence()
-        return mapping.resolve { if (input.geometry == null) input.withTags(request.tags()) else input }
-    }
+    private fun resolve(request: DirectionRequest, mapping: ComicDirection, input: DirectionEvidence?) =
+        mapping.resolve { if (input?.geometry != null) input else (input ?: DirectionEvidence()).withTags(request.tags()) }
 
     fun invalidate() = synchronized(recent) { recent.clear() }
 }

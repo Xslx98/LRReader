@@ -294,6 +294,82 @@ class DirectionStoreTest {
         val replacement = TankSessionSeed("t", "", home.id, listOf(TankMemberSeed("a", "", 99)))
         assertNull(registry.evidence(open.copy(tank = replacement)).geometry)
     }
+    @Test fun sixthRegionCanDecideWithEarlierSessionEvidenceBeforeNextCheckpoint() = runBlocking {
+        val registry = ReadingDirections(db, this, { home.url }, { true })
+        val paths = Array(100) { "p$it" }
+        val open = DirectionRequest(key, 1, home.url, null, null)
+        val source = DirectionInputs.remote(key, home.url, 0, paths)
+        val file = java.io.File.createTempFile("strip", ".gif")
+        try {
+            val tall = "GIF89a".toByteArray() + byteArrayOf(100, 0, -12, 1, 0, 0, 0)
+            file.writeBytes(tall)
+            val initial = registry.Natural(open)
+            for (index in listOf(1, 3)) initial.page(paths, index, file)
+            val next = registry.Natural(open.copy(token = 2))
+            file.writeBytes("GIF89a".toByteArray() + byteArrayOf(100, 0, -106, 0, 0, 0, 0))
+            for (index in listOf(6, 16)) next.page(paths, index, file)
+            file.writeBytes(tall)
+            for (index in listOf(26, 36, 46)) next.page(paths, index, file)
+            assertNull(registry.store.read(source)?.result?.type)
+            next.page(paths, 56, file)
+            assertEquals(ComicType.STRIP, registry.store.read(source)?.result?.type)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun warmEvidenceIsRetiredOnPurgeAndBookRemoval() = runBlocking {
+        val key = key.copy(book = "purge")
+        val paths = Array(100) { "p$it" }
+        val request = DirectionRequest(key, 1, home.url, null, null)
+        val cache = com.lanraragi.reader.client.api.LrrFileListCache
+        cache.put(home.url, cache.scope(key.book, key.profile, 0), paths)
+        val source = DirectionInputs.remote(key, home.url, 0, paths)
+        assertTrue(store.publish(store.begin(source), pages))
+        store.read(source, paths)
+        assertEquals(ComicType.STRIP, store.trusted(request))
+        assertFalse(store.publish(store.begin(source), pages))
+        assertEquals(ComicType.STRIP, store.trusted(request))
+        store.invalidate()
+        assertNull(store.trusted(request))
+        store.read(source, paths)
+        assertEquals(ComicType.STRIP, store.trusted(request))
+        store.remove(key)
+        assertNull(store.trusted(request))
+    }
+
+    @Test fun learnedStripSurvivesExpiredReopenOnlyForTheSamePageList() = runBlocking {
+        val key = key.copy(book = "long-untagged")
+        val registry = ReadingDirections(db, this, { home.url }, { true })
+        val paths = Array(1954) { "p$it" }
+        val open = DirectionRequest(key, 1, home.url, null, null, deadline = 0)
+        val cache = com.lanraragi.reader.client.api.LrrFileListCache
+        val scope = cache.scope(key.book, key.profile, 0)
+        cache.put(home.url, scope, paths)
+        val file = java.io.File.createTempFile("strip", ".gif")
+        try {
+            file.writeBytes("GIF89a".toByteArray() + byteArrayOf(100, 0, -12, 1, 0, 0, 0))
+            val natural = registry.Natural(open)
+            for (index in listOf(1, 3, 6, 977)) natural.page(paths, index, file)
+            val mapping = ComicDirection(true, 0, 1, 2)
+            suspend fun reopen(id: Long) = registry.launch.decide(open.copy(token = id), mapping, emptyMap()).source
+            assertEquals(DirectionSource.GEOMETRY, reopen(2))
+            val pinned = registry.launch.decide(open.copy(token = 5), mapping, mapOf("reading_direction" to 1))
+            assertEquals(DirectionSource.PIN, pinned.source)
+            assertNull(registry.store.trusted(open.copy(directory = "local")))
+            cache.put(home.url, cache.scope(key.book, key.profile, 1), paths)
+            assertNull(registry.store.trusted(open.copy(revision = 1)))
+            assertEquals(4, registry.store.read(DirectionInputs.remote(key, home.url, 0, paths))?.pages?.size)
+            cache.put(home.url, scope, paths.reversedArray())
+            assertEquals(DirectionSource.FALLBACK, reopen(3))
+            cache.put(home.url, scope, paths)
+            registry.clear()
+            assertEquals(DirectionSource.FALLBACK, reopen(4))
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun naturalReadsAreBoundToOneOrderedListAndCannotReviveClearedEvidence() = runBlocking {
         val folder = org.junit.rules.TemporaryFolder()
         folder.create()

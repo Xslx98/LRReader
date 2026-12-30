@@ -41,7 +41,7 @@ class DataModule(private val context: Context) : IDataModule, Cacheable {
         com.lanraragi.reader.dao.BookPreferences(AppDatabase.getInstance(context).miscDao())
     }
 
-    private val directions by lazy {
+    private val directions = lazy {
         com.lanraragi.reader.reading.ReadingDirections(
             AppDatabase.getInstance(context), ServiceRegistry.coroutineModule.ioScope,
             { id -> profileLookupCache.snapshot.value?.let { profileLookupCache.findById(id)?.url.orEmpty() } },
@@ -56,7 +56,7 @@ class DataModule(private val context: Context) : IDataModule, Cacheable {
     }
 
     override val readingDirections
-        get() = if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) directions else null
+        get() = if (com.lanraragi.reader.reading.ReadingDirections.AVAILABLE) directions.value else null
 
     override val profileRepository: ProfileRepository by lazy {
         ProfileRepository(AppDatabase.getInstance(context).miscDao())
@@ -118,6 +118,7 @@ class DataModule(private val context: Context) : IDataModule, Cacheable {
     }
 
     override fun clearCache() {
+        if (directions.isInitialized()) directions.value.store.invalidate()
         archiveDetailCache.evictAll()
         archiveFavoriteCache.evictAll()
     }
