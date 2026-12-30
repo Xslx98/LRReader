@@ -5,6 +5,24 @@ import org.junit.Test
 
 class ComicGeometryTest {
     @Test
+    fun separatedInteriorVotesMatchTheMajorityAndSpreadRulesInEveryOrder() {
+        val heights = intArrayOf(80, 150, 220, 500)
+        // Six distinct regions beyond the cover, all at least one eighth of the book apart.
+        for (pattern in 0 until 4096) {
+            val pages = List(6) { i -> BodyPage(10 + i * 15, 100, heights[(pattern shr (2 * i)) and 3]) }
+            val spreads = pages.filter { it.band == AspectBand.LANDSCAPE }
+            val ordinary = spreads.size >= 2 && pages.all { it.band <= AspectBand.PORTRAIT } &&
+                pages.any { it.band == AspectBand.PORTRAIT && it.index in spreads.first().index..spreads.last().index }
+            val expected = when {
+                pages.count { it.band >= AspectBand.STRONG } >= 5 -> ComicType.STRIP
+                ordinary -> ComicType.ORDINARY
+                else -> null
+            }
+            assertEquals("pattern $pattern", expected, ComicGeometry.classify(100, pages).type)
+        }
+    }
+
+    @Test
     fun interiorPagesOutweighCoverButRepeatedObservationsCannotVoteTwice() {
         val first = BodyPage(10, 1000, 3000)
         val second = BodyPage(30, 1000, 5100)
