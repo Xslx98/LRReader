@@ -155,8 +155,6 @@ class ReadingDirections internal constructor(
         return stream?.use { PageHeader.read(index, it) }
     }
 
-    private val commits = setOf(1, 2, 3, 5, 8, 12)
-
     private val transport by lazy {
         LRRPageHeaderApi.Transport(ServiceRegistry.networkModule.pageStreamClient)
     }
@@ -225,9 +223,17 @@ class ReadingDirections internal constructor(
     ) {
         private val seen = mutableSetOf<Int>()
         private val samples = ArrayList<BodyPage>()
+        private var saved: DirectionSnapshot? = null
         private var lease: DirectionLease? = null
         private var order: Array<String>? = null
         private val lock = kotlinx.coroutines.sync.Mutex()
+
+        // A decisive sample can land between checkpoints, including votes from a previous session.
+        private fun shouldSave(total: Int) = when (samples.size) {
+            1, 2, 3, 5, 8, ComicSamples.LIMIT -> true
+            else -> samples.size >= total - 2 || saved?.result?.type == null &&
+                ComicGeometry.classify(total, saved?.pages.orEmpty() + samples).type != null
+        }
 
         private fun resolved(url: String, epoch: Long): DirectionRequest? {
             if (epoch != open.revision || url != open.origin && open.origin.isNotEmpty()) return null
@@ -251,10 +257,11 @@ class ReadingDirections internal constructor(
             seen.add(region)
             samples.add(page)
             val token = lease ?: return@withLock
-            if (samples.size !in commits && samples.size < paths.size - 2) return@withLock
+            if (!shouldSave(paths.size)) return@withLock
             if (valid(open)) {
                 store.publish(token, samples)
-                store.read(token.source)?.result?.type?.let { learned(it) }
+                saved = store.read(token.source)
+                saved?.result?.type?.let { learned(it) }
             }
         }
     }

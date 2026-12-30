@@ -294,6 +294,30 @@ class DirectionStoreTest {
         val replacement = TankSessionSeed("t", "", home.id, listOf(TankMemberSeed("a", "", 99)))
         assertNull(registry.evidence(open.copy(tank = replacement)).geometry)
     }
+    @Test fun sixthRegionCanDecideWithEarlierSessionEvidenceBeforeNextCheckpoint() = runBlocking {
+        val registry = ReadingDirections(db, this, { home.url }, { true })
+        val paths = Array(100) { "p$it" }
+        val open = DirectionRequest(key, 1, home.url, null, null)
+        val source = DirectionInputs.remote(key, home.url, 0, paths)
+        val file = java.io.File.createTempFile("strip", ".gif")
+        try {
+            val tall = "GIF89a".toByteArray() + byteArrayOf(100, 0, -12, 1, 0, 0, 0)
+            file.writeBytes(tall)
+            val initial = registry.Natural(open)
+            for (index in listOf(1, 3)) initial.page(paths, index, file)
+            val next = registry.Natural(open.copy(token = 2))
+            file.writeBytes("GIF89a".toByteArray() + byteArrayOf(100, 0, -106, 0, 0, 0, 0))
+            for (index in listOf(6, 16)) next.page(paths, index, file)
+            file.writeBytes(tall)
+            for (index in listOf(26, 36, 46)) next.page(paths, index, file)
+            assertNull(registry.store.read(source)?.result?.type)
+            next.page(paths, 56, file)
+            assertEquals(ComicType.STRIP, registry.store.read(source)?.result?.type)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun naturalReadsAreBoundToOneOrderedListAndCannotReviveClearedEvidence() = runBlocking {
         val folder = org.junit.rules.TemporaryFolder()
         folder.create()
