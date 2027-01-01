@@ -57,7 +57,7 @@ jobs:
           java-version: 21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # The android-all jar (~170 MB) is the one download Maven Central rate-limits
       # (#260: a 429 on both attempts of the v.0.9.81 leg while the latest leg got
