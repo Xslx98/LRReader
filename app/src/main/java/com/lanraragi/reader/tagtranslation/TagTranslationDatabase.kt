@@ -50,7 +50,7 @@ class TagTranslationDatabase(private val name: String, source: okio.BufferedSour
     /**
      * Lightweight internal tag entry replacing the deleted legacy [com.lanraragi.reader.client.data.Tag] class.
      */
-    private data class TagEntry(val english: String?, val chinese: String?) {
+    private class TagEntry(val english: String?, val chinese: String?) {
         fun involve(chars: String): Boolean {
             if (english != null && english.contains(chars)) return true
             return chinese != null && chinese.contains(chars)

@@ -80,7 +80,7 @@ object LRRTankoubonApi {
     )
 
     @Serializable
-    private data class ArchiveTankoubonsResult(val tankoubons: List<String> = emptyList())
+    private class ArchiveTankoubonsResult(val tankoubons: List<String> = emptyList())
 
     /**
      * GET /api/tankoubons — list all tankoubons (paginated by server page size).
@@ -207,7 +207,7 @@ object LRRTankoubonApi {
     private const val HTTP_ACCEPTED = 202
 
     @Serializable
-    private data class CreateTankoubonResult(
+    private class CreateTankoubonResult(
         @SerialName("tankoubon_id") val tankoubonId: String? = null,
         val success: Int = 0,
         val error: String? = null,

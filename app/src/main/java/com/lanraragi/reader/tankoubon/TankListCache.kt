@@ -19,7 +19,7 @@ object TankListCache {
     const val TTL_MS = 2 * 60 * 1000L
     private const val MAX_PAGES = 100
 
-    private data class Entry(val loadedAt: Long, val tanks: List<Tankoubon>)
+    private class Entry(val loadedAt: Long, val tanks: List<Tankoubon>)
 
     private val entries = ConcurrentHashMap<String, Entry>()
 

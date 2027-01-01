@@ -81,6 +81,15 @@ class LRRStampApiTest {
     }
 
     @Test
+    fun missingResultDefaultsToEmptyForBothStampLists() = runTest {
+        server.enqueue(MockResponse().setBody("{}"))
+        server.enqueue(MockResponse().setBody("{}"))
+
+        assertEquals(emptyList<Int>(), LRRStampApi.getStampedPages(client, baseUrl, arcid))
+        assertEquals(emptyList<ReaderStamp>(), LRRStampApi.getStampsByPage(client, baseUrl, arcid, 1))
+    }
+
+    @Test
     fun getStampsByPage_emptyResult() = runTest {
         server.enqueue(MockResponse().setBody("""{"result":[]}"""))
         assertEquals(emptyList<ReaderStamp>(), LRRStampApi.getStampsByPage(client, baseUrl, arcid, 1))

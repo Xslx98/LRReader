@@ -29,10 +29,7 @@ import java.io.IOException
 object LRRStampApi {
 
     @Serializable
-    private data class StampedPagesResult(val result: List<String> = emptyList())
-
-    @Serializable
-    private data class PageStampsResult(val result: List<ReaderStamp> = emptyList())
+    private class StampList<T>(val result: List<T> = emptyList())
 
     /**
      * GET /api/archives/:id/stamps — 1-indexed pages that contain stamps.
@@ -57,7 +54,7 @@ object LRRStampApi {
             ensureSuccess(response)
             val body = response.body?.string()
                 ?: throw LRREmptyBodyException()
-            lrrJson.decodeFromString<StampedPagesResult>(body)
+            lrrJson.decodeFromString<StampList<String>>(body)
                 .result.mapNotNull { it.toIntOrNull() }
         }
     }
@@ -88,12 +85,12 @@ object LRRStampApi {
             ensureSuccess(response)
             val body = response.body?.string()
                 ?: throw LRREmptyBodyException()
-            lrrJson.decodeFromString<PageStampsResult>(body).result
+            lrrJson.decodeFromString<StampList<ReaderStamp>>(body).result
         }
     }
 
     @Serializable
-    private data class AddStampResult(
+    private class AddStampResult(
         @SerialName("stamp_id") val stampId: String? = null,
         val success: Int = 0,
         val error: String? = null,
