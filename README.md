@@ -155,7 +155,7 @@ API 密钥是 App 访问服务器的凭证，在 LANraragi 网页端设置：
 | Android Studio | 支持 AGP 8.13 的版本 |
 | JDK | 21+ |
 | Android SDK | API 36（compileSdk / targetSdk） |
-| Kotlin | 2.3.21（KSP 2.3.14） |
+| Kotlin | 2.3.21（KSP 2.3.16） |
 | 最低 Android 版本 | 9.0（API 28） |
 
 ### 快速开始
