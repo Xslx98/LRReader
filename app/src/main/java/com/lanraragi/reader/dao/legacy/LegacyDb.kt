@@ -48,7 +48,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * was retired in W36-11. Holds only the columns the downstream
  * Entity inserters actually copy.
  */
-private data class LegacyGallery(
+private class LegacyGallery(
     val gid: Long,
     val arcid: String,
     val title: String?,

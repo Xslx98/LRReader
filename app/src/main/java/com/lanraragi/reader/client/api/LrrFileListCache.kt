@@ -55,7 +55,7 @@ object LrrFileListCache {
      */
     private const val MAX_ENTRIES = 32
 
-    private data class Entry(val pages: Array<String>, val storedAt: Long)
+    private class Entry(val pages: Array<String>, val storedAt: Long)
 
     private val lru = LruCache<String, Entry>(MAX_ENTRIES)
 
