@@ -22,11 +22,11 @@ cmake = "3.31.5"
 # --- AndroidX ---
 activity = "1.13.0"
 appcompat = "1.8.0"
-biometric = "1.1.0"
+biometric = "1.4.0"
 cardview = "1.0.0"
 # Capped at 1.18.0: core-ktx 1.19+ requires compileSdk 37 and AGP 9 (Dependabot ignores 1.19+).
 core-ktx = "1.18.0"
-fragment = "1.9.1"
+fragment = "1.9.2"
 lifecycle = "2.11.0"
 preference = "1.2.1"
 recyclerview = "1.4.0"
