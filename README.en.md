@@ -87,7 +87,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 - **Continue reading**: a launcher shortcut takes you back to the archive and page you were last on.
 - **Chapter list**: open the contents from the reader's top bar and tap a chapter to jump to it (chapters come from the server, LANraragi 0.9.70+). A tankoubon lists its members with their chapters nested underneath, and you can jump between members even when there are no chapters. The member you are reading shows your page inside it (for example 12 / 30). Downloads keep their chapter list offline.
 - **Back after a jump**: after jumping from the contents, the page slider or the stamp list, a small button appears above the slider; tap it to return to the page you left (or the same scroll position in vertical mode). The slider marks that page too. The button goes away once you turn a page.
-- **Page stamps**: view, place and edit page stamps in the reader (LANraragi 0.9.8+).
+- **Page stamps**: view, place and edit page stamps in the reader (LANraragi 0.9.8+). The stamp list shows a preview of each page’s first stamp as it loads.
 - **Progress sync**: reading progress syncs both ways with the server, so you can pick up on another device. Local progress is kept per server, and progress made offline is sent once you're back online.
 - **Statistics**: reading totals, a per-server breakdown and the tags you prefer; the tags of your library by category, with a filter, where a tap on a tag searches it, and a list of the archives without content tags.
 

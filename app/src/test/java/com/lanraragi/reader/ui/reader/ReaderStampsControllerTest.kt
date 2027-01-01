@@ -27,6 +27,7 @@ class ReaderStampsControllerTest {
 
         /** When set, stampedPages() parks on this until the test completes it. */
         var indexGate: CompletableDeferred<List<Int>>? = null
+        var pageGate: CompletableDeferred<Unit>? = null
 
         override suspend fun stampedPages(): List<Int> {
             indexCalls++
@@ -36,6 +37,7 @@ class ReaderStampsControllerTest {
         }
         override suspend fun stampsByPage(page1: Int): List<ReaderStamp> {
             pageCalls++
+            pageGate?.await()
             failWith?.let { throw it }
             return stamps[page1].orEmpty()
         }
@@ -103,6 +105,51 @@ class ReaderStampsControllerTest {
         assertEquals(1, backend.pageCalls)
         assertEquals("hi", c.stampsForDisplayPage(2).single().content)
         assertTrue(c.stampsForDisplayPage(0).isEmpty())
+    }
+
+    @Test
+    fun firstDialogReceivesPreviewFromInFlightVisiblePageLoad() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val backend = FakeBackend().apply {
+            pages = listOf(3)
+            stamps[3] = mutableListOf(ReaderStamp("STAMPS_3_1", "10,10", "preview"))
+            pageGate = gate
+        }
+        val controller = ReaderStampsController(this, backend) {}
+        controller.refreshIndex()
+        runCurrent()
+        controller.ensureVisiblePagesLoaded(listOf(2))
+        runCurrent()
+        assertEquals(1, backend.pageCalls)
+
+        val previews = mutableListOf<String?>()
+        controller.ensurePagesLoaded(listOf(3)) { previews += controller.previewForPage(3) }
+        assertTrue(previews.isEmpty())
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("preview"), previews)
+        assertEquals(1, backend.pageCalls)
+    }
+
+    @Test
+    fun previewRetryNotifiesOnlyCurrentDialogsOncePerPage() = runTest {
+        val backend = FakeBackend().apply { failWith = IOException("offline") }
+        val controller = ReaderStampsController(this, backend) {}
+        val notifications = mutableListOf<String>()
+        controller.ensurePagesLoaded(listOf(1)) { notifications += "failed" }
+        advanceUntilIdle()
+        assertTrue(notifications.isEmpty())
+
+        backend.failWith = null
+        controller.ensurePagesLoaded(listOf(1)) { notifications += "first" }
+        controller.ensurePagesLoaded(listOf(1, 1)) { notifications += "second" }
+        advanceUntilIdle()
+        controller.ensurePagesLoaded(listOf(1)) { notifications += "cached" }
+        advanceUntilIdle()
+
+        assertEquals(listOf("first", "second"), notifications)
+        assertEquals(2, backend.pageCalls)
     }
 
     @Test
