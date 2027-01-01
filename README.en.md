@@ -155,7 +155,7 @@ Works with any reasonably recent LANraragi. Features new in 0.9.8, such as page 
 | Android Studio | Any version that supports AGP 8.13 |
 | JDK | 21+ |
 | Android SDK | API 36 (compileSdk / targetSdk) |
-| Kotlin | 2.3.21 (KSP 2.3.14) |
+| Kotlin | 2.3.21 (KSP 2.3.16) |
 | Minimum Android version | 9.0 (API 28) |
 
 ### Quick start
