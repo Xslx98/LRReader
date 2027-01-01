@@ -37,7 +37,7 @@ class ReaderStampsController(
 
     private var stampedPages: MutableSet<Int>? = null
     private val pageStamps = mutableMapOf<Int, List<ReaderStamp>>()
-    private val loadingPages = mutableSetOf<Int>()
+    private val loadingPages = mutableMapOf<Int, MutableList<() -> Unit>>()
     private var loadingIndex = false
     private val pendingIndexCallbacks = mutableListOf<(Boolean) -> Unit>()
 
@@ -125,29 +125,35 @@ class ReaderStampsController(
         }
     }
 
-    /** Preload details for 1-indexed [pages1] (navigation dialog previews). */
+    /** Join visible-page requests too: the dialog needs their results to replace placeholders. */
     fun ensurePagesLoaded(pages1: Collection<Int>, onEachLoaded: (() -> Unit)? = null) {
         for (page1 in pages1) {
-            if (page1 !in pageStamps && page1 !in loadingPages) {
+            if (page1 in pageStamps) continue
+            val callbacks = loadingPages[page1]
+            if (callbacks == null) {
                 loadPage(page1, onEachLoaded)
+            } else if (onEachLoaded != null && onEachLoaded !in callbacks) {
+                callbacks += onEachLoaded
             }
         }
     }
 
     private fun loadPage(page1: Int, onLoaded: (() -> Unit)? = null) {
-        loadingPages += page1
+        val callbacks = mutableListOf<() -> Unit>()
+        if (onLoaded != null) callbacks += onLoaded
+        loadingPages[page1] = callbacks
         scope.launch {
             try {
                 pageStamps[page1] = backend.stampsByPage(page1)
                 onDataChanged()
-                onLoaded?.invoke()
+                callbacks.forEach { it() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Transient; retried on the next visible pass.
                 if (BuildConfig.DEBUG) Log.w(TAG, "Stamp page load failed for page1=$page1", e)
             } finally {
-                loadingPages -= page1
+                if (loadingPages[page1] === callbacks) loadingPages.remove(page1)
             }
         }
     }
